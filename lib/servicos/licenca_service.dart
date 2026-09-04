@@ -21,9 +21,6 @@ import 'package:shared_preferences/shared_preferences.dart';
 ///    [_chavePublicaBase64] — só isso, nunca precisa de internet nem de
 ///    contato com você depois da instalação inicial.
 ///
-/// Segurança: como a verificação só usa a chave pública, mesmo alguém que
-/// descompile o app não consegue forjar uma licença nova — só quem tem a
-/// chave privada (você, offline) consegue assinar hashes válidos.
 /// Dados prontos para exibir sobre a licença ativa no dispositivo.
 class InfoLicenca {
   final bool vitalicia;
@@ -34,10 +31,14 @@ class InfoLicenca {
 }
 
 class LicencaService {
-  // ⚠️ SUBSTITUA pela chave pública real gerada pelo script
-  // `ferramenta_gerar_licenca/gerar_chaves.dart` (rode uma vez, guarde a
-  // chave privada em local seguro, e cole a chave pública impressa aqui).
-  static const String _chavePublicaBase64 = 'wFJLCIRtiuXTXNOthF9VaMR29n3kxSAG5ExEW_iSwKM=';
+  static const int _versaoProtocolo = 2;
+  static const String _produto = 'tracker_editais';
+
+  // Chaves públicas são deliberadamente distribuídas no aplicativo. As
+  // chaves privadas correspondentes devem permanecer fora deste repositório.
+  static const Map<String, String> _chavesPublicasBase64 = {
+    'primary-2026': 'ZusLWMzDUUHnWTHFUqxD1sUWdVfK5VnhTtM9dIqBca4=',
+  };
 
   static const List<String> _pacotesCompativeis = [
     'com.example.tracker_editais',
@@ -51,6 +52,8 @@ class LicencaService {
 
   static const String _kLicencaSalva = 'ct_licenca_codigo';
   static const String _kLicencaValidada = 'ct_licenca_validada';
+  static const String _kUltimaValidacaoEm = 'ct_licenca_ultima_validacao_em';
+  static const Duration _toleranciaRelogio = Duration(minutes: 5);
 
   static final _algoritmo = Ed25519();
 
@@ -85,16 +88,13 @@ class LicencaService {
     return [base];
   }
 
-  static Future<String> _obterHashDispositivoBase([String? packageName]) async {
+  static Future<String> _obterHashDispositivoBase() async {
     final deviceInfo = DeviceInfoPlugin();
     final partes = <String>[];
 
     // O fingerprint do dispositivo deve refletir só o aparelho e não o nome
     // ou package do app. Isso preserva a licença quando o app muda de marca,
     // package ou rótulo visível, sem perder a validação da instalação atual.
-    // O parâmetro [packageName] continua aceito para compatibilidade, mas não
-    // entra no cálculo para evitar que um rebranding invalide a licença.
-
     try {
       final android = await deviceInfo.androidInfo;
       partes.addAll([
@@ -164,8 +164,22 @@ class LicencaService {
 
       final payloadBytes = base64Url.decode(base64Url.normalize(partes[0]));
       final assinaturaBytes = base64Url.decode(base64Url.normalize(partes[1]));
+      if (assinaturaBytes.length != 64) return false;
 
-      final chavePublicaBytes = base64Url.decode(base64Url.normalize(_chavePublicaBase64));
+      final payload = jsonDecode(utf8.decode(payloadBytes));
+      if (payload is! Map<String, dynamic> ||
+          payload['version'] != _versaoProtocolo ||
+          payload['product'] != _produto) {
+        return false;
+      }
+
+      final keyId = payload['keyId'];
+      if (keyId is! String || keyId.isEmpty) return false;
+      final chavePublicaBase64 = _chavesPublicasBase64[keyId];
+      if (chavePublicaBase64 == null) return false;
+
+      final chavePublicaBytes = base64Url.decode(base64Url.normalize(chavePublicaBase64));
+      if (chavePublicaBytes.length != 32) return false;
       final chavePublica = SimplePublicKey(chavePublicaBytes, type: KeyPairType.ed25519);
 
       final assinaturaValida = await _algoritmo.verify(
@@ -174,27 +188,29 @@ class LicencaService {
       );
       if (!assinaturaValida) return false;
 
-      final payload = jsonDecode(utf8.decode(payloadBytes)) as Map<String, dynamic>;
-
-      // Compatibilidade entre rebrandings: a mesma instalação deve
-      // continuar validando mesmo quando o nome do pacote muda.
       final hashesCompativeis = await obterHashesCompativeisDispositivo();
       final hashLicenca = payload['deviceHash'] as String?;
       if (hashLicenca == null || !hashesCompativeis.contains(hashLicenca)) return false;
 
-      // Confere validade, se a licença tiver expiração (licenças
-      // vitalícias têm validoAte == null).
       final validoAte = payload['validoAte'] as String?;
       if (validoAte != null) {
         final data = DateTime.tryParse(validoAte);
-        if (data == null || DateTime.now().isAfter(data)) return false;
+        if (data == null || DateTime.now().toUtc().isAfter(data.toUtc())) return false;
+      }
+
+      final agora = DateTime.now().toUtc();
+      final prefs = await SharedPreferences.getInstance();
+      final ultimaValidacaoMs = prefs.getInt(_kUltimaValidacaoEm);
+      if (ultimaValidacaoMs != null &&
+          agora.isBefore(DateTime.fromMillisecondsSinceEpoch(ultimaValidacaoMs, isUtc: true).subtract(_toleranciaRelogio))) {
+        return false;
       }
 
       if (salvarSeValida) {
-        final prefs = await SharedPreferences.getInstance();
         await prefs.setString(_kLicencaSalva, codigoLicenca.trim());
         await prefs.setBool(_kLicencaValidada, true);
       }
+      await prefs.setInt(_kUltimaValidacaoEm, agora.millisecondsSinceEpoch);
 
       return true;
     } catch (_) {
@@ -240,5 +256,6 @@ class LicencaService {
     final prefs = await SharedPreferences.getInstance();
     await prefs.remove(_kLicencaSalva);
     await prefs.remove(_kLicencaValidada);
+    await prefs.remove(_kUltimaValidacaoEm);
   }
 }
