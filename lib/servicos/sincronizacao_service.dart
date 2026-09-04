@@ -2,7 +2,7 @@ import 'dart:convert';
 import 'dart:async';
 import 'package:flutter/foundation.dart';
 import 'package:http/http.dart' as http;
-import 'package:shared_preferences/shared_preferences.dart';
+import '../db/app_storage.dart';
 import '../db/database_helper.dart';
 
 class SincronizacaoService {
@@ -80,7 +80,7 @@ class SincronizacaoService {
   }
 
   Future<Map<String, dynamic>> sincronizarComPC(String ip) async {
-    final prefs = await SharedPreferences.getInstance();
+    final prefs = await AppStorage.getInstance();
 
     Map<String, dynamic> payload = {
       'versao': '1.0',
@@ -209,7 +209,7 @@ class SincronizacaoService {
   }
 
   Future<String> obterUltimoIp() async {
-    final prefs = await SharedPreferences.getInstance();
+    final prefs = await AppStorage.getInstance();
     return prefs.getString('ct_desktop_ip') ?? '';
   }
 }

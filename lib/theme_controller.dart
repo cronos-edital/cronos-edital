@@ -1,5 +1,5 @@
 import 'package:flutter/material.dart';
-import 'package:shared_preferences/shared_preferences.dart';
+import 'db/app_storage.dart';
 
 /// Controla o ThemeMode do app (claro / escuro / automático) e persiste a
 /// escolha em SharedPreferences, para o app abrir sempre no tema que o
@@ -13,13 +13,13 @@ class ThemeController {
   final ValueNotifier<ThemeMode> modeNotifier = ValueNotifier(ThemeMode.system);
 
   Future<void> carregar() async {
-    final prefs = await SharedPreferences.getInstance();
+    final prefs = await AppStorage.getInstance();
     modeNotifier.value = _fromString(prefs.getString(_chave));
   }
 
   Future<void> definir(ThemeMode modo) async {
     modeNotifier.value = modo;
-    final prefs = await SharedPreferences.getInstance();
+    final prefs = await AppStorage.getInstance();
     await prefs.setString(_chave, _toString(modo));
   }
 

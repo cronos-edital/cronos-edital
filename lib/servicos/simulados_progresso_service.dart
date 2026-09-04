@@ -1,13 +1,13 @@
 import 'dart:convert';
 import 'package:flutter/material.dart';
-import 'package:shared_preferences/shared_preferences.dart';
+import '../db/app_storage.dart';
 
 /// Serviço para gerenciar progresso e análises de simulados
 /// Fornece métricas de desempenho, tendências e recomendações
 class SimuladosProgressoService {
   /// Dados consolidados de um simulado
   static Future<SimuladoCompleto?> obterSimulado(String simuladoId) async {
-    final prefs = await SharedPreferences.getInstance();
+    final prefs = await AppStorage.getInstance();
     final json = prefs.getString('ct_simulados');
     if (json == null) return null;
 
@@ -29,7 +29,7 @@ class SimuladosProgressoService {
   static Future<List<SimuladoCompleto>> obterSimuladosPorConcurso(
     String concursoId,
   ) async {
-    final prefs = await SharedPreferences.getInstance();
+    final prefs = await AppStorage.getInstance();
     final json = prefs.getString('ct_simulados');
     if (json == null) return [];
 
@@ -90,7 +90,7 @@ class SimuladosProgressoService {
   static Future<List<AnaliseMateria>> obterAnalisesPorMateria(
     String concursoId,
   ) async {
-    final prefs = await SharedPreferences.getInstance();
+    final prefs = await AppStorage.getInstance();
     final simuladosJson = prefs.getString('ct_simulados');
     final materiasJson = prefs.getString('ct_materias');
 

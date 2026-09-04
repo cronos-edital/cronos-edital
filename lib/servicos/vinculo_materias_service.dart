@@ -1,5 +1,5 @@
 import 'dart:convert';
-import 'package:shared_preferences/shared_preferences.dart';
+import '../db/app_storage.dart';
 
 /// Serviço para vincular/reutilizar uma matéria comum entre editais.
 ///
@@ -19,7 +19,7 @@ class VinculoMateriasService {
   /// Uma matéria "candidata" a ser vinculada: dados da matéria + do
   /// concurso de origem, para exibir numa lista de seleção.
   static Future<List<Map<String, dynamic>>> listarMateriasDisponiveis(String concursoAtualId) async {
-    final prefs = await SharedPreferences.getInstance();
+    final prefs = await AppStorage.getInstance();
 
     final todasMaterias = _decodificarLista(prefs.getString('ct_materias'));
     final todosConcursos = _decodificarLista(prefs.getString('ct_concursos'));
@@ -53,7 +53,7 @@ class VinculoMateriasService {
   /// IDs de matérias de origem já vinculadas neste concurso — usado para
   /// não deixar vincular a mesma matéria duas vezes.
   static Future<Set<String>> origensJaVinculadas(String concursoId) async {
-    final prefs = await SharedPreferences.getInstance();
+    final prefs = await AppStorage.getInstance();
     final todasMaterias = _decodificarLista(prefs.getString('ct_materias'));
     String idConcursoDaMateria(Map m) => (m['concursoId'] ?? m['concurso_id'] ?? m['id_concurso'] ?? '').toString();
     return todasMaterias
@@ -70,7 +70,7 @@ class VinculoMateriasService {
     required String materiaOrigemId,
     required String concursoDestinoId,
   }) async {
-    final prefs = await SharedPreferences.getInstance();
+    final prefs = await AppStorage.getInstance();
     final agora = DateTime.now();
 
     final materias = _decodificarLista(prefs.getString('ct_materias'));

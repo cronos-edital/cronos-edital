@@ -1,6 +1,6 @@
 import 'dart:convert';
 import 'package:flutter/material.dart';
-import 'package:shared_preferences/shared_preferences.dart';
+import '../db/app_storage.dart';
 
 class TelaRevisoes extends StatefulWidget {
   final Map<String, dynamic> concurso;
@@ -31,7 +31,7 @@ class _TelaRevisoesState extends State<TelaRevisoes> with SingleTickerProviderSt
     super.dispose();
   }
 
-  Future<List<Map<String, dynamic>>> _lerLista(SharedPreferences prefs, String chave) async {
+  Future<List<Map<String, dynamic>>> _lerLista(AppStorage prefs, String chave) async {
     final json = prefs.getString(chave);
     if (json == null || json.isEmpty) return [];
     try {
@@ -43,7 +43,7 @@ class _TelaRevisoesState extends State<TelaRevisoes> with SingleTickerProviderSt
 
   Future<void> _carregar() async {
     setState(() => _carregando = true);
-    final prefs = await SharedPreferences.getInstance();
+    final prefs = await AppStorage.getInstance();
     final idConcurso = widget.concurso['id'].toString();
 
     final todasMaterias = await _lerLista(prefs, 'ct_materias');
@@ -118,7 +118,7 @@ class _TelaRevisoesState extends State<TelaRevisoes> with SingleTickerProviderSt
         ..sort((a, b) => (a['data'] ?? '').toString().compareTo((b['data'] ?? '').toString()));
 
   Future<void> _salvarRevisoes() async {
-    final prefs = await SharedPreferences.getInstance();
+    final prefs = await AppStorage.getInstance();
     final todasJson = prefs.getString('ct_revisoes');
     List<dynamic> todas = [];
     if (todasJson != null && todasJson.isNotEmpty) {
@@ -182,7 +182,7 @@ class _TelaRevisoesState extends State<TelaRevisoes> with SingleTickerProviderSt
 
   Future<void> _excluir(Map<String, dynamic> revisao) async {
     setState(() => _revisoes.removeWhere((r) => r['id'] == revisao['id']));
-    final prefs = await SharedPreferences.getInstance();
+    final prefs = await AppStorage.getInstance();
     final todasJson = prefs.getString('ct_revisoes');
     List<dynamic> todas = [];
     if (todasJson != null && todasJson.isNotEmpty) {

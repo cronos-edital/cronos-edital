@@ -1,5 +1,5 @@
 import 'dart:convert';
-import 'package:shared_preferences/shared_preferences.dart';
+import '../db/app_storage.dart';
 
 /// Um destaque pessoal pronto para exibir — recorde batido ou padrão
 /// recorrente detectado nas próprias sessões de estudo.
@@ -81,7 +81,7 @@ class RecordesPessoaisService {
   /// Lê a preferência de período configurada (padrão: 1 semana, se nunca
   /// configurado). Retorna (unidade, quantidade).
   static Future<({String unidade, int quantidade})> obterPeriodoConfigurado() async {
-    final prefs = await SharedPreferences.getInstance();
+    final prefs = await AppStorage.getInstance();
     final unidade = prefs.getString(_kUnidade) ?? 'semanas';
     final quantidade = prefs.getInt(_kQuantidade) ?? 1;
     return (unidade: unidade, quantidade: quantidade);
@@ -90,12 +90,12 @@ class RecordesPessoaisService {
   /// Salva a preferência de período para a sugestão preditiva.
   /// [unidade] deve ser 'dias' ou 'semanas'; [quantidade] deve ser >= 1.
   static Future<void> salvarPeriodoConfigurado({required String unidade, required int quantidade}) async {
-    final prefs = await SharedPreferences.getInstance();
+    final prefs = await AppStorage.getInstance();
     await prefs.setString(_kUnidade, unidade);
     await prefs.setInt(_kQuantidade, quantidade.clamp(1, 30));
   }
 
-  static Future<List<Map<String, dynamic>>> _lerLista(SharedPreferences prefs, String chave) async {
+  static Future<List<Map<String, dynamic>>> _lerLista(AppStorage prefs, String chave) async {
     final json = prefs.getString(chave);
     if (json == null || json.isEmpty) return [];
     try {
@@ -130,7 +130,7 @@ class RecordesPessoaisService {
   /// 'semanas' preserva o dia-da-semana (múltiplo de 7 dias); 'dias' usa
   /// um ciclo fixo em dias corridos, não necessariamente semanal.
   static Future<SugestaoPreditiva?> obterSugestaoHoje() async {
-    final prefs = await SharedPreferences.getInstance();
+    final prefs = await AppStorage.getInstance();
     final sessoes = await _lerLista(prefs, 'ct_sessoes');
     final materias = await _lerLista(prefs, 'ct_materias');
     if (sessoes.isEmpty) return null;
@@ -185,7 +185,7 @@ class RecordesPessoaisService {
   /// Calcula até 2 destaques pessoais para exibir na tela inicial, em ordem
   /// de prioridade: padrão recorrente > melhor semana > melhor dia.
   static Future<List<RecordePessoal>> obterDestaques() async {
-    final prefs = await SharedPreferences.getInstance();
+    final prefs = await AppStorage.getInstance();
     final sessoes = await _lerLista(prefs, 'ct_sessoes');
     final materias = await _lerLista(prefs, 'ct_materias');
 

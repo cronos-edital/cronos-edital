@@ -1,7 +1,7 @@
 import 'dart:async';
 import 'dart:convert';
 import 'package:flutter/material.dart';
-import 'package:shared_preferences/shared_preferences.dart';
+import 'db/app_storage.dart';
 import 'db/database_helper.dart';
 
 class CronometroScreen extends StatefulWidget {
@@ -92,7 +92,7 @@ class _CronometroScreenState extends State<CronometroScreen> {
   }
 
   Future<List<Map<String, dynamic>>> _lerConcursosDoSharedPreferences() async {
-    final prefs = await SharedPreferences.getInstance();
+    final prefs = await AppStorage.getInstance();
     final json = prefs.getString('ct_concursos');
     if (json == null || json.isEmpty) return [];
     try {
@@ -112,7 +112,7 @@ class _CronometroScreenState extends State<CronometroScreen> {
   }
 
   Future<List<Map<String, dynamic>>> _lerMateriasDoSharedPreferences(String concursoId) async {
-    final prefs = await SharedPreferences.getInstance();
+    final prefs = await AppStorage.getInstance();
     final json = prefs.getString('ct_materias');
     if (json == null || json.isEmpty) return [];
     try {
@@ -180,7 +180,7 @@ class _CronometroScreenState extends State<CronometroScreen> {
   // 3. Carrega os tópicos da matéria (opcional — usuário pode deixar em "Geral")
   Future<void> _carregarTopicos(String materiaId, {bool preSelecionar = false}) async {
     setState(() => _carregandoTopicos = true);
-    final prefs = await SharedPreferences.getInstance();
+    final prefs = await AppStorage.getInstance();
     final topicosJson = prefs.getString('ct_topicos');
     List<dynamic> todosTopicos = [];
     if (topicosJson != null && topicosJson.isNotEmpty) {
@@ -301,7 +301,7 @@ class _CronometroScreenState extends State<CronometroScreen> {
   }
 
   Future<void> _refletirSessaoLocalmente(Map<String, dynamic> sessao) async {
-    final prefs = await SharedPreferences.getInstance();
+    final prefs = await AppStorage.getInstance();
     final json = prefs.getString('ct_sessoes');
     List<dynamic> sessoes = [];
     if (json != null && json.isNotEmpty) {

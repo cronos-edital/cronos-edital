@@ -1,6 +1,6 @@
 import 'dart:convert';
 import 'package:flutter/material.dart';
-import 'package:shared_preferences/shared_preferences.dart';
+import '../db/app_storage.dart';
 import '../flashcards_srs.dart' as srs;
 
 class TelaGerenciarFlashcards extends StatefulWidget {
@@ -26,7 +26,7 @@ class _TelaGerenciarFlashcardsState extends State<TelaGerenciarFlashcards> {
 
   Future<void> _carregar() async {
     setState(() => _carregando = true);
-    final prefs = await SharedPreferences.getInstance();
+    final prefs = await AppStorage.getInstance();
     final todos = _decodificarLista(prefs.getString('ct_flashcards'));
     setState(() {
       _cards = todos.where((c) => (c['deckId'] ?? '').toString() == widget.deckId).toList();
@@ -44,7 +44,7 @@ class _TelaGerenciarFlashcardsState extends State<TelaGerenciarFlashcards> {
   }
 
   Future<void> _salvarTodos() async {
-    final prefs = await SharedPreferences.getInstance();
+    final prefs = await AppStorage.getInstance();
     final todos = _decodificarLista(prefs.getString('ct_flashcards'));
     for (final atualizado in _cards) {
       final idx = todos.indexWhere((c) => c['id'] == atualizado['id']);
@@ -81,7 +81,7 @@ class _TelaGerenciarFlashcardsState extends State<TelaGerenciarFlashcards> {
     );
     if (confirmar != true) return;
 
-    final prefs = await SharedPreferences.getInstance();
+    final prefs = await AppStorage.getInstance();
     final todos = _decodificarLista(prefs.getString('ct_flashcards'));
     todos.removeWhere((c) => c['id'] == card['id']);
     await prefs.setString('ct_flashcards', jsonEncode(todos));

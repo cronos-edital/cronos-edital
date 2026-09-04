@@ -1,6 +1,6 @@
 import 'dart:convert';
 import 'package:flutter/material.dart';
-import 'package:shared_preferences/shared_preferences.dart';
+import '../db/app_storage.dart';
 import 'tela_materia.dart';
 import '../cronometro_screen.dart';
 import 'tela_flashcards.dart';
@@ -42,7 +42,7 @@ class _TelaEditalState extends State<TelaEdital> {
     _carregarEdital();
   }
 
-  Future<List<dynamic>> _lerLista(SharedPreferences prefs, String chave) async {
+  Future<List<dynamic>> _lerLista(AppStorage prefs, String chave) async {
     final json = prefs.getString(chave);
     if (json == null || json.isEmpty) return [];
     try {
@@ -59,7 +59,7 @@ class _TelaEditalState extends State<TelaEdital> {
 
   Future<void> _carregarEdital() async {
     setState(() => _carregando = true);
-    final prefs = await SharedPreferences.getInstance();
+    final prefs = await AppStorage.getInstance();
 
     final todasMaterias = await _lerLista(prefs, 'ct_materias');
     _todosTopicos = await _lerLista(prefs, 'ct_topicos');
@@ -249,7 +249,7 @@ class _TelaEditalState extends State<TelaEdital> {
                     widget.concurso['data_prova'] = isPreEdital ? null : dataSelecionada?.toIso8601String();
 
                     // Salvar alteração no SharedPreferences
-                    final prefs = await SharedPreferences.getInstance();
+                    final prefs = await AppStorage.getInstance();
                     final jsonConcursos = prefs.getString('ct_concursos');
                     if (jsonConcursos != null) {
                       List decoded = jsonDecode(jsonConcursos);

@@ -1,13 +1,14 @@
 import 'package:flutter/material.dart';
 import 'app_theme.dart';
 import 'theme_controller.dart';
-import 'telas/tela_flashcards.dart';
+import 'db/app_storage.dart';
 import 'telas/tela_inicial.dart';
 import 'telas/tela_licenca.dart';
 import 'servicos/licenca_service.dart';
 
 void main() async {
   WidgetsFlutterBinding.ensureInitialized();
+  await AppStorage.getInstance();
   await ThemeController.instance.carregar();
   runApp(const MeuRastreadorApp());
 }

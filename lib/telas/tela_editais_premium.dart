@@ -1,7 +1,7 @@
 import 'dart:convert';
 import 'package:flutter/material.dart';
 import 'package:http/http.dart' as http;
-import 'package:shared_preferences/shared_preferences.dart';
+import '../db/app_storage.dart';
 import '../db/database_helper.dart';
 import '../servicos/limpeza_duplicados_service.dart';
 
@@ -80,7 +80,7 @@ class _TelaEditaisPremiumState extends State<TelaEditaisPremium> {
       _erro = null;
     });
 
-    final prefs = await SharedPreferences.getInstance();
+    final prefs = await AppStorage.getInstance();
 
     // 1. Tenta usar o cache do catálogo primeiro para carregamento instantâneo
     final cacheJson = prefs.getString(_kChaveCacheCatalogo);
@@ -135,7 +135,7 @@ class _TelaEditaisPremiumState extends State<TelaEditaisPremium> {
 
   /// Normaliza a lista de editais e atualiza o Set de instalados a partir
   /// dos concursos já salvos localmente.
-  Future<void> _popularItens(dynamic dados, SharedPreferences prefs) async {
+  Future<void> _popularItens(dynamic dados, AppStorage prefs) async {
     final lista = (dados is Map && dados['editais'] is List) ? dados['editais'] as List : [];
     final itens = lista
         .whereType<Map>()
@@ -203,7 +203,7 @@ class _TelaEditaisPremiumState extends State<TelaEditaisPremium> {
   Future<void> _instalar(Map<String, dynamic> item) async {
     final id = item['id'].toString();
     setState(() => _instalandoId = id);
-    final prefs = await SharedPreferences.getInstance();
+    final prefs = await AppStorage.getInstance();
     final chaveCacheEdital = '$_kPrefixoCacheEdital$id';
 
     try {
@@ -334,7 +334,7 @@ class _TelaEditaisPremiumState extends State<TelaEditaisPremium> {
       }
     }
 
-    final prefs = await SharedPreferences.getInstance();
+    final prefs = await AppStorage.getInstance();
 
     Future<List<dynamic>> ler(String chave) async {
       final json = prefs.getString(chave);

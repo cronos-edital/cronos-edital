@@ -1,5 +1,8 @@
+import 'dart:convert';
+
 import 'package:sqflite/sqflite.dart';
 import 'package:path/path.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 class DatabaseHelper {
   static final DatabaseHelper instance = DatabaseHelper._init();
@@ -31,16 +34,19 @@ class DatabaseHelper {
     final dbPath = await getDatabasesPath();
     final path = join(dbPath, filePath);
 
-    // Incrementamos a versão caso precise alterar a estrutura no futuro
-    // v2: adiciona concursoNome/materiaNome na tabela sessoes (usados como
-    // fallback de casamento por nome quando o id de matéria diverge).
-    return await openDatabase(path, version: 2, onCreate: _createDB, onUpgrade: _upgradeDB);
+    return await openDatabase(path, version: 4, onCreate: _createDB, onUpgrade: _upgradeDB);
   }
 
   Future _upgradeDB(Database db, int oldVersion, int newVersion) async {
     if (oldVersion < 2) {
       await db.execute('ALTER TABLE sessoes ADD COLUMN concursoNome TEXT');
       await db.execute('ALTER TABLE sessoes ADD COLUMN materiaNome TEXT');
+    }
+    if (oldVersion < 3) {
+      await _createDomainRecordsTable(db);
+    }
+    if (oldVersion < 4) {
+      await _createSettingsTable(db);
     }
   }
 
@@ -79,8 +85,123 @@ class DatabaseHelper {
         sincronizado INTEGER DEFAULT 0
       )
     ''');
+    await _createDomainRecordsTable(db);
+    await _createSettingsTable(db);
     // Nota: 'sincronizado' = 0 (Não enviado ao PC), 1 (Já enviado ao PC)
   }
+
+  Future<void> _createDomainRecordsTable(DatabaseExecutor db) async {
+    await db.execute('''
+      CREATE TABLE IF NOT EXISTS domain_records (
+        collection TEXT NOT NULL,
+        recordId TEXT NOT NULL,
+        position INTEGER NOT NULL,
+        payload TEXT NOT NULL,
+        PRIMARY KEY (collection, recordId)
+      )
+    ''');
+    await db.execute('''
+      CREATE INDEX IF NOT EXISTS idx_domain_records_collection_position
+      ON domain_records (collection, position)
+    ''');
+  }
+
+  Future<void> _createSettingsTable(DatabaseExecutor db) async {
+    await db.execute('''
+      CREATE TABLE IF NOT EXISTS app_settings (
+        key TEXT PRIMARY KEY,
+        value TEXT NOT NULL
+      )
+    ''');
+  }
+
+  Future<String?> lerConfiguracao(String key) async {
+    final db = await instance.database;
+    final rows = await db.query('app_settings', where: 'key = ?', whereArgs: [key], limit: 1);
+    return rows.isEmpty ? null : rows.first['value'] as String;
+  }
+
+  Future<void> salvarConfiguracao(String key, String value) async {
+    final db = await instance.database;
+    await db.insert(
+      'app_settings',
+      {'key': key, 'value': value},
+      conflictAlgorithm: ConflictAlgorithm.replace,
+    );
+  }
+
+  Future<void> removerConfiguracao(String key) async {
+    final db = await instance.database;
+    await db.delete('app_settings', where: 'key = ?', whereArgs: [key]);
+  }
+
+  Future<List<dynamic>> lerColecaoDominios(String collection) async {
+    final db = await instance.database;
+    final rows = await db.query(
+      'domain_records',
+      columns: ['payload'],
+      where: 'collection = ?',
+      whereArgs: [collection],
+      orderBy: 'position ASC',
+    );
+    return rows.map((row) => jsonDecode(row['payload']! as String)).toList();
+  }
+
+  Future<void> substituirColecaoDominios(
+    String collection,
+    List<dynamic> records,
+  ) async {
+    final db = await instance.database;
+    await db.transaction((txn) async {
+      await txn.delete('domain_records', where: 'collection = ?', whereArgs: [collection]);
+      final batch = txn.batch();
+      for (var index = 0; index < records.length; index++) {
+        final record = records[index];
+        final map = record is Map ? Map<String, dynamic>.from(record) : null;
+        final id = map?['id']?.toString();
+        final recordId = id == null || id.isEmpty ? 'position_$index' : id;
+        batch.insert('domain_records', {
+          'collection': collection,
+          'recordId': recordId,
+          'position': index,
+          'payload': jsonEncode(record),
+        });
+      }
+      await batch.commit(noResult: true);
+    });
+  }
+
+  Future<void> atualizarRegistroDominio(String collection, Map<String, dynamic> record) async {
+    final atual = await lerColecaoDominios(collection);
+    final id = record['id']?.toString();
+    final index = atual.indexWhere((item) => item is Map && item['id']?.toString() == id);
+    if (index >= 0) {
+      atual[index] = record;
+    } else {
+      atual.add(record);
+    }
+    await substituirColecaoDominios(collection, atual);
+  }
+
+  Future<void> migrarPreferenciasDeDominio(SharedPreferences prefs) async {
+    for (final key in _colecoesMigraveis) {
+      final json = prefs.getString(key);
+      if (json == null || json.isEmpty) continue;
+      final registros = jsonDecode(json);
+      if (registros is! List) continue;
+      final existentes = await lerColecaoDominios(key);
+      if (existentes.isEmpty && registros.isNotEmpty) {
+        await substituirColecaoDominios(key, registros);
+      }
+      await prefs.remove(key);
+    }
+  }
+
+  static const _colecoesMigraveis = <String>{
+    'ct_concursos', 'ct_materias', 'ct_topicos', 'ct_subtopicos', 'ct_sessoes',
+    'ct_questoes', 'ct_excluidos_concursos', 'ct_simulados', 'ct_recursos',
+    'ct_flashcard_decks', 'ct_flashcards', 'ct_flashcard_log', 'ct_revisoes',
+  };
 
   // ----------------------------------------------------
   // MÉTODOS PARA O CRONÔMETRO (SESSÕES)
@@ -187,11 +308,13 @@ class DatabaseHelper {
   Future<void> inserirConcursoLocal(Map<String, dynamic> concurso) async {
     final db = await instance.database;
     await db.insert('concursos', concurso, conflictAlgorithm: ConflictAlgorithm.replace);
+    await atualizarRegistroDominio('ct_concursos', concurso);
   }
 
   Future<void> inserirMateriaLocal(Map<String, dynamic> materia) async {
     final db = await instance.database;
     await db.insert('materias', materia, conflictAlgorithm: ConflictAlgorithm.replace);
+    await atualizarRegistroDominio('ct_materias', materia);
   }
 
   // Remove um concurso e as matérias listadas (já filtradas pelo chamador)

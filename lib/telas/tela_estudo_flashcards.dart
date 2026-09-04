@@ -1,6 +1,6 @@
 import 'dart:convert';
 import 'package:flutter/material.dart';
-import 'package:shared_preferences/shared_preferences.dart';
+import '../db/app_storage.dart';
 import '../flashcards_srs.dart' as srs;
 
 class TelaEstudoFlashcards extends StatefulWidget {
@@ -85,7 +85,7 @@ class _TelaEstudoFlashcardsState extends State<TelaEstudoFlashcards> {
   String _normalizarResposta(String? valor) => (valor ?? '').trim().toUpperCase();
 
   Future<void> _persistirCardELog(Map<String, dynamic> cardAtualizado, Map<String, dynamic> entradaLog) async {
-    final prefs = await SharedPreferences.getInstance();
+    final prefs = await AppStorage.getInstance();
 
     // Atualiza o card dentro de ct_flashcards (lista completa, não só as
     // desta sessão) por id.

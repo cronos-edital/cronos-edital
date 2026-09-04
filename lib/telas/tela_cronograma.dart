@@ -1,6 +1,6 @@
 import 'dart:convert';
 import 'package:flutter/material.dart';
-import 'package:shared_preferences/shared_preferences.dart';
+import '../db/app_storage.dart';
 import '../cronometro_screen.dart';
 
 class TelaCronograma extends StatefulWidget {
@@ -52,7 +52,7 @@ class _TelaCronogramaState extends State<TelaCronograma> {
     _carregar();
   }
 
-  Future<List<Map<String, dynamic>>> _lerLista(SharedPreferences prefs, String chave) async {
+  Future<List<Map<String, dynamic>>> _lerLista(AppStorage prefs, String chave) async {
     final json = prefs.getString(chave);
     if (json == null || json.isEmpty) return [];
     try {
@@ -64,7 +64,7 @@ class _TelaCronogramaState extends State<TelaCronograma> {
 
   Future<void> _carregar() async {
     setState(() => _carregando = true);
-    final prefs = await SharedPreferences.getInstance();
+    final prefs = await AppStorage.getInstance();
     final idConcurso = widget.concurso['id'].toString();
 
     final todasMaterias = await _lerLista(prefs, 'ct_materias');
@@ -100,7 +100,7 @@ class _TelaCronogramaState extends State<TelaCronograma> {
   }
 
   Future<void> _salvarConfig() async {
-    final prefs = await SharedPreferences.getInstance();
+    final prefs = await AppStorage.getInstance();
     final idConcurso = widget.concurso['id'].toString();
     final cfg = {for (final d in _dias) d.chave: d.horas};
     await prefs.setString('ct_cronograma_config_$idConcurso', jsonEncode(cfg));

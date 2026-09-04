@@ -1,7 +1,7 @@
 import 'dart:convert';
 import 'dart:typed_data';
 import 'package:flutter/material.dart';
-import 'package:shared_preferences/shared_preferences.dart';
+import '../db/app_storage.dart';
 import 'package:tracker_editais/servicos/sincronizacao_service.dart';
 import 'package:tracker_editais/servicos/streak_service.dart';
 import 'package:tracker_editais/servicos/recordes_pessoais_service.dart';
@@ -47,7 +47,7 @@ class _TelaInicialMobileState extends State<TelaInicialMobile> {
 
   Future<void> _carregarDadosLocais() async {
     setState(() => _carregando = true);
-    final prefs = await SharedPreferences.getInstance();
+    final prefs = await AppStorage.getInstance();
 
     String? concursosJson = prefs.getString('ct_concursos');
     String? materiasJson = prefs.getString('ct_materias');
@@ -230,7 +230,7 @@ class _TelaInicialMobileState extends State<TelaInicialMobile> {
   }
 
   Future<void> _abrirTodosSimulados() async {
-    final prefs = await SharedPreferences.getInstance();
+    final prefs = await AppStorage.getInstance();
     final simuladosJson = prefs.getString('ct_simulados');
     final simulados = <Map<String, dynamic>>[];
 
@@ -424,7 +424,7 @@ class _TelaInicialMobileState extends State<TelaInicialMobile> {
       concurso['contarEstatisticas'] = valor;
     });
 
-    final prefs = await SharedPreferences.getInstance();
+    final prefs = await AppStorage.getInstance();
     final json = prefs.getString('ct_concursos');
     List<dynamic> lista = [];
     if (json != null && json.isNotEmpty) {
@@ -513,7 +513,7 @@ class _TelaInicialMobileState extends State<TelaInicialMobile> {
   }
 
   Future<void> _excluirConcursoEmCascata(String concursoId) async {
-    final prefs = await SharedPreferences.getInstance();
+    final prefs = await AppStorage.getInstance();
 
     List<dynamic> ler(String chave) {
       final json = prefs.getString(chave);
