@@ -1,6 +1,5 @@
 {
     "chat.tools.terminal.autoApprove": {
-        "flutter": true,
-        "./gradlew": true
+        "flutter": true
     }
 }
