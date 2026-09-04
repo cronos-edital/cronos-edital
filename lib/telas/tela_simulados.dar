@@ -1,6 +1,6 @@
 import 'dart:convert';
 import 'package:flutter/material.dart';
-import 'package:shared_preferences/shared_preferences.dart';
+import '../db/app_storage.dart';
 
 class TelaSimulados extends StatefulWidget {
   final Map<String, dynamic> concurso;
@@ -21,7 +21,7 @@ class _TelaSimuladosState extends State<TelaSimulados> {
     _carregar();
   }
 
-  Future<List<Map<String, dynamic>>> _lerLista(SharedPreferences prefs, String chave) async {
+  Future<List<Map<String, dynamic>>> _lerLista(AppStorage prefs, String chave) async {
     final json = prefs.getString(chave);
     if (json == null || json.isEmpty) return [];
     try {
@@ -33,7 +33,7 @@ class _TelaSimuladosState extends State<TelaSimulados> {
 
   Future<void> _carregar() async {
     setState(() => _carregando = true);
-    final prefs = await SharedPreferences.getInstance();
+    final prefs = await AppStorage.getInstance();
     final idConcurso = widget.concurso['id'].toString();
 
     final todos = await _lerLista(prefs, 'ct_simulados');
@@ -54,7 +54,7 @@ class _TelaSimuladosState extends State<TelaSimulados> {
   }
 
   Future<void> _salvarTodos() async {
-    final prefs = await SharedPreferences.getInstance();
+    final prefs = await AppStorage.getInstance();
     final todos = await _lerLista(prefs, 'ct_simulados');
     final idConcurso = widget.concurso['id'].toString();
     final outrosConcursos = todos.where((s) => (s['concursoId'] ?? '').toString() != idConcurso).toList();

@@ -1,6 +1,6 @@
 import 'dart:convert';
 import 'package:flutter/material.dart';
-import 'package:shared_preferences/shared_preferences.dart';
+import '../db/app_storage.dart';
 
 class TelaHistorico extends StatefulWidget {
   final Map<String, dynamic> concurso;
@@ -27,7 +27,7 @@ class _TelaHistoricoState extends State<TelaHistorico> {
     _carregar();
   }
 
-  Future<List<Map<String, dynamic>>> _lerLista(SharedPreferences prefs, String chave) async {
+  Future<List<Map<String, dynamic>>> _lerLista(AppStorage prefs, String chave) async {
     final json = prefs.getString(chave);
     if (json == null || json.isEmpty) return [];
     try {
@@ -39,7 +39,7 @@ class _TelaHistoricoState extends State<TelaHistorico> {
 
   Future<void> _carregar() async {
     setState(() => _carregando = true);
-    final prefs = await SharedPreferences.getInstance();
+    final prefs = await AppStorage.getInstance();
     final idConcurso = widget.concurso['id'].toString();
 
     final todasSessoes = await _lerLista(prefs, 'ct_sessoes');

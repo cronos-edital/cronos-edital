@@ -1,5 +1,5 @@
 import 'dart:convert';
-import 'package:shared_preferences/shared_preferences.dart';
+import '../db/app_storage.dart';
 
 /// Resultado do cálculo/atualização do streak, pronto para exibir na tela.
 class StreakInfo {
@@ -49,7 +49,7 @@ class StreakService {
     return '${d.year}-W$semana';
   }
 
-  static Future<Set<String>> _diasEstudados(SharedPreferences prefs) async {
+  static Future<Set<String>> _diasEstudados(AppStorage prefs) async {
     final json = prefs.getString('ct_sessoes');
     if (json == null || json.isEmpty) return {};
     List<dynamic> sessoes = [];
@@ -75,7 +75,7 @@ class StreakService {
   /// Concede crédito semanal, aplica congelamento automático em dias
   /// perdidos (se houver crédito disponível) e devolve o streak atualizado.
   static Future<StreakInfo> obterEAtualizar() async {
-    final prefs = await SharedPreferences.getInstance();
+    final prefs = await AppStorage.getInstance();
     final hoje = DateTime.now();
     final hojeKey = _key(hoje);
 
@@ -171,7 +171,7 @@ class StreakService {
   /// mini-calendário/heatmap tipo o do Strava. [semanas] controla quantas
   /// semanas pra trás retornar (a partir de hoje).
   static Future<Map<String, int>> obterHeatmapGlobal({int semanas = 10}) async {
-    final prefs = await SharedPreferences.getInstance();
+    final prefs = await AppStorage.getInstance();
     final json = prefs.getString('ct_sessoes');
     if (json == null || json.isEmpty) return {};
     List<dynamic> sessoes = [];

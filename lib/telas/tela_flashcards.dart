@@ -1,7 +1,7 @@
 import 'dart:convert';
 import 'package:file_selector/file_selector.dart';
 import 'package:flutter/material.dart';
-import 'package:shared_preferences/shared_preferences.dart';
+import '../db/app_storage.dart';
 import '../flashcards_srs.dart' as srs;
 import '../anki_import.dart';
 import 'tela_estudo_flashcards.dart';
@@ -44,7 +44,7 @@ class _TelaFlashcardsMobileState extends State<TelaFlashcardsMobile> {
     _carregar();
   }
 
-  Future<List<Map<String, dynamic>>> _lerLista(SharedPreferences prefs, String chave) async {
+  Future<List<Map<String, dynamic>>> _lerLista(AppStorage prefs, String chave) async {
     final json = prefs.getString(chave);
     if (json == null || json.isEmpty) return [];
     try {
@@ -58,7 +58,7 @@ class _TelaFlashcardsMobileState extends State<TelaFlashcardsMobile> {
 
   Future<void> _carregar() async {
     setState(() => _carregando = true);
-    final prefs = await SharedPreferences.getInstance();
+    final prefs = await AppStorage.getInstance();
     final idConcurso = widget.concurso['id'].toString();
 
     final todosDecks = await _lerLista(prefs, 'ct_flashcard_decks');
@@ -466,7 +466,7 @@ class _TelaFlashcardsMobileState extends State<TelaFlashcardsMobile> {
   }
 
   Future<void> _salvarImportacao(Map<String, List<Map<String, String>>> porBaralho) async {
-    final prefs = await SharedPreferences.getInstance();
+    final prefs = await AppStorage.getInstance();
     final idConcurso = widget.concurso['id'].toString();
 
     Future<List<dynamic>> ler(String chave) async {

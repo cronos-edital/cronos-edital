@@ -1,5 +1,5 @@
 import 'dart:convert';
-import 'package:shared_preferences/shared_preferences.dart';
+import '../db/app_storage.dart';
 
 /// Serviço para agrupar matérias similares entre diferentes editais
 /// e sugerir vinculações.
@@ -48,7 +48,7 @@ class AgrupadorMateriasService {
 
   /// Representa uma matéria com seus dados de concurso e tópicos
   static Future<List<MateriaDados>> _obterTodasAsMaterias() async {
-    final prefs = await SharedPreferences.getInstance();
+    final prefs = await AppStorage.getInstance();
 
     final concursosJson = prefs.getString('ct_concursos') ?? '[]';
     final materiasJson = prefs.getString('ct_materias') ?? '[]';

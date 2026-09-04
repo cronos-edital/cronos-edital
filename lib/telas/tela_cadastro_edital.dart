@@ -1,7 +1,7 @@
 import 'dart:convert';
 import 'package:file_selector/file_selector.dart';
 import 'package:flutter/material.dart';
-import 'package:shared_preferences/shared_preferences.dart';
+import '../db/app_storage.dart';
 import '../db/database_helper.dart';
 
 class TelaCadastroEdital extends StatefulWidget {
@@ -207,7 +207,7 @@ class _TelaCadastroEditalState extends State<TelaCadastroEdital> {
       }
     }
 
-    final prefs = await SharedPreferences.getInstance();
+    final prefs = await AppStorage.getInstance();
 
     final concursosAtuais = _decodificarLista(prefs.getString('ct_concursos'));
     final indiceExistente = concursosAtuais.indexWhere((c) => c['id'].toString() == concursoId);

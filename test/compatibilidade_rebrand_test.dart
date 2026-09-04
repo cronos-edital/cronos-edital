@@ -29,4 +29,29 @@ void main() {
     expect(nomeBanco, isNotEmpty);
     expect(nomeBanco == 'track_concursos.db' || nomeBanco == 'editais_pro.db', isTrue);
   });
+
+  test('coleções de domínio são persistidas no SQLite em uma operação atômica', () async {
+    await DatabaseHelper.instance.substituirColecaoDominios('ct_teste_migracao', [
+      {'id': '1', 'nome': 'Primeiro'},
+      {'id': '2', 'nome': 'Segundo'},
+    ]);
+
+    final registros = await DatabaseHelper.instance.lerColecaoDominios('ct_teste_migracao');
+
+    expect(registros, [
+      {'id': '1', 'nome': 'Primeiro'},
+      {'id': '2', 'nome': 'Segundo'},
+    ]);
+  });
+
+  test('o código da licença permanece persistido no SQLite', () async {
+    await DatabaseHelper.instance.salvarConfiguracao('ct_teste_licenca', 'codigo-persistido');
+
+    expect(
+      await DatabaseHelper.instance.lerConfiguracao('ct_teste_licenca'),
+      'codigo-persistido',
+    );
+
+    await DatabaseHelper.instance.removerConfiguracao('ct_teste_licenca');
+  });
 }

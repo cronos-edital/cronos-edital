@@ -3,7 +3,7 @@ import 'package:crypto/crypto.dart';
 import 'package:cryptography/cryptography.dart';
 import 'package:device_info_plus/device_info_plus.dart';
 import 'package:package_info_plus/package_info_plus.dart';
-import 'package:shared_preferences/shared_preferences.dart';
+import '../db/app_storage.dart';
 
 /// Sistema de licenciamento por dispositivo, sem servidor.
 ///
@@ -37,7 +37,7 @@ class LicencaService {
   // ⚠️ SUBSTITUA pela chave pública real gerada pelo script
   // `ferramenta_gerar_licenca/gerar_chaves.dart` (rode uma vez, guarde a
   // chave privada em local seguro, e cole a chave pública impressa aqui).
-  static const String _chavePublicaBase64 = 'wFJLCIRtiuXTXNOthF9VaMR29n3kxSAG5ExEW_iSwKM=';
+  static const String _chavePublicaBase64 = 'ZusLWMzDUUHnWTHFUqxD1sUWdVfK5VnhTtM9dIqBca4=';
 
   static const List<String> _pacotesCompativeis = [
     'com.example.tracker_editais',
@@ -145,7 +145,7 @@ class LicencaService {
   /// pra dificultar que alguém edite o SharedPreferences manualmente para
   /// burlar a checagem.
   static Future<bool> possuiLicencaValida() async {
-    final prefs = await SharedPreferences.getInstance();
+    final prefs = await AppStorage.getInstance();
     final codigo = prefs.getString(_kLicencaSalva);
     if (codigo == null || codigo.isEmpty) return false;
 
@@ -191,7 +191,7 @@ class LicencaService {
       }
 
       if (salvarSeValida) {
-        final prefs = await SharedPreferences.getInstance();
+        final prefs = await AppStorage.getInstance();
         await prefs.setString(_kLicencaSalva, codigoLicenca.trim());
         await prefs.setBool(_kLicencaValidada, true);
       }
@@ -207,7 +207,7 @@ class LicencaService {
   /// aqui — assume que [possuiLicencaValida] já rodou na abertura do app;
   /// isso é só para exibição, não é a checagem de segurança.
   static Future<InfoLicenca?> obterInfoLicenca() async {
-    final prefs = await SharedPreferences.getInstance();
+    final prefs = await AppStorage.getInstance();
     final codigo = prefs.getString(_kLicencaSalva);
     if (codigo == null || codigo.isEmpty) return null;
 
@@ -237,7 +237,7 @@ class LicencaService {
   /// Remove a licença salva localmente (ex: botão "sair"/"trocar licença"
   /// numa tela de configurações, se você quiser oferecer isso).
   static Future<void> removerLicenca() async {
-    final prefs = await SharedPreferences.getInstance();
+    final prefs = await AppStorage.getInstance();
     await prefs.remove(_kLicencaSalva);
     await prefs.remove(_kLicencaValidada);
   }

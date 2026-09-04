@@ -2,7 +2,7 @@ import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:file_selector/file_selector.dart';
 import 'package:open_file/open_file.dart';
-import 'package:shared_preferences/shared_preferences.dart';
+import '../db/app_storage.dart';
 import 'dart:convert';
 import '../servicos/recursos_service.dart';
 import '../servicos/agrupador_materias_service.dart';
@@ -107,7 +107,7 @@ class _TelaBibliotecaState extends State<TelaBiblioteca> with SingleTickerProvid
   // Método auxiliar para buscar tópicos salvos no SharedPreferences
   Future<List<Map<String, dynamic>>> _carregarTopicosDaMateria(String materiaId) async {
     try {
-      final prefs = await SharedPreferences.getInstance();
+      final prefs = await AppStorage.getInstance();
       final topicosJson = prefs.getString('ct_topicos') ?? '[]';
       final lista = jsonDecode(topicosJson) as List;
       return lista

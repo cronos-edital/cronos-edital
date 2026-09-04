@@ -1,5 +1,5 @@
 import 'dart:convert';
-import 'package:shared_preferences/shared_preferences.dart';
+import '../db/app_storage.dart';
 
 /// Uma posição no ranking de matérias mais estudadas.
 class RankingMateria {
@@ -20,7 +20,7 @@ class RankingMateria {
 /// investiu tempo de estudo — soma de todas as sessões (`ct_sessoes`)
 /// agrupadas por matéria.
 class RankingMateriasService {
-  static Future<List<Map<String, dynamic>>> _lerLista(SharedPreferences prefs, String chave) async {
+  static Future<List<Map<String, dynamic>>> _lerLista(AppStorage prefs, String chave) async {
     final json = prefs.getString(chave);
     if (json == null || json.isEmpty) return [];
     try {
@@ -33,7 +33,7 @@ class RankingMateriasService {
   /// Retorna até [limite] matérias, ordenadas por tempo total de estudo
   /// (decrescente). Ignora matérias sem nenhum segundo estudado.
   static Future<List<RankingMateria>> obterTop({int limite = 5}) async {
-    final prefs = await SharedPreferences.getInstance();
+    final prefs = await AppStorage.getInstance();
     final sessoes = await _lerLista(prefs, 'ct_sessoes');
     final materias = await _lerLista(prefs, 'ct_materias');
     final concursos = await _lerLista(prefs, 'ct_concursos');

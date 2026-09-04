@@ -1,7 +1,7 @@
 import 'dart:convert';
 import 'dart:io';
 import 'package:flutter/material.dart';
-import 'package:shared_preferences/shared_preferences.dart';
+import '../db/app_storage.dart';
 
 /// Serviço para gerenciar PDFs e anotações vinculadas às matérias
 class RecursosService {
@@ -29,7 +29,7 @@ class RecursosService {
     String? tipo,
     String? busca,
   }) async {
-    final prefs = await SharedPreferences.getInstance();
+    final prefs = await AppStorage.getInstance();
     final json = prefs.getString(_kRecursos);
     List<Map<String, dynamic>> recursos = [];
 
@@ -82,7 +82,7 @@ class RecursosService {
     String? topicoId,
     String? descricao,
   }) async {
-    final prefs = await SharedPreferences.getInstance();
+    final prefs = await AppStorage.getInstance();
     final agora = DateTime.now();
 
     // Calcular tamanho do arquivo
@@ -120,7 +120,7 @@ class RecursosService {
     String? topicoId,
     String? descricao,
   }) async {
-    final prefs = await SharedPreferences.getInstance();
+    final prefs = await AppStorage.getInstance();
     final lista = await listarRecursos();
 
     final idx = lista.indexWhere((r) => r['id'] == recursoId);
@@ -137,7 +137,7 @@ class RecursosService {
 
   /// Deleta um recurso apenas da base interna do app
   static Future<void> deletarRecurso(String recursoId) async {
-    final prefs = await SharedPreferences.getInstance();
+    final prefs = await AppStorage.getInstance();
     final lista = await listarRecursos();
 
     lista.removeWhere((r) => r['id'] == recursoId);

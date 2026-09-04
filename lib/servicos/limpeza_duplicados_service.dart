@@ -1,5 +1,5 @@
 import 'dart:convert';
-import 'package:shared_preferences/shared_preferences.dart';
+import '../db/app_storage.dart';
 
 /// Serviço de limpeza única (migração) para remover concursos duplicados
 /// que ficaram no dispositivo por causa de um bug antigo na importação de
@@ -23,7 +23,7 @@ class LimpezaDuplicadosService {
   /// Retorna quantos concursos duplicados foram removidos (0 se a limpeza
   /// já tinha rodado antes, ou se não havia duplicados).
   static Future<int> executar({Future<void> Function(String concursoId, List<String> materiaIds)? removerDoSqlite}) async {
-    final prefs = await SharedPreferences.getInstance();
+    final prefs = await AppStorage.getInstance();
 
     final jaExecutou = prefs.getBool(_kFlagLimpezaFeita) ?? false;
     if (jaExecutou) return 0;
@@ -38,7 +38,7 @@ class LimpezaDuplicadosService {
   }
 
   static Future<int> _executarLimpeza(
-    SharedPreferences prefs,
+    AppStorage prefs,
     Future<void> Function(String concursoId, List<String> materiaIds)? removerDoSqlite,
   ) async {
     List<dynamic> ler(String chave) {

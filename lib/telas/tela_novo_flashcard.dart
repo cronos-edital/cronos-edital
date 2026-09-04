@@ -1,6 +1,6 @@
 import 'dart:convert';
 import 'package:flutter/material.dart';
-import 'package:shared_preferences/shared_preferences.dart';
+import '../db/app_storage.dart';
 import '../flashcards_srs.dart' as srs;
 
 class TelaNovoFlashcard extends StatefulWidget {
@@ -80,7 +80,7 @@ class _TelaNovoFlashcardState extends State<TelaNovoFlashcard> {
     }
 
     setState(() => _salvando = true);
-    final prefs = await SharedPreferences.getInstance();
+    final prefs = await AppStorage.getInstance();
     final agora = DateTime.now();
 
     // Baralho: usa o selecionado, ou cria um novo.

@@ -36,10 +36,12 @@ dependencies:
   cupertino_icons: ^1.0.8
   sqflite: ^2.4.3
   path_provider: ^2.1.6
+  path: ^1.9.1
   http: ^1.6.0
   shared_preferences: ^2.2.2  
   file_selector: ^1.1.0
   archive: ^4.0.9  
+  crypto: ^3.0.7
   flutter_launcher_icons: ^0.14.1
   cryptography: ^2.7.0
   device_info_plus: ^11.0.0
