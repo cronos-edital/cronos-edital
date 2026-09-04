@@ -1,0 +1,668 @@
+import 'dart:convert';
+import 'package:file_selector/file_selector.dart';
+import 'package:flutter/material.dart';
+import 'package:shared_preferences/shared_preferences.dart';
+import '../flashcards_srs.dart' as srs;
+import '../anki_import.dart';
+import 'tela_estudo_flashcards.dart';
+import 'tela_novo_flashcard.dart';
+import 'tela_gerenciar_flashcards.dart';
+
+class _DeckNode {
+  final Map<String, dynamic> deck;
+  final List<_DeckNode> filhos = [];
+  int cardsDirectos = 0;
+  int cardsTotal = 0;
+  int cardsPendentes = 0;
+
+  _DeckNode(this.deck);
+
+  String get id => deck['id'].toString();
+  String get nome => (deck['nome'] ?? deck['name'] ?? 'Baralho').toString();
+}
+
+class TelaFlashcardsMobile extends StatefulWidget {
+  final Map<String, dynamic> concurso;
+
+  const TelaFlashcardsMobile({super.key, required this.concurso});
+
+  @override
+  _TelaFlashcardsMobileState createState() => _TelaFlashcardsMobileState();
+}
+
+class _TelaFlashcardsMobileState extends State<TelaFlashcardsMobile> {
+  bool _carregando = true;
+  List<Map<String, dynamic>> _decks = [];
+  List<Map<String, dynamic>> _cards = [];
+  List<Map<String, dynamic>> _log = [];
+  List<_DeckNode> _arvore = [];
+  srs.FlashcardStats? _stats;
+
+  @override
+  void initState() {
+    super.initState();
+    _carregar();
+  }
+
+  Future<List<Map<String, dynamic>>> _lerLista(SharedPreferences prefs, String chave) async {
+    final json = prefs.getString(chave);
+    if (json == null || json.isEmpty) return [];
+    try {
+      final decoded = jsonDecode(json);
+      if (decoded is List) {
+        return decoded.whereType<Map>().map((e) => Map<String, dynamic>.from(e)).toList();
+      }
+    } catch (_) {}
+    return [];
+  }
+
+  Future<void> _carregar() async {
+    setState(() => _carregando = true);
+    final prefs = await SharedPreferences.getInstance();
+    final idConcurso = widget.concurso['id'].toString();
+
+    final todosDecks = await _lerLista(prefs, 'ct_flashcard_decks');
+    final todosCards = await _lerLista(prefs, 'ct_flashcards');
+    final todoLog = await _lerLista(prefs, 'ct_flashcard_log');
+
+    final decks = todosDecks.where((d) => (d['concursoId'] ?? '').toString() == idConcurso).toList();
+    final cards = todosCards.where((c) => (c['concursoId'] ?? '').toString() == idConcurso).toList();
+    final log = todoLog.where((l) => (l['concursoId'] ?? '').toString() == idConcurso).toList();
+
+    setState(() {
+      _decks = decks;
+      _cards = cards;
+      _log = log;
+      _arvore = _construirArvore(decks, cards);
+      _stats = srs.calcStats(cards, decks, log);
+      _carregando = false;
+    });
+  }
+
+  List<_DeckNode> _construirArvore(List<Map<String, dynamic>> decks, List<Map<String, dynamic>> cards) {
+    final porId = <String, _DeckNode>{};
+    for (final d in decks) {
+      porId[d['id'].toString()] = _DeckNode(d);
+    }
+    for (final c in cards) {
+      final node = porId[(c['deckId'] ?? '').toString()];
+      if (node == null) continue;
+      node.cardsDirectos += 1;
+      node.cardsTotal += 1;
+      if (srs.isDue(c)) node.cardsPendentes += 1;
+    }
+    final raizes = <_DeckNode>[];
+    for (final d in decks) {
+      final node = porId[d['id'].toString()]!;
+      final parentId = d['parentId']?.toString();
+      final pai = parentId != null && parentId.isNotEmpty ? porId[parentId] : null;
+      if (pai != null) {
+        pai.filhos.add(node);
+      } else {
+        raizes.add(node);
+      }
+    }
+    void somar(_DeckNode node) {
+      for (final filho in node.filhos) {
+        somar(filho);
+        node.cardsTotal += filho.cardsTotal;
+        node.cardsPendentes += filho.cardsPendentes;
+      }
+    }
+    for (final r in raizes) {
+      somar(r);
+    }
+    int ordemDe(_DeckNode n) => int.tryParse(n.deck['ordem']?.toString() ?? n.deck['order']?.toString() ?? '0') ?? 0;
+    void ordenar(List<_DeckNode> nodes) {
+      nodes.sort((a, b) {
+        final oa = ordemDe(a);
+        final ob = ordemDe(b);
+        if (oa != ob) return oa.compareTo(ob);
+        return a.nome.compareTo(b.nome);
+      });
+      for (final n in nodes) {
+        ordenar(n.filhos);
+      }
+    }
+    ordenar(raizes);
+    return raizes;
+  }
+
+  Set<String> _idsComDescendentes(_DeckNode node) {
+    final ids = <String>{node.id};
+    void coletar(_DeckNode n) {
+      for (final f in n.filhos) {
+        ids.add(f.id);
+        coletar(f);
+      }
+    }
+    coletar(node);
+    return ids;
+  }
+
+  Future<void> _abrirNovoCard({String? deckIdInicial}) async {
+    final resultado = await Navigator.push(
+      context,
+      MaterialPageRoute(
+        builder: (context) => TelaNovoFlashcard(
+          concursoId: widget.concurso['id'].toString(),
+          decks: _decks,
+          deckIdInicial: deckIdInicial,
+        ),
+      ),
+    );
+    if (resultado == true) await _carregar();
+  }
+
+  Future<void> _abrirGerenciarBaralho(_DeckNode node) async {
+    final resultado = await Navigator.push(
+      context,
+      MaterialPageRoute(builder: (context) => TelaGerenciarFlashcards(deckId: node.id, nomeBaralho: node.nome)),
+    );
+    if (resultado == true) await _carregar();
+  }
+
+  Future<void> _estudar({_DeckNode? deckNode, required String escopo}) async {
+    final idsAlvo = deckNode != null ? _idsComDescendentes(deckNode) : _decks.map((d) => d['id'].toString()).toSet();
+
+    List<Map<String, dynamic>> cardsParaEstudo = _cards
+        .where((c) => idsAlvo.contains((c['deckId'] ?? '').toString()))
+        .where((c) => c['suspended'] != true) // cards suspensos nunca entram numa sessão de estudo
+        .where((c) {
+      if (escopo == 'all') return true;
+      if (escopo == 'new') {
+        final hojeKey = DateTime.now().toIso8601String().substring(0, 10);
+        return (c['createdAt']?.toString() ?? '').startsWith(hojeKey);
+      }
+      return srs.isDue(c);
+    }).toList();
+
+    cardsParaEstudo.sort((a, b) {
+      final dueA = srs.isDue(a);
+      final dueB = srs.isDue(b);
+      if (dueA != dueB) return dueA ? -1 : 1;
+      return (a['createdAt']?.toString() ?? '').compareTo(b['createdAt']?.toString() ?? '');
+    });
+
+    if (cardsParaEstudo.isEmpty) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text(escopo == 'all' ? 'Nenhum card encontrado.' : escopo == 'new' ? 'Nenhum card novo hoje.' : 'Nenhum card pendente encontrado.')),
+        );
+      }
+      return;
+    }
+
+    final resultado = await Navigator.push(
+      context,
+      MaterialPageRoute(
+        builder: (context) => TelaEstudoFlashcards(
+          concursoId: widget.concurso['id'].toString(),
+          cards: cardsParaEstudo,
+          titulo: deckNode?.nome ?? 'Todos os flashcards',
+        ),
+      ),
+    );
+    if (resultado == true) {
+      await _carregar();
+    }
+  }
+
+  // ── IMPORTAÇÃO COM FILE_SELECTOR ────────────────────────────────────
+
+  Future<void> _abrirMenuImportacao() async {
+    final opcao = await showModalBottomSheet<String>(
+      context: context,
+      builder: (context) => SafeArea(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            ListTile(
+              leading: const Icon(Icons.data_object),
+              title: const Text('Importar JSON'),
+              subtitle: const Text('Lista de cards ou baralhos com cards'),
+              onTap: () => Navigator.pop(context, 'json'),
+            ),
+            ListTile(
+              leading: const Icon(Icons.table_rows_outlined),
+              title: const Text('Importar CSV'),
+              subtitle: const Text('Duas colunas: frente, verso'),
+              onTap: () => Navigator.pop(context, 'csv'),
+            ),
+            ListTile(
+              leading: const Icon(Icons.school_outlined),
+              title: const Text('Importar do Anki (.apkg ou .zip)'),
+              subtitle: const Text('Exportado pelo Anki Desktop/AnkiDroid — se .apkg não aparecer no seletor, renomeie para .zip'),
+              onTap: () => Navigator.pop(context, 'apkg'),
+            ),
+          ],
+        ),
+      ),
+    );
+    if (opcao == 'json') await _importarArquivo(tipo: 'json');
+    if (opcao == 'csv') await _importarArquivo(tipo: 'csv');
+    if (opcao == 'apkg') await _importarApkg();
+  }
+
+  Future<void> _importarArquivo({required String tipo}) async {
+    try {
+      final XTypeGroup typeGroup = XTypeGroup(
+        label: 'Arquivos $tipo',
+        extensions: [tipo],
+      );
+
+      final XFile? arquivo = await openFile(acceptedTypeGroups: [typeGroup]);
+      if (arquivo == null) return;
+
+      final texto = await arquivo.readAsString();
+
+      final Map<String, List<Map<String, String>>> porBaralho =
+          tipo == 'json' ? _interpretarJSON(texto) : _interpretarCSV(texto);
+
+      final totalCards = porBaralho.values.fold<int>(0, (acc, l) => acc + l.length);
+      if (totalCards == 0) {
+        _mostrarErro('Nenhum card encontrado nesse arquivo.');
+        return;
+      }
+
+      if (!mounted) return;
+      final confirmar = await showDialog<bool>(
+        context: context,
+        builder: (context) => AlertDialog(
+          title: const Text('Confirmar importação'),
+          content: Text(
+            '${porBaralho.length} baralho(s), $totalCards card(s) encontrados em "${arquivo.name}".\n\n'
+            'Serão criados como novos baralhos/cards neste concurso, com as mesmas métricas de repetição espaçada do desktop.',
+          ),
+          actions: [
+            TextButton(onPressed: () => Navigator.pop(context, false), child: const Text('Cancelar')),
+            ElevatedButton(onPressed: () => Navigator.pop(context, true), child: const Text('Importar')),
+          ],
+        ),
+      );
+      if (confirmar != true) return;
+
+      await _salvarImportacao(porBaralho);
+      await _carregar();
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('$totalCards card(s) importado(s) com sucesso!')),
+        );
+      }
+    } catch (e) {
+      _mostrarErro('Erro ao importar: $e');
+    }
+  }
+
+  void _mostrarErro(String msg) {
+    if (!mounted) return;
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(content: Text(msg), backgroundColor: Colors.red, duration: const Duration(seconds: 8)),
+    );
+  }
+
+  Future<void> _importarApkg() async {
+    try {
+      // Não filtramos por extensão/MIME aqui de propósito: ".apkg" não é
+      // um tipo MIME registrado no Android, então o seletor de arquivos
+      // acaba escondendo/desabilitando esses arquivos quando tentamos
+      // restringir por ele. Mostramos todos os arquivos e validamos a
+      // extensão manualmente depois que o usuário escolhe.
+      // Em alguns Android (MIUI/Xiaomi em especial), deixar o XTypeGroup
+      // completamente vazio faz o seletor de arquivos do sistema não
+      // reconhecer NADA como selecionável — precisa declarar "*/*"
+      // explicitamente para liberar todos os arquivos de verdade.
+      const XTypeGroup typeGroup = XTypeGroup(label: 'Todos os arquivos', mimeTypes: ['*/*']);
+      final XFile? arquivo = await openFile(acceptedTypeGroups: [typeGroup]);
+      if (arquivo == null) return;
+
+      // Não checamos a extensão do nome do arquivo aqui: em alguns
+      // gerenciadores de arquivo do Android, o nome devolvido pelo
+      // seletor não preserva a extensão de forma confiável. Deixamos o
+      // próprio leitor de zip (lerApkg) validar o conteúdo — se não for
+      // um zip válido do Anki, o erro aparece lá embaixo, no catch.
+
+      if (mounted) {
+        showDialog(
+          context: context,
+          barrierDismissible: false,
+          builder: (context) => const AlertDialog(
+            content: Row(children: [CircularProgressIndicator(), SizedBox(width: 16), Text('Lendo o .apkg...')]),
+          ),
+        );
+      }
+
+      final bytes = await arquivo.readAsBytes();
+      ResultadoApkg resultado;
+      try {
+        resultado = await lerApkg(bytes, nomeArquivo: arquivo.name);
+      } finally {
+        if (mounted) Navigator.pop(context); // fecha o "Lendo..."
+      }
+
+      final totalCards = resultado.porBaralho.values.fold<int>(0, (acc, l) => acc + l.length);
+      if (totalCards == 0) {
+        _mostrarErro(resultado.aviso ?? 'Nenhum card encontrado nesse .apkg.');
+        return;
+      }
+
+      if (!mounted) return;
+      final confirmar = await showDialog<bool>(
+        context: context,
+        builder: (context) => AlertDialog(
+          title: const Text('Confirmar importação do Anki'),
+          content: Text(
+            '$totalCards card(s) encontrados em "${arquivo.name}".\n\n'
+            'Áudios e imagens do Anki não são suportados — apenas o texto de cada card é importado. '
+            'Todos entram como cards novos, com a repetição espaçada zerada (não trazemos o histórico de revisões do Anki).',
+          ),
+          actions: [
+            TextButton(onPressed: () => Navigator.pop(context, false), child: const Text('Cancelar')),
+            ElevatedButton(onPressed: () => Navigator.pop(context, true), child: const Text('Importar')),
+          ],
+        ),
+      );
+      if (confirmar != true) return;
+
+      await _salvarImportacao(resultado.porBaralho);
+      await _carregar();
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('$totalCards card(s) importado(s) do Anki com sucesso!')),
+        );
+      }
+    } catch (e) {
+      if (mounted && Navigator.canPop(context)) Navigator.pop(context);
+      final mensagem = e is FormatException ? e.message : 'Erro ao importar .apkg: $e';
+      _mostrarErro(mensagem);
+    }
+  }
+
+  Map<String, List<Map<String, String>>> _interpretarJSON(String texto) {
+    final resultado = <String, List<Map<String, String>>>{};
+
+    String? frenteDe(Map m) => (m['front'] ?? m['frente'] ?? m['pergunta'] ?? m['question'])?.toString();
+    String? versoDe(Map m) => (m['back'] ?? m['verso'] ?? m['resposta'] ?? m['answer'])?.toString();
+
+    void adicionar(String baralho, dynamic item) {
+      if (item is! Map) return;
+      final frente = frenteDe(item);
+      final verso = versoDe(item);
+      if (frente == null || frente.trim().isEmpty) return;
+      resultado.putIfAbsent(baralho, () => []).add({'front': frente.trim(), 'back': (verso ?? '').trim()});
+    }
+
+    final decodificado = jsonDecode(texto);
+
+    if (decodificado is List) {
+      for (final item in decodificado) {
+        adicionar('Importado', item);
+      }
+    } else if (decodificado is Map) {
+      if (decodificado['baralhos'] is List) {
+        for (final baralho in decodificado['baralhos'] as List) {
+          if (baralho is! Map) continue;
+          final nome = (baralho['nome'] ?? baralho['name'] ?? 'Importado').toString();
+          final cardsList = baralho['cards'] ?? baralho['flashcards'] ?? [];
+          if (cardsList is List) {
+            for (final item in cardsList) {
+              adicionar(nome, item);
+            }
+          }
+        }
+      } else if (decodificado['cards'] is List || decodificado['flashcards'] is List) {
+        final lista = (decodificado['cards'] ?? decodificado['flashcards']) as List;
+        final nome = (decodificado['nome'] ?? decodificado['name'] ?? 'Importado').toString();
+        for (final item in lista) {
+          adicionar(nome, item);
+        }
+      } else {
+        for (final entry in decodificado.entries) {
+          if (entry.value is List) {
+            for (final item in entry.value as List) {
+              adicionar(entry.key.toString(), item);
+            }
+          }
+        }
+      }
+    }
+
+    return resultado;
+  }
+
+  Map<String, List<Map<String, String>>> _interpretarCSV(String texto) {
+    final linhas = texto.split(RegExp(r'\r\n|\r|\n')).where((l) => l.trim().isNotEmpty).toList();
+    final cards = <Map<String, String>>[];
+
+    List<String> dividirLinha(String linha) {
+      final separador = linha.contains(';') && !linha.contains(',') ? ';' : ',';
+      final regex = RegExp('(?:^|$separador)("(?:[^"]|"")*"|[^$separador]*)');
+      final campos = <String>[];
+      for (final m in regex.allMatches(linha)) {
+        var valor = m.group(1) ?? '';
+        if (valor.startsWith('"') && valor.endsWith('"') && valor.length >= 2) {
+          valor = valor.substring(1, valor.length - 1).replaceAll('""', '"');
+        }
+        campos.add(valor);
+      }
+      return campos;
+    }
+
+    for (int i = 0; i < linhas.length; i++) {
+      final campos = dividirLinha(linhas[i]);
+      if (campos.length < 2) continue;
+      final frente = campos[0].trim();
+      final verso = campos[1].trim();
+      if (i == 0) {
+        final frenteLower = frente.toLowerCase();
+        final possiveisCabecalhos = ['frente', 'front', 'pergunta', 'question'];
+        if (possiveisCabecalhos.contains(frenteLower)) continue;
+      }
+      if (frente.isEmpty) continue;
+      cards.add({'front': frente, 'back': verso});
+    }
+
+    return cards.isEmpty ? {} : {'Importado': cards};
+  }
+
+  Future<void> _salvarImportacao(Map<String, List<Map<String, String>>> porBaralho) async {
+    final prefs = await SharedPreferences.getInstance();
+    final idConcurso = widget.concurso['id'].toString();
+
+    Future<List<dynamic>> ler(String chave) async {
+      final json = prefs.getString(chave);
+      if (json == null || json.isEmpty) return [];
+      try {
+        final decoded = jsonDecode(json);
+        return decoded is List ? decoded : [];
+      } catch (_) {
+        return [];
+      }
+    }
+
+    final decksAtuais = await ler('ct_flashcard_decks');
+    final cardsAtuais = await ler('ct_flashcards');
+
+    int contadorDeck = 0;
+    int contadorCard = 0;
+    final agora = DateTime.now();
+
+    for (final entry in porBaralho.entries) {
+      contadorDeck += 1;
+      final deckId = 'deck_${agora.microsecondsSinceEpoch}_$contadorDeck';
+      decksAtuais.add({
+        'id': deckId,
+        'concursoId': idConcurso,
+        'nome': entry.key,
+        'parentId': null,
+        'order': decksAtuais.length,
+      });
+
+      for (final card in entry.value) {
+        contadorCard += 1;
+        cardsAtuais.add({
+          'id': 'card_${agora.microsecondsSinceEpoch}_$contadorCard',
+          'concursoId': idConcurso,
+          'deckId': deckId,
+          'type': 'flip',
+          'front': card['front'],
+          'back': card['back'],
+          'createdAt': agora.toIso8601String(),
+          'srs': srs.initSrs(),
+        });
+      }
+    }
+
+    await prefs.setString('ct_flashcard_decks', jsonEncode(decksAtuais));
+    await prefs.setString('ct_flashcards', jsonEncode(cardsAtuais));
+  }
+
+  Widget _cartaoEstatistica(String titulo, String valor, Color cor, IconData icone) {
+    return Container(
+      decoration: BoxDecoration(
+        color: cor.withOpacity(0.08),
+        borderRadius: BorderRadius.circular(12),
+        border: Border.all(color: cor.withOpacity(0.25)),
+      ),
+      padding: const EdgeInsets.all(14),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        mainAxisAlignment: MainAxisAlignment.center,
+        children: [
+          Row(children: [Icon(icone, size: 16, color: cor), const Spacer()]),
+          const SizedBox(height: 6),
+          Text(valor, style: TextStyle(fontSize: 22, fontWeight: FontWeight.bold, color: cor)),
+          const SizedBox(height: 2),
+          Text(titulo.toUpperCase(), style: TextStyle(fontSize: 10, color: cor.withOpacity(0.85), fontWeight: FontWeight.bold)),
+        ],
+      ),
+    );
+  }
+
+  Widget _construirGradeEstatisticas() {
+    final s = _stats;
+    if (s == null) return const SizedBox.shrink();
+    return GridView.count(
+      crossAxisCount: 2,
+      crossAxisSpacing: 10,
+      mainAxisSpacing: 10,
+      shrinkWrap: true,
+      physics: const NeverScrollableScrollPhysics(),
+      childAspectRatio: 1.6,
+      children: [
+        _cartaoEstatistica('Total de cards', '${s.totalCards}', Colors.blue, Icons.style_outlined),
+        _cartaoEstatistica('Para revisar', '${s.due}', Colors.red, Icons.schedule),
+        _cartaoEstatistica('Novos hoje', '${s.newToday}', Colors.purple, Icons.fiber_new_outlined),
+        _cartaoEstatistica('Sequência', '${s.streak} dia(s)', Colors.orange, Icons.local_fire_department_outlined),
+      ],
+    );
+  }
+
+  Widget _trailingBaralho(_DeckNode node, String tooltipEstudar) {
+    return Row(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        if (node.cardsTotal > 0)
+          IconButton(
+            icon: const Icon(Icons.play_circle_fill, color: Color(0xFF27ae60)),
+            tooltip: tooltipEstudar,
+            onPressed: () => _estudar(deckNode: node, escopo: 'due'),
+          ),
+        PopupMenuButton<String>(
+          icon: const Icon(Icons.more_vert, size: 20),
+          onSelected: (opcao) {
+            if (opcao == 'novo_card') _abrirNovoCard(deckIdInicial: node.id);
+            if (opcao == 'gerenciar') _abrirGerenciarBaralho(node);
+          },
+          itemBuilder: (context) => const [
+            PopupMenuItem(value: 'novo_card', child: Text('Novo card neste baralho')),
+            PopupMenuItem(value: 'gerenciar', child: Text('Gerenciar cards')),
+          ],
+        ),
+      ],
+    );
+  }
+
+  Widget _construirNo(_DeckNode node, {int profundidade = 0}) {
+    final temFilhos = node.filhos.isNotEmpty;
+    final linha = ListTile(
+      contentPadding: EdgeInsets.only(left: 16.0 + profundidade * 16, right: 8),
+      leading: Icon(temFilhos ? Icons.folder_outlined : Icons.style_outlined, size: 20),
+      title: Text(node.nome, style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w600)),
+      subtitle: Text('${node.cardsTotal} card(s) • ${node.cardsPendentes} pendente(s)', style: const TextStyle(fontSize: 11)),
+      trailing: _trailingBaralho(node, 'Estudar este baralho'),
+    );
+
+    if (!temFilhos) return linha;
+
+    return ExpansionTile(
+      tilePadding: EdgeInsets.only(left: 16.0 + profundidade * 16, right: 8),
+      leading: const Icon(Icons.folder_outlined, size: 20),
+      title: Text(node.nome, style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w600)),
+      subtitle: Text('${node.cardsTotal} card(s) • ${node.cardsPendentes} pendente(s)', style: const TextStyle(fontSize: 11)),
+      trailing: _trailingBaralho(node, 'Estudar este baralho (com sub-baralhos)'),
+      children: node.filhos.map((f) => _construirNo(f, profundidade: profundidade + 1)).toList(),
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final nomeConcurso = widget.concurso['nome'] ?? widget.concurso['titulo'] ?? 'Flashcards';
+    return Scaffold(
+      appBar: AppBar(
+        title: Text('Flashcards — $nomeConcurso', style: const TextStyle(fontSize: 16)),
+        actions: [
+          IconButton(
+            icon: const Icon(Icons.add_card_outlined),
+            tooltip: 'Novo card',
+            onPressed: () => _abrirNovoCard(),
+          ),
+          IconButton(
+            icon: const Icon(Icons.file_upload_outlined),
+            tooltip: 'Importar JSON, CSV ou .apkg',
+            onPressed: _abrirMenuImportacao,
+          ),
+        ],
+      ),
+      body: _carregando
+          ? const Center(child: CircularProgressIndicator())
+          : RefreshIndicator(
+              onRefresh: _carregar,
+              child: ListView(
+                padding: const EdgeInsets.all(16),
+                children: [
+                  _construirGradeEstatisticas(),
+                  const SizedBox(height: 24),
+                  const Text('BARALHOS', style: TextStyle(fontSize: 12, fontWeight: FontWeight.bold, color: Colors.grey)),
+                  const SizedBox(height: 8),
+                  if (_arvore.isEmpty)
+                    const Padding(
+                      padding: EdgeInsets.symmetric(vertical: 24),
+                      child: Center(
+                        child: Text(
+                          'Nenhum baralho de flashcards encontrado para este concurso.\nCrie e sincronize pelo desktop.',
+                          textAlign: TextAlign.center,
+                          style: TextStyle(color: Colors.grey),
+                        ),
+                      ),
+                    )
+                  else
+                    Card(
+                      margin: EdgeInsets.zero,
+                      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+                      child: Column(children: _arvore.map((n) => _construirNo(n)).toList()),
+                    ),
+                  const SizedBox(height: 80),
+                ],
+              ),
+            ),
+      floatingActionButton: FloatingActionButton.extended(
+        onPressed: () => _estudar(deckNode: null, escopo: 'due'),
+        icon: const Icon(Icons.style),
+        label: const Text('Revisar pendentes'),
+        backgroundColor: const Color(0xFF27ae60),
+        foregroundColor: Colors.white,
+      ),
+    );
+  }
+}
