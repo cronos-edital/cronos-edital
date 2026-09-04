@@ -1,0 +1,381 @@
+import 'dart:io';
+import 'package:flutter/material.dart';
+import 'package:open_file/open_file.dart';
+import '../cronometro_screen.dart';
+import '../servicos/recursos_service.dart';
+
+class TelaMateriaDetalhes extends StatefulWidget {
+  final String nomeMateria;
+  final String? concursoId;
+  final String? materiaId;
+  final List<Map<String, dynamic>> topicos;
+  final List<dynamic> subtopicos;
+  final List<dynamic> questoes;
+  final int totalSegundos;
+  final int totalResolvidas;
+  final int totalAcertos;
+
+  const TelaMateriaDetalhes({
+    super.key,
+    required this.nomeMateria,
+    this.concursoId,
+    this.materiaId,
+    this.topicos = const [],
+    this.subtopicos = const [],
+    this.questoes = const [],
+    this.totalSegundos = 0,
+    this.totalResolvidas = 0,
+    this.totalAcertos = 0,
+  });
+
+  @override
+  State<TelaMateriaDetalhes> createState() => _TelaMateriaDetalhesState();
+}
+
+class _TelaMateriaDetalhesState extends State<TelaMateriaDetalhes> {
+  List<Map<String, dynamic>> _recursosDaMateria = [];
+  bool _carregandoRecursos = true;
+
+  @override
+  void initState() {
+    super.initState();
+    _carregarRecursosVinculados();
+  }
+
+  Future<void> _carregarRecursosVinculados() async {
+    if (widget.materiaId == null || widget.materiaId!.isEmpty) {
+      setState(() => _carregandoRecursos = false);
+      return;
+    }
+    try {
+      final recursos = await RecursosService.listarRecursos(materiaId: widget.materiaId);
+      if (mounted) {
+        setState(() {
+          _recursosDaMateria = recursos;
+          _carregandoRecursos = false;
+        });
+      }
+    } catch (_) {
+      if (mounted) {
+        setState(() => _carregandoRecursos = false);
+      }
+    }
+  }
+
+  Future<void> _abrirCronometro(BuildContext context, {String? topicoId}) async {
+    final resultado = await Navigator.push(
+      context,
+      MaterialPageRoute(
+        builder: (context) => CronometroScreen(
+          concursoIdInicial: widget.concursoId,
+          materiaIdInicial: widget.materiaId,
+          topicoIdInicial: topicoId,
+        ),
+      ),
+    );
+    if (resultado == true && context.mounted) {
+      Navigator.pop(context, true);
+    }
+  }
+
+  Future<void> _abrirArquivoRecurso(String? caminho) async {
+    if (caminho == null || caminho.isEmpty) return;
+    try {
+      final arquivo = File(caminho);
+      if (await arquivo.exists()) {
+        await OpenFile.open(caminho);
+      } else {
+        if (mounted) {
+          ScaffoldMessenger.of(context).showSnackBar(
+            const SnackBar(content: Text('O arquivo original não foi encontrado no dispositivo.')),
+          );
+        }
+      }
+    } catch (e) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('Erro ao abrir arquivo: $e')),
+        );
+      }
+    }
+  }
+
+  String _formatarTempo(int segundos) {
+    if (segundos <= 0) return '0min';
+    int minutos = segundos ~/ 60;
+    if (minutos < 60) return '${minutos}min';
+    int h = minutos ~/ 60;
+    int m = minutos % 60;
+    return m == 0 ? '${h}h' : '${h}h${m}min';
+  }
+
+  List<Map<String, dynamic>> _subtopicosDoTopico(String topicoId) {
+    return widget.subtopicos
+        .whereType<Map>()
+        .where((s) => (s['topicoId'] ?? '').toString() == topicoId)
+        .map((s) => Map<String, dynamic>.from(s))
+        .toList();
+  }
+
+  List<Map<String, dynamic>> _recursosDoTopico(String topicoId) {
+    return _recursosDaMateria
+        .where((r) => (r['topicoId'] ?? '').toString() == topicoId)
+        .toList();
+  }
+
+  Map<String, int> _statsDoTopico(String topicoId) {
+    int resolvidas = 0;
+    int acertos = 0;
+    for (final q in widget.questoes.whereType<Map>()) {
+      if ((q['topicoId'] ?? '').toString() == topicoId) {
+        resolvidas += int.tryParse(q['resolvidas']?.toString() ?? '0') ?? 0;
+        acertos += int.tryParse(q['acertos']?.toString() ?? '0') ?? 0;
+      }
+    }
+    return {'resolvidas': resolvidas, 'acertos': acertos};
+  }
+
+  Widget _construirEstatisticaBox(String valor, String rotulo) {
+    return Column(
+      children: [
+        Text(valor, style: const TextStyle(fontSize: 18, fontWeight: FontWeight.bold, fontFamily: 'monospace')),
+        Text(rotulo.toUpperCase(), style: const TextStyle(fontSize: 10, color: Colors.grey, fontWeight: FontWeight.bold)),
+      ],
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final topicosConcluidos = widget.topicos.where((t) => t['estudado'] == true).length;
+    final totalTopicos = widget.topicos.length;
+    final progresso = totalTopicos > 0 ? topicosConcluidos / totalTopicos : 0.0;
+    final taxaAcertos = widget.totalResolvidas > 0
+        ? '${((widget.totalAcertos / widget.totalResolvidas) * 100).toStringAsFixed(0)}%'
+        : '—';
+
+    final topicosOrdenados = List<Map<String, dynamic>>.from(widget.topicos)
+      ..sort((a, b) {
+        final ea = a['estudado'] == true;
+        final eb = b['estudado'] == true;
+        if (ea != eb) return ea ? 1 : -1;
+        return (a['nome'] ?? '').toString().compareTo((b['nome'] ?? '').toString());
+      });
+
+    return Scaffold(
+      appBar: AppBar(
+        title: Text(widget.nomeMateria, style: const TextStyle(fontSize: 18)),
+        elevation: 1,
+      ),
+      floatingActionButton: FloatingActionButton.extended(
+        onPressed: () => _abrirCronometro(context),
+        backgroundColor: const Color(0xFF27ae60),
+        icon: const Icon(Icons.play_arrow),
+        label: const Text('Estudar esta matéria'),
+      ),
+      body: SingleChildScrollView(
+        child: Column(
+          children: [
+            // Painel de Progresso
+            Container(
+              color: Theme.of(context).cardColor,
+              padding: const EdgeInsets.all(16),
+              margin: const EdgeInsets.only(bottom: 12),
+              child: Column(
+                children: [
+                  Row(
+                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                    children: [
+                      const Text('Progresso', style: TextStyle(fontWeight: FontWeight.bold)),
+                      Text('$topicosConcluidos / $totalTopicos tópicos', style: const TextStyle(color: Colors.grey, fontSize: 12)),
+                    ],
+                  ),
+                  const SizedBox(height: 8),
+                  LinearProgressIndicator(
+                    value: progresso,
+                    backgroundColor: Theme.of(context).dividerColor,
+                    color: Colors.blueAccent,
+                    minHeight: 8,
+                    borderRadius: BorderRadius.circular(4),
+                  ),
+                  const Divider(height: 32),
+                  Row(
+                    mainAxisAlignment: MainAxisAlignment.spaceEvenly,
+                    children: [
+                      _construirEstatisticaBox(_formatarTempo(widget.totalSegundos), 'Horas'),
+                      _construirEstatisticaBox(widget.totalResolvidas.toString(), 'Questões'),
+                      _construirEstatisticaBox(taxaAcertos, 'Acertos'),
+                    ],
+                  ),
+                ],
+              ),
+            ),
+
+            // Lista de Tópicos (Com os PDFs integrados e organizados dentro de cada expansão)
+            Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 16.0),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text('TÓPICOS (${topicosOrdenados.length})', style: const TextStyle(fontSize: 12, fontWeight: FontWeight.bold, color: Colors.grey)),
+                  const SizedBox(height: 8),
+                  if (topicosOrdenados.isEmpty)
+                    const Padding(
+                      padding: EdgeInsets.symmetric(vertical: 24),
+                      child: Center(
+                        child: Text('Nenhum tópico cadastrado para esta matéria.', style: TextStyle(color: Colors.grey)),
+                      ),
+                    )
+                  else
+                    ListView.builder(
+                      shrinkWrap: true,
+                      physics: const NeverScrollableScrollPhysics(),
+                      itemCount: topicosOrdenados.length,
+                      itemBuilder: (context, index) {
+                        final topico = topicosOrdenados[index];
+                        final topicoId = topico['id'].toString();
+                        final nomeTopico = topico['nome'] ?? topico['titulo'] ?? 'Tópico sem nome';
+                        final estudado = topico['estudado'] == true;
+                        final subs = _subtopicosDoTopico(topicoId);
+                        final recursosTopico = _recursosDoTopico(topicoId); // PDFs deste tópico
+                        final stats = _statsDoTopico(topicoId);
+                        final resolvidasTopico = stats['resolvidas'] ?? 0;
+                        final acertosTopico = stats['acertos'] ?? 0;
+                        final taxaTopico = resolvidasTopico > 0
+                            ? '${((acertosTopico / resolvidasTopico) * 100).toStringAsFixed(0)}%'
+                            : '—';
+
+                        return Card(
+                          margin: const EdgeInsets.only(bottom: 8),
+                          elevation: 1,
+                          shape: RoundedRectangleBorder(
+                            borderRadius: BorderRadius.circular(8),
+                            side: BorderSide(color: estudado ? Colors.green.withOpacity(0.3) : Colors.transparent),
+                          ),
+                          child: ExpansionTile(
+                            title: Text(
+                              nomeTopico,
+                              style: TextStyle(
+                                fontSize: 14,
+                                fontWeight: FontWeight.bold,
+                                color: estudado ? Colors.green : null,
+                              ),
+                            ),
+                            subtitle: subs.isNotEmpty || recursosTopico.isNotEmpty
+                                ? Text(
+                                    '${subs.length} subtópico(s) • ${recursosTopico.length} arquivo(s)',
+                                    style: const TextStyle(fontSize: 11, color: Colors.grey),
+                                  )
+                                : null,
+                            trailing: Row(
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                if (resolvidasTopico > 0) ...[
+                                  Container(
+                                    padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+                                    decoration: BoxDecoration(
+                                      color: Colors.green.withOpacity(0.1),
+                                      borderRadius: BorderRadius.circular(4),
+                                    ),
+                                    child: Text(taxaTopico, style: const TextStyle(color: Colors.green, fontSize: 12, fontWeight: FontWeight.bold)),
+                                  ),
+                                  const SizedBox(width: 8),
+                                ],
+                                IconButton(
+                                  icon: const Icon(Icons.play_circle_outline, color: Color(0xFF27ae60)),
+                                  tooltip: 'Iniciar estudo deste tópico',
+                                  padding: EdgeInsets.zero,
+                                  constraints: const BoxConstraints(),
+                                  onPressed: () => _abrirCronometro(context, topicoId: topicoId),
+                                ),
+                                const SizedBox(width: 4),
+                                Icon(estudado ? Icons.check_circle : Icons.check_circle_outline, color: estudado ? Colors.green : Colors.grey),
+                              ],
+                            ),
+                            children: [
+                              Container(
+                                padding: const EdgeInsets.all(16),
+                                width: double.infinity,
+                                color: Theme.of(context).brightness == Brightness.dark ? Colors.white.withOpacity(0.03) : Colors.grey.shade50,
+                                child: Column(
+                                  crossAxisAlignment: CrossAxisAlignment.start,
+                                  children: [
+                                    Row(
+                                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                                      children: [
+                                        const Text('Questões', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 12)),
+                                        Text(
+                                          resolvidasTopico > 0 ? 'Resolvidas: $resolvidasTopico  •  Acertos: $acertosTopico' : 'Nenhuma questão registrada',
+                                          style: const TextStyle(fontSize: 12),
+                                        ),
+                                      ],
+                                    ),
+                                    
+                                    // 📚 PDFs e Materiais Vinculados Específicos deste Tópico
+                                    if (recursosTopico.isNotEmpty) ...[
+                                      const Divider(height: 24),
+                                      const Text('MATERIAIS E PDFS DO TÓPICO', style: TextStyle(fontSize: 10, fontWeight: FontWeight.bold, color: Colors.blueGrey)),
+                                      const SizedBox(height: 6),
+                                      ...recursosTopico.map((recurso) {
+                                        return Container(
+                                          margin: const EdgeInsets.only(bottom: 4),
+                                          decoration: BoxDecoration(
+                                            color: Colors.blue.withOpacity(0.05),
+                                            borderRadius: BorderRadius.circular(6),
+                                            border: Border.all(color: Colors.blue.withOpacity(0.2)),
+                                          ),
+                                          child: ListTile(
+                                            dense: true,
+                                            leading: Icon(
+                                              recurso['tipo'] == 'pdf' ? Icons.picture_as_pdf : Icons.note,
+                                              color: recurso['tipo'] == 'pdf' ? Colors.red : Colors.blue,
+                                              size: 20,
+                                            ),
+                                            title: Text(recurso['nome'] ?? 'Arquivo', style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 12)),
+                                            subtitle: (recurso['descricao'] ?? '').isNotEmpty
+                                                ? Text(recurso['descricao'], maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 10))
+                                                : null,
+                                            trailing: IconButton(
+                                              icon: const Icon(Icons.open_in_new, size: 16, color: Colors.blue),
+                                              tooltip: 'Abrir arquivo',
+                                              onPressed: () => _abrirArquivoRecurso(recurso['caminhoLocal']),
+                                            ),
+                                          ),
+                                        );
+                                      }),
+                                    ],
+
+                                    // Subtópicos
+                                    if (subs.isNotEmpty) ...[
+                                      const Divider(height: 24),
+                                      const Text('SUBTÓPICOS', style: TextStyle(fontSize: 10, fontWeight: FontWeight.bold, color: Colors.grey)),
+                                      const SizedBox(height: 4),
+                                      ...subs.map((sub) => ListTile(
+                                            dense: true,
+                                            contentPadding: EdgeInsets.zero,
+                                            leading: const Icon(Icons.subdirectory_arrow_right, size: 16),
+                                            title: Text(sub['nome'] ?? sub['titulo'] ?? 'Subtópico', style: const TextStyle(fontSize: 13)),
+                                            trailing: Icon(
+                                              sub['estudado'] == true ? Icons.check_circle : Icons.check_circle_outline,
+                                              size: 18,
+                                              color: sub['estudado'] == true ? Colors.green : Colors.grey,
+                                            ),
+                                          )),
+                                    ],
+                                  ],
+                                ),
+                              )
+                            ],
+                          ),
+                        );
+                      },
+                    ),
+                ],
+              ),
+            ),
+            const SizedBox(height: 24),
+          ],
+        ),
+      ),
+    );
+  }
+}

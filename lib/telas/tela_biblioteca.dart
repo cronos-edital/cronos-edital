@@ -1,0 +1,454 @@
+import 'dart:io';
+import 'package:flutter/material.dart';
+import 'package:file_selector/file_selector.dart';
+import 'package:open_file/open_file.dart';
+import 'package:shared_preferences/shared_preferences.dart';
+import 'dart:convert';
+import '../servicos/recursos_service.dart';
+import '../servicos/agrupador_materias_service.dart';
+
+class TelaBiblioteca extends StatefulWidget {
+  const TelaBiblioteca({super.key});
+
+  @override
+  State<TelaBiblioteca> createState() => _TelaBibliotecaState();
+}
+
+class _TelaBibliotecaState extends State<TelaBiblioteca> with SingleTickerProviderStateMixin {
+  late TabController _tabController;
+  final TextEditingController _busca = TextEditingController();
+  bool _carregando = true;
+  List<Map<String, dynamic>> _recursos = [];
+
+  @override
+  void initState() {
+    super.initState();
+    _tabController = TabController(length: 3, vsync: this);
+    _carregarRecursos();
+  }
+
+  Future<void> _carregarRecursos() async {
+    setState(() => _carregando = true);
+    try {
+      String? tipo;
+      if (_tabController.index == 1) tipo = 'pdf';
+      if (_tabController.index == 2) tipo = 'nota';
+
+      final recursos = await RecursosService.listarRecursos(
+        tipo: tipo,
+        busca: _busca.text.isEmpty ? null : _busca.text,
+      );
+      setState(() {
+        _recursos = recursos;
+        _carregando = false;
+      });
+    } catch (e) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('Erro ao carregar: $e')),
+        );
+      }
+      setState(() => _carregando = false);
+    }
+  }
+
+  Future<void> _importarPDF() async {
+    try {
+      const typeGroup = XTypeGroup(
+        label: 'PDFs',
+        extensions: ['pdf'],
+      );
+      final XFile? arquivo = await openFile(acceptedTypeGroups: [typeGroup]);
+
+      if (arquivo != null) {
+        if (mounted) {
+          _mostrarDialogAdicionarRecurso(
+            nomeArquivo: arquivo.name,
+            caminhoLocal: arquivo.path,
+            tipo: 'pdf',
+          );
+        }
+      }
+    } catch (e) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('Erro ao importar: $e')),
+        );
+      }
+    }
+  }
+
+  Future<void> _importarNota() async {
+    try {
+      const typeGroup = XTypeGroup(
+        label: 'Documentos de Texto',
+        extensions: ['txt', 'md'],
+      );
+      final XFile? arquivo = await openFile(acceptedTypeGroups: [typeGroup]);
+
+      if (arquivo != null) {
+        if (mounted) {
+          _mostrarDialogAdicionarRecurso(
+            nomeArquivo: arquivo.name,
+            caminhoLocal: arquivo.path,
+            tipo: 'nota',
+          );
+        }
+      }
+    } catch (e) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('Erro ao importar: $e')),
+        );
+      }
+    }
+  }
+
+  // Método auxiliar para buscar tópicos salvos no SharedPreferences
+  Future<List<Map<String, dynamic>>> _carregarTopicosDaMateria(String materiaId) async {
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      final topicosJson = prefs.getString('ct_topicos') ?? '[]';
+      final lista = jsonDecode(topicosJson) as List;
+      return lista
+          .whereType<Map>()
+          .where((t) => (t['materiaId'] ?? t['materia_id'] ?? '').toString() == materiaId)
+          .map((t) => Map<String, dynamic>.from(t))
+          .toList();
+    } catch (_) {
+      return [];
+    }
+  }
+
+  void _mostrarDialogAdicionarRecurso({
+    required String nomeArquivo,
+    required String caminhoLocal,
+    required String tipo,
+  }) async {
+    Map<String, ConteudoConcurso> concursosAgrupados = {};
+    try {
+      concursosAgrupados = await AgrupadorMateriasService.obterMateriasAgrupadas();
+    } catch (_) {}
+
+    String? concursoIdSelecionado;
+    String? materiaIdSelecionado;
+    String? topicoIdSelecionado;
+    List<Map<String, dynamic>> topicosDisponiveis = [];
+    final descricaoController = TextEditingController();
+
+    if (!mounted) return;
+
+    showDialog(
+      context: context,
+      builder: (context) => StatefulBuilder(
+        builder: (context, setStateDialog) {
+          List<MateriaDados> materiasDisponiveis = [];
+          if (concursoIdSelecionado != null && concursosAgrupados.containsKey(concursoIdSelecionado)) {
+            materiasDisponiveis = concursosAgrupados[concursoIdSelecionado]!.materias;
+          }
+
+          return AlertDialog(
+            title: const Text('Adicionar Recurso'),
+            content: SingleChildScrollView(
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    'Arquivo: $nomeArquivo',
+                    style: const TextStyle(fontSize: 12, color: Colors.grey),
+                  ),
+                  const SizedBox(height: 16),
+                  
+                  // 1. Edital
+                  const Text('1. Selecionar Edital:', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 13)),
+                  const SizedBox(height: 8),
+                  DropdownButton<String?>(
+                    value: concursoIdSelecionado,
+                    isExpanded: true,
+                    hint: const Text('Selecione o edital'),
+                    items: [
+                      const DropdownMenuItem(value: null, child: Text('Nenhum edital específico')),
+                      ...concursosAgrupados.entries.map((entry) {
+                        final conteudo = entry.value;
+                        return DropdownMenuItem(
+                          value: conteudo.concursoId,
+                          child: Text('${conteudo.concursoNome} (${conteudo.banca})', overflow: TextOverflow.ellipsis),
+                        );
+                      }),
+                    ],
+                    onChanged: (v) async {
+                      setStateDialog(() {
+                        concursoIdSelecionado = v;
+                        materiaIdSelecionado = null;
+                        topicoIdSelecionado = null;
+                        topicosDisponiveis = [];
+                      });
+                    },
+                  ),
+
+                  const SizedBox(height: 16),
+
+                  // 2. Matéria
+                  const Text('2. Selecionar Matéria:', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 13)),
+                  const SizedBox(height: 8),
+                  DropdownButton<String?>(
+                    value: materiaIdSelecionado,
+                    isExpanded: true,
+                    hint: Text(concursoIdSelecionado == null ? 'Primeiro selecione um edital' : 'Selecione a matéria'),
+                    items: [
+                      const DropdownMenuItem(value: null, child: Text('Nenhuma matéria específica')),
+                      ...materiasDisponiveis.map((m) => DropdownMenuItem(
+                            value: m.id,
+                            child: Text(m.nome, overflow: TextOverflow.ellipsis),
+                          )),
+                    ],
+                    onChanged: concursoIdSelecionado == null
+                        ? null
+                        : (v) async {
+                            setStateDialog(() {
+                              materiaIdSelecionado = v;
+                              topicoIdSelecionado = null;
+                              topicosDisponiveis = [];
+                            });
+                            if (v != null) {
+                              final topicos = await _carregarTopicosDaMateria(v);
+                              setStateDialog(() {
+                                topicosDisponiveis = topicos;
+                              });
+                            }
+                          },
+                  ),
+
+                  const SizedBox(height: 16),
+
+                  // 3. Tópico
+                  const Text('3. Selecionar Tópico (Opcional):', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 13)),
+                  const SizedBox(height: 8),
+                  DropdownButton<String?>(
+                    value: topicoIdSelecionado,
+                    isExpanded: true,
+                    hint: Text(materiaIdSelecionado == null ? 'Primeiro selecione uma matéria' : 'Selecione o tópico'),
+                    items: [
+                      const DropdownMenuItem(value: null, child: Text('Nenhum tópico específico')),
+                      ...topicosDisponiveis.map((t) => DropdownMenuItem(
+                            value: t['id']?.toString(),
+                            child: Text(t['nome'] ?? t['titulo'] ?? 'Tópico', overflow: TextOverflow.ellipsis),
+                          )),
+                    ],
+                    onChanged: materiaIdSelecionado == null
+                        ? null
+                        : (v) => setStateDialog(() => topicoIdSelecionado = v),
+                  ),
+
+                  const SizedBox(height: 16),
+                  const Text('Descrição (opcional):', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 13)),
+                  const SizedBox(height: 8),
+                  TextField(
+                    controller: descricaoController,
+                    decoration: const InputDecoration(
+                      hintText: 'Ex: Resumo, Exercícios, Anotações...',
+                      border: OutlineInputBorder(),
+                      isDense: true,
+                    ),
+                    maxLines: 2,
+                  ),
+                ],
+              ),
+            ),
+            actions: [
+              TextButton(
+                onPressed: () => Navigator.pop(context),
+                child: const Text('Cancelar'),
+              ),
+              ElevatedButton(
+                onPressed: () async {
+                  await RecursosService.adicionarRecurso(
+                    nome: nomeArquivo,
+                    tipo: tipo,
+                    caminhoLocal: caminhoLocal,
+                    materiaId: materiaIdSelecionado,
+                    topicoId: topicoIdSelecionado, // Salva o tópico vinculado
+                    descricao: descricaoController.text.isEmpty ? null : descricaoController.text,
+                  );
+                  if (mounted) {
+                    Navigator.pop(context);
+                    _carregarRecursos();
+                    ScaffoldMessenger.of(context).showSnackBar(
+                      const SnackBar(
+                        content: Text('✅ Recurso adicionado e vinculado com sucesso!'),
+                        backgroundColor: Colors.green,
+                      ),
+                    );
+                  }
+                },
+                child: const Text('Adicionar'),
+              ),
+            ],
+          );
+        },
+      ),
+    );
+  }
+
+  Future<void> _abrirRecurso(Map<String, dynamic> recurso) async {
+    try {
+      final caminho = recurso['caminhoLocal'] as String?;
+      if (caminho != null && caminho.isNotEmpty) {
+        final arquivo = File(caminho);
+        if (await arquivo.exists()) {
+          final resultado = await OpenFile.open(caminho);
+
+          if (resultado.type != ResultType.done && mounted) {
+            ScaffoldMessenger.of(context).showSnackBar(
+              SnackBar(content: Text('Não foi possível abrir o arquivo: ${resultado.message}')),
+            );
+          }
+        } else {
+          if (mounted) {
+            ScaffoldMessenger.of(context).showSnackBar(
+              const SnackBar(content: Text('O arquivo original não foi encontrado no dispositivo.')),
+            );
+          }
+        }
+      }
+    } catch (e) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('Erro ao abrir arquivo: $e')),
+        );
+      }
+    }
+  }
+
+  @override
+  void dispose() {
+    _tabController.dispose();
+    _busca.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      appBar: AppBar(
+        title: const Text('📚 Minha Biblioteca'),
+        bottom: TabBar(
+          controller: _tabController,
+          onTap: (_) => _carregarRecursos(),
+          tabs: const [
+            Tab(text: 'Todos', icon: Icon(Icons.all_inclusive)),
+            Tab(text: 'PDFs', icon: Icon(Icons.picture_as_pdf)),
+            Tab(text: 'Notas', icon: Icon(Icons.note)),
+          ],
+        ),
+      ),
+      floatingActionButton: PopupMenuButton<String>(
+        onSelected: (valor) {
+          if (valor == 'pdf') _importarPDF();
+          if (valor == 'nota') _importarNota();
+        },
+        itemBuilder: (context) => [
+          const PopupMenuItem(value: 'pdf', child: Text('Importar PDF')),
+          const PopupMenuItem(value: 'nota', child: Text('Importar Nota')),
+        ],
+        child: FloatingActionButton(
+          onPressed: null,
+          child: const Icon(Icons.add),
+        ),
+      ),
+      body: _carregando
+          ? const Center(child: CircularProgressIndicator())
+          : Column(
+              children: [
+                Padding(
+                  padding: const EdgeInsets.all(8),
+                  child: TextField(
+                    controller: _busca,
+                    onChanged: (_) => _carregarRecursos(),
+                    decoration: InputDecoration(
+                      hintText: 'Buscar recurso...',
+                      prefixIcon: const Icon(Icons.search),
+                      border: OutlineInputBorder(
+                        borderRadius: BorderRadius.circular(8),
+                      ),
+                      isDense: true,
+                    ),
+                  ),
+                ),
+                Expanded(
+                  child: _recursos.isEmpty
+                      ? Center(
+                          child: Column(
+                            mainAxisAlignment: MainAxisAlignment.center,
+                            children: [
+                              Icon(Icons.folder_open, size: 64, color: Colors.grey[300]),
+                              const SizedBox(height: 16),
+                              const Text('Nenhum recurso encontrado'),
+                              const SizedBox(height: 8),
+                              const Text(
+                                'Toque em [+] para adicionar PDF ou Anotações',
+                                style: TextStyle(color: Colors.grey, fontSize: 12),
+                              ),
+                            ],
+                          ),
+                        )
+                      : ListView.builder(
+                          padding: const EdgeInsets.all(8).copyWith(bottom: 40),
+                          itemCount: _recursos.length,
+                          itemBuilder: (context, index) {
+                            final recurso = _recursos[index];
+                            return Card(
+                              margin: const EdgeInsets.symmetric(vertical: 4, horizontal: 0),
+                              child: ListTile(
+                                leading: Icon(RecursosService.obterIconeTipo(recurso['tipo'] ?? 'outro')),
+                                title: Text(recurso['nome'] ?? 'Sem nome', maxLines: 1, overflow: TextOverflow.ellipsis),
+                                subtitle: Column(
+                                  crossAxisAlignment: CrossAxisAlignment.start,
+                                  mainAxisSize: MainAxisSize.min,
+                                  children: [
+                                    if ((recurso['descricao'] ?? '').isNotEmpty)
+                                      Text(
+                                        recurso['descricao'],
+                                        maxLines: 1,
+                                        overflow: TextOverflow.ellipsis,
+                                        style: const TextStyle(fontSize: 11),
+                                      ),
+                                    Text(
+                                      RecursosService.formatarTamanho(recurso['tamanhoBytes'] ?? 0),
+                                      style: TextStyle(fontSize: 11, color: Colors.grey[600]),
+                                    ),
+                                  ],
+                                ),
+                                trailing: PopupMenuButton(
+                                  itemBuilder: (context) => [
+                                    const PopupMenuItem(value: 'abrir', child: Text('Abrir')),
+                                    const PopupMenuItem(value: 'deletar', child: Text('Deletar')),
+                                  ],
+                                  onSelected: (value) async {
+                                    if (value == 'abrir') {
+                                      _abrirRecurso(recurso);
+                                    } else if (value == 'deletar') {
+                                      await RecursosService.deletarRecurso(recurso['id']);
+                                      _carregarRecursos();
+                                      if (mounted) {
+                                        ScaffoldMessenger.of(context).showSnackBar(
+                                          const SnackBar(
+                                            content: Text('❌ Removido da biblioteca'),
+                                            backgroundColor: Colors.red,
+                                          ),
+                                        );
+                                      }
+                                    }
+                                  },
+                                ),
+                              ),
+                            );
+                          },
+                        ),
+                ),
+              ],
+            ),
+    );
+  }
+}
