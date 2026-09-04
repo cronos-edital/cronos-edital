@@ -23,6 +23,9 @@ class AppStorage {
       final records = await DatabaseHelper.instance.lerColecaoDominios(key);
       storage._cache[key] = jsonEncode(records);
     }
+    storage._cache['ct_concursos'] = jsonEncode(await DatabaseHelper.instance.getConcursos());
+    storage._cache['ct_materias'] = jsonEncode(await _lerMaterias());
+    storage._cache['ct_sessoes'] = jsonEncode(await DatabaseHelper.instance.getSessoes());
     for (final key in _sqliteStrings) {
       var value = await DatabaseHelper.instance.lerConfiguracao(key);
       if (value == null) {
@@ -45,6 +48,20 @@ class AppStorage {
   int? getInt(String key) => _prefs.getInt(key);
 
   Future<bool> setString(String key, String value) async {
+    if (_tabelasPrincipais.contains(key)) {
+      final decoded = jsonDecode(value);
+      if (decoded is! List) throw FormatException('$key deve conter uma lista JSON');
+      final registros = decoded.whereType<Map>().map(Map<String, dynamic>.from).toList();
+      if (key == 'ct_concursos') {
+        await DatabaseHelper.instance.sincronizarConcursos(registros);
+      } else if (key == 'ct_materias') {
+        await DatabaseHelper.instance.sincronizarMaterias(registros);
+      } else {
+        await DatabaseHelper.instance.substituirSessoes(registros);
+      }
+      _cache[key] = jsonEncode(decoded);
+      return true;
+    }
     if (_sqliteStrings.contains(key)) {
       await DatabaseHelper.instance.salvarConfiguracao(key, value);
       _cache[key] = value;
@@ -66,6 +83,17 @@ class AppStorage {
   Future<bool> setInt(String key, int value) => _prefs.setInt(key, value);
 
   Future<bool> remove(String key) async {
+    if (_tabelasPrincipais.contains(key)) {
+      if (key == 'ct_concursos') {
+        await DatabaseHelper.instance.sincronizarConcursos(const []);
+      } else if (key == 'ct_materias') {
+        await DatabaseHelper.instance.sincronizarMaterias(const []);
+      } else {
+        await DatabaseHelper.instance.substituirSessoes(const []);
+      }
+      _cache.remove(key);
+      return true;
+    }
     if (_sqliteStrings.contains(key)) {
       await DatabaseHelper.instance.removerConfiguracao(key);
       _cache.remove(key);
@@ -82,10 +110,16 @@ class AppStorage {
   }
 
   static const _colecoes = <String>{
-    'ct_concursos', 'ct_materias', 'ct_topicos', 'ct_subtopicos', 'ct_sessoes',
+    'ct_topicos', 'ct_subtopicos',
     'ct_questoes', 'ct_excluidos_concursos', 'ct_simulados', 'ct_recursos',
     'ct_flashcard_decks', 'ct_flashcards', 'ct_flashcard_log', 'ct_revisoes',
   };
 
   static const _sqliteStrings = <String>{'ct_licenca_codigo'};
+  static const _tabelasPrincipais = <String>{'ct_concursos', 'ct_materias', 'ct_sessoes'};
+
+  static Future<List<Map<String, dynamic>>> _lerMaterias() async {
+    final db = await DatabaseHelper.instance.database;
+    return db.query('materias');
+  }
 }

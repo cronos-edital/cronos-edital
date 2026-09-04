@@ -13,6 +13,7 @@ class SincronizacaoService {
   ];
 
   static const String _chaveExcluidos = 'excluidos_concursos';
+  static const Set<String> _tabelasPrincipais = {'concursos', 'materias', 'sessoes'};
 
   List<dynamic> _mesclarPorId(List<dynamic> local, List<dynamic> remoto) {
     final Map<String, dynamic> porId = {};
@@ -91,32 +92,16 @@ class SincronizacaoService {
     final Map<String, List<dynamic>> listasLocais = {};
 
     for (String key in [..._chavesArray, _chaveExcluidos]) {
-      String? val = prefs.getString('ct_$key');
-      List<dynamic> lista = [];
-      if (val != null && val.isNotEmpty) {
-        try {
-          final decoded = jsonDecode(val);
-          if (decoded is List) lista = decoded;
-        } catch (e) {
-          lista = [];
-        }
-      }
+      final lista = await _lerListaLocal(key, prefs);
       listasLocais[key] = lista;
       payload[key] = lista;
     }
 
     final sessoesPendentes = await DatabaseHelper.instance.getSessoesNaoSincronizadas();
     final idsPendentes = <String>[];
-    if (sessoesPendentes.isNotEmpty) {
-      final List<dynamic> sessoesAtuais = List<dynamic>.from(payload['sessoes'] as List);
-      for (final s in sessoesPendentes) {
-        final sessaoParaEnvio = Map<String, dynamic>.from(s)..remove('sincronizado');
-        sessoesAtuais.add(sessaoParaEnvio);
-        final id = s['id']?.toString();
-        if (id != null) idsPendentes.add(id);
-      }
-      payload['sessoes'] = sessoesAtuais;
-      listasLocais['sessoes'] = sessoesAtuais;
+    for (final s in sessoesPendentes) {
+      final id = s['id']?.toString();
+      if (id != null) idsPendentes.add(id);
     }
 
     try {
@@ -165,24 +150,12 @@ class SincronizacaoService {
           listasMescladas = _aplicarExclusoes(listasMescladas, listasMescladas[_chaveExcluidos] ?? []);
 
           for (String key in [..._chavesArray, _chaveExcluidos]) {
-            await prefs.setString('ct_$key', jsonEncode(listasMescladas[key] ?? []));
-          }
-
-          final concursosMesclados = listasMescladas['concursos'];
-          if (concursosMesclados != null) {
-            final concursos = concursosMesclados
-                .whereType<Map>()
-                .map((e) => Map<String, dynamic>.from(e))
-                .toList();
-            await DatabaseHelper.instance.sincronizarConcursos(concursos);
-          }
-          final materiasMescladas = listasMescladas['materias'];
-          if (materiasMescladas != null) {
-            final materias = materiasMescladas
-                .whereType<Map>()
-                .map((e) => Map<String, dynamic>.from(e))
-                .toList();
-            await DatabaseHelper.instance.sincronizarMaterias(materias);
+            final lista = listasMescladas[key] ?? [];
+            if (_tabelasPrincipais.contains(key)) {
+              await _salvarTabelaPrincipal(key, lista);
+            } else {
+              await prefs.setString('ct_$key', jsonEncode(lista));
+            }
           }
 
           if (idsPendentes.isNotEmpty) {
@@ -205,6 +178,30 @@ class SincronizacaoService {
       debugPrint('ERRO DE CONEXÃO: $e');
       debugPrint('$stackTrace');
       return {'ok': false, 'mensagem': 'Não foi possível conectar ao PC. Verifique o IP e o Firewall.'};
+    }
+  }
+
+  Future<List<dynamic>> _lerListaLocal(String key, AppStorage prefs) async {
+    if (key == 'concursos') return DatabaseHelper.instance.getConcursos();
+    if (key == 'materias') {
+      final db = await DatabaseHelper.instance.database;
+      return db.query('materias');
+    }
+    if (key == 'sessoes') return DatabaseHelper.instance.getSessoes();
+    final value = prefs.getString('ct_$key');
+    if (value == null || value.isEmpty) return [];
+    final decoded = jsonDecode(value);
+    return decoded is List ? decoded : [];
+  }
+
+  Future<void> _salvarTabelaPrincipal(String key, List<dynamic> registros) async {
+    final mapas = registros.whereType<Map>().map(Map<String, dynamic>.from).toList();
+    if (key == 'concursos') {
+      await DatabaseHelper.instance.sincronizarConcursos(mapas);
+    } else if (key == 'materias') {
+      await DatabaseHelper.instance.sincronizarMaterias(mapas);
+    } else if (key == 'sessoes') {
+      await DatabaseHelper.instance.substituirSessoes(mapas);
     }
   }
 

@@ -171,24 +171,27 @@ class DatabaseHelper {
     });
   }
 
-  Future<void> atualizarRegistroDominio(String collection, Map<String, dynamic> record) async {
-    final atual = await lerColecaoDominios(collection);
-    final id = record['id']?.toString();
-    final index = atual.indexWhere((item) => item is Map && item['id']?.toString() == id);
-    if (index >= 0) {
-      atual[index] = record;
-    } else {
-      atual.add(record);
-    }
-    await substituirColecaoDominios(collection, atual);
-  }
-
   Future<void> migrarPreferenciasDeDominio(SharedPreferences prefs) async {
     for (final key in _colecoesMigraveis) {
       final json = prefs.getString(key);
       if (json == null || json.isEmpty) continue;
       final registros = jsonDecode(json);
       if (registros is! List) continue;
+      if (key == 'ct_concursos') {
+        await sincronizarConcursos(registros.whereType<Map>().map(Map<String, dynamic>.from).toList());
+        await prefs.remove(key);
+        continue;
+      }
+      if (key == 'ct_materias') {
+        await sincronizarMaterias(registros.whereType<Map>().map(Map<String, dynamic>.from).toList());
+        await prefs.remove(key);
+        continue;
+      }
+      if (key == 'ct_sessoes') {
+        await substituirSessoes(registros.whereType<Map>().map(Map<String, dynamic>.from).toList());
+        await prefs.remove(key);
+        continue;
+      }
       final existentes = await lerColecaoDominios(key);
       if (existentes.isEmpty && registros.isNotEmpty) {
         await substituirColecaoDominios(key, registros);
@@ -220,6 +223,37 @@ class DatabaseHelper {
   Future<List<Map<String, dynamic>>> getSessoesNaoSincronizadas() async {
     final db = await instance.database;
     return await db.query('sessoes', where: 'sincronizado = ?', whereArgs: [0]);
+  }
+
+  Future<List<Map<String, dynamic>>> getSessoes() async {
+    final db = await instance.database;
+    return db.query('sessoes', orderBy: 'data DESC, horaInicio DESC');
+  }
+
+  Future<void> substituirSessoes(List<Map<String, dynamic>> sessoes) async {
+    final db = await instance.database;
+    await db.transaction((txn) async {
+      await txn.delete('sessoes');
+      final batch = txn.batch();
+      for (final sessao in sessoes) {
+        final id = sessao['id']?.toString();
+        if (id == null || id.isEmpty) continue;
+        batch.insert('sessoes', {
+          'id': id,
+          'concursoId': sessao['concursoId']?.toString(),
+          'concursoNome': sessao['concursoNome']?.toString(),
+          'materiaId': sessao['materiaId']?.toString(),
+          'materiaNome': sessao['materiaNome']?.toString(),
+          'topicoId': sessao['topicoId']?.toString(),
+          'data': sessao['data']?.toString(),
+          'horaInicio': sessao['horaInicio']?.toString(),
+          'duracaoSegundos': sessao['duracaoSegundos'] as int? ?? 0,
+          'origem': sessao['origem']?.toString(),
+          'sincronizado': sessao['sincronizado'] as int? ?? 1,
+        }, conflictAlgorithm: ConflictAlgorithm.replace);
+      }
+      await batch.commit(noResult: true);
+    });
   }
 
   // Chamado após a API do Python responder "Recebi os dados!"
@@ -308,13 +342,11 @@ class DatabaseHelper {
   Future<void> inserirConcursoLocal(Map<String, dynamic> concurso) async {
     final db = await instance.database;
     await db.insert('concursos', concurso, conflictAlgorithm: ConflictAlgorithm.replace);
-    await atualizarRegistroDominio('ct_concursos', concurso);
   }
 
   Future<void> inserirMateriaLocal(Map<String, dynamic> materia) async {
     final db = await instance.database;
     await db.insert('materias', materia, conflictAlgorithm: ConflictAlgorithm.replace);
-    await atualizarRegistroDominio('ct_materias', materia);
   }
 
   // Remove um concurso e as matérias listadas (já filtradas pelo chamador)

@@ -54,27 +54,8 @@ class _CronometroScreenState extends State<CronometroScreen> {
     super.dispose();
   }
 
-  // 1. Carrega os concursos: sempre mescla o que está no SQLite com o que
-  // está no SharedPreferences (fonte mais atualizada, usada por todas as
-  // outras telas) e se auto-corrige — em vez de só usar o SharedPreferences
-  // quando o SQLite estivesse totalmente vazio. Isso evita ficar com uma
-  // lista "congelada" quando o espelhamento pro SQLite falhou/atrasou em
-  // algum sync anterior, mesmo já havendo ALGUNS concursos ali.
   Future<void> _carregarConcursos() async {
-    final doSqlite = await DatabaseHelper.instance.getConcursos();
-    final doPrefs = await _lerConcursosDoSharedPreferences();
-
-    final porId = <String, Map<String, dynamic>>{};
-    for (final c in doSqlite) {
-      porId[c['id'].toString()] = c;
-    }
-    for (final c in doPrefs) {
-      porId[c['id'].toString()] = c; // SharedPreferences é a fonte mais atual, então vence em conflito
-    }
-    final concursos = porId.values.toList();
-
-    // Mantém o SQLite sempre alinhado com esse resultado mesclado.
-    await DatabaseHelper.instance.sincronizarConcursos(concursos);
+    final concursos = await DatabaseHelper.instance.getConcursos();
 
     setState(() {
       _concursos = concursos;
@@ -91,69 +72,8 @@ class _CronometroScreenState extends State<CronometroScreen> {
     }
   }
 
-  Future<List<Map<String, dynamic>>> _lerConcursosDoSharedPreferences() async {
-    final prefs = await AppStorage.getInstance();
-    final json = prefs.getString('ct_concursos');
-    if (json == null || json.isEmpty) return [];
-    try {
-      final decoded = jsonDecode(json);
-      if (decoded is! List) return [];
-      return decoded.whereType<Map>().map((c) {
-        return {
-          'id': (c['id'] ?? '').toString(),
-          'nome': (c['nome'] ?? c['titulo'] ?? 'Sem nome').toString(),
-          'banca': (c['banca'] ?? '').toString(),
-        };
-      }).where((c) => (c['id'] as String).isNotEmpty).toList();
-    } catch (e) {
-      debugPrint('Erro ao ler ct_concursos do SharedPreferences: $e');
-      return [];
-    }
-  }
-
-  Future<List<Map<String, dynamic>>> _lerMateriasDoSharedPreferences(String concursoId) async {
-    final prefs = await AppStorage.getInstance();
-    final json = prefs.getString('ct_materias');
-    if (json == null || json.isEmpty) return [];
-    try {
-      final decoded = jsonDecode(json);
-      if (decoded is! List) return [];
-      return decoded.whereType<Map>().where((m) {
-        final idDoConcurso = (m['concursoId'] ?? m['concurso_id'] ?? m['id_concurso'] ?? '').toString();
-        return idDoConcurso == concursoId;
-      }).map((m) {
-        return {
-          'id': (m['id'] ?? '').toString(),
-          'concursoId': concursoId,
-          'nome': (m['nome'] ?? m['titulo'] ?? 'Sem nome').toString(),
-        };
-      }).where((m) => (m['id'] as String).isNotEmpty).toList();
-    } catch (e) {
-      debugPrint('Erro ao ler ct_materias do SharedPreferences: $e');
-      return [];
-    }
-  }
-
-  // 2. Carrega as matérias vinculadas ao concurso selecionado — mesma
-  // lógica de mesclar sempre (não só quando vazio) usada em _carregarConcursos.
   Future<void> _carregarMaterias(String concursoId, {bool preSelecionar = false}) async {
-    final doSqlite = await DatabaseHelper.instance.getMateriasPorConcurso(concursoId);
-    final doPrefs = await _lerMateriasDoSharedPreferences(concursoId);
-
-    final porId = <String, Map<String, dynamic>>{};
-    for (final m in doSqlite) {
-      porId[m['id'].toString()] = m;
-    }
-    for (final m in doPrefs) {
-      porId[m['id'].toString()] = m;
-    }
-    final materias = porId.values.toList();
-
-    // Insere aditivamente (NUNCA sincronizarMaterias aqui — apaga a
-    // tabela inteira e apagaria as matérias de outros concursos).
-    for (final m in materias) {
-      await DatabaseHelper.instance.inserirMateriaLocal(m);
-    }
+    final materias = await DatabaseHelper.instance.getMateriasPorConcurso(concursoId);
 
     setState(() {
       _materias = materias;
@@ -261,13 +181,7 @@ class _CronometroScreenState extends State<CronometroScreen> {
       'origem': 'mobile_offline',
     };
 
-    // Salva no SQLite local (fonte de verdade offline, pendente de sync)
     await DatabaseHelper.instance.inserirSessao(sessao);
-
-    // Escreve também em ct_sessoes (SharedPreferences) para que as telas
-    // de estatística (tela_edital/tela_materia) já reflitam essa sessão
-    // imediatamente, sem precisar esperar o próximo sync com o PC.
-    await _refletirSessaoLocalmente(sessao);
 
     if (mounted) {
       ScaffoldMessenger.of(context).showSnackBar(
@@ -300,19 +214,6 @@ class _CronometroScreenState extends State<CronometroScreen> {
     }
   }
 
-  Future<void> _refletirSessaoLocalmente(Map<String, dynamic> sessao) async {
-    final prefs = await AppStorage.getInstance();
-    final json = prefs.getString('ct_sessoes');
-    List<dynamic> sessoes = [];
-    if (json != null && json.isNotEmpty) {
-      try {
-        final decoded = jsonDecode(json);
-        if (decoded is List) sessoes = decoded;
-      } catch (_) {}
-    }
-    sessoes.add(sessao);
-    await prefs.setString('ct_sessoes', jsonEncode(sessoes));
-  }
 
   // Formata os segundos para HH:MM:SS
   String _formatarTempo(int segundos) {
