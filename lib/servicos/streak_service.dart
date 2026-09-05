@@ -1,5 +1,6 @@
 import 'dart:convert';
 import '../db/app_storage.dart';
+import '../db/database_helper.dart';
 
 /// Resultado do cálculo/atualização do streak, pronto para exibir na tela.
 class StreakInfo {
@@ -49,28 +50,6 @@ class StreakService {
     return '${d.year}-W$semana';
   }
 
-  static Future<Set<String>> _diasEstudados(AppStorage prefs) async {
-    final json = prefs.getString('ct_sessoes');
-    if (json == null || json.isEmpty) return {};
-    List<dynamic> sessoes = [];
-    try {
-      final d = jsonDecode(json);
-      if (d is List) sessoes = d;
-    } catch (_) {
-      return {};
-    }
-
-    final dias = <String>{};
-    for (final s in sessoes.whereType<Map>()) {
-      final segundos = int.tryParse(s['duracaoSegundos']?.toString() ?? '0') ?? 0;
-      if (segundos <= 0) continue;
-      final data = (s['data'] ?? '').toString();
-      if (data.length < 10) continue;
-      dias.add(data.substring(0, 10));
-    }
-    return dias;
-  }
-
   /// Chame isso uma vez ao abrir o app (ex: initState da tela inicial).
   /// Concede crédito semanal, aplica congelamento automático em dias
   /// perdidos (se houver crédito disponível) e devolve o streak atualizado.
@@ -93,7 +72,7 @@ class StreakService {
       await prefs.setString(_kUltimaSemanaCredito, semanaAtual);
     }
 
-    final diasEstudados = await _diasEstudados(prefs);
+    final diasEstudados = await DatabaseHelper.instance.getDiasEstudados();
 
     // ── 2) Checagem diária: se ontem passou em branco, tenta congelar ──
     bool congelouAgora = false;
@@ -171,29 +150,8 @@ class StreakService {
   /// mini-calendário/heatmap tipo o do Strava. [semanas] controla quantas
   /// semanas pra trás retornar (a partir de hoje).
   static Future<Map<String, int>> obterHeatmapGlobal({int semanas = 10}) async {
-    final prefs = await AppStorage.getInstance();
-    final json = prefs.getString('ct_sessoes');
-    if (json == null || json.isEmpty) return {};
-    List<dynamic> sessoes = [];
-    try {
-      final d = jsonDecode(json);
-      if (d is List) sessoes = d;
-    } catch (_) {
-      return {};
-    }
-
     final limite = DateTime.now().subtract(Duration(days: semanas * 7 + 7));
-    final segundosPorDia = <String, int>{};
-    for (final s in sessoes.whereType<Map>()) {
-      final data = (s['data'] ?? '').toString();
-      if (data.length < 10) continue;
-      final dataObj = DateTime.tryParse(data.substring(0, 10));
-      if (dataObj == null || dataObj.isBefore(limite)) continue;
-      final segundos = int.tryParse(s['duracaoSegundos']?.toString() ?? '0') ?? 0;
-      final dia = data.substring(0, 10);
-      segundosPorDia[dia] = (segundosPorDia[dia] ?? 0) + segundos;
-    }
-    return segundosPorDia;
+    return DatabaseHelper.instance.getSegundosPorDia(desde: limite);
   }
 
   static List<String> _decodificarLista(String? json) {

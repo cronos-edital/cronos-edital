@@ -15,6 +15,8 @@ import '../cronometro_screen.dart';
 import '../db/database_helper.dart';
 import '../theme_controller.dart';
 import 'tela_editais_premium.dart';
+import '../servicos/estatisticas_concursos_service.dart';
+import '../servicos/concurso_cascade_service.dart';
 
 class TelaInicialMobile extends StatefulWidget {
   const TelaInicialMobile({super.key});
@@ -49,22 +51,19 @@ class _TelaInicialMobileState extends State<TelaInicialMobile> {
     setState(() => _carregando = true);
     final prefs = await AppStorage.getInstance();
 
-    String? concursosJson = prefs.getString('ct_concursos');
-    String? materiasJson = prefs.getString('ct_materias');
-    String? sessoesJson = prefs.getString('ct_sessoes');
+    final concursosDecodificados = await DatabaseHelper.instance.getConcursos();
+    final materiasDecodificadas = await _lerMateriasDoBanco();
     String? questoesJson = prefs.getString('ct_questoes');
 
-    if (concursosJson != null && concursosJson.isNotEmpty) {
+    if (concursosDecodificados.isNotEmpty) {
       try {
-        List<dynamic> concursosDecodificados = jsonDecode(concursosJson);
-        List<dynamic> materiasDecodificadas = materiasJson != null ? jsonDecode(materiasJson) : [];
-        List<dynamic> sessoesDecodificadas = sessoesJson != null ? jsonDecode(sessoesJson) : [];
         List<dynamic> questoesDecodificadas = questoesJson != null ? jsonDecode(questoesJson) : [];
 
+        await _calcularEstatisticasReais(materiasDecodificadas, questoesDecodificadas);
+        if (!mounted) return;
         setState(() {
           _concursos = concursosDecodificados;
           _totalConcursos = _concursos.length;
-          _calcularEstatisticasReais(materiasDecodificadas, sessoesDecodificadas, questoesDecodificadas);
         });
       } catch (e) {
         debugPrint('Erro ao decodificar dados locais: $e');
@@ -117,6 +116,11 @@ class _TelaInicialMobileState extends State<TelaInicialMobile> {
     }
 
     setState(() => _carregando = false);
+  }
+
+  Future<List<Map<String, dynamic>>> _lerMateriasDoBanco() async {
+    final db = await DatabaseHelper.instance.database;
+    return db.query('materias');
   }
 
   // ── Selo de licença: vitalícia (ícone) ou dias restantes ──
@@ -359,54 +363,15 @@ class _TelaInicialMobileState extends State<TelaInicialMobile> {
   }
 
   // ── Cálculo Real baseado em Concurso, Matérias, Sessões e Questões ──
-  void _calcularEstatisticasReais(List<dynamic> materias, List<dynamic> sessoes, List<dynamic> questoes) {
-    _totalSegundosGerais = 0;
-    _totalQuestoesGerais = 0;
-    _totalAcertosGerais = 0;
-
-    for (var concurso in _concursos) {
-      var concursoId = concurso['id'].toString();
-      final contaNasGerais = concurso['contarEstatisticas'] != false;
-
-      var matDesteConcurso = materias.where((m) {
-        var mCid = m['concursoId'] ?? m['concurso_id'] ?? m['id_concurso'];
-        return mCid.toString() == concursoId;
-      }).toList();
-      var matIds = matDesteConcurso.map((m) => m['id'].toString()).toSet();
-
-      bool pertenceAoConcurso(dynamic registro) {
-        final cid = registro['concursoId'] ?? registro['concurso_id'];
-        if (cid != null && cid.toString().isNotEmpty) {
-          return cid.toString() == concursoId;
-        }
-        return matIds.contains(registro['materiaId']?.toString());
-      }
-
-      int segundosConcurso = 0;
-      for (var s in sessoes) {
-        if (pertenceAoConcurso(s)) {
-          segundosConcurso += int.tryParse(s['duracaoSegundos']?.toString() ?? s['duracao']?.toString() ?? '0') ?? 0;
-        }
-      }
-      concurso['_segundosCalculados'] = segundosConcurso;
-      if (contaNasGerais) _totalSegundosGerais += segundosConcurso;
-
-      int qRes = 0;
-      int qAcert = 0;
-      for (var q in questoes) {
-        if (pertenceAoConcurso(q)) {
-          qRes += int.tryParse(q['resolvidas']?.toString() ?? '0') ?? 0;
-          qAcert += int.tryParse(q['acertos']?.toString() ?? '0') ?? 0;
-        }
-      }
-      concurso['_questoesCalculadas'] = qRes;
-      concurso['_acertosCalculados'] = qAcert;
-
-      if (contaNasGerais) {
-        _totalQuestoesGerais += qRes;
-        _totalAcertosGerais += qAcert;
-      }
-    }
+  Future<void> _calcularEstatisticasReais(List<dynamic> materias, List<dynamic> questoes) async {
+    final resultado = await const EstatisticasConcursosService().calcular(
+      concursos: _concursos.whereType<Map<String, dynamic>>().toList(),
+      materias: materias,
+      questoes: questoes,
+    );
+    _totalSegundosGerais = resultado.segundosGerais;
+    _totalQuestoesGerais = resultado.questoesGerais;
+    _totalAcertosGerais = resultado.acertosGerais;
   }
 
   String _formatarTempo(int segundos) {
@@ -442,16 +407,13 @@ class _TelaInicialMobileState extends State<TelaInicialMobile> {
       await prefs.setString('ct_concursos', jsonEncode(lista));
     }
 
-    final materiasJson = prefs.getString('ct_materias');
-    final sessoesJson = prefs.getString('ct_sessoes');
+    final materias = await _lerMateriasDoBanco();
     final questoesJson = prefs.getString('ct_questoes');
-    setState(() {
-      _calcularEstatisticasReais(
-        materiasJson != null && materiasJson.isNotEmpty ? jsonDecode(materiasJson) : [],
-        sessoesJson != null && sessoesJson.isNotEmpty ? jsonDecode(sessoesJson) : [],
-        questoesJson != null && questoesJson.isNotEmpty ? jsonDecode(questoesJson) : [],
-      );
-    });
+    await _calcularEstatisticasReais(
+      materias,
+      questoesJson != null && questoesJson.isNotEmpty ? jsonDecode(questoesJson) : [],
+    );
+    if (mounted) setState(() {});
   }
 
   Future<void> _abrirEdital(BuildContext context, Map<String, dynamic> concurso) async {
@@ -502,7 +464,7 @@ class _TelaInicialMobileState extends State<TelaInicialMobile> {
     );
     if (confirmar != true) return;
 
-    await _excluirConcursoEmCascata(concurso['id'].toString());
+    await const ConcursoCascadeService().excluir(concurso['id'].toString());
     await _carregarDadosLocais();
 
     if (context.mounted) {
@@ -510,59 +472,6 @@ class _TelaInicialMobileState extends State<TelaInicialMobile> {
         SnackBar(content: Text('"$nome" excluído. Sincronize para remover também do PC.')),
       );
     }
-  }
-
-  Future<void> _excluirConcursoEmCascata(String concursoId) async {
-    final prefs = await AppStorage.getInstance();
-
-    List<dynamic> ler(String chave) {
-      final json = prefs.getString(chave);
-      if (json == null || json.isEmpty) return [];
-      try {
-        final d = jsonDecode(json);
-        return d is List ? d : [];
-      } catch (_) {
-        return [];
-      }
-    }
-
-    Future<void> salvar(String chave, List<dynamic> lista) => prefs.setString(chave, jsonEncode(lista));
-
-    final concursos = ler('ct_concursos');
-    final materias = ler('ct_materias');
-    final topicos = ler('ct_topicos');
-    final subtopicos = ler('ct_subtopicos');
-    final sessoes = ler('ct_sessoes');
-    final questoes = ler('ct_questoes');
-
-    String idConcursoDaMateria(dynamic m) =>
-        (m['concursoId'] ?? m['concurso_id'] ?? m['id_concurso'] ?? '').toString();
-
-    final materiasDoConcurso = materias.whereType<Map>().where((m) => idConcursoDaMateria(m) == concursoId);
-    final materiaIds = materiasDoConcurso.map((m) => m['id'].toString()).toSet();
-
-    final topicosDasMaterias = topicos.whereType<Map>().where((t) => materiaIds.contains((t['materiaId'] ?? '').toString()));
-    final topicoIds = topicosDasMaterias.map((t) => t['id'].toString()).toSet();
-
-    final concursosRestantes = concursos.whereType<Map>().where((c) => c['id'].toString() != concursoId).toList();
-    final materiasRestantes = materias.whereType<Map>().where((m) => idConcursoDaMateria(m) != concursoId).toList();
-    final topicosRestantes = topicos.whereType<Map>().where((t) => !materiaIds.contains((t['materiaId'] ?? '').toString())).toList();
-    final subtopicosRestantes = subtopicos.whereType<Map>().where((s) => !topicoIds.contains((s['topicoId'] ?? '').toString())).toList();
-    final sessoesRestantes = sessoes.whereType<Map>().where((s) => (s['concursoId'] ?? '').toString() != concursoId).toList();
-    final questoesRestantes = questoes.whereType<Map>().where((q) => (q['concursoId'] ?? '').toString() != concursoId).toList();
-
-    await salvar('ct_concursos', concursosRestantes);
-    await salvar('ct_materias', materiasRestantes);
-    await salvar('ct_topicos', topicosRestantes);
-    await salvar('ct_subtopicos', subtopicosRestantes);
-    await salvar('ct_sessoes', sessoesRestantes);
-    await salvar('ct_questoes', questoesRestantes);
-
-    final excluidos = ler('ct_excluidos_concursos');
-    excluidos.add({'id': concursoId, 'em': DateTime.now().toIso8601String()});
-    await salvar('ct_excluidos_concursos', excluidos);
-
-    await DatabaseHelper.instance.excluirConcursoLocal(concursoId, materiaIds.toList());
   }
 
   Future<void> _abrirSeletorDeTema(BuildContext context) async {

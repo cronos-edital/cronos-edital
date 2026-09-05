@@ -1,6 +1,7 @@
 import 'dart:convert';
 import 'package:flutter/material.dart';
 import '../db/app_storage.dart';
+import '../db/database_helper.dart';
 import 'tela_materia.dart';
 import '../cronometro_screen.dart';
 import 'tela_flashcards.dart';
@@ -61,7 +62,7 @@ class _TelaEditalState extends State<TelaEdital> {
     setState(() => _carregando = true);
     final prefs = await AppStorage.getInstance();
 
-    final todasMaterias = await _lerLista(prefs, 'ct_materias');
+    final todasMaterias = await DatabaseHelper.instance.getMateriasPorConcurso(widget.concurso['id'].toString());
     _todosTopicos = await _lerLista(prefs, 'ct_topicos');
     _todosSubtopicos = await _lerLista(prefs, 'ct_subtopicos');
     _todasSessoes = await _lerLista(prefs, 'ct_sessoes');
