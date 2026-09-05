@@ -3,10 +3,13 @@ import 'dart:convert';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import 'package:sqflite_common_ffi/sqflite_ffi.dart';
 import 'package:tracker_editais/telas/tela_inicial.dart';
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
+  sqfliteFfiInit();
+  databaseFactory = databaseFactoryFfi;
 
   testWidgets('a tela inicial expõe um atalho para todos os simulados agrupados por edital', (WidgetTester tester) async {
     SharedPreferences.setMockInitialValues({
@@ -25,7 +28,7 @@ void main() {
     });
 
     await tester.pumpWidget(const MaterialApp(home: TelaInicialMobile()));
-    await tester.pumpAndSettle();
+    await tester.pump(const Duration(seconds: 2));
 
     expect(find.byTooltip('Todos os simulados'), findsOneWidget);
     expect(find.text('Todos os simulados'), findsOneWidget);

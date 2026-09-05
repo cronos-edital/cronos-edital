@@ -143,15 +143,11 @@ class _TelaEditaisPremiumState extends State<TelaEditaisPremium> {
         .where((i) => (i['fileUrl'] ?? '').toString().isNotEmpty)
         .toList();
 
-    final concursosJson = prefs.getString('ct_concursos');
-    List<dynamic> concursosLocais = [];
-    if (concursosJson != null && concursosJson.isNotEmpty) {
-      try {
-        final decoded = jsonDecode(concursosJson);
-        if (decoded is List) concursosLocais = decoded;
-      } catch (_) {}
-    }
-    final instaladosAtivos = concursosLocais.whereType<Map>().map((c) => c['id'].toString()).toSet();
+    final concursosLocais = await DatabaseHelper.instance.getConcursos();
+    final instaladosAtivos = concursosLocais
+        .map((concurso) => concurso['id']?.toString())
+        .whereType<String>()
+        .toSet();
 
     if (!mounted) return;
     setState(() {
@@ -202,6 +198,15 @@ class _TelaEditaisPremiumState extends State<TelaEditaisPremium> {
   /// com fallback para o cache local caso esteja offline.
   Future<void> _instalar(Map<String, dynamic> item) async {
     final id = item['id'].toString();
+    if ((await DatabaseHelper.instance.getConcursos()).any((concurso) => concurso['id']?.toString() == id)) {
+      if (mounted) {
+        setState(() => _instalados.add(id));
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('Este edital já está instalado.')),
+        );
+      }
+      return;
+    }
     setState(() => _instalandoId = id);
     final prefs = await AppStorage.getInstance();
     final chaveCacheEdital = '$_kPrefixoCacheEdital$id';
@@ -282,10 +287,17 @@ class _TelaEditaisPremiumState extends State<TelaEditaisPremium> {
   }
 
   Future<void> _importarConcursoCompleto(Map dados, {String? idCatalogo}) async {
-    final cData = (dados['concurso'] is Map) ? Map<String, dynamic>.from(dados['concurso']) : <String, dynamic>{};
+    final rawConcurso = dados['concurso'] ?? dados['edital'] ?? dados['concursoPublico'];
+    final cData = rawConcurso is Map
+      ? Map<String, dynamic>.from(rawConcurso)
+      : Map<String, dynamic>.from(dados);
     final agora = DateTime.now();
 
-    final concursoId = idCatalogo ?? cData['id']?.toString() ?? 'concurso_${agora.microsecondsSinceEpoch}';
+    final concursoId = idCatalogo ??
+      cData['id']?.toString() ??
+      cData['idConcurso']?.toString() ??
+      cData['concursoId']?.toString() ??
+      'concurso_${agora.microsecondsSinceEpoch}';
 
     String? dataProvaNormalizada;
     final dataProvaRaw = cData['dataProva']?.toString() ?? '';
@@ -294,10 +306,12 @@ class _TelaEditaisPremiumState extends State<TelaEditaisPremium> {
 
     final novoConcurso = <String, dynamic>{
       'id': concursoId,
-      'nome': (cData['nome'] ?? 'Novo Concurso').toString(),
+      'nome': (cData['nome'] ?? cData['titulo'] ?? cData['orgao'] ?? 'Novo Concurso').toString(),
       'cargo': (cData['cargo'] ?? '').toString(),
       'salario': (cData['salario'] ?? '').toString(),
       'banca': (cData['banca'] ?? '').toString(),
+      'logoBase64': (cData['logoBase64'] ?? '').toString(),
+      'logoEmoji': (cData['logoEmoji'] ?? '').toString(),
       'dataProva': dataProvaNormalizada,
       'localProva': (cData['localProva'] ?? '').toString(),
       'preEdital': dataProvaNormalizada == null && cData['preEdital'] != false,
@@ -310,25 +324,34 @@ class _TelaEditaisPremiumState extends State<TelaEditaisPremium> {
     final novosTopicos = <Map<String, dynamic>>[];
     final novosSubtopicos = <Map<String, dynamic>>[];
 
-    final sourceMaterias = (dados['materias'] is List) ? dados['materias'] as List : [];
+    final rawMaterias = dados['materias'] ?? dados['disciplinas'] ?? cData['materias'] ?? cData['disciplinas'];
+    final sourceMaterias = rawMaterias is List ? rawMaterias : const [];
     for (final m in sourceMaterias) {
       if (m is! Map) continue;
 
-      final materiaId = m['id']?.toString() ?? 'materia_${agora.microsecondsSinceEpoch}_${novasMaterias.length}';
+        final materiaId = m['id']?.toString() ??
+          m['idMateria']?.toString() ??
+          'materia_${agora.microsecondsSinceEpoch}_${novasMaterias.length}';
       novasMaterias.add({'id': materiaId, 'concursoId': concursoId, 'nome': (m['nome'] ?? 'Matéria').toString()});
 
-      final sourceTopicos = (m['topicos'] is List) ? m['topicos'] as List : [];
+        final rawTopicos = m['topicos'] ?? m['assuntos'] ?? m['conteudos'];
+        final sourceTopicos = rawTopicos is List ? rawTopicos : const [];
       for (final t in sourceTopicos) {
         if (t is! Map) continue;
 
-        final topicoId = t['id']?.toString() ?? 'topico_${agora.microsecondsSinceEpoch}_${novosTopicos.length}';
+        final topicoId = t['id']?.toString() ??
+          t['idTopico']?.toString() ??
+          'topico_${agora.microsecondsSinceEpoch}_${novosTopicos.length}';
         novosTopicos.add({'id': topicoId, 'materiaId': materiaId, 'nome': (t['nome'] ?? 'Tópico').toString(), 'estudado': false});
 
-        final sourceSubtopicos = (t['subtopicos'] is List) ? t['subtopicos'] as List : [];
+        final rawSubtopicos = t['subtopicos'] ?? t['subtemas'];
+        final sourceSubtopicos = rawSubtopicos is List ? rawSubtopicos : const [];
         for (final s in sourceSubtopicos) {
           if (s is! Map) continue;
 
-          final subtopicoId = s['id']?.toString() ?? 'subtopico_${agora.microsecondsSinceEpoch}_${novosSubtopicos.length}';
+            final subtopicoId = s['id']?.toString() ??
+              s['idSubtopico']?.toString() ??
+              'subtopico_${agora.microsecondsSinceEpoch}_${novosSubtopicos.length}';
           novosSubtopicos.add({'id': subtopicoId, 'topicoId': topicoId, 'nome': (s['nome'] ?? 'Subtópico').toString(), 'estudado': false});
         }
       }
@@ -347,15 +370,8 @@ class _TelaEditaisPremiumState extends State<TelaEditaisPremium> {
       }
     }
 
-    final concursosAtuais = await ler('ct_concursos');
-    final indexConcurso = concursosAtuais.indexWhere((c) => c is Map && c['id'].toString() == concursoId);
-    final eraReinstalacao = indexConcurso >= 0;
-    if (indexConcurso >= 0) {
-      concursosAtuais[indexConcurso] = novoConcurso;
-    } else {
-      concursosAtuais.add(novoConcurso);
-    }
-    await prefs.setString('ct_concursos', jsonEncode(concursosAtuais));
+    final concursosAtuais = await DatabaseHelper.instance.getConcursos();
+    final eraReinstalacao = concursosAtuais.any((c) => c['id']?.toString() == concursoId);
 
     final excluidos = await ler('ct_excluidos_concursos');
     final excluidosFiltrados = excluidos.where((e) {
@@ -380,19 +396,21 @@ class _TelaEditaisPremiumState extends State<TelaEditaisPremium> {
       subtopicosAtuais = subtopicosAtuais.where((s) => !(s is Map && topicosAtuais.any((t) => t['id'] == s['topicoId']))).toList();
     }
 
-    if (novasMaterias.isNotEmpty) materiasAtuais.addAll(novasMaterias);
-    await prefs.setString('ct_materias', jsonEncode(materiasAtuais));
-
     if (novosTopicos.isNotEmpty) topicosAtuais.addAll(novosTopicos);
     await prefs.setString('ct_topicos', jsonEncode(topicosAtuais));
 
     if (novosSubtopicos.isNotEmpty) subtopicosAtuais.addAll(novosSubtopicos);
     await prefs.setString('ct_subtopicos', jsonEncode(subtopicosAtuais));
 
-    await DatabaseHelper.instance.inserirConcursoLocal({'id': concursoId, 'nome': novoConcurso['nome'], 'banca': novoConcurso['banca']});
-    for (final m in novasMaterias) {
-      await DatabaseHelper.instance.inserirMateriaLocal(m);
+    if (novasMaterias.isEmpty) {
+      throw StateError('O edital não contém matérias/disciplinas importáveis.');
     }
+
+    await DatabaseHelper.instance.substituirConcursoComMaterias(
+      novoConcurso,
+      novasMaterias,
+    );
+    await prefs.atualizarTabelasPrincipaisNoCache();
   }
 
   @override

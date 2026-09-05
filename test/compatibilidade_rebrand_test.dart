@@ -2,6 +2,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:sqflite_common_ffi/sqflite_ffi.dart';
 import 'package:tracker_editais/db/database_helper.dart';
 import 'package:tracker_editais/servicos/licenca_service.dart';
+import 'package:tracker_editais/servicos/estatisticas_concursos_service.dart';
 
 void main() {
   setUpAll(() {
@@ -53,5 +54,50 @@ void main() {
     );
 
     await DatabaseHelper.instance.removerConfiguracao('ct_teste_licenca');
+  });
+
+  test('importação premium grava concurso e matérias na mesma transação', () async {
+    final concursoId = 'premium-teste-${DateTime.now().microsecondsSinceEpoch}';
+    final materiaId = 'materia-premium-teste-${DateTime.now().microsecondsSinceEpoch}';
+    await DatabaseHelper.instance.substituirConcursoComMaterias(
+      {'id': concursoId, 'nome': 'Concurso Premium', 'banca': 'Banca'},
+      [
+        {'id': materiaId, 'concursoId': concursoId, 'nome': 'Direito'},
+      ],
+    );
+
+    final concursos = await DatabaseHelper.instance.getConcursos();
+    final materias = await DatabaseHelper.instance.getMateriasPorConcurso(concursoId);
+
+    expect(concursos.any((item) => item['id'] == concursoId), isTrue);
+    expect(materias, hasLength(1));
+    expect(materias.single['nome'], 'Direito');
+
+    await DatabaseHelper.instance.excluirConcursoLocal(concursoId, [materiaId]);
+  });
+
+  test('serviço de estatísticas separa totais gerais por concurso', () async {
+    final concursoId = 'estatisticas-teste-${DateTime.now().microsecondsSinceEpoch}';
+    await DatabaseHelper.instance.inserirConcursoLocal({'id': concursoId, 'nome': 'Estatísticas', 'banca': 'Banca'});
+    await DatabaseHelper.instance.inserirSessao({
+      'id': 'sessao-estatisticas-${DateTime.now().microsecondsSinceEpoch}',
+      'concursoId': concursoId,
+      'data': '2026-09-04',
+      'duracaoSegundos': 120,
+    });
+
+    final concursos = [
+      {'id': concursoId, 'contarEstatisticas': true},
+    ];
+    final resultado = await const EstatisticasConcursosService().calcular(
+      concursos: concursos,
+      materias: const [],
+      questoes: const [],
+    );
+
+    expect(resultado.segundosGerais, 120);
+    expect(concursos.single['_segundosCalculados'], 120);
+
+    await DatabaseHelper.instance.excluirConcursoLocal(concursoId, const []);
   });
 }

@@ -34,7 +34,7 @@ class DatabaseHelper {
     final dbPath = await getDatabasesPath();
     final path = join(dbPath, filePath);
 
-    return await openDatabase(path, version: 4, onCreate: _createDB, onUpgrade: _upgradeDB);
+    return await openDatabase(path, version: 6, onCreate: _createDB, onUpgrade: _upgradeDB);
   }
 
   Future _upgradeDB(Database db, int oldVersion, int newVersion) async {
@@ -48,6 +48,13 @@ class DatabaseHelper {
     if (oldVersion < 4) {
       await _createSettingsTable(db);
     }
+    if (oldVersion < 5) {
+      await _createSessionIndexes(db);
+    }
+    if (oldVersion < 6) {
+      await db.execute('ALTER TABLE concursos ADD COLUMN logoBase64 TEXT');
+      await db.execute('ALTER TABLE concursos ADD COLUMN logoEmoji TEXT');
+    }
   }
 
   Future _createDB(Database db, int version) async {
@@ -56,7 +63,9 @@ class DatabaseHelper {
       CREATE TABLE concursos (
         id TEXT PRIMARY KEY,
         nome TEXT,
-        banca TEXT
+        banca TEXT,
+        logoBase64 TEXT,
+        logoEmoji TEXT
       )
     ''');
 
@@ -87,6 +96,7 @@ class DatabaseHelper {
     ''');
     await _createDomainRecordsTable(db);
     await _createSettingsTable(db);
+    await _createSessionIndexes(db);
     // Nota: 'sincronizado' = 0 (Não enviado ao PC), 1 (Já enviado ao PC)
   }
 
@@ -113,6 +123,11 @@ class DatabaseHelper {
         value TEXT NOT NULL
       )
     ''');
+  }
+
+  Future<void> _createSessionIndexes(DatabaseExecutor db) async {
+    await db.execute('CREATE INDEX IF NOT EXISTS idx_sessoes_data ON sessoes (data)');
+    await db.execute('CREATE INDEX IF NOT EXISTS idx_sessoes_concurso ON sessoes (concursoId)');
   }
 
   Future<String?> lerConfiguracao(String key) async {
@@ -230,6 +245,45 @@ class DatabaseHelper {
     return db.query('sessoes', orderBy: 'data DESC, horaInicio DESC');
   }
 
+  Future<Set<String>> getDiasEstudados() async {
+    final db = await instance.database;
+    final rows = await db.rawQuery('''
+      SELECT DISTINCT substr(data, 1, 10) AS dia
+      FROM sessoes
+      WHERE duracaoSegundos > 0 AND data IS NOT NULL AND length(data) >= 10
+    ''');
+    return rows.map((row) => row['dia']?.toString()).whereType<String>().toSet();
+  }
+
+  Future<Map<String, int>> getSegundosPorConcurso() async {
+    final db = await instance.database;
+    final rows = await db.rawQuery('''
+      SELECT concursoId, COALESCE(SUM(duracaoSegundos), 0) AS segundos
+      FROM sessoes
+      WHERE concursoId IS NOT NULL AND concursoId != ''
+      GROUP BY concursoId
+    ''');
+    return {
+      for (final row in rows)
+        row['concursoId'].toString(): (row['segundos'] as num?)?.toInt() ?? 0,
+    };
+  }
+
+  Future<Map<String, int>> getSegundosPorDia({required DateTime desde}) async {
+    final db = await instance.database;
+    final inicio = desde.toIso8601String().substring(0, 10);
+    final rows = await db.rawQuery('''
+      SELECT substr(data, 1, 10) AS dia, COALESCE(SUM(duracaoSegundos), 0) AS segundos
+      FROM sessoes
+      WHERE data >= ? AND duracaoSegundos > 0
+      GROUP BY substr(data, 1, 10)
+    ''', [inicio]);
+    return {
+      for (final row in rows)
+        row['dia'].toString(): (row['segundos'] as num?)?.toInt() ?? 0,
+    };
+  }
+
   Future<void> substituirSessoes(List<Map<String, dynamic>> sessoes) async {
     final db = await instance.database;
     await db.transaction((txn) async {
@@ -293,6 +347,8 @@ class DatabaseHelper {
             'id': id,
             'nome': (c['nome'] ?? '').toString(),
             'banca': (c['banca'] ?? '').toString(),
+            'logoBase64': c['logoBase64']?.toString(),
+            'logoEmoji': c['logoEmoji']?.toString(),
           },
           conflictAlgorithm: ConflictAlgorithm.replace,
         );
@@ -347,6 +403,56 @@ class DatabaseHelper {
   Future<void> inserirMateriaLocal(Map<String, dynamic> materia) async {
     final db = await instance.database;
     await db.insert('materias', materia, conflictAlgorithm: ConflictAlgorithm.replace);
+  }
+
+  Future<void> substituirConcursoComMaterias(
+    Map<String, dynamic> concurso,
+    List<Map<String, dynamic>> materias,
+  ) async {
+    final concursoId = concurso['id']?.toString();
+    if (concursoId == null || concursoId.isEmpty) {
+      throw ArgumentError('Concurso sem identificador.');
+    }
+
+    final db = await instance.database;
+    await db.transaction((txn) async {
+      final existente = await txn.query(
+        'concursos',
+        columns: ['id'],
+        where: 'id = ?',
+        whereArgs: [concursoId],
+        limit: 1,
+      );
+      if (existente.isNotEmpty) {
+        throw StateError('O concurso $concursoId já está instalado.');
+      }
+      await txn.insert(
+        'concursos',
+        {
+          'id': concursoId,
+          'nome': (concurso['nome'] ?? '').toString(),
+          'banca': (concurso['banca'] ?? '').toString(),
+          'logoBase64': concurso['logoBase64']?.toString(),
+          'logoEmoji': concurso['logoEmoji']?.toString(),
+        },
+        conflictAlgorithm: ConflictAlgorithm.replace,
+      );
+      await txn.delete('materias', where: 'concursoId = ?', whereArgs: [concursoId]);
+
+      for (final materia in materias) {
+        final materiaId = materia['id']?.toString();
+        if (materiaId == null || materiaId.isEmpty) continue;
+        await txn.insert(
+          'materias',
+          {
+            'id': materiaId,
+            'concursoId': concursoId,
+            'nome': (materia['nome'] ?? '').toString(),
+          },
+          conflictAlgorithm: ConflictAlgorithm.replace,
+        );
+      }
+    });
   }
 
   // Remove um concurso e as matérias listadas (já filtradas pelo chamador)

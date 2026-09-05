@@ -82,6 +82,12 @@ class AppStorage {
   Future<bool> setBool(String key, bool value) => _prefs.setBool(key, value);
   Future<bool> setInt(String key, int value) => _prefs.setInt(key, value);
 
+  Future<void> atualizarTabelasPrincipaisNoCache() async {
+    _cache['ct_concursos'] = jsonEncode(await DatabaseHelper.instance.getConcursos());
+    _cache['ct_materias'] = jsonEncode(await _lerMaterias());
+    _cache['ct_sessoes'] = jsonEncode(await DatabaseHelper.instance.getSessoes());
+  }
+
   Future<bool> remove(String key) async {
     if (_tabelasPrincipais.contains(key)) {
       if (key == 'ct_concursos') {
