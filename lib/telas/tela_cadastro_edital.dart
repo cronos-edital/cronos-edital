@@ -52,11 +52,13 @@ class _TelaCadastroEditalState extends State<TelaCadastroEdital> {
     super.initState();
     final existente = widget.concursoExistente;
     if (existente != null) {
-      _nomeController.text = (existente['nome'] ?? existente['titulo'] ?? '').toString();
+      _nomeController.text = (existente['nome'] ?? existente['titulo'] ?? '')
+          .toString();
       _cargoController.text = (existente['cargo'] ?? '').toString();
-      _bancaController.text = (existente['banca'] ?? existente['instituicao'] ?? '').toString();
+      _bancaController.text =
+          (existente['banca'] ?? existente['instituicao'] ?? '').toString();
       _isPreEdital = existente['preEdital'] == true;
-      
+
       String? dataStr = existente['data_prova'] ?? existente['dataProva'];
       if (dataStr != null && dataStr.isNotEmpty) {
         _dataProva = DateTime.tryParse(dataStr);
@@ -113,38 +115,55 @@ class _TelaCadastroEditalState extends State<TelaCadastroEdital> {
       } else if (decodificado is List) {
         listaMaterias = decodificado;
       } else {
-        throw const FormatException('Formato não reconhecido — esperava um objeto com "materias" ou uma lista.');
+        throw const FormatException(
+          'Formato não reconhecido — esperava um objeto com "materias" ou uma lista.',
+        );
       }
 
-      final materias = listaMaterias.map((m) {
-        if (m is String) {
-          return _MateriaTemp(m, []);
-        }
-        if (m is Map) {
-          final nome = (m['nome'] ?? m['name'] ?? 'Matéria sem nome').toString();
-          final topicosJson = (m['topicos'] is List) ? m['topicos'] as List : [];
-          final topicos = topicosJson.map((t) {
-            if (t is String) return _TopicoTemp(t, []);
-            if (t is Map) {
-              final nomeTopico = (t['nome'] ?? t['name'] ?? 'Tópico sem nome').toString();
-              final subsJson = (t['subtopicos'] is List) ? t['subtopicos'] as List : [];
-              final subs = subsJson.map((s) {
-                if (s is String) return s;
-                if (s is Map) return (s['nome'] ?? s['name'] ?? '').toString();
-                return s.toString();
-              }).where((s) => s.trim().isNotEmpty).toList();
-              return _TopicoTemp(nomeTopico, subs);
+      final materias = listaMaterias
+          .map((m) {
+            if (m is String) {
+              return _MateriaTemp(m, []);
             }
-            return _TopicoTemp(t.toString(), <String>[]);
-          }).toList();
-          return _MateriaTemp(nome, topicos);
-        }
-        return _MateriaTemp(m.toString(), <_TopicoTemp>[]);
-      }).where((m) => m.nome.trim().isNotEmpty).toList();
+            if (m is Map) {
+              final nome = (m['nome'] ?? m['name'] ?? 'Matéria sem nome')
+                  .toString();
+              final topicosJson = (m['topicos'] is List)
+                  ? m['topicos'] as List
+                  : [];
+              final topicos = topicosJson.map((t) {
+                if (t is String) return _TopicoTemp(t, []);
+                if (t is Map) {
+                  final nomeTopico =
+                      (t['nome'] ?? t['name'] ?? 'Tópico sem nome').toString();
+                  final subsJson = (t['subtopicos'] is List)
+                      ? t['subtopicos'] as List
+                      : [];
+                  final subs = subsJson
+                      .map((s) {
+                        if (s is String) return s;
+                        if (s is Map)
+                          return (s['nome'] ?? s['name'] ?? '').toString();
+                        return s.toString();
+                      })
+                      .where((s) => s.trim().isNotEmpty)
+                      .toList();
+                  return _TopicoTemp(nomeTopico, subs);
+                }
+                return _TopicoTemp(t.toString(), <String>[]);
+              }).toList();
+              return _MateriaTemp(nome, topicos);
+            }
+            return _MateriaTemp(m.toString(), <_TopicoTemp>[]);
+          })
+          .where((m) => m.nome.trim().isNotEmpty)
+          .toList();
 
       setState(() {
         _materiasImportadas = materias;
-        _erroImportacao = materias.isEmpty ? 'Nenhuma matéria encontrada nesse JSON.' : null;
+        _erroImportacao = materias.isEmpty
+            ? 'Nenhuma matéria encontrada nesse JSON.'
+            : null;
       });
     } catch (e) {
       setState(() {
@@ -154,12 +173,16 @@ class _TelaCadastroEditalState extends State<TelaCadastroEdital> {
     }
   }
 
-  int get _totalTopicosImportados => _materiasImportadas.fold(0, (acc, m) => acc + m.topicos.length);
-  int get _totalSubtopicosImportados =>
-      _materiasImportadas.fold(0, (acc, m) => acc + m.topicos.fold(0, (a2, t) => a2 + t.subtopicos.length));
+  int get _totalTopicosImportados =>
+      _materiasImportadas.fold(0, (acc, m) => acc + m.topicos.length);
+  int get _totalSubtopicosImportados => _materiasImportadas.fold(
+    0,
+    (acc, m) => acc + m.topicos.fold(0, (a2, t) => a2 + t.subtopicos.length),
+  );
 
   Future<void> _salvarEdital() async {
-    if (_nomeController.text.trim().isEmpty || _bancaController.text.trim().isEmpty) {
+    if (_nomeController.text.trim().isEmpty ||
+        _bancaController.text.trim().isEmpty) {
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(content: Text('Preencha ao menos o nome e a banca.')),
       );
@@ -181,7 +204,9 @@ class _TelaCadastroEditalState extends State<TelaCadastroEdital> {
       'cargo': _cargoController.text.trim(),
       'banca': _bancaController.text.trim(),
       'preEdital': _isPreEdital,
-      'data_prova': _isPreEdital || _dataProva == null ? null : _dataProva!.toIso8601String(),
+      'data_prova': _isPreEdital || _dataProva == null
+          ? null
+          : _dataProva!.toIso8601String(),
       if (!emEdicao) 'contarEstatisticas': true,
       if (!emEdicao) 'origem': 'mobile',
       if (!emEdicao) 'criadoEm': DateTime.now().toIso8601String(),
@@ -193,16 +218,33 @@ class _TelaCadastroEditalState extends State<TelaCadastroEdital> {
     final novosSubtopicos = <Map<String, dynamic>>[];
 
     for (final m in _materiasImportadas) {
-      final materiaId = 'materia_${DateTime.now().microsecondsSinceEpoch}_${novasMaterias.length}_${m.nome.hashCode}';
-      novasMaterias.add({'id': materiaId, 'concursoId': concursoId, 'nome': m.nome});
+      final materiaId =
+          'materia_${DateTime.now().microsecondsSinceEpoch}_${novasMaterias.length}_${m.nome.hashCode}';
+      novasMaterias.add({
+        'id': materiaId,
+        'concursoId': concursoId,
+        'nome': m.nome,
+      });
 
       for (final t in m.topicos) {
-        final topicoId = 'topico_${DateTime.now().microsecondsSinceEpoch}_${novosTopicos.length}_${t.nome.hashCode}';
-        novosTopicos.add({'id': topicoId, 'materiaId': materiaId, 'nome': t.nome, 'estudado': false});
+        final topicoId =
+            'topico_${DateTime.now().microsecondsSinceEpoch}_${novosTopicos.length}_${t.nome.hashCode}';
+        novosTopicos.add({
+          'id': topicoId,
+          'materiaId': materiaId,
+          'nome': t.nome,
+          'estudado': false,
+        });
 
         for (final s in t.subtopicos) {
-          final subtopicoId = 'subtopico_${DateTime.now().microsecondsSinceEpoch}_${novosSubtopicos.length}_${s.hashCode}';
-          novosSubtopicos.add({'id': subtopicoId, 'topicoId': topicoId, 'nome': s, 'estudado': false});
+          final subtopicoId =
+              'subtopico_${DateTime.now().microsecondsSinceEpoch}_${novosSubtopicos.length}_${s.hashCode}';
+          novosSubtopicos.add({
+            'id': subtopicoId,
+            'topicoId': topicoId,
+            'nome': s,
+            'estudado': false,
+          });
         }
       }
     }
@@ -210,7 +252,9 @@ class _TelaCadastroEditalState extends State<TelaCadastroEdital> {
     final prefs = await AppStorage.getInstance();
 
     final concursosAtuais = _decodificarLista(prefs.getString('ct_concursos'));
-    final indiceExistente = concursosAtuais.indexWhere((c) => c['id'].toString() == concursoId);
+    final indiceExistente = concursosAtuais.indexWhere(
+      (c) => c['id'].toString() == concursoId,
+    );
     if (indiceExistente >= 0) {
       concursosAtuais[indiceExistente] = concursoAtualizado;
     } else {
@@ -229,7 +273,9 @@ class _TelaCadastroEditalState extends State<TelaCadastroEdital> {
       await prefs.setString('ct_topicos', jsonEncode(topicosAtuais));
     }
     if (novosSubtopicos.isNotEmpty) {
-      final subtopicosAtuais = _decodificarLista(prefs.getString('ct_subtopicos'));
+      final subtopicosAtuais = _decodificarLista(
+        prefs.getString('ct_subtopicos'),
+      );
       subtopicosAtuais.addAll(novosSubtopicos);
       await prefs.setString('ct_subtopicos', jsonEncode(subtopicosAtuais));
     }
@@ -255,7 +301,9 @@ class _TelaCadastroEditalState extends State<TelaCadastroEdital> {
     try {
       final decodificado = jsonDecode(json);
       if (decodificado is List) {
-        return decodificado.map((e) => Map<String, dynamic>.from(e as Map)).toList();
+        return decodificado
+            .map((e) => Map<String, dynamic>.from(e as Map))
+            .toList();
       }
     } catch (_) {}
     return [];
@@ -266,7 +314,10 @@ class _TelaCadastroEditalState extends State<TelaCadastroEdital> {
     final emEdicao = widget._emEdicao;
     return Scaffold(
       appBar: AppBar(
-        title: Text(emEdicao ? 'Editar Edital' : 'Cadastrar Edital', style: const TextStyle(fontSize: 18)),
+        title: Text(
+          emEdicao ? 'Editar Edital' : 'Cadastrar Edital',
+          style: const TextStyle(fontSize: 18),
+        ),
         elevation: 1,
       ),
       body: Stepper(
@@ -299,17 +350,30 @@ class _TelaCadastroEditalState extends State<TelaCadastroEdital> {
                     ),
                     child: _salvando
                         ? const SizedBox(
-                            height: 16, width: 16,
-                            child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white),
+                            height: 16,
+                            width: 16,
+                            child: CircularProgressIndicator(
+                              strokeWidth: 2,
+                              color: Colors.white,
+                            ),
                           )
-                        : Text(_passoAtual == 3 ? (emEdicao ? '✓ Salvar Alterações' : '✓ Salvar e Concluir') : 'Próximo →'),
+                        : Text(
+                            _passoAtual == 3
+                                ? (emEdicao
+                                      ? '✓ Salvar Alterações'
+                                      : '✓ Salvar e Concluir')
+                                : 'Próximo →',
+                          ),
                   ),
                 ),
                 if (_passoAtual > 0) ...[
                   const SizedBox(width: 12),
                   TextButton(
                     onPressed: _salvando ? null : details.onStepCancel,
-                    child: const Text('Voltar', style: TextStyle(color: Colors.grey)),
+                    child: const Text(
+                      'Voltar',
+                      style: TextStyle(color: Colors.grey),
+                    ),
                   ),
                 ],
               ],
@@ -326,17 +390,26 @@ class _TelaCadastroEditalState extends State<TelaCadastroEdital> {
               children: [
                 TextFormField(
                   controller: _nomeController,
-                  decoration: const InputDecoration(labelText: 'Nome da Instituição ou Concurso *', border: OutlineInputBorder()),
+                  decoration: const InputDecoration(
+                    labelText: 'Nome da Instituição ou Concurso *',
+                    border: OutlineInputBorder(),
+                  ),
                 ),
                 const SizedBox(height: 12),
                 TextFormField(
                   controller: _cargoController,
-                  decoration: const InputDecoration(labelText: 'Cargo / Área', border: OutlineInputBorder()),
+                  decoration: const InputDecoration(
+                    labelText: 'Cargo / Área',
+                    border: OutlineInputBorder(),
+                  ),
                 ),
                 const SizedBox(height: 12),
                 TextFormField(
                   controller: _bancaController,
-                  decoration: const InputDecoration(labelText: 'Banca organizadora *', border: OutlineInputBorder()),
+                  decoration: const InputDecoration(
+                    labelText: 'Banca organizadora *',
+                    border: OutlineInputBorder(),
+                  ),
                 ),
               ],
             ),
@@ -353,7 +426,7 @@ class _TelaCadastroEditalState extends State<TelaCadastroEdital> {
                   title: const Text('Modo Pré-Edital'),
                   subtitle: const Text('Ainda não há data definida.'),
                   value: _isPreEdital,
-                  activeColor: Colors.blueAccent,
+                  activeThumbColor: Colors.blueAccent,
                   onChanged: (val) {
                     setState(() => _isPreEdital = val);
                   },
@@ -362,9 +435,11 @@ class _TelaCadastroEditalState extends State<TelaCadastroEdital> {
                   const SizedBox(height: 16),
                   OutlinedButton.icon(
                     icon: const Icon(Icons.calendar_today),
-                    label: Text(_dataProva == null
-                        ? 'Selecionar Data da Prova *'
-                        : 'Data da Prova: ${_dataProva!.toIso8601String().substring(0, 10)}'),
+                    label: Text(
+                      _dataProva == null
+                          ? 'Selecionar Data da Prova *'
+                          : 'Data da Prova: ${_dataProva!.toIso8601String().substring(0, 10)}',
+                    ),
                     onPressed: () async {
                       final picked = await showDatePicker(
                         context: context,
@@ -383,7 +458,11 @@ class _TelaCadastroEditalState extends State<TelaCadastroEdital> {
           ),
           Step(
             title: Text(emEdicao ? 'Adicionar matérias' : 'Importar edital'),
-            subtitle: Text(emEdicao ? 'Opcional — arquivo ou texto' : 'Arquivo .json ou colar texto'),
+            subtitle: Text(
+              emEdicao
+                  ? 'Opcional — arquivo ou texto'
+                  : 'Arquivo .json ou colar texto',
+            ),
             isActive: _passoAtual >= 2,
             state: _passoAtual > 2 ? StepState.complete : StepState.indexed,
             content: Column(
@@ -392,13 +471,22 @@ class _TelaCadastroEditalState extends State<TelaCadastroEdital> {
                 OutlinedButton.icon(
                   onPressed: _escolherArquivoJSON,
                   icon: const Icon(Icons.upload_file),
-                  label: Text(_nomeArquivoImportado ?? 'Escolher arquivo .json do celular'),
+                  label: Text(
+                    _nomeArquivoImportado ??
+                        'Escolher arquivo .json do celular',
+                  ),
                 ),
                 const SizedBox(height: 12),
                 const Row(
                   children: [
                     Expanded(child: Divider()),
-                    Padding(padding: EdgeInsets.symmetric(horizontal: 8), child: Text('ou cole o texto', style: TextStyle(fontSize: 11, color: Colors.grey))),
+                    Padding(
+                      padding: EdgeInsets.symmetric(horizontal: 8),
+                      child: Text(
+                        'ou cole o texto',
+                        style: TextStyle(fontSize: 11, color: Colors.grey),
+                      ),
+                    ),
                     Expanded(child: Divider()),
                   ],
                 ),
@@ -409,7 +497,8 @@ class _TelaCadastroEditalState extends State<TelaCadastroEdital> {
                   onChanged: (_) => _processarJSON(),
                   decoration: const InputDecoration(
                     labelText: 'JSON das matérias/tópicos',
-                    hintText: '{"materias":[{"nome":"Português","topicos":[{"nome":"Crase","subtopicos":[{"nome":"Casos obrigatórios"}]}]}]}',
+                    hintText:
+                        '{"materias":[{"nome":"Português","topicos":[{"nome":"Crase","subtopicos":[{"nome":"Casos obrigatórios"}]}]}]}',
                     border: OutlineInputBorder(),
                     alignLabelWithHint: true,
                   ),
@@ -417,19 +506,31 @@ class _TelaCadastroEditalState extends State<TelaCadastroEdital> {
                 ),
                 if (_erroImportacao != null) ...[
                   const SizedBox(height: 8),
-                  Text(_erroImportacao!, style: const TextStyle(color: Colors.red, fontSize: 12)),
+                  Text(
+                    _erroImportacao!,
+                    style: const TextStyle(color: Colors.red, fontSize: 12),
+                  ),
                 ],
                 if (_materiasImportadas.isNotEmpty) ...[
                   const SizedBox(height: 16),
                   Text(
                     '${_materiasImportadas.length} matéria(s) • $_totalTopicosImportados tópico(s) • $_totalSubtopicosImportados subtópico(s) encontrados',
-                    style: const TextStyle(fontSize: 12, fontWeight: FontWeight.bold, color: Colors.green),
+                    style: const TextStyle(
+                      fontSize: 12,
+                      fontWeight: FontWeight.bold,
+                      color: Colors.green,
+                    ),
                   ),
                   const SizedBox(height: 8),
-                  ..._materiasImportadas.map((m) => Padding(
-                        padding: const EdgeInsets.only(bottom: 4),
-                        child: Text('• ${m.nome}${m.topicos.isNotEmpty ? " (${m.topicos.length} tópicos)" : ""}', style: const TextStyle(fontSize: 12)),
-                      )),
+                  ..._materiasImportadas.map(
+                    (m) => Padding(
+                      padding: const EdgeInsets.only(bottom: 4),
+                      child: Text(
+                        '• ${m.nome}${m.topicos.isNotEmpty ? " (${m.topicos.length} tópicos)" : ""}',
+                        style: const TextStyle(fontSize: 12),
+                      ),
+                    ),
+                  ),
                 ],
               ],
             ),
@@ -440,19 +541,32 @@ class _TelaCadastroEditalState extends State<TelaCadastroEdital> {
             content: Container(
               padding: const EdgeInsets.all(16),
               decoration: BoxDecoration(
-                color: Colors.blue.withOpacity(0.05),
-                border: Border.all(color: Colors.blueAccent.withOpacity(0.3)),
+                color: Colors.blue.withValues(alpha: 0.05),
+                border: Border.all(
+                  color: Colors.blueAccent.withValues(alpha: 0.3),
+                ),
                 borderRadius: BorderRadius.circular(8),
               ),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Text(emEdicao ? 'Resumo das Alterações' : 'Resumo do Concurso', style: const TextStyle(fontWeight: FontWeight.bold)),
+                  Text(
+                    emEdicao ? 'Resumo das Alterações' : 'Resumo do Concurso',
+                    style: const TextStyle(fontWeight: FontWeight.bold),
+                  ),
                   const SizedBox(height: 8),
-                  Text('Nome: ${_nomeController.text.isEmpty ? "—" : _nomeController.text}'),
-                  Text('Banca: ${_bancaController.text.isEmpty ? "—" : _bancaController.text}'),
-                  Text('Status: ${_isPreEdital ? "Pré-Edital" : (_dataProva == null ? "Pós-Edital (Sem data)" : "Data: ${_dataProva!.toIso8601String().substring(0, 10)}")}') ,
-                  Text('${emEdicao ? "Novas matérias" : "Matérias importadas"}: ${_materiasImportadas.length}'),
+                  Text(
+                    'Nome: ${_nomeController.text.isEmpty ? "—" : _nomeController.text}',
+                  ),
+                  Text(
+                    'Banca: ${_bancaController.text.isEmpty ? "—" : _bancaController.text}',
+                  ),
+                  Text(
+                    'Status: ${_isPreEdital ? "Pré-Edital" : (_dataProva == null ? "Pós-Edital (Sem data)" : "Data: ${_dataProva!.toIso8601String().substring(0, 10)}")}',
+                  ),
+                  Text(
+                    '${emEdicao ? "Novas matérias" : "Matérias importadas"}: ${_materiasImportadas.length}',
+                  ),
                   Text('Tópicos importados: $_totalTopicosImportados'),
                   Text('Subtópicos importados: $_totalSubtopicosImportados'),
                 ],

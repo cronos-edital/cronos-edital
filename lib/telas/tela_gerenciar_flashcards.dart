@@ -7,10 +7,15 @@ class TelaGerenciarFlashcards extends StatefulWidget {
   final String deckId;
   final String nomeBaralho;
 
-  const TelaGerenciarFlashcards({super.key, required this.deckId, required this.nomeBaralho});
+  const TelaGerenciarFlashcards({
+    super.key,
+    required this.deckId,
+    required this.nomeBaralho,
+  });
 
   @override
-  State<TelaGerenciarFlashcards> createState() => _TelaGerenciarFlashcardsState();
+  State<TelaGerenciarFlashcards> createState() =>
+      _TelaGerenciarFlashcardsState();
 }
 
 class _TelaGerenciarFlashcardsState extends State<TelaGerenciarFlashcards> {
@@ -29,7 +34,9 @@ class _TelaGerenciarFlashcardsState extends State<TelaGerenciarFlashcards> {
     final prefs = await AppStorage.getInstance();
     final todos = _decodificarLista(prefs.getString('ct_flashcards'));
     setState(() {
-      _cards = todos.where((c) => (c['deckId'] ?? '').toString() == widget.deckId).toList();
+      _cards = todos
+          .where((c) => (c['deckId'] ?? '').toString() == widget.deckId)
+          .toList();
       _carregando = false;
     });
   }
@@ -38,7 +45,9 @@ class _TelaGerenciarFlashcardsState extends State<TelaGerenciarFlashcards> {
     if (json == null || json.isEmpty) return [];
     try {
       final d = jsonDecode(json);
-      if (d is List) return d.map((e) => Map<String, dynamic>.from(e as Map)).toList();
+      if (d is List) {
+        return d.map((e) => Map<String, dynamic>.from(e as Map)).toList();
+      }
     } catch (_) {}
     return [];
   }
@@ -59,7 +68,13 @@ class _TelaGerenciarFlashcardsState extends State<TelaGerenciarFlashcards> {
   Future<void> _resetarProgresso(Map<String, dynamic> card) async {
     setState(() => card['srs'] = srs.initSrs());
     await _salvarTodos();
-    if (mounted) ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Progresso resetado — o card volta a ser "novo".')));
+    if (mounted) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('Progresso resetado — o card volta a ser "novo".'),
+        ),
+      );
+    }
   }
 
   Future<void> _alternarSuspenso(Map<String, dynamic> card) async {
@@ -74,8 +89,15 @@ class _TelaGerenciarFlashcardsState extends State<TelaGerenciarFlashcards> {
         title: const Text('Excluir card?'),
         content: const Text('Essa ação não pode ser desfeita.'),
         actions: [
-          TextButton(onPressed: () => Navigator.pop(context, false), child: const Text('Cancelar')),
-          TextButton(onPressed: () => Navigator.pop(context, true), style: TextButton.styleFrom(foregroundColor: Colors.red), child: const Text('Excluir')),
+          TextButton(
+            onPressed: () => Navigator.pop(context, false),
+            child: const Text('Cancelar'),
+          ),
+          TextButton(
+            onPressed: () => Navigator.pop(context, true),
+            style: TextButton.styleFrom(foregroundColor: Colors.red),
+            child: const Text('Excluir'),
+          ),
         ],
       ),
     );
@@ -109,88 +131,140 @@ class _TelaGerenciarFlashcardsState extends State<TelaGerenciarFlashcards> {
       onPopInvokedWithResult: (didPop, result) {},
       child: Scaffold(
         appBar: AppBar(
-          title: Text('Gerenciar — ${widget.nomeBaralho}', style: const TextStyle(fontSize: 15)),
-          leading: IconButton(icon: const Icon(Icons.arrow_back), onPressed: () => Navigator.pop(context, _houveMudanca)),
+          title: Text(
+            'Gerenciar — ${widget.nomeBaralho}',
+            style: const TextStyle(fontSize: 15),
+          ),
+          leading: IconButton(
+            icon: const Icon(Icons.arrow_back),
+            onPressed: () => Navigator.pop(context, _houveMudanca),
+          ),
         ),
         body: _carregando
             ? const Center(child: CircularProgressIndicator())
             : _cards.isEmpty
-                ? const Center(child: Text('Nenhum card neste baralho.', style: TextStyle(color: Colors.grey)))
-                : ListView.builder(
-                    padding: const EdgeInsets.all(12),
-                    itemCount: _cards.length,
-                    itemBuilder: (context, index) {
-                      final card = _cards[index];
-                      final srsInfo = (card['srs'] is Map) ? Map<String, dynamic>.from(card['srs']) : srs.initSrs();
-                      final status = srs.statusLegivel(card);
-                      final frente = srs.htmlParaTexto(card['front']?.toString());
-                      final ease = srsInfo['ease'] is num ? (srsInfo['ease'] as num).toStringAsFixed(2) : '—';
-                      final intervalo = srsInfo['interval'] is num ? srs.formatarIntervalo(srsInfo['interval'] as num) : '—';
-                      final revisoes = srsInfo['reviews']?.toString() ?? '0';
-                      final lapsos = srsInfo['lapses']?.toString() ?? '0';
+            ? const Center(
+                child: Text(
+                  'Nenhum card neste baralho.',
+                  style: TextStyle(color: Colors.grey),
+                ),
+              )
+            : ListView.builder(
+                padding: const EdgeInsets.all(12),
+                itemCount: _cards.length,
+                itemBuilder: (context, index) {
+                  final card = _cards[index];
+                  final srsInfo = (card['srs'] is Map)
+                      ? Map<String, dynamic>.from(card['srs'])
+                      : srs.initSrs();
+                  final status = srs.statusLegivel(card);
+                  final frente = srs.htmlParaTexto(card['front']?.toString());
+                  final ease = srsInfo['ease'] is num
+                      ? (srsInfo['ease'] as num).toStringAsFixed(2)
+                      : '—';
+                  final intervalo = srsInfo['interval'] is num
+                      ? srs.formatarIntervalo(srsInfo['interval'] as num)
+                      : '—';
+                  final revisoes = srsInfo['reviews']?.toString() ?? '0';
+                  final lapsos = srsInfo['lapses']?.toString() ?? '0';
 
-                      return Card(
-                        margin: const EdgeInsets.only(bottom: 10),
-                        child: Padding(
-                          padding: const EdgeInsets.all(12),
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
+                  return Card(
+                    margin: const EdgeInsets.only(bottom: 10),
+                    child: Padding(
+                      padding: const EdgeInsets.all(12),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Row(
                             children: [
-                              Row(
-                                children: [
-                                  Expanded(
-                                    child: Text(
-                                      frente.isEmpty ? '(sem conteúdo)' : frente,
-                                      maxLines: 2,
-                                      overflow: TextOverflow.ellipsis,
-                                      style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 13),
-                                    ),
+                              Expanded(
+                                child: Text(
+                                  frente.isEmpty ? '(sem conteúdo)' : frente,
+                                  maxLines: 2,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: const TextStyle(
+                                    fontWeight: FontWeight.bold,
+                                    fontSize: 13,
                                   ),
-                                  Container(
-                                    padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
-                                    decoration: BoxDecoration(color: _corStatus(status).withOpacity(0.12), borderRadius: BorderRadius.circular(12)),
-                                    child: Text(status, style: TextStyle(fontSize: 10, fontWeight: FontWeight.bold, color: _corStatus(status))),
-                                  ),
-                                ],
+                                ),
                               ),
-                              const SizedBox(height: 8),
-                              Wrap(
-                                spacing: 12,
-                                runSpacing: 4,
-                                children: [
-                                  _infoMini('Facilidade', ease),
-                                  _infoMini('Próx. intervalo', intervalo),
-                                  _infoMini('Revisões', revisoes),
-                                  _infoMini('Erros', lapsos),
-                                ],
-                              ),
-                              const Divider(height: 20),
-                              Row(
-                                mainAxisAlignment: MainAxisAlignment.end,
-                                children: [
-                                  TextButton.icon(
-                                    onPressed: () => _resetarProgresso(card),
-                                    icon: const Icon(Icons.replay, size: 16),
-                                    label: const Text('Resetar', style: TextStyle(fontSize: 12)),
+                              Container(
+                                padding: const EdgeInsets.symmetric(
+                                  horizontal: 8,
+                                  vertical: 3,
+                                ),
+                                decoration: BoxDecoration(
+                                  color: _corStatus(
+                                    status,
+                                  ).withValues(alpha: 0.12),
+                                  borderRadius: BorderRadius.circular(12),
+                                ),
+                                child: Text(
+                                  status,
+                                  style: TextStyle(
+                                    fontSize: 10,
+                                    fontWeight: FontWeight.bold,
+                                    color: _corStatus(status),
                                   ),
-                                  TextButton.icon(
-                                    onPressed: () => _alternarSuspenso(card),
-                                    icon: Icon(card['suspended'] == true ? Icons.play_circle_outline : Icons.pause_circle_outline, size: 16),
-                                    label: Text(card['suspended'] == true ? 'Reativar' : 'Suspender', style: const TextStyle(fontSize: 12)),
-                                  ),
-                                  IconButton(
-                                    onPressed: () => _excluirCard(card),
-                                    icon: const Icon(Icons.delete_outline, size: 18, color: Colors.red),
-                                    tooltip: 'Excluir card',
-                                  ),
-                                ],
+                                ),
                               ),
                             ],
                           ),
-                        ),
-                      );
-                    },
-                  ),
+                          const SizedBox(height: 8),
+                          Wrap(
+                            spacing: 12,
+                            runSpacing: 4,
+                            children: [
+                              _infoMini('Facilidade', ease),
+                              _infoMini('Próx. intervalo', intervalo),
+                              _infoMini('Revisões', revisoes),
+                              _infoMini('Erros', lapsos),
+                            ],
+                          ),
+                          const Divider(height: 20),
+                          Row(
+                            mainAxisAlignment: MainAxisAlignment.end,
+                            children: [
+                              TextButton.icon(
+                                onPressed: () => _resetarProgresso(card),
+                                icon: const Icon(Icons.replay, size: 16),
+                                label: const Text(
+                                  'Resetar',
+                                  style: TextStyle(fontSize: 12),
+                                ),
+                              ),
+                              TextButton.icon(
+                                onPressed: () => _alternarSuspenso(card),
+                                icon: Icon(
+                                  card['suspended'] == true
+                                      ? Icons.play_circle_outline
+                                      : Icons.pause_circle_outline,
+                                  size: 16,
+                                ),
+                                label: Text(
+                                  card['suspended'] == true
+                                      ? 'Reativar'
+                                      : 'Suspender',
+                                  style: const TextStyle(fontSize: 12),
+                                ),
+                              ),
+                              IconButton(
+                                onPressed: () => _excluirCard(card),
+                                icon: const Icon(
+                                  Icons.delete_outline,
+                                  size: 18,
+                                  color: Colors.red,
+                                ),
+                                tooltip: 'Excluir card',
+                              ),
+                            ],
+                          ),
+                        ],
+                      ),
+                    ),
+                  );
+                },
+              ),
       ),
     );
   }
@@ -199,8 +273,18 @@ class _TelaGerenciarFlashcardsState extends State<TelaGerenciarFlashcards> {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Text(rotulo.toUpperCase(), style: const TextStyle(fontSize: 8, color: Colors.grey, fontWeight: FontWeight.bold)),
-        Text(valor, style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w600)),
+        Text(
+          rotulo.toUpperCase(),
+          style: const TextStyle(
+            fontSize: 8,
+            color: Colors.grey,
+            fontWeight: FontWeight.bold,
+          ),
+        ),
+        Text(
+          valor,
+          style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w600),
+        ),
       ],
     );
   }

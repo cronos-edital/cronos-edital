@@ -55,14 +55,20 @@ class _TelaEditalState extends State<TelaEdital> {
   }
 
   String _idConcursoDaMateria(Map materia) {
-    return (materia['concursoId'] ?? materia['concurso_id'] ?? materia['id_concurso'] ?? '').toString();
+    return (materia['concursoId'] ??
+            materia['concurso_id'] ??
+            materia['id_concurso'] ??
+            '')
+        .toString();
   }
 
   Future<void> _carregarEdital() async {
     setState(() => _carregando = true);
     final prefs = await AppStorage.getInstance();
 
-    final todasMaterias = await DatabaseHelper.instance.getMateriasPorConcurso(widget.concurso['id'].toString());
+    final todasMaterias = await DatabaseHelper.instance.getMateriasPorConcurso(
+      widget.concurso['id'].toString(),
+    );
     _todosTopicos = await _lerLista(prefs, 'ct_topicos');
     _todosSubtopicos = await _lerLista(prefs, 'ct_subtopicos');
     _todasSessoes = await _lerLista(prefs, 'ct_sessoes');
@@ -101,7 +107,9 @@ class _TelaEditalState extends State<TelaEdital> {
 
     for (final materia in materiasDoConcurso) {
       final materiaId = materia['id'].toString();
-      final nomeMateria = normalizar((materia['nome'] ?? materia['titulo'] ?? '').toString());
+      final nomeMateria = normalizar(
+        (materia['nome'] ?? materia['titulo'] ?? '').toString(),
+      );
 
       final topicosDaMateria = _todosTopicos
           .whereType<Map>()
@@ -111,21 +119,32 @@ class _TelaEditalState extends State<TelaEdital> {
       bool sessaoDestaMateria(Map s) {
         if ((s['materiaId'] ?? '').toString() == materiaId) return true;
         final nomeSessao = s['materiaNome'];
-        return nomeSessao != null && nomeMateria.isNotEmpty && normalizar(nomeSessao.toString()) == nomeMateria;
+        return nomeSessao != null &&
+            nomeMateria.isNotEmpty &&
+            normalizar(nomeSessao.toString()) == nomeMateria;
       }
 
       bool questaoDestaMateria(Map q) {
         if ((q['materiaId'] ?? '').toString() == materiaId) return true;
         final nomeQuestao = q['materiaNome'];
-        return nomeQuestao != null && nomeMateria.isNotEmpty && normalizar(nomeQuestao.toString()) == nomeMateria;
+        return nomeQuestao != null &&
+            nomeMateria.isNotEmpty &&
+            normalizar(nomeQuestao.toString()) == nomeMateria;
       }
 
-      final sessoesDaMateria = sessoesDoConcursoAindaNaoAtribuidas.where(sessaoDestaMateria).toList();
+      final sessoesDaMateria = sessoesDoConcursoAindaNaoAtribuidas
+          .where(sessaoDestaMateria)
+          .toList();
       final segundos = sessoesDaMateria.fold<int>(
-          0, (acc, s) => acc + (int.tryParse(s['duracaoSegundos']?.toString() ?? '0') ?? 0));
+        0,
+        (acc, s) =>
+            acc + (int.tryParse(s['duracaoSegundos']?.toString() ?? '0') ?? 0),
+      );
       sessoesDoConcursoAindaNaoAtribuidas.removeWhere(sessaoDestaMateria);
 
-      final questoesDaMateria = questoesDoConcursoAindaNaoAtribuidas.where(questaoDestaMateria).toList();
+      final questoesDaMateria = questoesDoConcursoAindaNaoAtribuidas
+          .where(questaoDestaMateria)
+          .toList();
       int resolvidas = 0;
       int acertos = 0;
       for (final q in questoesDaMateria) {
@@ -134,7 +153,9 @@ class _TelaEditalState extends State<TelaEdital> {
       }
       questoesDoConcursoAindaNaoAtribuidas.removeWhere(questaoDestaMateria);
 
-      final topicosConcluidos = topicosDaMateria.where((t) => t['estudado'] == true).length;
+      final topicosConcluidos = topicosDaMateria
+          .where((t) => t['estudado'] == true)
+          .length;
 
       materia['_segundos'] = segundos;
       materia['_resolvidas'] = resolvidas;
@@ -150,11 +171,16 @@ class _TelaEditalState extends State<TelaEdital> {
     }
 
     _segundosNaoAtribuidos = sessoesDoConcursoAindaNaoAtribuidas.fold<int>(
-        0, (acc, s) => acc + (int.tryParse(s['duracaoSegundos']?.toString() ?? '0') ?? 0));
+      0,
+      (acc, s) =>
+          acc + (int.tryParse(s['duracaoSegundos']?.toString() ?? '0') ?? 0),
+    );
     _totalSegundosConcurso += _segundosNaoAtribuidos;
     for (final q in questoesDoConcursoAindaNaoAtribuidas) {
-      _totalResolvidasConcurso += int.tryParse(q['resolvidas']?.toString() ?? '0') ?? 0;
-      _totalAcertosConcurso += int.tryParse(q['acertos']?.toString() ?? '0') ?? 0;
+      _totalResolvidasConcurso +=
+          int.tryParse(q['resolvidas']?.toString() ?? '0') ?? 0;
+      _totalAcertosConcurso +=
+          int.tryParse(q['acertos']?.toString() ?? '0') ?? 0;
     }
 
     setState(() {
@@ -173,7 +199,8 @@ class _TelaEditalState extends State<TelaEdital> {
   }
 
   String _calcularDiasProva() {
-    String dataProvaString = widget.concurso['data_prova'] ?? widget.concurso['dataProva'] ?? '';
+    String dataProvaString =
+        widget.concurso['data_prova'] ?? widget.concurso['dataProva'] ?? '';
     if (dataProvaString.isNotEmpty) {
       try {
         DateTime dataProva = DateTime.parse(dataProvaString);
@@ -181,7 +208,9 @@ class _TelaEditalState extends State<TelaEdital> {
         hoje = DateTime(hoje.year, hoje.month, hoje.day);
         dataProva = DateTime(dataProva.year, dataProva.month, dataProva.day);
         int diferenca = dataProva.difference(hoje).inDays;
-        return diferenca < 0 ? '0 dias para a prova' : '$diferenca dias para a prova';
+        return diferenca < 0
+            ? '0 dias para a prova'
+            : '$diferenca dias para a prova';
       } catch (e) {
         return 'Data não definida';
       }
@@ -194,7 +223,8 @@ class _TelaEditalState extends State<TelaEdital> {
     bool isPreEdital = widget.concurso['preEdital'] == true;
     DateTime? dataSelecionada;
 
-    String dataAtualStr = widget.concurso['data_prova'] ?? widget.concurso['dataProva'] ?? '';
+    String dataAtualStr =
+        widget.concurso['data_prova'] ?? widget.concurso['dataProva'] ?? '';
     if (dataAtualStr.isNotEmpty) {
       dataSelecionada = DateTime.tryParse(dataAtualStr);
     }
@@ -221,9 +251,11 @@ class _TelaEditalState extends State<TelaEdital> {
                   if (!isPreEdital) ...[
                     OutlinedButton.icon(
                       icon: const Icon(Icons.calendar_today),
-                      label: Text(dataSelecionada == null
-                          ? 'Selecionar Data da Prova'
-                          : 'Data: ${dataSelecionada!.toIso8601String().substring(0, 10)}'),
+                      label: Text(
+                        dataSelecionada == null
+                            ? 'Selecionar Data da Prova'
+                            : 'Data: ${dataSelecionada!.toIso8601String().substring(0, 10)}',
+                      ),
                       onPressed: () async {
                         final picked = await showDatePicker(
                           context: context,
@@ -247,7 +279,9 @@ class _TelaEditalState extends State<TelaEdital> {
                 ElevatedButton(
                   onPressed: () async {
                     widget.concurso['preEdital'] = isPreEdital;
-                    widget.concurso['data_prova'] = isPreEdital ? null : dataSelecionada?.toIso8601String();
+                    widget.concurso['data_prova'] = isPreEdital
+                        ? null
+                        : dataSelecionada?.toIso8601String();
 
                     // Salvar alteração no SharedPreferences
                     final prefs = await AppStorage.getInstance();
@@ -255,12 +289,17 @@ class _TelaEditalState extends State<TelaEdital> {
                     if (jsonConcursos != null) {
                       List decoded = jsonDecode(jsonConcursos);
                       for (int i = 0; i < decoded.length; i++) {
-                        if (decoded[i]['id'].toString() == widget.concurso['id'].toString()) {
+                        if (decoded[i]['id'].toString() ==
+                            widget.concurso['id'].toString()) {
                           decoded[i]['preEdital'] = isPreEdital;
-                          decoded[i]['data_prova'] = widget.concurso['data_prova'];
+                          decoded[i]['data_prova'] =
+                              widget.concurso['data_prova'];
                         }
                       }
-                      await prefs.setString('ct_concursos', jsonEncode(decoded));
+                      await prefs.setString(
+                        'ct_concursos',
+                        jsonEncode(decoded),
+                      );
                     }
 
                     Navigator.pop(context);
@@ -276,7 +315,13 @@ class _TelaEditalState extends State<TelaEdital> {
     );
   }
 
-  Widget _construirCardEstatistica(String valor, String subtitulo, String titulo, IconData icone, Color corIcone) {
+  Widget _construirCardEstatistica(
+    String valor,
+    String subtitulo,
+    String titulo,
+    IconData icone,
+    Color corIcone,
+  ) {
     return Container(
       width: 140,
       margin: const EdgeInsets.only(right: 12),
@@ -286,8 +331,12 @@ class _TelaEditalState extends State<TelaEdital> {
         borderRadius: BorderRadius.circular(12),
         border: Border.all(color: Theme.of(context).dividerColor),
         boxShadow: [
-          BoxShadow(color: Colors.black.withOpacity(0.05), blurRadius: 4, offset: const Offset(0, 2))
-        ]
+          BoxShadow(
+            color: Colors.black.withValues(alpha: 0.05),
+            blurRadius: 4,
+            offset: const Offset(0, 2),
+          ),
+        ],
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -300,18 +349,31 @@ class _TelaEditalState extends State<TelaEdital> {
               Expanded(
                 child: Text(
                   valor,
-                  style: const TextStyle(fontSize: 18, fontWeight: FontWeight.bold),
+                  style: const TextStyle(
+                    fontSize: 18,
+                    fontWeight: FontWeight.bold,
+                  ),
                   overflow: TextOverflow.ellipsis,
                 ),
               ),
             ],
           ),
           const SizedBox(height: 8),
-          Text(titulo, style: const TextStyle(fontSize: 10, color: Colors.grey, fontWeight: FontWeight.bold)),
+          Text(
+            titulo,
+            style: const TextStyle(
+              fontSize: 10,
+              color: Colors.grey,
+              fontWeight: FontWeight.bold,
+            ),
+          ),
           if (subtitulo.isNotEmpty) ...[
             const SizedBox(height: 2),
-            Text(subtitulo, style: const TextStyle(fontSize: 9, color: Colors.grey)),
-          ]
+            Text(
+              subtitulo,
+              style: const TextStyle(fontSize: 9, color: Colors.grey),
+            ),
+          ],
         ],
       ),
     );
@@ -371,14 +433,22 @@ class _TelaEditalState extends State<TelaEdital> {
   // um vínculo "ao vivo": estudar aqui não afeta o edital de origem.
   Future<void> _abrirVincularMateria() async {
     final idConcurso = widget.concurso['id'].toString();
-    final candidatas = await VinculoMateriasService.listarMateriasDisponiveis(idConcurso);
-    final jaVinculadas = await VinculoMateriasService.origensJaVinculadas(idConcurso);
+    final candidatas = await VinculoMateriasService.listarMateriasDisponiveis(
+      idConcurso,
+    );
+    final jaVinculadas = await VinculoMateriasService.origensJaVinculadas(
+      idConcurso,
+    );
 
     if (!mounted) return;
 
     if (candidatas.isEmpty) {
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Nenhuma matéria encontrada em outros editais para vincular.')),
+        const SnackBar(
+          content: Text(
+            'Nenhuma matéria encontrada em outros editais para vincular.',
+          ),
+        ),
       );
       return;
     }
@@ -395,13 +465,19 @@ class _TelaEditalState extends State<TelaEdital> {
             final filtradas = termo.isEmpty
                 ? candidatas
                 : candidatas.where((c) {
-                    final nomeMateria = ((c['materia'] as Map)['nome'] ?? '').toString().toLowerCase();
-                    final nomeConcurso = (c['concursoNome'] as String).toLowerCase();
-                    return nomeMateria.contains(termo) || nomeConcurso.contains(termo);
+                    final nomeMateria = ((c['materia'] as Map)['nome'] ?? '')
+                        .toString()
+                        .toLowerCase();
+                    final nomeConcurso = (c['concursoNome'] as String)
+                        .toLowerCase();
+                    return nomeMateria.contains(termo) ||
+                        nomeConcurso.contains(termo);
                   }).toList();
 
             return Padding(
-              padding: EdgeInsets.only(bottom: MediaQuery.of(context).viewInsets.bottom),
+              padding: EdgeInsets.only(
+                bottom: MediaQuery.of(context).viewInsets.bottom,
+              ),
               child: DraggableScrollableSheet(
                 initialChildSize: 0.7,
                 maxChildSize: 0.9,
@@ -412,7 +488,13 @@ class _TelaEditalState extends State<TelaEdital> {
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      const Text('Vincular matéria existente', style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold)),
+                      const Text(
+                        'Vincular matéria existente',
+                        style: TextStyle(
+                          fontSize: 16,
+                          fontWeight: FontWeight.bold,
+                        ),
+                      ),
                       const SizedBox(height: 4),
                       const Text(
                         'A matéria é copiada para este edital, com progresso próprio (não afeta o edital de origem).',
@@ -431,7 +513,12 @@ class _TelaEditalState extends State<TelaEdital> {
                       const SizedBox(height: 12),
                       Expanded(
                         child: filtradas.isEmpty
-                            ? const Center(child: Text('Nenhuma matéria encontrada.', style: TextStyle(color: Colors.grey)))
+                            ? const Center(
+                                child: Text(
+                                  'Nenhuma matéria encontrada.',
+                                  style: TextStyle(color: Colors.grey),
+                                ),
+                              )
                             : ListView.builder(
                                 controller: scrollController,
                                 itemCount: filtradas.length,
@@ -439,17 +526,37 @@ class _TelaEditalState extends State<TelaEdital> {
                                   final candidata = filtradas[index];
                                   final materia = candidata['materia'] as Map;
                                   final materiaId = materia['id'].toString();
-                                  final jaVinculada = jaVinculadas.contains(materiaId);
+                                  final jaVinculada = jaVinculadas.contains(
+                                    materiaId,
+                                  );
                                   return ListTile(
                                     dense: true,
                                     leading: const Icon(Icons.link, size: 18),
-                                    title: Text(materia['nome'] ?? 'Matéria', style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w600)),
-                                    subtitle: Text(candidata['concursoNome'] as String, style: const TextStyle(fontSize: 11)),
+                                    title: Text(
+                                      materia['nome'] ?? 'Matéria',
+                                      style: const TextStyle(
+                                        fontSize: 13,
+                                        fontWeight: FontWeight.w600,
+                                      ),
+                                    ),
+                                    subtitle: Text(
+                                      candidata['concursoNome'] as String,
+                                      style: const TextStyle(fontSize: 11),
+                                    ),
                                     trailing: jaVinculada
-                                        ? const Text('Já vinculada', style: TextStyle(fontSize: 10, color: Colors.grey))
+                                        ? const Text(
+                                            'Já vinculada',
+                                            style: TextStyle(
+                                              fontSize: 10,
+                                              color: Colors.grey,
+                                            ),
+                                          )
                                         : null,
                                     enabled: !jaVinculada,
-                                    onTap: jaVinculada ? null : () => Navigator.pop(context, candidata),
+                                    onTap: jaVinculada
+                                        ? null
+                                        : () =>
+                                              Navigator.pop(context, candidata),
                                   );
                                 },
                               ),
@@ -476,39 +583,60 @@ class _TelaEditalState extends State<TelaEdital> {
 
     if (resultado != null) {
       ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text('"${resultado['nome']}" vinculada a este edital.'), backgroundColor: Colors.green),
+        SnackBar(
+          content: Text('"${resultado['nome']}" vinculada a este edital.'),
+          backgroundColor: Colors.green,
+        ),
       );
       await _carregarEdital();
     } else {
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Não foi possível vincular essa matéria (pode já estar vinculada).')),
+        const SnackBar(
+          content: Text(
+            'Não foi possível vincular essa matéria (pode já estar vinculada).',
+          ),
+        ),
       );
     }
   }
 
   @override
   Widget build(BuildContext context) {
-    String titulo = widget.concurso['titulo'] ?? widget.concurso['nome'] ?? 'Edital';
+    String titulo =
+        widget.concurso['titulo'] ?? widget.concurso['nome'] ?? 'Edital';
     String diasProva = _calcularDiasProva();
 
     String horasEstudadas = _formatarTempo(_totalSegundosConcurso);
-    String questoesResolvidas = _totalResolvidasConcurso > 0 ? _totalResolvidasConcurso.toString() : '0';
+    String questoesResolvidas = _totalResolvidasConcurso > 0
+        ? _totalResolvidasConcurso.toString()
+        : '0';
     String taxaAcertos = _totalResolvidasConcurso > 0
         ? '${((_totalAcertosConcurso / _totalResolvidasConcurso) * 100).toStringAsFixed(0)}%'
         : '—';
-    String topicosConcluidosStr = '$_totalTopicosConcluidosConcurso/$_totalTopicosConcurso';
+    String topicosConcluidosStr =
+        '$_totalTopicosConcluidosConcurso/$_totalTopicosConcurso';
 
     return Scaffold(
       appBar: AppBar(
         title: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Text(titulo, style: const TextStyle(fontSize: 18, fontWeight: FontWeight.bold)),
+            Text(
+              titulo,
+              style: const TextStyle(fontSize: 18, fontWeight: FontWeight.bold),
+            ),
             GestureDetector(
               onTap: _alterarConfiguracoesData,
               child: Row(
                 children: [
-                  Text(diasProva, style: const TextStyle(fontSize: 12, color: Colors.blueAccent, fontWeight: FontWeight.normal)),
+                  Text(
+                    diasProva,
+                    style: const TextStyle(
+                      fontSize: 12,
+                      color: Colors.blueAccent,
+                      fontWeight: FontWeight.normal,
+                    ),
+                  ),
                   const SizedBox(width: 4),
                   const Icon(Icons.edit, size: 12, color: Colors.blueAccent),
                 ],
@@ -523,7 +651,9 @@ class _TelaEditalState extends State<TelaEdital> {
             tooltip: 'Cronograma Inteligente',
             onPressed: () => Navigator.push(
               context,
-              MaterialPageRoute(builder: (context) => TelaCronograma(concurso: widget.concurso)),
+              MaterialPageRoute(
+                builder: (context) => TelaCronograma(concurso: widget.concurso),
+              ),
             ),
           ),
           IconButton(
@@ -531,7 +661,9 @@ class _TelaEditalState extends State<TelaEdital> {
             tooltip: 'Simulados',
             onPressed: () => Navigator.push(
               context,
-              MaterialPageRoute(builder: (context) => TelaSimulados(concurso: widget.concurso)),
+              MaterialPageRoute(
+                builder: (context) => TelaSimulados(concurso: widget.concurso),
+              ),
             ),
           ),
           IconButton(
@@ -539,7 +671,10 @@ class _TelaEditalState extends State<TelaEdital> {
             tooltip: 'Progresso Simulados',
             onPressed: () => Navigator.push(
               context,
-              MaterialPageRoute(builder: (context) => TelaDashboardSimulados(concurso: widget.concurso)),
+              MaterialPageRoute(
+                builder: (context) =>
+                    TelaDashboardSimulados(concurso: widget.concurso),
+              ),
             ),
           ),
           IconButton(
@@ -547,7 +682,9 @@ class _TelaEditalState extends State<TelaEdital> {
             tooltip: 'Histórico',
             onPressed: () => Navigator.push(
               context,
-              MaterialPageRoute(builder: (context) => TelaHistorico(concurso: widget.concurso)),
+              MaterialPageRoute(
+                builder: (context) => TelaHistorico(concurso: widget.concurso),
+              ),
             ),
           ),
           IconButton(
@@ -555,7 +692,9 @@ class _TelaEditalState extends State<TelaEdital> {
             tooltip: 'Revisões',
             onPressed: () => Navigator.push(
               context,
-              MaterialPageRoute(builder: (context) => TelaRevisoes(concurso: widget.concurso)),
+              MaterialPageRoute(
+                builder: (context) => TelaRevisoes(concurso: widget.concurso),
+              ),
             ),
           ),
           IconButton(
@@ -563,7 +702,10 @@ class _TelaEditalState extends State<TelaEdital> {
             tooltip: 'Flashcards',
             onPressed: () => Navigator.push(
               context,
-              MaterialPageRoute(builder: (context) => TelaFlashcardsMobile(concurso: widget.concurso)),
+              MaterialPageRoute(
+                builder: (context) =>
+                    TelaFlashcardsMobile(concurso: widget.concurso),
+              ),
             ),
           ),
         ],
@@ -575,202 +717,312 @@ class _TelaEditalState extends State<TelaEdital> {
         label: const Text('Estudar agora'),
       ),
       body: _carregando
-        ? const Center(child: CircularProgressIndicator())
-        : RefreshIndicator(
-            onRefresh: _carregarEdital,
-            child: CustomScrollView(
-            slivers: [
-              SliverToBoxAdapter(
-                child: Container(
-                  height: 100,
-                  margin: const EdgeInsets.fromLTRB(16, 16, 0, 16),
-                  child: ListView(
-                    scrollDirection: Axis.horizontal,
-                    children: [
-                      _construirCardEstatistica(horasEstudadas, '', 'HORAS ESTUDADAS', Icons.timer_outlined, Colors.blue),
-                      _construirCardEstatistica(questoesResolvidas, '', 'QUESTÕES RESOLVIDAS', Icons.checklist, Colors.deepPurpleAccent),
-                      _construirCardEstatistica(taxaAcertos, '', 'TAXA DE ACERTOS', Icons.track_changes, Colors.redAccent),
-                      _construirCardEstatistica(topicosConcluidosStr, '', 'TÓPICOS CONCLUÍDOS', Icons.check_box_outlined, Colors.green),
-                    ],
-                  ),
-                ),
-              ),
-
-              if (_segundosNaoAtribuidos > 0)
-                SliverToBoxAdapter(
-                  child: Container(
-                    margin: const EdgeInsets.fromLTRB(16, 0, 16, 8),
-                    padding: const EdgeInsets.all(10),
-                    decoration: BoxDecoration(
-                      color: Colors.orange.withOpacity(0.08),
-                      borderRadius: BorderRadius.circular(8),
-                      border: Border.all(color: Colors.orange.withOpacity(0.3)),
-                    ),
-                    child: Row(
-                      children: [
-                        const Icon(Icons.info_outline, size: 16, color: Colors.orange),
-                        const SizedBox(width: 8),
-                        Expanded(
-                          child: Text(
-                            '${_formatarTempo(_segundosNaoAtribuidos)} contabilizados no total, mas sem matéria identificada. Sincronize novamente para corrigir a atribuição.',
-                            style: const TextStyle(fontSize: 11),
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
-                ),
-
-              SliverToBoxAdapter(
-                child: Padding(
-                  padding: const EdgeInsets.fromLTRB(16, 8, 16, 8),
-                  child: Row(
-                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                    children: [
-                      Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: const [
-                          Text('Matérias', style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold)),
-                          Text('Toque para ver os tópicos', style: TextStyle(fontSize: 12, color: Colors.grey)),
-                        ],
-                      ),
-                      Row(
+          ? const Center(child: CircularProgressIndicator())
+          : RefreshIndicator(
+              onRefresh: _carregarEdital,
+              child: CustomScrollView(
+                slivers: [
+                  SliverToBoxAdapter(
+                    child: Container(
+                      height: 100,
+                      margin: const EdgeInsets.fromLTRB(16, 16, 0, 16),
+                      child: ListView(
+                        scrollDirection: Axis.horizontal,
                         children: [
-                          IconButton(
-                            icon: const Icon(Icons.link, size: 20),
-                            tooltip: 'Vincular matéria de outro edital',
-                            onPressed: _abrirVincularMateria,
+                          _construirCardEstatistica(
+                            horasEstudadas,
+                            '',
+                            'HORAS ESTUDADAS',
+                            Icons.timer_outlined,
+                            Colors.blue,
                           ),
-                          Container(
-                            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
-                            decoration: BoxDecoration(color: Theme.of(context).brightness == Brightness.dark ? Colors.white12 : Colors.grey.shade200, borderRadius: BorderRadius.circular(12)),
-                            child: Text('${_materiasDesteConcurso.length} matérias', style: const TextStyle(fontSize: 10, fontWeight: FontWeight.bold)),
+                          _construirCardEstatistica(
+                            questoesResolvidas,
+                            '',
+                            'QUESTÕES RESOLVIDAS',
+                            Icons.checklist,
+                            Colors.deepPurpleAccent,
+                          ),
+                          _construirCardEstatistica(
+                            taxaAcertos,
+                            '',
+                            'TAXA DE ACERTOS',
+                            Icons.track_changes,
+                            Colors.redAccent,
+                          ),
+                          _construirCardEstatistica(
+                            topicosConcluidosStr,
+                            '',
+                            'TÓPICOS CONCLUÍDOS',
+                            Icons.check_box_outlined,
+                            Colors.green,
                           ),
                         ],
                       ),
-                    ],
-                  ),
-                ),
-              ),
-
-              if (_materiasDesteConcurso.isEmpty)
-                SliverToBoxAdapter(
-                  child: Padding(
-                    padding: const EdgeInsets.all(32.0),
-                    child: Column(
-                      children: [
-                        const Text('Nenhuma matéria encontrada. Sincronize com o PC para importar o edital.', textAlign: TextAlign.center, style: TextStyle(color: Colors.grey)),
-                        const SizedBox(height: 12),
-                        TextButton.icon(
-                          onPressed: _abrirVincularMateria,
-                          icon: const Icon(Icons.link, size: 16),
-                          label: const Text('Ou vincule uma matéria de outro edital'),
-                        ),
-                      ],
                     ),
                   ),
-                )
-              else
-                SliverList(
-                  delegate: SliverChildBuilderDelegate(
-                    (context, index) {
-                      final materia = _materiasDesteConcurso[index];
-                      String nomeMateria = materia['nome'] ?? materia['titulo'] ?? 'Matéria sem nome';
-                      final vinculada = materia['origemMateriaId'] != null;
 
-                      int segundos = materia['_segundos'] ?? 0;
-                      int resolvidas = materia['_resolvidas'] ?? 0;
-                      int acertos = materia['_acertos'] ?? 0;
-                      int topicosConc = materia['_topicosConcluidos'] ?? 0;
-                      int topicosTotal = materia['_topicosTotal'] ?? 0;
-
-                      String tempo = _formatarTempo(segundos);
-                      String acertosStr = resolvidas > 0 ? '${((acertos / resolvidas) * 100).toStringAsFixed(0)}%' : '—';
-                      double progresso = topicosTotal > 0 ? (topicosConc / topicosTotal) : 0.0;
-
-                      return Card(
-                        margin: const EdgeInsets.symmetric(horizontal: 16, vertical: 6),
-                        shape: RoundedRectangleBorder(
-                          borderRadius: BorderRadius.circular(10),
-                          side: BorderSide(color: Theme.of(context).dividerColor)
+                  if (_segundosNaoAtribuidos > 0)
+                    SliverToBoxAdapter(
+                      child: Container(
+                        margin: const EdgeInsets.fromLTRB(16, 0, 16, 8),
+                        padding: const EdgeInsets.all(10),
+                        decoration: BoxDecoration(
+                          color: Colors.orange.withValues(alpha: 0.08),
+                          borderRadius: BorderRadius.circular(8),
+                          border: Border.all(
+                            color: Colors.orange.withValues(alpha: 0.3),
+                          ),
                         ),
-                        elevation: 0,
-                        color: Theme.of(context).cardColor,
-                        child: InkWell(
-                          borderRadius: BorderRadius.circular(10),
-                          onTap: () => _abrirMateria(materia),
-                          child: Padding(
-                            padding: const EdgeInsets.all(14.0),
-                            child: Row(
-                              children: [
-                                Expanded(
-                                  child: Column(
-                                    crossAxisAlignment: CrossAxisAlignment.start,
-                                    children: [
-                                      Row(
-                                        children: [
-                                          Flexible(child: Text(nomeMateria, style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 13), overflow: TextOverflow.ellipsis)),
-                                          if (vinculada) ...[
-                                            const SizedBox(width: 6),
-                                            Tooltip(
-                                              message: 'Matéria vinculada de outro edital',
-                                              child: Icon(Icons.link, size: 13, color: Colors.blueAccent.withOpacity(0.7)),
+                        child: Row(
+                          children: [
+                            const Icon(
+                              Icons.info_outline,
+                              size: 16,
+                              color: Colors.orange,
+                            ),
+                            const SizedBox(width: 8),
+                            Expanded(
+                              child: Text(
+                                '${_formatarTempo(_segundosNaoAtribuidos)} contabilizados no total, mas sem matéria identificada. Sincronize novamente para corrigir a atribuição.',
+                                style: const TextStyle(fontSize: 11),
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ),
+
+                  SliverToBoxAdapter(
+                    child: Padding(
+                      padding: const EdgeInsets.fromLTRB(16, 8, 16, 8),
+                      child: Row(
+                        mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                        children: [
+                          Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: const [
+                              Text(
+                                'Matérias',
+                                style: TextStyle(
+                                  fontSize: 18,
+                                  fontWeight: FontWeight.bold,
+                                ),
+                              ),
+                              Text(
+                                'Toque para ver os tópicos',
+                                style: TextStyle(
+                                  fontSize: 12,
+                                  color: Colors.grey,
+                                ),
+                              ),
+                            ],
+                          ),
+                          Row(
+                            children: [
+                              IconButton(
+                                icon: const Icon(Icons.link, size: 20),
+                                tooltip: 'Vincular matéria de outro edital',
+                                onPressed: _abrirVincularMateria,
+                              ),
+                              Container(
+                                padding: const EdgeInsets.symmetric(
+                                  horizontal: 10,
+                                  vertical: 4,
+                                ),
+                                decoration: BoxDecoration(
+                                  color:
+                                      Theme.of(context).brightness ==
+                                          Brightness.dark
+                                      ? Colors.white12
+                                      : Colors.grey.shade200,
+                                  borderRadius: BorderRadius.circular(12),
+                                ),
+                                child: Text(
+                                  '${_materiasDesteConcurso.length} matérias',
+                                  style: const TextStyle(
+                                    fontSize: 10,
+                                    fontWeight: FontWeight.bold,
+                                  ),
+                                ),
+                              ),
+                            ],
+                          ),
+                        ],
+                      ),
+                    ),
+                  ),
+
+                  if (_materiasDesteConcurso.isEmpty)
+                    SliverToBoxAdapter(
+                      child: Padding(
+                        padding: const EdgeInsets.all(32.0),
+                        child: Column(
+                          children: [
+                            const Text(
+                              'Nenhuma matéria encontrada. Sincronize com o PC para importar o edital.',
+                              textAlign: TextAlign.center,
+                              style: TextStyle(color: Colors.grey),
+                            ),
+                            const SizedBox(height: 12),
+                            TextButton.icon(
+                              onPressed: _abrirVincularMateria,
+                              icon: const Icon(Icons.link, size: 16),
+                              label: const Text(
+                                'Ou vincule uma matéria de outro edital',
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                    )
+                  else
+                    SliverList(
+                      delegate: SliverChildBuilderDelegate((context, index) {
+                        final materia = _materiasDesteConcurso[index];
+                        String nomeMateria =
+                            materia['nome'] ??
+                            materia['titulo'] ??
+                            'Matéria sem nome';
+                        final vinculada = materia['origemMateriaId'] != null;
+
+                        int segundos = materia['_segundos'] ?? 0;
+                        int resolvidas = materia['_resolvidas'] ?? 0;
+                        int acertos = materia['_acertos'] ?? 0;
+                        int topicosConc = materia['_topicosConcluidos'] ?? 0;
+                        int topicosTotal = materia['_topicosTotal'] ?? 0;
+
+                        String tempo = _formatarTempo(segundos);
+                        String acertosStr = resolvidas > 0
+                            ? '${((acertos / resolvidas) * 100).toStringAsFixed(0)}%'
+                            : '—';
+                        double progresso = topicosTotal > 0
+                            ? (topicosConc / topicosTotal)
+                            : 0.0;
+
+                        return Card(
+                          margin: const EdgeInsets.symmetric(
+                            horizontal: 16,
+                            vertical: 6,
+                          ),
+                          shape: RoundedRectangleBorder(
+                            borderRadius: BorderRadius.circular(10),
+                            side: BorderSide(
+                              color: Theme.of(context).dividerColor,
+                            ),
+                          ),
+                          elevation: 0,
+                          color: Theme.of(context).cardColor,
+                          child: InkWell(
+                            borderRadius: BorderRadius.circular(10),
+                            onTap: () => _abrirMateria(materia),
+                            child: Padding(
+                              padding: const EdgeInsets.all(14.0),
+                              child: Row(
+                                children: [
+                                  Expanded(
+                                    child: Column(
+                                      crossAxisAlignment:
+                                          CrossAxisAlignment.start,
+                                      children: [
+                                        Row(
+                                          children: [
+                                            Flexible(
+                                              child: Text(
+                                                nomeMateria,
+                                                style: const TextStyle(
+                                                  fontWeight: FontWeight.bold,
+                                                  fontSize: 13,
+                                                ),
+                                                overflow: TextOverflow.ellipsis,
+                                              ),
                                             ),
+                                            if (vinculada) ...[
+                                              const SizedBox(width: 6),
+                                              Tooltip(
+                                                message:
+                                                    'Matéria vinculada de outro edital',
+                                                child: Icon(
+                                                  Icons.link,
+                                                  size: 13,
+                                                  color: Colors.blueAccent
+                                                      .withValues(alpha: 0.7),
+                                                ),
+                                              ),
+                                            ],
                                           ],
-                                        ],
+                                        ),
+                                        const SizedBox(height: 8),
+                                        Row(
+                                          children: [
+                                            _miniDadoMat('TEMPO', tempo),
+                                            const SizedBox(width: 16),
+                                            _miniDadoMat(
+                                              'QUESTÕES',
+                                              resolvidas > 0
+                                                  ? resolvidas.toString()
+                                                  : '—',
+                                            ),
+                                            const SizedBox(width: 16),
+                                            _miniDadoMat('ACERTOS', acertosStr),
+                                          ],
+                                        ),
+                                      ],
+                                    ),
+                                  ),
+                                  Column(
+                                    crossAxisAlignment: CrossAxisAlignment.end,
+                                    children: [
+                                      IconButton(
+                                        icon: const Icon(
+                                          Icons.play_circle_fill,
+                                          color: Color(0xFF27ae60),
+                                          size: 26,
+                                        ),
+                                        padding: EdgeInsets.zero,
+                                        constraints: const BoxConstraints(),
+                                        tooltip: 'Iniciar estudo desta matéria',
+                                        onPressed: () => _abrirCronometro(
+                                          materiaId: materia['id'].toString(),
+                                        ),
                                       ),
-                                      const SizedBox(height: 8),
-                                      Row(
-                                        children: [
-                                          _miniDadoMat('TEMPO', tempo),
-                                          const SizedBox(width: 16),
-                                          _miniDadoMat('QUESTÕES', resolvidas > 0 ? resolvidas.toString() : '—'),
-                                          const SizedBox(width: 16),
-                                          _miniDadoMat('ACERTOS', acertosStr),
-                                        ],
+                                      const SizedBox(height: 6),
+                                      Text(
+                                        '$topicosConc/$topicosTotal',
+                                        style: const TextStyle(
+                                          fontSize: 10,
+                                          fontWeight: FontWeight.bold,
+                                        ),
+                                      ),
+                                      const SizedBox(height: 4),
+                                      SizedBox(
+                                        width: 60,
+                                        child: LinearProgressIndicator(
+                                          value: progresso,
+                                          backgroundColor: Theme.of(
+                                            context,
+                                          ).dividerColor,
+                                          color: Colors.blue,
+                                          minHeight: 4,
+                                          borderRadius: BorderRadius.circular(
+                                            2,
+                                          ),
+                                        ),
                                       ),
                                     ],
                                   ),
-                                ),
-                                Column(
-                                  crossAxisAlignment: CrossAxisAlignment.end,
-                                  children: [
-                                    IconButton(
-                                      icon: const Icon(Icons.play_circle_fill, color: Color(0xFF27ae60), size: 26),
-                                      padding: EdgeInsets.zero,
-                                      constraints: const BoxConstraints(),
-                                      tooltip: 'Iniciar estudo desta matéria',
-                                      onPressed: () => _abrirCronometro(materiaId: materia['id'].toString()),
-                                    ),
-                                    const SizedBox(height: 6),
-                                    Text('$topicosConc/$topicosTotal', style: const TextStyle(fontSize: 10, fontWeight: FontWeight.bold)),
-                                    const SizedBox(height: 4),
-                                    SizedBox(
-                                      width: 60,
-                                      child: LinearProgressIndicator(
-                                        value: progresso,
-                                        backgroundColor: Theme.of(context).dividerColor,
-                                        color: Colors.blue,
-                                        minHeight: 4,
-                                        borderRadius: BorderRadius.circular(2),
-                                      ),
-                                    ),
-                                  ],
-                                ),
-                              ],
+                                ],
+                              ),
                             ),
                           ),
-                        ),
-                      );
-                    },
-                    childCount: _materiasDesteConcurso.length,
-                  ),
-                ),
+                        );
+                      }, childCount: _materiasDesteConcurso.length),
+                    ),
 
-              const SliverToBoxAdapter(child: SizedBox(height: 32))
-            ],
-          ),
-          ),
+                  const SliverToBoxAdapter(child: SizedBox(height: 32)),
+                ],
+              ),
+            ),
     );
   }
 
@@ -778,9 +1030,19 @@ class _TelaEditalState extends State<TelaEdital> {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Text(label, style: const TextStyle(fontSize: 8, color: Colors.grey, fontWeight: FontWeight.bold)),
+        Text(
+          label,
+          style: const TextStyle(
+            fontSize: 8,
+            color: Colors.grey,
+            fontWeight: FontWeight.bold,
+          ),
+        ),
         const SizedBox(height: 2),
-        Text(valor, style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w600)),
+        Text(
+          valor,
+          style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w600),
+        ),
       ],
     );
   }

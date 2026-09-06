@@ -52,12 +52,20 @@ class _TelaCronogramaState extends State<TelaCronograma> {
     _carregar();
   }
 
-  Future<List<Map<String, dynamic>>> _lerLista(AppStorage prefs, String chave) async {
+  Future<List<Map<String, dynamic>>> _lerLista(
+    AppStorage prefs,
+    String chave,
+  ) async {
     final json = prefs.getString(chave);
     if (json == null || json.isEmpty) return [];
     try {
       final d = jsonDecode(json);
-      if (d is List) return d.whereType<Map>().map((e) => Map<String, dynamic>.from(e)).toList();
+      if (d is List) {
+        return d
+            .whereType<Map>()
+            .map((e) => Map<String, dynamic>.from(e))
+            .toList();
+      }
     } catch (_) {}
     return [];
   }
@@ -72,12 +80,18 @@ class _TelaCronogramaState extends State<TelaCronograma> {
     final todasQuestoes = await _lerLista(prefs, 'ct_questoes');
 
     final materias = todasMaterias.where((m) {
-      final cid = (m['concursoId'] ?? m['concurso_id'] ?? m['id_concurso'] ?? '').toString();
+      final cid =
+          (m['concursoId'] ?? m['concurso_id'] ?? m['id_concurso'] ?? '')
+              .toString();
       return cid == idConcurso;
     }).toList();
     final idsMaterias = materias.map((m) => m['id'].toString()).toSet();
-    final topicos = todosTopicos.where((t) => idsMaterias.contains((t['materiaId'] ?? '').toString())).toList();
-    final questoes = todasQuestoes.where((q) => (q['concursoId'] ?? '').toString() == idConcurso).toList();
+    final topicos = todosTopicos
+        .where((t) => idsMaterias.contains((t['materiaId'] ?? '').toString()))
+        .toList();
+    final questoes = todasQuestoes
+        .where((q) => (q['concursoId'] ?? '').toString() == idConcurso)
+        .toList();
 
     // Carrega configuração de horas por dia salva anteriormente, se houver.
     final configJson = prefs.getString('ct_cronograma_config_$idConcurso');
@@ -85,7 +99,10 @@ class _TelaCronogramaState extends State<TelaCronograma> {
       try {
         final cfg = jsonDecode(configJson) as Map;
         for (final dia in _dias) {
-          if (cfg[dia.chave] != null) dia.horas = (num.tryParse(cfg[dia.chave].toString()) ?? dia.horas).toDouble();
+          if (cfg[dia.chave] != null) {
+            dia.horas = (num.tryParse(cfg[dia.chave].toString()) ?? dia.horas)
+                .toDouble();
+          }
         }
       } catch (_) {}
     }
@@ -111,22 +128,34 @@ class _TelaCronogramaState extends State<TelaCronograma> {
     _pesos.clear();
     for (final m in _materias) {
       final materiaId = m['id'].toString();
-      final topicosDaMateria = _topicos.where((t) => (t['materiaId'] ?? '').toString() == materiaId).toList();
+      final topicosDaMateria = _topicos
+          .where((t) => (t['materiaId'] ?? '').toString() == materiaId)
+          .toList();
       final totalTopicos = topicosDaMateria.length;
-      final estudados = topicosDaMateria.where((t) => t['estudado'] == true).length;
-      final percFaltaEstudar = totalTopicos > 0 ? 1 - (estudados / totalTopicos) : 0.7; // sem tópicos cadastrados: peso neutro-alto
+      final estudados = topicosDaMateria
+          .where((t) => t['estudado'] == true)
+          .length;
+      final percFaltaEstudar = totalTopicos > 0
+          ? 1 - (estudados / totalTopicos)
+          : 0.7; // sem tópicos cadastrados: peso neutro-alto
 
-      final questoesDaMateria = _questoes.where((q) => (q['materiaId'] ?? '').toString() == materiaId);
+      final questoesDaMateria = _questoes.where(
+        (q) => (q['materiaId'] ?? '').toString() == materiaId,
+      );
       int resolvidas = 0;
       int acertos = 0;
       for (final q in questoesDaMateria) {
         resolvidas += int.tryParse(q['resolvidas']?.toString() ?? '0') ?? 0;
         acertos += int.tryParse(q['acertos']?.toString() ?? '0') ?? 0;
       }
-      final percErro = resolvidas > 0 ? 1 - (acertos / resolvidas) : 0.5; // sem histórico: peso neutro
+      final percErro = resolvidas > 0
+          ? 1 - (acertos / resolvidas)
+          : 0.5; // sem histórico: peso neutro
 
       final peso = (percFaltaEstudar * 0.6) + (percErro * 0.4);
-      _pesos[materiaId] = peso <= 0 ? 0.05 : peso; // nunca zera de vez — toda matéria continua aparecendo, só com menos peso
+      _pesos[materiaId] = peso <= 0
+          ? 0.05
+          : peso; // nunca zera de vez — toda matéria continua aparecendo, só com menos peso
     }
 
     final somaPesos = _pesos.values.fold<double>(0, (a, b) => a + b);
@@ -149,7 +178,9 @@ class _TelaCronogramaState extends State<TelaCronograma> {
 
     // Horas-alvo por matéria na semana, proporcional ao peso.
     final Map<String, double> horasRestantes = {
-      for (final m in _materias) m['id'].toString(): (_pesos[m['id'].toString()] ?? 0) * totalHorasSemana,
+      for (final m in _materias)
+        m['id'].toString():
+            (_pesos[m['id'].toString()] ?? 0) * totalHorasSemana,
     };
 
     for (final dia in _dias) {
@@ -159,18 +190,38 @@ class _TelaCronogramaState extends State<TelaCronograma> {
       // Preenche o dia priorizando quem tem mais horas restantes, em
       // blocos de até 1h30 por vez — evita o dia inteiro numa matéria só.
       while (disponivelNoDia > 0.01) {
-        final candidatos = _materias.where((m) => (horasRestantes[m['id'].toString()] ?? 0) > 0.01).toList();
+        final candidatos = _materias
+            .where((m) => (horasRestantes[m['id'].toString()] ?? 0) > 0.01)
+            .toList();
         if (candidatos.isEmpty) break;
-        candidatos.sort((a, b) => (horasRestantes[b['id'].toString()] ?? 0).compareTo(horasRestantes[a['id'].toString()] ?? 0));
+        candidatos.sort(
+          (a, b) => (horasRestantes[b['id'].toString()] ?? 0).compareTo(
+            horasRestantes[a['id'].toString()] ?? 0,
+          ),
+        );
         final escolhida = candidatos.first;
         final materiaId = escolhida['id'].toString();
 
-        final bloco = [horasRestantes[materiaId]!, disponivelNoDia, 1.5].reduce((a, b) => a < b ? a : b);
-        final blocoArredondado = (bloco * 2).round() / 2.0; // arredonda pra 0.5h
-        final blocoFinal = blocoArredondado <= 0 ? 0.5.clamp(0, disponivelNoDia) : blocoArredondado.clamp(0.5, disponivelNoDia);
+        final bloco = [
+          horasRestantes[materiaId]!,
+          disponivelNoDia,
+          1.5,
+        ].reduce((a, b) => a < b ? a : b);
+        final blocoArredondado =
+            (bloco * 2).round() / 2.0; // arredonda pra 0.5h
+        final blocoFinal = blocoArredondado <= 0
+            ? 0.5.clamp(0, disponivelNoDia)
+            : blocoArredondado.clamp(0.5, disponivelNoDia);
 
-        _grade[dia.chave]!.add(_AlocacaoDia(materiaId, escolhida['nome'] ?? 'Matéria', blocoFinal.toDouble()));
-        horasRestantes[materiaId] = (horasRestantes[materiaId]! - blocoFinal).clamp(0, double.infinity);
+        _grade[dia.chave]!.add(
+          _AlocacaoDia(
+            materiaId,
+            escolhida['nome'] ?? 'Matéria',
+            blocoFinal.toDouble(),
+          ),
+        );
+        horasRestantes[materiaId] = (horasRestantes[materiaId]! - blocoFinal)
+            .clamp(0, double.infinity);
         disponivelNoDia -= blocoFinal;
       }
     }
@@ -183,32 +234,45 @@ class _TelaCronogramaState extends State<TelaCronograma> {
       isScrollControlled: true,
       builder: (context) => StatefulBuilder(
         builder: (context, setStateDialog) => Padding(
-          padding: EdgeInsets.only(left: 20, right: 20, top: 20, bottom: MediaQuery.of(context).viewInsets.bottom + 20),
+          padding: EdgeInsets.only(
+            left: 20,
+            right: 20,
+            top: 20,
+            bottom: MediaQuery.of(context).viewInsets.bottom + 20,
+          ),
           child: Column(
             mainAxisSize: MainAxisSize.min,
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              const Text('Horas disponíveis por dia', style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold)),
+              const Text(
+                'Horas disponíveis por dia',
+                style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold),
+              ),
               const SizedBox(height: 12),
-              ..._dias.map((dia) => Padding(
-                    padding: const EdgeInsets.only(bottom: 8),
-                    child: Row(
-                      children: [
-                        SizedBox(width: 80, child: Text(dia.rotulo)),
-                        Expanded(
-                          child: Slider(
-                            value: dia.horas.clamp(0, 8),
-                            min: 0,
-                            max: 8,
-                            divisions: 16,
-                            label: '${dia.horas}h',
-                            onChanged: (v) => setStateDialog(() => dia.horas = v),
-                          ),
+              ..._dias.map(
+                (dia) => Padding(
+                  padding: const EdgeInsets.only(bottom: 8),
+                  child: Row(
+                    children: [
+                      SizedBox(width: 80, child: Text(dia.rotulo)),
+                      Expanded(
+                        child: Slider(
+                          value: dia.horas.clamp(0, 8),
+                          min: 0,
+                          max: 8,
+                          divisions: 16,
+                          label: '${dia.horas}h',
+                          onChanged: (v) => setStateDialog(() => dia.horas = v),
                         ),
-                        SizedBox(width: 36, child: Text('${dia.horas}h', textAlign: TextAlign.end)),
-                      ],
-                    ),
-                  )),
+                      ),
+                      SizedBox(
+                        width: 36,
+                        child: Text('${dia.horas}h', textAlign: TextAlign.end),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
               const SizedBox(height: 12),
               SizedBox(
                 width: double.infinity,
@@ -248,31 +312,51 @@ class _TelaCronogramaState extends State<TelaCronograma> {
       child: Scaffold(
         appBar: AppBar(
           title: const Text('Cronograma Inteligente'),
-          actions: [IconButton(icon: const Icon(Icons.tune), tooltip: 'Configurar horas', onPressed: _abrirConfiguracao)],
-          bottom: TabBar(isScrollable: true, tabs: _dias.map((d) => Tab(text: d.rotulo.substring(0, 3))).toList()),
+          actions: [
+            IconButton(
+              icon: const Icon(Icons.tune),
+              tooltip: 'Configurar horas',
+              onPressed: _abrirConfiguracao,
+            ),
+          ],
+          bottom: TabBar(
+            isScrollable: true,
+            tabs: _dias
+                .map((d) => Tab(text: d.rotulo.substring(0, 3)))
+                .toList(),
+          ),
         ),
         body: _carregando
             ? const Center(child: CircularProgressIndicator())
             : _materias.isEmpty
-                ? const Center(child: Padding(padding: EdgeInsets.all(24), child: Text('Cadastre matérias neste concurso para gerar o cronograma.', textAlign: TextAlign.center, style: TextStyle(color: Colors.grey))))
-                : Column(
-                    children: [
-                      Container(
-                        width: double.infinity,
-                        padding: const EdgeInsets.all(12),
-                        color: Colors.blueAccent.withOpacity(0.06),
-                        child: Text(
-                          'Distribuição baseada em progresso e desempenho em questões — total de ${totalHorasSemana.toStringAsFixed(1)}h/semana. Toque em ⚙️ pra ajustar as horas por dia.',
-                          style: const TextStyle(fontSize: 11, color: Colors.grey),
-                        ),
-                      ),
-                      Expanded(
-                        child: TabBarView(
-                          children: _dias.map((dia) => _construirDia(dia)).toList(),
-                        ),
-                      ),
-                    ],
+            ? const Center(
+                child: Padding(
+                  padding: EdgeInsets.all(24),
+                  child: Text(
+                    'Cadastre matérias neste concurso para gerar o cronograma.',
+                    textAlign: TextAlign.center,
+                    style: TextStyle(color: Colors.grey),
                   ),
+                ),
+              )
+            : Column(
+                children: [
+                  Container(
+                    width: double.infinity,
+                    padding: const EdgeInsets.all(12),
+                    color: Colors.blueAccent.withValues(alpha: 0.06),
+                    child: Text(
+                      'Distribuição baseada em progresso e desempenho em questões — total de ${totalHorasSemana.toStringAsFixed(1)}h/semana. Toque em ⚙️ pra ajustar as horas por dia.',
+                      style: const TextStyle(fontSize: 11, color: Colors.grey),
+                    ),
+                  ),
+                  Expanded(
+                    child: TabBarView(
+                      children: _dias.map((dia) => _construirDia(dia)).toList(),
+                    ),
+                  ),
+                ],
+              ),
       ),
     );
   }
@@ -280,10 +364,21 @@ class _TelaCronogramaState extends State<TelaCronograma> {
   Widget _construirDia(_DiaSemana dia) {
     final alocacoes = _grade[dia.chave] ?? [];
     if (dia.horas <= 0) {
-      return Center(child: Text('Nenhuma hora disponível configurada para ${dia.rotulo}.', style: const TextStyle(color: Colors.grey)));
+      return Center(
+        child: Text(
+          'Nenhuma hora disponível configurada para ${dia.rotulo}.',
+          style: const TextStyle(color: Colors.grey),
+        ),
+      );
     }
     if (alocacoes.isEmpty) {
-      return const Center(child: Text('Nada a estudar aqui — todas as matérias já estão com boa cobertura!', textAlign: TextAlign.center, style: TextStyle(color: Colors.grey)));
+      return const Center(
+        child: Text(
+          'Nada a estudar aqui — todas as matérias já estão com boa cobertura!',
+          textAlign: TextAlign.center,
+          style: TextStyle(color: Colors.grey),
+        ),
+      );
     }
     return ListView.builder(
       padding: const EdgeInsets.all(16),
@@ -294,11 +389,30 @@ class _TelaCronogramaState extends State<TelaCronograma> {
         return Card(
           margin: const EdgeInsets.only(bottom: 10),
           child: ListTile(
-            leading: CircleAvatar(backgroundColor: Colors.blueAccent.withOpacity(0.12), child: Text('${a.horas.toStringAsFixed(a.horas.truncateToDouble() == a.horas ? 0 : 1)}h', style: const TextStyle(fontSize: 11, fontWeight: FontWeight.bold, color: Colors.blueAccent))),
-            title: Text(a.materiaNome, style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 13)),
-            subtitle: Text('Prioridade: $pesoPercentual% do foco da semana', style: const TextStyle(fontSize: 11)),
+            leading: CircleAvatar(
+              backgroundColor: Colors.blueAccent.withValues(alpha: 0.12),
+              child: Text(
+                '${a.horas.toStringAsFixed(a.horas.truncateToDouble() == a.horas ? 0 : 1)}h',
+                style: const TextStyle(
+                  fontSize: 11,
+                  fontWeight: FontWeight.bold,
+                  color: Colors.blueAccent,
+                ),
+              ),
+            ),
+            title: Text(
+              a.materiaNome,
+              style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 13),
+            ),
+            subtitle: Text(
+              'Prioridade: $pesoPercentual% do foco da semana',
+              style: const TextStyle(fontSize: 11),
+            ),
             trailing: IconButton(
-              icon: const Icon(Icons.play_circle_fill, color: Color(0xFF27ae60)),
+              icon: const Icon(
+                Icons.play_circle_fill,
+                color: Color(0xFF27ae60),
+              ),
               tooltip: 'Iniciar estudo',
               onPressed: () => _abrirCronometroPara(a.materiaId),
             ),

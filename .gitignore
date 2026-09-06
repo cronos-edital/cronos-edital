@@ -95,3 +95,10 @@ project.md
 .hermes/skills/project-code-review/SKILL.md
 .hermes/skills/project-documentation/SKILL.md
 .hermes/skills/project-testing/SKILL.md
+# Widget Preview related
+.widget_preview/
+devtools_options.yaml
+.continue/agents/new-config-1.yaml
+.continue/agents/new-config.yaml
+.continue/mcpServers/new-mcp-server-1.yaml
+.continue/mcpServers/new-mcp-server.yaml

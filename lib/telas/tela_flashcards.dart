@@ -44,13 +44,19 @@ class _TelaFlashcardsMobileState extends State<TelaFlashcardsMobile> {
     _carregar();
   }
 
-  Future<List<Map<String, dynamic>>> _lerLista(AppStorage prefs, String chave) async {
+  Future<List<Map<String, dynamic>>> _lerLista(
+    AppStorage prefs,
+    String chave,
+  ) async {
     final json = prefs.getString(chave);
     if (json == null || json.isEmpty) return [];
     try {
       final decoded = jsonDecode(json);
       if (decoded is List) {
-        return decoded.whereType<Map>().map((e) => Map<String, dynamic>.from(e)).toList();
+        return decoded
+            .whereType<Map>()
+            .map((e) => Map<String, dynamic>.from(e))
+            .toList();
       }
     } catch (_) {}
     return [];
@@ -65,9 +71,15 @@ class _TelaFlashcardsMobileState extends State<TelaFlashcardsMobile> {
     final todosCards = await _lerLista(prefs, 'ct_flashcards');
     final todoLog = await _lerLista(prefs, 'ct_flashcard_log');
 
-    final decks = todosDecks.where((d) => (d['concursoId'] ?? '').toString() == idConcurso).toList();
-    final cards = todosCards.where((c) => (c['concursoId'] ?? '').toString() == idConcurso).toList();
-    final log = todoLog.where((l) => (l['concursoId'] ?? '').toString() == idConcurso).toList();
+    final decks = todosDecks
+        .where((d) => (d['concursoId'] ?? '').toString() == idConcurso)
+        .toList();
+    final cards = todosCards
+        .where((c) => (c['concursoId'] ?? '').toString() == idConcurso)
+        .toList();
+    final log = todoLog
+        .where((l) => (l['concursoId'] ?? '').toString() == idConcurso)
+        .toList();
 
     setState(() {
       _decks = decks;
@@ -79,7 +91,10 @@ class _TelaFlashcardsMobileState extends State<TelaFlashcardsMobile> {
     });
   }
 
-  List<_DeckNode> _construirArvore(List<Map<String, dynamic>> decks, List<Map<String, dynamic>> cards) {
+  List<_DeckNode> _construirArvore(
+    List<Map<String, dynamic>> decks,
+    List<Map<String, dynamic>> cards,
+  ) {
     final porId = <String, _DeckNode>{};
     for (final d in decks) {
       porId[d['id'].toString()] = _DeckNode(d);
@@ -95,7 +110,9 @@ class _TelaFlashcardsMobileState extends State<TelaFlashcardsMobile> {
     for (final d in decks) {
       final node = porId[d['id'].toString()]!;
       final parentId = d['parentId']?.toString();
-      final pai = parentId != null && parentId.isNotEmpty ? porId[parentId] : null;
+      final pai = parentId != null && parentId.isNotEmpty
+          ? porId[parentId]
+          : null;
       if (pai != null) {
         pai.filhos.add(node);
       } else {
@@ -109,10 +126,15 @@ class _TelaFlashcardsMobileState extends State<TelaFlashcardsMobile> {
         node.cardsPendentes += filho.cardsPendentes;
       }
     }
+
     for (final r in raizes) {
       somar(r);
     }
-    int ordemDe(_DeckNode n) => int.tryParse(n.deck['ordem']?.toString() ?? n.deck['order']?.toString() ?? '0') ?? 0;
+    int ordemDe(_DeckNode n) =>
+        int.tryParse(
+          n.deck['ordem']?.toString() ?? n.deck['order']?.toString() ?? '0',
+        ) ??
+        0;
     void ordenar(List<_DeckNode> nodes) {
       nodes.sort((a, b) {
         final oa = ordemDe(a);
@@ -124,6 +146,7 @@ class _TelaFlashcardsMobileState extends State<TelaFlashcardsMobile> {
         ordenar(n.filhos);
       }
     }
+
     ordenar(raizes);
     return raizes;
   }
@@ -136,6 +159,7 @@ class _TelaFlashcardsMobileState extends State<TelaFlashcardsMobile> {
         coletar(f);
       }
     }
+
     coletar(node);
     return ids;
   }
@@ -157,37 +181,55 @@ class _TelaFlashcardsMobileState extends State<TelaFlashcardsMobile> {
   Future<void> _abrirGerenciarBaralho(_DeckNode node) async {
     final resultado = await Navigator.push(
       context,
-      MaterialPageRoute(builder: (context) => TelaGerenciarFlashcards(deckId: node.id, nomeBaralho: node.nome)),
+      MaterialPageRoute(
+        builder: (context) =>
+            TelaGerenciarFlashcards(deckId: node.id, nomeBaralho: node.nome),
+      ),
     );
     if (resultado == true) await _carregar();
   }
 
   Future<void> _estudar({_DeckNode? deckNode, required String escopo}) async {
-    final idsAlvo = deckNode != null ? _idsComDescendentes(deckNode) : _decks.map((d) => d['id'].toString()).toSet();
+    final idsAlvo = deckNode != null
+        ? _idsComDescendentes(deckNode)
+        : _decks.map((d) => d['id'].toString()).toSet();
 
     List<Map<String, dynamic>> cardsParaEstudo = _cards
         .where((c) => idsAlvo.contains((c['deckId'] ?? '').toString()))
-        .where((c) => c['suspended'] != true) // cards suspensos nunca entram numa sessão de estudo
+        .where(
+          (c) => c['suspended'] != true,
+        ) // cards suspensos nunca entram numa sessão de estudo
         .where((c) {
-      if (escopo == 'all') return true;
-      if (escopo == 'new') {
-        final hojeKey = DateTime.now().toIso8601String().substring(0, 10);
-        return (c['createdAt']?.toString() ?? '').startsWith(hojeKey);
-      }
-      return srs.isDue(c);
-    }).toList();
+          if (escopo == 'all') return true;
+          if (escopo == 'new') {
+            final hojeKey = DateTime.now().toIso8601String().substring(0, 10);
+            return (c['createdAt']?.toString() ?? '').startsWith(hojeKey);
+          }
+          return srs.isDue(c);
+        })
+        .toList();
 
     cardsParaEstudo.sort((a, b) {
       final dueA = srs.isDue(a);
       final dueB = srs.isDue(b);
       if (dueA != dueB) return dueA ? -1 : 1;
-      return (a['createdAt']?.toString() ?? '').compareTo(b['createdAt']?.toString() ?? '');
+      return (a['createdAt']?.toString() ?? '').compareTo(
+        b['createdAt']?.toString() ?? '',
+      );
     });
 
     if (cardsParaEstudo.isEmpty) {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text(escopo == 'all' ? 'Nenhum card encontrado.' : escopo == 'new' ? 'Nenhum card novo hoje.' : 'Nenhum card pendente encontrado.')),
+          SnackBar(
+            content: Text(
+              escopo == 'all'
+                  ? 'Nenhum card encontrado.'
+                  : escopo == 'new'
+                  ? 'Nenhum card novo hoje.'
+                  : 'Nenhum card pendente encontrado.',
+            ),
+          ),
         );
       }
       return;
@@ -232,7 +274,9 @@ class _TelaFlashcardsMobileState extends State<TelaFlashcardsMobile> {
             ListTile(
               leading: const Icon(Icons.school_outlined),
               title: const Text('Importar do Anki (.apkg ou .zip)'),
-              subtitle: const Text('Exportado pelo Anki Desktop/AnkiDroid — se .apkg não aparecer no seletor, renomeie para .zip'),
+              subtitle: const Text(
+                'Exportado pelo Anki Desktop/AnkiDroid — se .apkg não aparecer no seletor, renomeie para .zip',
+              ),
               onTap: () => Navigator.pop(context, 'apkg'),
             ),
           ],
@@ -256,10 +300,14 @@ class _TelaFlashcardsMobileState extends State<TelaFlashcardsMobile> {
 
       final texto = await arquivo.readAsString();
 
-      final Map<String, List<Map<String, String>>> porBaralho =
-          tipo == 'json' ? _interpretarJSON(texto) : _interpretarCSV(texto);
+      final Map<String, List<Map<String, String>>> porBaralho = tipo == 'json'
+          ? _interpretarJSON(texto)
+          : _interpretarCSV(texto);
 
-      final totalCards = porBaralho.values.fold<int>(0, (acc, l) => acc + l.length);
+      final totalCards = porBaralho.values.fold<int>(
+        0,
+        (acc, l) => acc + l.length,
+      );
       if (totalCards == 0) {
         _mostrarErro('Nenhum card encontrado nesse arquivo.');
         return;
@@ -275,8 +323,14 @@ class _TelaFlashcardsMobileState extends State<TelaFlashcardsMobile> {
             'Serão criados como novos baralhos/cards neste concurso, com as mesmas métricas de repetição espaçada do desktop.',
           ),
           actions: [
-            TextButton(onPressed: () => Navigator.pop(context, false), child: const Text('Cancelar')),
-            ElevatedButton(onPressed: () => Navigator.pop(context, true), child: const Text('Importar')),
+            TextButton(
+              onPressed: () => Navigator.pop(context, false),
+              child: const Text('Cancelar'),
+            ),
+            ElevatedButton(
+              onPressed: () => Navigator.pop(context, true),
+              child: const Text('Importar'),
+            ),
           ],
         ),
       );
@@ -286,7 +340,9 @@ class _TelaFlashcardsMobileState extends State<TelaFlashcardsMobile> {
       await _carregar();
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('$totalCards card(s) importado(s) com sucesso!')),
+          SnackBar(
+            content: Text('$totalCards card(s) importado(s) com sucesso!'),
+          ),
         );
       }
     } catch (e) {
@@ -297,7 +353,11 @@ class _TelaFlashcardsMobileState extends State<TelaFlashcardsMobile> {
   void _mostrarErro(String msg) {
     if (!mounted) return;
     ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(content: Text(msg), backgroundColor: Colors.red, duration: const Duration(seconds: 8)),
+      SnackBar(
+        content: Text(msg),
+        backgroundColor: Colors.red,
+        duration: const Duration(seconds: 8),
+      ),
     );
   }
 
@@ -312,7 +372,10 @@ class _TelaFlashcardsMobileState extends State<TelaFlashcardsMobile> {
       // completamente vazio faz o seletor de arquivos do sistema não
       // reconhecer NADA como selecionável — precisa declarar "*/*"
       // explicitamente para liberar todos os arquivos de verdade.
-      const XTypeGroup typeGroup = XTypeGroup(label: 'Todos os arquivos', mimeTypes: ['*/*']);
+      const XTypeGroup typeGroup = XTypeGroup(
+        label: 'Todos os arquivos',
+        mimeTypes: ['*/*'],
+      );
       final XFile? arquivo = await openFile(acceptedTypeGroups: [typeGroup]);
       if (arquivo == null) return;
 
@@ -327,7 +390,13 @@ class _TelaFlashcardsMobileState extends State<TelaFlashcardsMobile> {
           context: context,
           barrierDismissible: false,
           builder: (context) => const AlertDialog(
-            content: Row(children: [CircularProgressIndicator(), SizedBox(width: 16), Text('Lendo o .apkg...')]),
+            content: Row(
+              children: [
+                CircularProgressIndicator(),
+                SizedBox(width: 16),
+                Text('Lendo o .apkg...'),
+              ],
+            ),
           ),
         );
       }
@@ -340,7 +409,10 @@ class _TelaFlashcardsMobileState extends State<TelaFlashcardsMobile> {
         if (mounted) Navigator.pop(context); // fecha o "Lendo..."
       }
 
-      final totalCards = resultado.porBaralho.values.fold<int>(0, (acc, l) => acc + l.length);
+      final totalCards = resultado.porBaralho.values.fold<int>(
+        0,
+        (acc, l) => acc + l.length,
+      );
       if (totalCards == 0) {
         _mostrarErro(resultado.aviso ?? 'Nenhum card encontrado nesse .apkg.');
         return;
@@ -357,8 +429,14 @@ class _TelaFlashcardsMobileState extends State<TelaFlashcardsMobile> {
             'Todos entram como cards novos, com a repetição espaçada zerada (não trazemos o histórico de revisões do Anki).',
           ),
           actions: [
-            TextButton(onPressed: () => Navigator.pop(context, false), child: const Text('Cancelar')),
-            ElevatedButton(onPressed: () => Navigator.pop(context, true), child: const Text('Importar')),
+            TextButton(
+              onPressed: () => Navigator.pop(context, false),
+              child: const Text('Cancelar'),
+            ),
+            ElevatedButton(
+              onPressed: () => Navigator.pop(context, true),
+              child: const Text('Importar'),
+            ),
           ],
         ),
       );
@@ -368,12 +446,18 @@ class _TelaFlashcardsMobileState extends State<TelaFlashcardsMobile> {
       await _carregar();
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('$totalCards card(s) importado(s) do Anki com sucesso!')),
+          SnackBar(
+            content: Text(
+              '$totalCards card(s) importado(s) do Anki com sucesso!',
+            ),
+          ),
         );
       }
     } catch (e) {
       if (mounted && Navigator.canPop(context)) Navigator.pop(context);
-      final mensagem = e is FormatException ? e.message : 'Erro ao importar .apkg: $e';
+      final mensagem = e is FormatException
+          ? e.message
+          : 'Erro ao importar .apkg: $e';
       _mostrarErro(mensagem);
     }
   }
@@ -381,15 +465,21 @@ class _TelaFlashcardsMobileState extends State<TelaFlashcardsMobile> {
   Map<String, List<Map<String, String>>> _interpretarJSON(String texto) {
     final resultado = <String, List<Map<String, String>>>{};
 
-    String? frenteDe(Map m) => (m['front'] ?? m['frente'] ?? m['pergunta'] ?? m['question'])?.toString();
-    String? versoDe(Map m) => (m['back'] ?? m['verso'] ?? m['resposta'] ?? m['answer'])?.toString();
+    String? frenteDe(Map m) =>
+        (m['front'] ?? m['frente'] ?? m['pergunta'] ?? m['question'])
+            ?.toString();
+    String? versoDe(Map m) =>
+        (m['back'] ?? m['verso'] ?? m['resposta'] ?? m['answer'])?.toString();
 
     void adicionar(String baralho, dynamic item) {
       if (item is! Map) return;
       final frente = frenteDe(item);
       final verso = versoDe(item);
       if (frente == null || frente.trim().isEmpty) return;
-      resultado.putIfAbsent(baralho, () => []).add({'front': frente.trim(), 'back': (verso ?? '').trim()});
+      resultado.putIfAbsent(baralho, () => []).add({
+        'front': frente.trim(),
+        'back': (verso ?? '').trim(),
+      });
     }
 
     final decodificado = jsonDecode(texto);
@@ -402,7 +492,8 @@ class _TelaFlashcardsMobileState extends State<TelaFlashcardsMobile> {
       if (decodificado['baralhos'] is List) {
         for (final baralho in decodificado['baralhos'] as List) {
           if (baralho is! Map) continue;
-          final nome = (baralho['nome'] ?? baralho['name'] ?? 'Importado').toString();
+          final nome = (baralho['nome'] ?? baralho['name'] ?? 'Importado')
+              .toString();
           final cardsList = baralho['cards'] ?? baralho['flashcards'] ?? [];
           if (cardsList is List) {
             for (final item in cardsList) {
@@ -410,9 +501,13 @@ class _TelaFlashcardsMobileState extends State<TelaFlashcardsMobile> {
             }
           }
         }
-      } else if (decodificado['cards'] is List || decodificado['flashcards'] is List) {
-        final lista = (decodificado['cards'] ?? decodificado['flashcards']) as List;
-        final nome = (decodificado['nome'] ?? decodificado['name'] ?? 'Importado').toString();
+      } else if (decodificado['cards'] is List ||
+          decodificado['flashcards'] is List) {
+        final lista =
+            (decodificado['cards'] ?? decodificado['flashcards']) as List;
+        final nome =
+            (decodificado['nome'] ?? decodificado['name'] ?? 'Importado')
+                .toString();
         for (final item in lista) {
           adicionar(nome, item);
         }
@@ -431,7 +526,10 @@ class _TelaFlashcardsMobileState extends State<TelaFlashcardsMobile> {
   }
 
   Map<String, List<Map<String, String>>> _interpretarCSV(String texto) {
-    final linhas = texto.split(RegExp(r'\r\n|\r|\n')).where((l) => l.trim().isNotEmpty).toList();
+    final linhas = texto
+        .split(RegExp(r'\r\n|\r|\n'))
+        .where((l) => l.trim().isNotEmpty)
+        .toList();
     final cards = <Map<String, String>>[];
 
     List<String> dividirLinha(String linha) {
@@ -465,7 +563,9 @@ class _TelaFlashcardsMobileState extends State<TelaFlashcardsMobile> {
     return cards.isEmpty ? {} : {'Importado': cards};
   }
 
-  Future<void> _salvarImportacao(Map<String, List<Map<String, String>>> porBaralho) async {
+  Future<void> _salvarImportacao(
+    Map<String, List<Map<String, String>>> porBaralho,
+  ) async {
     final prefs = await AppStorage.getInstance();
     final idConcurso = widget.concurso['id'].toString();
 
@@ -517,23 +617,47 @@ class _TelaFlashcardsMobileState extends State<TelaFlashcardsMobile> {
     await prefs.setString('ct_flashcards', jsonEncode(cardsAtuais));
   }
 
-  Widget _cartaoEstatistica(String titulo, String valor, Color cor, IconData icone) {
+  Widget _cartaoEstatistica(
+    String titulo,
+    String valor,
+    Color cor,
+    IconData icone,
+  ) {
     return Container(
       decoration: BoxDecoration(
-        color: cor.withOpacity(0.08),
+        color: cor.withValues(alpha: 0.08),
         borderRadius: BorderRadius.circular(12),
-        border: Border.all(color: cor.withOpacity(0.25)),
+        border: Border.all(color: cor.withValues(alpha: 0.25)),
       ),
       padding: const EdgeInsets.all(14),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         mainAxisAlignment: MainAxisAlignment.center,
         children: [
-          Row(children: [Icon(icone, size: 16, color: cor), const Spacer()]),
+          Row(
+            children: [
+              Icon(icone, size: 16, color: cor),
+              const Spacer(),
+            ],
+          ),
           const SizedBox(height: 6),
-          Text(valor, style: TextStyle(fontSize: 22, fontWeight: FontWeight.bold, color: cor)),
+          Text(
+            valor,
+            style: TextStyle(
+              fontSize: 22,
+              fontWeight: FontWeight.bold,
+              color: cor,
+            ),
+          ),
           const SizedBox(height: 2),
-          Text(titulo.toUpperCase(), style: TextStyle(fontSize: 10, color: cor.withOpacity(0.85), fontWeight: FontWeight.bold)),
+          Text(
+            titulo.toUpperCase(),
+            style: TextStyle(
+              fontSize: 10,
+              color: cor.withValues(alpha: 0.85),
+              fontWeight: FontWeight.bold,
+            ),
+          ),
         ],
       ),
     );
@@ -550,10 +674,30 @@ class _TelaFlashcardsMobileState extends State<TelaFlashcardsMobile> {
       physics: const NeverScrollableScrollPhysics(),
       childAspectRatio: 1.6,
       children: [
-        _cartaoEstatistica('Total de cards', '${s.totalCards}', Colors.blue, Icons.style_outlined),
-        _cartaoEstatistica('Para revisar', '${s.due}', Colors.red, Icons.schedule),
-        _cartaoEstatistica('Novos hoje', '${s.newToday}', Colors.purple, Icons.fiber_new_outlined),
-        _cartaoEstatistica('Sequência', '${s.streak} dia(s)', Colors.orange, Icons.local_fire_department_outlined),
+        _cartaoEstatistica(
+          'Total de cards',
+          '${s.totalCards}',
+          Colors.blue,
+          Icons.style_outlined,
+        ),
+        _cartaoEstatistica(
+          'Para revisar',
+          '${s.due}',
+          Colors.red,
+          Icons.schedule,
+        ),
+        _cartaoEstatistica(
+          'Novos hoje',
+          '${s.newToday}',
+          Colors.purple,
+          Icons.fiber_new_outlined,
+        ),
+        _cartaoEstatistica(
+          'Sequência',
+          '${s.streak} dia(s)',
+          Colors.orange,
+          Icons.local_fire_department_outlined,
+        ),
       ],
     );
   }
@@ -575,7 +719,10 @@ class _TelaFlashcardsMobileState extends State<TelaFlashcardsMobile> {
             if (opcao == 'gerenciar') _abrirGerenciarBaralho(node);
           },
           itemBuilder: (context) => const [
-            PopupMenuItem(value: 'novo_card', child: Text('Novo card neste baralho')),
+            PopupMenuItem(
+              value: 'novo_card',
+              child: Text('Novo card neste baralho'),
+            ),
             PopupMenuItem(value: 'gerenciar', child: Text('Gerenciar cards')),
           ],
         ),
@@ -587,9 +734,18 @@ class _TelaFlashcardsMobileState extends State<TelaFlashcardsMobile> {
     final temFilhos = node.filhos.isNotEmpty;
     final linha = ListTile(
       contentPadding: EdgeInsets.only(left: 16.0 + profundidade * 16, right: 8),
-      leading: Icon(temFilhos ? Icons.folder_outlined : Icons.style_outlined, size: 20),
-      title: Text(node.nome, style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w600)),
-      subtitle: Text('${node.cardsTotal} card(s) • ${node.cardsPendentes} pendente(s)', style: const TextStyle(fontSize: 11)),
+      leading: Icon(
+        temFilhos ? Icons.folder_outlined : Icons.style_outlined,
+        size: 20,
+      ),
+      title: Text(
+        node.nome,
+        style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w600),
+      ),
+      subtitle: Text(
+        '${node.cardsTotal} card(s) • ${node.cardsPendentes} pendente(s)',
+        style: const TextStyle(fontSize: 11),
+      ),
       trailing: _trailingBaralho(node, 'Estudar este baralho'),
     );
 
@@ -598,19 +754,34 @@ class _TelaFlashcardsMobileState extends State<TelaFlashcardsMobile> {
     return ExpansionTile(
       tilePadding: EdgeInsets.only(left: 16.0 + profundidade * 16, right: 8),
       leading: const Icon(Icons.folder_outlined, size: 20),
-      title: Text(node.nome, style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w600)),
-      subtitle: Text('${node.cardsTotal} card(s) • ${node.cardsPendentes} pendente(s)', style: const TextStyle(fontSize: 11)),
-      trailing: _trailingBaralho(node, 'Estudar este baralho (com sub-baralhos)'),
-      children: node.filhos.map((f) => _construirNo(f, profundidade: profundidade + 1)).toList(),
+      title: Text(
+        node.nome,
+        style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w600),
+      ),
+      subtitle: Text(
+        '${node.cardsTotal} card(s) • ${node.cardsPendentes} pendente(s)',
+        style: const TextStyle(fontSize: 11),
+      ),
+      trailing: _trailingBaralho(
+        node,
+        'Estudar este baralho (com sub-baralhos)',
+      ),
+      children: node.filhos
+          .map((f) => _construirNo(f, profundidade: profundidade + 1))
+          .toList(),
     );
   }
 
   @override
   Widget build(BuildContext context) {
-    final nomeConcurso = widget.concurso['nome'] ?? widget.concurso['titulo'] ?? 'Flashcards';
+    final nomeConcurso =
+        widget.concurso['nome'] ?? widget.concurso['titulo'] ?? 'Flashcards';
     return Scaffold(
       appBar: AppBar(
-        title: Text('Flashcards — $nomeConcurso', style: const TextStyle(fontSize: 16)),
+        title: Text(
+          'Flashcards — $nomeConcurso',
+          style: const TextStyle(fontSize: 16),
+        ),
         actions: [
           IconButton(
             icon: const Icon(Icons.add_card_outlined),
@@ -633,7 +804,14 @@ class _TelaFlashcardsMobileState extends State<TelaFlashcardsMobile> {
                 children: [
                   _construirGradeEstatisticas(),
                   const SizedBox(height: 24),
-                  const Text('BARALHOS', style: TextStyle(fontSize: 12, fontWeight: FontWeight.bold, color: Colors.grey)),
+                  const Text(
+                    'BARALHOS',
+                    style: TextStyle(
+                      fontSize: 12,
+                      fontWeight: FontWeight.bold,
+                      color: Colors.grey,
+                    ),
+                  ),
                   const SizedBox(height: 8),
                   if (_arvore.isEmpty)
                     const Padding(
@@ -649,8 +827,12 @@ class _TelaFlashcardsMobileState extends State<TelaFlashcardsMobile> {
                   else
                     Card(
                       margin: EdgeInsets.zero,
-                      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
-                      child: Column(children: _arvore.map((n) => _construirNo(n)).toList()),
+                      shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(12),
+                      ),
+                      child: Column(
+                        children: _arvore.map((n) => _construirNo(n)).toList(),
+                      ),
                     ),
                   const SizedBox(height: 80),
                 ],
