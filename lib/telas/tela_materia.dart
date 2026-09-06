@@ -48,7 +48,9 @@ class _TelaMateriaDetalhesState extends State<TelaMateriaDetalhes> {
       return;
     }
     try {
-      final recursos = await RecursosService.listarRecursos(materiaId: widget.materiaId);
+      final recursos = await RecursosService.listarRecursos(
+        materiaId: widget.materiaId,
+      );
       if (mounted) {
         setState(() {
           _recursosDaMateria = recursos;
@@ -62,7 +64,10 @@ class _TelaMateriaDetalhesState extends State<TelaMateriaDetalhes> {
     }
   }
 
-  Future<void> _abrirCronometro(BuildContext context, {String? topicoId}) async {
+  Future<void> _abrirCronometro(
+    BuildContext context, {
+    String? topicoId,
+  }) async {
     final resultado = await Navigator.push(
       context,
       MaterialPageRoute(
@@ -87,15 +92,19 @@ class _TelaMateriaDetalhesState extends State<TelaMateriaDetalhes> {
       } else {
         if (mounted) {
           ScaffoldMessenger.of(context).showSnackBar(
-            const SnackBar(content: Text('O arquivo original não foi encontrado no dispositivo.')),
+            const SnackBar(
+              content: Text(
+                'O arquivo original não foi encontrado no dispositivo.',
+              ),
+            ),
           );
         }
       }
     } catch (e) {
       if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('Erro ao abrir arquivo: $e')),
-        );
+        ScaffoldMessenger.of(
+          context,
+        ).showSnackBar(SnackBar(content: Text('Erro ao abrir arquivo: $e')));
       }
     }
   }
@@ -138,15 +147,31 @@ class _TelaMateriaDetalhesState extends State<TelaMateriaDetalhes> {
   Widget _construirEstatisticaBox(String valor, String rotulo) {
     return Column(
       children: [
-        Text(valor, style: const TextStyle(fontSize: 18, fontWeight: FontWeight.bold, fontFamily: 'monospace')),
-        Text(rotulo.toUpperCase(), style: const TextStyle(fontSize: 10, color: Colors.grey, fontWeight: FontWeight.bold)),
+        Text(
+          valor,
+          style: const TextStyle(
+            fontSize: 18,
+            fontWeight: FontWeight.bold,
+            fontFamily: 'monospace',
+          ),
+        ),
+        Text(
+          rotulo.toUpperCase(),
+          style: const TextStyle(
+            fontSize: 10,
+            color: Colors.grey,
+            fontWeight: FontWeight.bold,
+          ),
+        ),
       ],
     );
   }
 
   @override
   Widget build(BuildContext context) {
-    final topicosConcluidos = widget.topicos.where((t) => t['estudado'] == true).length;
+    final topicosConcluidos = widget.topicos
+        .where((t) => t['estudado'] == true)
+        .length;
     final totalTopicos = widget.topicos.length;
     final progresso = totalTopicos > 0 ? topicosConcluidos / totalTopicos : 0.0;
     final taxaAcertos = widget.totalResolvidas > 0
@@ -158,7 +183,9 @@ class _TelaMateriaDetalhesState extends State<TelaMateriaDetalhes> {
         final ea = a['estudado'] == true;
         final eb = b['estudado'] == true;
         if (ea != eb) return ea ? 1 : -1;
-        return (a['nome'] ?? '').toString().compareTo((b['nome'] ?? '').toString());
+        return (a['nome'] ?? '').toString().compareTo(
+          (b['nome'] ?? '').toString(),
+        );
       });
 
     return Scaffold(
@@ -185,8 +212,17 @@ class _TelaMateriaDetalhesState extends State<TelaMateriaDetalhes> {
                   Row(
                     mainAxisAlignment: MainAxisAlignment.spaceBetween,
                     children: [
-                      const Text('Progresso', style: TextStyle(fontWeight: FontWeight.bold)),
-                      Text('$topicosConcluidos / $totalTopicos tópicos', style: const TextStyle(color: Colors.grey, fontSize: 12)),
+                      const Text(
+                        'Progresso',
+                        style: TextStyle(fontWeight: FontWeight.bold),
+                      ),
+                      Text(
+                        '$topicosConcluidos / $totalTopicos tópicos',
+                        style: const TextStyle(
+                          color: Colors.grey,
+                          fontSize: 12,
+                        ),
+                      ),
                     ],
                   ),
                   const SizedBox(height: 8),
@@ -201,8 +237,14 @@ class _TelaMateriaDetalhesState extends State<TelaMateriaDetalhes> {
                   Row(
                     mainAxisAlignment: MainAxisAlignment.spaceEvenly,
                     children: [
-                      _construirEstatisticaBox(_formatarTempo(widget.totalSegundos), 'Horas'),
-                      _construirEstatisticaBox(widget.totalResolvidas.toString(), 'Questões'),
+                      _construirEstatisticaBox(
+                        _formatarTempo(widget.totalSegundos),
+                        'Horas',
+                      ),
+                      _construirEstatisticaBox(
+                        widget.totalResolvidas.toString(),
+                        'Questões',
+                      ),
                       _construirEstatisticaBox(taxaAcertos, 'Acertos'),
                     ],
                   ),
@@ -216,13 +258,23 @@ class _TelaMateriaDetalhesState extends State<TelaMateriaDetalhes> {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Text('TÓPICOS (${topicosOrdenados.length})', style: const TextStyle(fontSize: 12, fontWeight: FontWeight.bold, color: Colors.grey)),
+                  Text(
+                    'TÓPICOS (${topicosOrdenados.length})',
+                    style: const TextStyle(
+                      fontSize: 12,
+                      fontWeight: FontWeight.bold,
+                      color: Colors.grey,
+                    ),
+                  ),
                   const SizedBox(height: 8),
                   if (topicosOrdenados.isEmpty)
                     const Padding(
                       padding: EdgeInsets.symmetric(vertical: 24),
                       child: Center(
-                        child: Text('Nenhum tópico cadastrado para esta matéria.', style: TextStyle(color: Colors.grey)),
+                        child: Text(
+                          'Nenhum tópico cadastrado para esta matéria.',
+                          style: TextStyle(color: Colors.grey),
+                        ),
                       ),
                     )
                   else
@@ -233,10 +285,15 @@ class _TelaMateriaDetalhesState extends State<TelaMateriaDetalhes> {
                       itemBuilder: (context, index) {
                         final topico = topicosOrdenados[index];
                         final topicoId = topico['id'].toString();
-                        final nomeTopico = topico['nome'] ?? topico['titulo'] ?? 'Tópico sem nome';
+                        final nomeTopico =
+                            topico['nome'] ??
+                            topico['titulo'] ??
+                            'Tópico sem nome';
                         final estudado = topico['estudado'] == true;
                         final subs = _subtopicosDoTopico(topicoId);
-                        final recursosTopico = _recursosDoTopico(topicoId); // PDFs deste tópico
+                        final recursosTopico = _recursosDoTopico(
+                          topicoId,
+                        ); // PDFs deste tópico
                         final stats = _statsDoTopico(topicoId);
                         final resolvidasTopico = stats['resolvidas'] ?? 0;
                         final acertosTopico = stats['acertos'] ?? 0;
@@ -249,7 +306,11 @@ class _TelaMateriaDetalhesState extends State<TelaMateriaDetalhes> {
                           elevation: 1,
                           shape: RoundedRectangleBorder(
                             borderRadius: BorderRadius.circular(8),
-                            side: BorderSide(color: estudado ? Colors.green.withOpacity(0.3) : Colors.transparent),
+                            side: BorderSide(
+                              color: estudado
+                                  ? Colors.green.withValues(alpha: 0.3)
+                                  : Colors.transparent,
+                            ),
                           ),
                           child: ExpansionTile(
                             title: Text(
@@ -260,10 +321,14 @@ class _TelaMateriaDetalhesState extends State<TelaMateriaDetalhes> {
                                 color: estudado ? Colors.green : null,
                               ),
                             ),
-                            subtitle: subs.isNotEmpty || recursosTopico.isNotEmpty
+                            subtitle:
+                                subs.isNotEmpty || recursosTopico.isNotEmpty
                                 ? Text(
                                     '${subs.length} subtópico(s) • ${recursosTopico.length} arquivo(s)',
-                                    style: const TextStyle(fontSize: 11, color: Colors.grey),
+                                    style: const TextStyle(
+                                      fontSize: 11,
+                                      color: Colors.grey,
+                                    ),
                                   )
                                 : null,
                             trailing: Row(
@@ -271,73 +336,153 @@ class _TelaMateriaDetalhesState extends State<TelaMateriaDetalhes> {
                               children: [
                                 if (resolvidasTopico > 0) ...[
                                   Container(
-                                    padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+                                    padding: const EdgeInsets.symmetric(
+                                      horizontal: 6,
+                                      vertical: 2,
+                                    ),
                                     decoration: BoxDecoration(
-                                      color: Colors.green.withOpacity(0.1),
+                                      color: Colors.green.withValues(
+                                        alpha: 0.1,
+                                      ),
                                       borderRadius: BorderRadius.circular(4),
                                     ),
-                                    child: Text(taxaTopico, style: const TextStyle(color: Colors.green, fontSize: 12, fontWeight: FontWeight.bold)),
+                                    child: Text(
+                                      taxaTopico,
+                                      style: const TextStyle(
+                                        color: Colors.green,
+                                        fontSize: 12,
+                                        fontWeight: FontWeight.bold,
+                                      ),
+                                    ),
                                   ),
                                   const SizedBox(width: 8),
                                 ],
                                 IconButton(
-                                  icon: const Icon(Icons.play_circle_outline, color: Color(0xFF27ae60)),
+                                  icon: const Icon(
+                                    Icons.play_circle_outline,
+                                    color: Color(0xFF27ae60),
+                                  ),
                                   tooltip: 'Iniciar estudo deste tópico',
                                   padding: EdgeInsets.zero,
                                   constraints: const BoxConstraints(),
-                                  onPressed: () => _abrirCronometro(context, topicoId: topicoId),
+                                  onPressed: () => _abrirCronometro(
+                                    context,
+                                    topicoId: topicoId,
+                                  ),
                                 ),
                                 const SizedBox(width: 4),
-                                Icon(estudado ? Icons.check_circle : Icons.check_circle_outline, color: estudado ? Colors.green : Colors.grey),
+                                Icon(
+                                  estudado
+                                      ? Icons.check_circle
+                                      : Icons.check_circle_outline,
+                                  color: estudado ? Colors.green : Colors.grey,
+                                ),
                               ],
                             ),
                             children: [
                               Container(
                                 padding: const EdgeInsets.all(16),
                                 width: double.infinity,
-                                color: Theme.of(context).brightness == Brightness.dark ? Colors.white.withOpacity(0.03) : Colors.grey.shade50,
+                                color:
+                                    Theme.of(context).brightness ==
+                                        Brightness.dark
+                                    ? Colors.white.withValues(alpha: 0.03)
+                                    : Colors.grey.shade50,
                                 child: Column(
                                   crossAxisAlignment: CrossAxisAlignment.start,
                                   children: [
                                     Row(
-                                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                                      mainAxisAlignment:
+                                          MainAxisAlignment.spaceBetween,
                                       children: [
-                                        const Text('Questões', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 12)),
+                                        const Text(
+                                          'Questões',
+                                          style: TextStyle(
+                                            fontWeight: FontWeight.bold,
+                                            fontSize: 12,
+                                          ),
+                                        ),
                                         Text(
-                                          resolvidasTopico > 0 ? 'Resolvidas: $resolvidasTopico  •  Acertos: $acertosTopico' : 'Nenhuma questão registrada',
+                                          resolvidasTopico > 0
+                                              ? 'Resolvidas: $resolvidasTopico  •  Acertos: $acertosTopico'
+                                              : 'Nenhuma questão registrada',
                                           style: const TextStyle(fontSize: 12),
                                         ),
                                       ],
                                     ),
-                                    
+
                                     // 📚 PDFs e Materiais Vinculados Específicos deste Tópico
                                     if (recursosTopico.isNotEmpty) ...[
                                       const Divider(height: 24),
-                                      const Text('MATERIAIS E PDFS DO TÓPICO', style: TextStyle(fontSize: 10, fontWeight: FontWeight.bold, color: Colors.blueGrey)),
+                                      const Text(
+                                        'MATERIAIS E PDFS DO TÓPICO',
+                                        style: TextStyle(
+                                          fontSize: 10,
+                                          fontWeight: FontWeight.bold,
+                                          color: Colors.blueGrey,
+                                        ),
+                                      ),
                                       const SizedBox(height: 6),
                                       ...recursosTopico.map((recurso) {
                                         return Container(
-                                          margin: const EdgeInsets.only(bottom: 4),
+                                          margin: const EdgeInsets.only(
+                                            bottom: 4,
+                                          ),
                                           decoration: BoxDecoration(
-                                            color: Colors.blue.withOpacity(0.05),
-                                            borderRadius: BorderRadius.circular(6),
-                                            border: Border.all(color: Colors.blue.withOpacity(0.2)),
+                                            color: Colors.blue.withValues(
+                                              alpha: 0.05,
+                                            ),
+                                            borderRadius: BorderRadius.circular(
+                                              6,
+                                            ),
+                                            border: Border.all(
+                                              color: Colors.blue.withValues(
+                                                alpha: 0.2,
+                                              ),
+                                            ),
                                           ),
                                           child: ListTile(
                                             dense: true,
                                             leading: Icon(
-                                              recurso['tipo'] == 'pdf' ? Icons.picture_as_pdf : Icons.note,
-                                              color: recurso['tipo'] == 'pdf' ? Colors.red : Colors.blue,
+                                              recurso['tipo'] == 'pdf'
+                                                  ? Icons.picture_as_pdf
+                                                  : Icons.note,
+                                              color: recurso['tipo'] == 'pdf'
+                                                  ? Colors.red
+                                                  : Colors.blue,
                                               size: 20,
                                             ),
-                                            title: Text(recurso['nome'] ?? 'Arquivo', style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 12)),
-                                            subtitle: (recurso['descricao'] ?? '').isNotEmpty
-                                                ? Text(recurso['descricao'], maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 10))
+                                            title: Text(
+                                              recurso['nome'] ?? 'Arquivo',
+                                              style: const TextStyle(
+                                                fontWeight: FontWeight.bold,
+                                                fontSize: 12,
+                                              ),
+                                            ),
+                                            subtitle:
+                                                (recurso['descricao'] ?? '')
+                                                    .isNotEmpty
+                                                ? Text(
+                                                    recurso['descricao'],
+                                                    maxLines: 1,
+                                                    overflow:
+                                                        TextOverflow.ellipsis,
+                                                    style: const TextStyle(
+                                                      fontSize: 10,
+                                                    ),
+                                                  )
                                                 : null,
                                             trailing: IconButton(
-                                              icon: const Icon(Icons.open_in_new, size: 16, color: Colors.blue),
+                                              icon: const Icon(
+                                                Icons.open_in_new,
+                                                size: 16,
+                                                color: Colors.blue,
+                                              ),
                                               tooltip: 'Abrir arquivo',
-                                              onPressed: () => _abrirArquivoRecurso(recurso['caminhoLocal']),
+                                              onPressed: () =>
+                                                  _abrirArquivoRecurso(
+                                                    recurso['caminhoLocal'],
+                                                  ),
                                             ),
                                           ),
                                         );
@@ -347,23 +492,46 @@ class _TelaMateriaDetalhesState extends State<TelaMateriaDetalhes> {
                                     // Subtópicos
                                     if (subs.isNotEmpty) ...[
                                       const Divider(height: 24),
-                                      const Text('SUBTÓPICOS', style: TextStyle(fontSize: 10, fontWeight: FontWeight.bold, color: Colors.grey)),
+                                      const Text(
+                                        'SUBTÓPICOS',
+                                        style: TextStyle(
+                                          fontSize: 10,
+                                          fontWeight: FontWeight.bold,
+                                          color: Colors.grey,
+                                        ),
+                                      ),
                                       const SizedBox(height: 4),
-                                      ...subs.map((sub) => ListTile(
-                                            dense: true,
-                                            contentPadding: EdgeInsets.zero,
-                                            leading: const Icon(Icons.subdirectory_arrow_right, size: 16),
-                                            title: Text(sub['nome'] ?? sub['titulo'] ?? 'Subtópico', style: const TextStyle(fontSize: 13)),
-                                            trailing: Icon(
-                                              sub['estudado'] == true ? Icons.check_circle : Icons.check_circle_outline,
-                                              size: 18,
-                                              color: sub['estudado'] == true ? Colors.green : Colors.grey,
+                                      ...subs.map(
+                                        (sub) => ListTile(
+                                          dense: true,
+                                          contentPadding: EdgeInsets.zero,
+                                          leading: const Icon(
+                                            Icons.subdirectory_arrow_right,
+                                            size: 16,
+                                          ),
+                                          title: Text(
+                                            sub['nome'] ??
+                                                sub['titulo'] ??
+                                                'Subtópico',
+                                            style: const TextStyle(
+                                              fontSize: 13,
                                             ),
-                                          )),
+                                          ),
+                                          trailing: Icon(
+                                            sub['estudado'] == true
+                                                ? Icons.check_circle
+                                                : Icons.check_circle_outline,
+                                            size: 18,
+                                            color: sub['estudado'] == true
+                                                ? Colors.green
+                                                : Colors.grey,
+                                          ),
+                                        ),
+                                      ),
                                     ],
                                   ],
                                 ),
-                              )
+                              ),
                             ],
                           ),
                         );

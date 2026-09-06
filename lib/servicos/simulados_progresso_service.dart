@@ -36,11 +36,9 @@ class SimuladosProgressoService {
     try {
       final lista = jsonDecode(json) as List;
       final resultado = lista
-          .where(
-            (s) => (s['concursoId'] ?? '').toString() == concursoId,
-          )
+          .where((s) => (s['concursoId'] ?? '').toString() == concursoId)
           .map((s) => _converterParaSimuladoCompleto(s as Map<String, dynamic>))
-          .toList() as List<SimuladoCompleto>;
+          .toList();
       resultado.sort((a, b) => b.data.compareTo(a.data));
       return resultado;
     } catch (_) {
@@ -73,7 +71,8 @@ class SimuladosProgressoService {
     final ultimos3 = simulados.take(3).toList();
     final tendencia = _calcularTendencia(ultimos3);
     final mediaUltimos3 = ultimos3.isNotEmpty
-        ? ultimos3.map((s) => s.notaGeral).reduce((a, b) => a + b) / ultimos3.length
+        ? ultimos3.map((s) => s.notaGeral).reduce((a, b) => a + b) /
+              ultimos3.length
         : media;
 
     return EstatisticasSimulado(
@@ -115,7 +114,10 @@ class SimuladosProgressoService {
             .whereType<Map>()
             .where(
               (m) =>
-                  (m['concursoId'] ?? m['concurso_id'] ?? m['id_concurso'] ?? '')
+                  (m['concursoId'] ??
+                          m['concurso_id'] ??
+                          m['id_concurso'] ??
+                          '')
                       .toString() ==
                   concursoId,
             )
@@ -131,8 +133,9 @@ class SimuladosProgressoService {
       final notasPorMateria = <double>[];
 
       for (final sim in simulados) {
-        final notasMap =
-            (sim['notasMaterias'] is Map) ? Map.from(sim['notasMaterias']) : {};
+        final notasMap = (sim['notasMaterias'] is Map)
+            ? Map.from(sim['notasMaterias'])
+            : {};
         if (notasMap.containsKey(materiaId)) {
           final nota = double.tryParse(notasMap[materiaId].toString());
           if (nota != null) notasPorMateria.add(nota);
@@ -140,7 +143,8 @@ class SimuladosProgressoService {
       }
 
       if (notasPorMateria.isNotEmpty) {
-        final media = notasPorMateria.reduce((a, b) => a + b) / notasPorMateria.length;
+        final media =
+            notasPorMateria.reduce((a, b) => a + b) / notasPorMateria.length;
         final maior = notasPorMateria.reduce((a, b) => a > b ? a : b);
         final menor = notasPorMateria.reduce((a, b) => a < b ? a : b);
         final variacao = maior - menor;
@@ -279,7 +283,8 @@ class SimuladosProgressoService {
     final notasMateriasMap = (sim['notasMaterias'] is Map)
         ? Map<String, double>.from(
             (sim['notasMaterias'] as Map).map(
-              (k, v) => MapEntry(k.toString(), double.tryParse(v.toString()) ?? 0),
+              (k, v) =>
+                  MapEntry(k.toString(), double.tryParse(v.toString()) ?? 0),
             ),
           )
         : <String, double>{};

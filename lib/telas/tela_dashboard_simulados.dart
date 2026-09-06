@@ -24,10 +24,18 @@ class _TelaDashboardSimuladosState extends State<TelaDashboardSimulados> {
 
   void _carregarDados() {
     final concursoId = widget.concurso['id'].toString();
-    _futureEstatisticas = SimuladosProgressoService.obterEstatisticas(concursoId);
-    _futureAnalises = SimuladosProgressoService.obterAnalisesPorMateria(concursoId);
-    _futureRecomendacoes = SimuladosProgressoService.obterRecomendacoes(concursoId);
-    _futureSimulados = SimuladosProgressoService.obterSimuladosPorConcurso(concursoId);
+    _futureEstatisticas = SimuladosProgressoService.obterEstatisticas(
+      concursoId,
+    );
+    _futureAnalises = SimuladosProgressoService.obterAnalisesPorMateria(
+      concursoId,
+    );
+    _futureRecomendacoes = SimuladosProgressoService.obterRecomendacoes(
+      concursoId,
+    );
+    _futureSimulados = SimuladosProgressoService.obterSimuladosPorConcurso(
+      concursoId,
+    );
   }
 
   @override
@@ -256,8 +264,8 @@ class _TelaDashboardSimuladosState extends State<TelaDashboardSimulados> {
                     shape: BoxShape.circle,
                     gradient: LinearGradient(
                       colors: [
-                        Colors.blue.withOpacity(0.2),
-                        Colors.purple.withOpacity(0.1),
+                        Colors.blue.withValues(alpha: 0.2),
+                        Colors.purple.withValues(alpha: 0.1),
                       ],
                     ),
                   ),
@@ -275,10 +283,7 @@ class _TelaDashboardSimuladosState extends State<TelaDashboardSimulados> {
                         ),
                         const Text(
                           'simulados',
-                          style: TextStyle(
-                            fontSize: 10,
-                            color: Colors.grey,
-                          ),
+                          style: TextStyle(fontSize: 10, color: Colors.grey),
                         ),
                       ],
                     ),
@@ -321,10 +326,7 @@ class _TelaDashboardSimuladosState extends State<TelaDashboardSimulados> {
   Widget _construirEstatisticaMini(String label, String valor, Color cor) {
     return Column(
       children: [
-        Text(
-          label,
-          style: const TextStyle(fontSize: 11, color: Colors.grey),
-        ),
+        Text(label, style: const TextStyle(fontSize: 11, color: Colors.grey)),
         const SizedBox(height: 4),
         Text(
           valor,
@@ -341,17 +343,25 @@ class _TelaDashboardSimuladosState extends State<TelaDashboardSimulados> {
   /// Indicador de tendência
   Widget _construirIndicadorTendencia(TendenciaProgresso tendencia) {
     final (emoji, texto, cor) = switch (tendencia) {
-      TendenciaProgresso.crescente => ('📈', 'Tendência crescente', Colors.green),
-      TendenciaProgresso.decrescente => ('📉', 'Tendência decrescente', Colors.red),
+      TendenciaProgresso.crescente => (
+        '📈',
+        'Tendência crescente',
+        Colors.green,
+      ),
+      TendenciaProgresso.decrescente => (
+        '📉',
+        'Tendência decrescente',
+        Colors.red,
+      ),
       TendenciaProgresso.estavel => ('➡️', 'Tendência estável', Colors.orange),
     };
 
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
       decoration: BoxDecoration(
-        color: cor.withOpacity(0.1),
+        color: cor.withValues(alpha: 0.1),
         borderRadius: BorderRadius.circular(8),
-        border: Border.all(color: cor.withOpacity(0.3)),
+        border: Border.all(color: cor.withValues(alpha: 0.3)),
       ),
       child: Row(
         children: [
@@ -374,7 +384,7 @@ class _TelaDashboardSimuladosState extends State<TelaDashboardSimulados> {
   Widget _construirCardRecomendacao(Recomendacao rec) {
     return Card(
       margin: const EdgeInsets.only(bottom: 12),
-      color: rec.corPrioridade.withOpacity(0.05),
+      color: rec.corPrioridade.withValues(alpha: 0.05),
       child: Padding(
         padding: const EdgeInsets.all(12),
         child: Column(
@@ -435,9 +445,12 @@ class _TelaDashboardSimuladosState extends State<TelaDashboardSimulados> {
                   ),
                 ),
                 Container(
-                  padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 12,
+                    vertical: 6,
+                  ),
                   decoration: BoxDecoration(
-                    color: analise.statusCor.withOpacity(0.1),
+                    color: analise.statusCor.withValues(alpha: 0.1),
                     borderRadius: BorderRadius.circular(8),
                   ),
                   child: Text(
@@ -496,7 +509,7 @@ class _TelaDashboardSimuladosState extends State<TelaDashboardSimulados> {
           width: 50,
           height: 50,
           decoration: BoxDecoration(
-            color: corNota.withOpacity(0.2),
+            color: corNota.withValues(alpha: 0.2),
             borderRadius: BorderRadius.circular(8),
           ),
           child: Center(
@@ -529,11 +542,7 @@ class _TelaDashboardSimuladosState extends State<TelaDashboardSimulados> {
         padding: const EdgeInsets.all(40),
         child: Column(
           children: [
-            Icon(
-              Icons.assignment_outlined,
-              size: 64,
-              color: Colors.grey[300],
-            ),
+            Icon(Icons.assignment_outlined, size: 64, color: Colors.grey[300]),
             const SizedBox(height: 16),
             Text(
               'Nenhum simulado cadastrado',
@@ -546,10 +555,7 @@ class _TelaDashboardSimuladosState extends State<TelaDashboardSimulados> {
             const SizedBox(height: 8),
             Text(
               'Crie simulados para acompanhar seu progresso',
-              style: TextStyle(
-                fontSize: 12,
-                color: Colors.grey[500],
-              ),
+              style: TextStyle(fontSize: 12, color: Colors.grey[500]),
             ),
           ],
         ),

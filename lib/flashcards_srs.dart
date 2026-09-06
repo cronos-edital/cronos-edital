@@ -2,7 +2,7 @@
 /// algoritmo de repetição espaçada (SM-2-like), mesmas métricas.
 /// Qualquer mudança na fórmula do desktop deve ser replicada aqui também,
 /// para as duas plataformas continuarem calculando o mesmo resultado.
-library flashcards_srs;
+library;
 
 String _hojeKey([DateTime? data]) {
   final d = data ?? DateTime.now();
@@ -66,15 +66,19 @@ String statusLegivel(Map card) {
 /// no desktop (reviewSrs em flashcards.js).
 Map<String, dynamic> reviewSrs(Map card, String quality) {
   final srs = {...initSrs(), ..._srsDoCard(card)};
-  final interval = (srs['interval'] is num) ? (srs['interval'] as num).toDouble() : 0.0;
+  final interval = (srs['interval'] is num)
+      ? (srs['interval'] as num).toDouble()
+      : 0.0;
   final ease = (srs['ease'] is num) ? (srs['ease'] as num).toDouble() : 2.5;
 
-  srs['reviews'] = ((srs['reviews'] is num) ? (srs['reviews'] as num).toInt() : 0) + 1;
+  srs['reviews'] =
+      ((srs['reviews'] is num) ? (srs['reviews'] as num).toInt() : 0) + 1;
   srs['lastReview'] = DateTime.now().toIso8601String();
 
   if (quality == 'again') {
     srs['status'] = 'learning';
-    srs['lapses'] = ((srs['lapses'] is num) ? (srs['lapses'] as num).toInt() : 0) + 1;
+    srs['lapses'] =
+        ((srs['lapses'] is num) ? (srs['lapses'] as num).toInt() : 0) + 1;
     srs['ease'] = (ease - 0.2).clamp(1.3, double.infinity);
     srs['interval'] = 0;
     srs['nextReview'] = _hojeKey();
@@ -88,16 +92,24 @@ Map<String, dynamic> reviewSrs(Map card, String quality) {
     srs['status'] = 'review';
     final novaEase = ease + 0.1;
     srs['ease'] = novaEase;
-    final goodInterval = interval < 1 ? 1 : (interval < 6 ? 6 : (interval * ease).round().clamp(1, 1 << 30));
+    final goodInterval = interval < 1
+        ? 1
+        : (interval < 6 ? 6 : (interval * ease).round().clamp(1, 1 << 30));
     final intervalCalc = interval < 1
         ? 4
-        : [goodInterval + 1, interval.round() + 1, (interval * novaEase * 1.3).round()].reduce((a, b) => a > b ? a : b);
+        : [
+            goodInterval + 1,
+            interval.round() + 1,
+            (interval * novaEase * 1.3).round(),
+          ].reduce((a, b) => a > b ? a : b);
     srs['interval'] = intervalCalc;
     srs['nextReview'] = _addDaysKey(intervalCalc);
   } else {
     // 'good' (ou qualquer outro valor, mesmo fallback do desktop)
     srs['status'] = 'review';
-    final intervalCalc = interval < 1 ? 1 : (interval < 6 ? 6 : (interval * ease).round().clamp(1, 1 << 30));
+    final intervalCalc = interval < 1
+        ? 1
+        : (interval < 6 ? 6 : (interval * ease).round().clamp(1, 1 << 30));
     srs['interval'] = intervalCalc;
     srs['nextReview'] = _addDaysKey(intervalCalc);
   }
@@ -143,10 +155,14 @@ class FlashcardStats {
 FlashcardStats calcStats(List<Map> cards, List<Map> decks, List<Map> log) {
   final hojeKey = _hojeKey();
   final due = cards.where(isDue).length;
-  final newToday = cards.where((c) => (c['createdAt']?.toString() ?? '').startsWith(hojeKey)).length;
+  final newToday = cards
+      .where((c) => (c['createdAt']?.toString() ?? '').startsWith(hojeKey))
+      .length;
   final logHoje = log.where((item) => item['data'] == hojeKey).toList();
   final certosHoje = logHoje.where((item) => item['correct'] == true).length;
-  final pctHoje = logHoje.isNotEmpty ? ((certosHoje / logHoje.length) * 100).round() : null;
+  final pctHoje = logHoje.isNotEmpty
+      ? ((certosHoje / logHoje.length) * 100).round()
+      : null;
 
   return FlashcardStats(
     totalCards: cards.length,

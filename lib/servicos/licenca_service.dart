@@ -37,7 +37,8 @@ class LicencaService {
   // ⚠️ SUBSTITUA pela chave pública real gerada pelo script
   // `ferramenta_gerar_licenca/gerar_chaves.dart` (rode uma vez, guarde a
   // chave privada em local seguro, e cole a chave pública impressa aqui).
-  static const String _chavePublicaBase64 = 'ZusLWMzDUUHnWTHFUqxD1sUWdVfK5VnhTtM9dIqBca4=';
+  static const String _chavePublicaBase64 =
+      'ZusLWMzDUUHnWTHFUqxD1sUWdVfK5VnhTtM9dIqBca4=';
 
   static const List<String> _pacotesCompativeis = [
     'com.example.tracker_editais',
@@ -85,7 +86,7 @@ class LicencaService {
     return [base];
   }
 
-  static Future<String> _obterHashDispositivoBase([String? packageName]) async {
+  static Future<String> _obterHashDispositivoBase() async {
     final deviceInfo = DeviceInfoPlugin();
     final partes = <String>[];
 
@@ -157,7 +158,10 @@ class LicencaService {
   /// Valida um código de licença. Se [salvarSeValida] for true (padrão) e
   /// a licença for válida, ela é salva localmente para as próximas aberturas
   /// do app não precisarem revalidar manualmente.
-  static Future<bool> validarLicenca(String codigoLicenca, {bool salvarSeValida = true}) async {
+  static Future<bool> validarLicenca(
+    String codigoLicenca, {
+    bool salvarSeValida = true,
+  }) async {
     try {
       final partes = codigoLicenca.trim().split('.');
       if (partes.length != 2) return false;
@@ -165,8 +169,13 @@ class LicencaService {
       final payloadBytes = base64Url.decode(base64Url.normalize(partes[0]));
       final assinaturaBytes = base64Url.decode(base64Url.normalize(partes[1]));
 
-      final chavePublicaBytes = base64Url.decode(base64Url.normalize(_chavePublicaBase64));
-      final chavePublica = SimplePublicKey(chavePublicaBytes, type: KeyPairType.ed25519);
+      final chavePublicaBytes = base64Url.decode(
+        base64Url.normalize(_chavePublicaBase64),
+      );
+      final chavePublica = SimplePublicKey(
+        chavePublicaBytes,
+        type: KeyPairType.ed25519,
+      );
 
       final assinaturaValida = await _algoritmo.verify(
         payloadBytes,
@@ -174,13 +183,16 @@ class LicencaService {
       );
       if (!assinaturaValida) return false;
 
-      final payload = jsonDecode(utf8.decode(payloadBytes)) as Map<String, dynamic>;
+      final payload =
+          jsonDecode(utf8.decode(payloadBytes)) as Map<String, dynamic>;
 
       // Compatibilidade entre rebrandings: a mesma instalação deve
       // continuar validando mesmo quando o nome do pacote muda.
       final hashesCompativeis = await obterHashesCompativeisDispositivo();
       final hashLicenca = payload['deviceHash'] as String?;
-      if (hashLicenca == null || !hashesCompativeis.contains(hashLicenca)) return false;
+      if (hashLicenca == null || !hashesCompativeis.contains(hashLicenca)) {
+        return false;
+      }
 
       // Confere validade, se a licença tiver expiração (licenças
       // vitalícias têm validoAte == null).
@@ -215,7 +227,8 @@ class LicencaService {
       final partes = codigo.trim().split('.');
       if (partes.length != 2) return null;
       final payloadBytes = base64Url.decode(base64Url.normalize(partes[0]));
-      final payload = jsonDecode(utf8.decode(payloadBytes)) as Map<String, dynamic>;
+      final payload =
+          jsonDecode(utf8.decode(payloadBytes)) as Map<String, dynamic>;
 
       final validoAteStr = payload['validoAte'] as String?;
       if (validoAteStr == null) {
@@ -226,9 +239,15 @@ class LicencaService {
       if (validoAte == null) return InfoLicenca(vitalicia: true);
 
       final hoje = DateTime.now();
-      final diasRestantes = validoAte.difference(DateTime(hoje.year, hoje.month, hoje.day)).inDays;
+      final diasRestantes = validoAte
+          .difference(DateTime(hoje.year, hoje.month, hoje.day))
+          .inDays;
 
-      return InfoLicenca(vitalicia: false, diasRestantes: diasRestantes < 0 ? 0 : diasRestantes, validoAte: validoAte);
+      return InfoLicenca(
+        vitalicia: false,
+        diasRestantes: diasRestantes < 0 ? 0 : diasRestantes,
+        validoAte: validoAte,
+      );
     } catch (_) {
       return null;
     }

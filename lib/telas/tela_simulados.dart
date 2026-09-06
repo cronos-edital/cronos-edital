@@ -21,12 +21,20 @@ class _TelaSimuladosState extends State<TelaSimulados> {
     _carregar();
   }
 
-  Future<List<Map<String, dynamic>>> _lerLista(AppStorage prefs, String chave) async {
+  Future<List<Map<String, dynamic>>> _lerLista(
+    AppStorage prefs,
+    String chave,
+  ) async {
     final json = prefs.getString(chave);
     if (json == null || json.isEmpty) return [];
     try {
       final d = jsonDecode(json);
-      if (d is List) return d.whereType<Map>().map((e) => Map<String, dynamic>.from(e)).toList();
+      if (d is List) {
+        return d
+            .whereType<Map>()
+            .map((e) => Map<String, dynamic>.from(e))
+            .toList();
+      }
     } catch (_) {}
     return [];
   }
@@ -39,10 +47,19 @@ class _TelaSimuladosState extends State<TelaSimulados> {
     final todos = await _lerLista(prefs, 'ct_simulados');
     final todasMaterias = await _lerLista(prefs, 'ct_materias');
 
-    final simulados = todos.where((s) => (s['concursoId'] ?? '').toString() == idConcurso).toList()
-      ..sort((a, b) => (b['criadoEm'] ?? '').toString().compareTo((a['criadoEm'] ?? '').toString()));
+    final simulados =
+        todos
+            .where((s) => (s['concursoId'] ?? '').toString() == idConcurso)
+            .toList()
+          ..sort(
+            (a, b) => (b['criadoEm'] ?? '').toString().compareTo(
+              (a['criadoEm'] ?? '').toString(),
+            ),
+          );
     final materias = todasMaterias.where((m) {
-      final cid = (m['concursoId'] ?? m['concurso_id'] ?? m['id_concurso'] ?? '').toString();
+      final cid =
+          (m['concursoId'] ?? m['concurso_id'] ?? m['id_concurso'] ?? '')
+              .toString();
       return cid == idConcurso;
     }).toList();
 
@@ -57,8 +74,13 @@ class _TelaSimuladosState extends State<TelaSimulados> {
     final prefs = await AppStorage.getInstance();
     final todos = await _lerLista(prefs, 'ct_simulados');
     final idConcurso = widget.concurso['id'].toString();
-    final outrosConcursos = todos.where((s) => (s['concursoId'] ?? '').toString() != idConcurso).toList();
-    await prefs.setString('ct_simulados', jsonEncode([...outrosConcursos, ..._simulados]));
+    final outrosConcursos = todos
+        .where((s) => (s['concursoId'] ?? '').toString() != idConcurso)
+        .toList();
+    await prefs.setString(
+      'ct_simulados',
+      jsonEncode([...outrosConcursos, ..._simulados]),
+    );
   }
 
   Color _corNota(num pct) {
@@ -75,7 +97,10 @@ class _TelaSimuladosState extends State<TelaSimulados> {
 
   double? get _mediaGeral {
     if (_simulados.isEmpty) return null;
-    final soma = _simulados.fold<double>(0, (acc, s) => acc + (num.tryParse(s['pct']?.toString() ?? '0') ?? 0));
+    final soma = _simulados.fold<double>(
+      0,
+      (acc, s) => acc + (num.tryParse(s['pct']?.toString() ?? '0') ?? 0),
+    );
     return soma / _simulados.length;
   }
 
@@ -84,10 +109,19 @@ class _TelaSimuladosState extends State<TelaSimulados> {
       context: context,
       builder: (context) => AlertDialog(
         title: const Text('Excluir simulado?'),
-        content: Text('"${sim['nome']}" será removido. Essa ação não pode ser desfeita.'),
+        content: Text(
+          '"${sim['nome']}" será removido. Essa ação não pode ser desfeita.',
+        ),
         actions: [
-          TextButton(onPressed: () => Navigator.pop(context, false), child: const Text('Cancelar')),
-          TextButton(onPressed: () => Navigator.pop(context, true), style: TextButton.styleFrom(foregroundColor: Colors.red), child: const Text('Excluir')),
+          TextButton(
+            onPressed: () => Navigator.pop(context, false),
+            child: const Text('Cancelar'),
+          ),
+          TextButton(
+            onPressed: () => Navigator.pop(context, true),
+            style: TextButton.styleFrom(foregroundColor: Colors.red),
+            child: const Text('Excluir'),
+          ),
         ],
       ),
     );
@@ -97,16 +131,27 @@ class _TelaSimuladosState extends State<TelaSimulados> {
   }
 
   Future<void> _abrirFormulario({Map<String, dynamic>? existente}) async {
-    final nomeController = TextEditingController(text: existente?['nome'] ?? '');
-    final notaController = TextEditingController(text: existente?['pct']?.toString() ?? '');
+    final nomeController = TextEditingController(
+      text: existente?['nome'] ?? '',
+    );
+    final notaController = TextEditingController(
+      text: existente?['pct']?.toString() ?? '',
+    );
     final obsController = TextEditingController(text: existente?['obs'] ?? '');
-    DateTime data = existente != null && (existente['criadoEm']?.toString().length ?? 0) >= 10
-        ? DateTime.tryParse(existente!['criadoEm'].toString()) ?? DateTime.now()
+    DateTime data =
+        existente != null &&
+            (existente['criadoEm']?.toString().length ?? 0) >= 10
+        ? DateTime.tryParse(existente['criadoEm'].toString()) ?? DateTime.now()
         : DateTime.now();
 
-    final notasMateriasExistentes = (existente?['notasMaterias'] is Map) ? Map<String, dynamic>.from(existente!['notasMaterias']) : <String, dynamic>{};
+    final notasMateriasExistentes = (existente?['notasMaterias'] is Map)
+        ? Map<String, dynamic>.from(existente!['notasMaterias'])
+        : <String, dynamic>{};
     final controllersPorMateria = {
-      for (final m in _materias) m['id'].toString(): TextEditingController(text: notasMateriasExistentes[m['id'].toString()]?.toString() ?? '')
+      for (final m in _materias)
+        m['id'].toString(): TextEditingController(
+          text: notasMateriasExistentes[m['id'].toString()]?.toString() ?? '',
+        ),
     };
 
     final salvou = await showDialog<bool>(
@@ -119,47 +164,99 @@ class _TelaSimuladosState extends State<TelaSimulados> {
               mainAxisSize: MainAxisSize.min,
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                TextField(controller: nomeController, decoration: const InputDecoration(labelText: 'Nome do simulado')),
+                TextField(
+                  controller: nomeController,
+                  decoration: const InputDecoration(
+                    labelText: 'Nome do simulado',
+                  ),
+                ),
                 const SizedBox(height: 10),
                 OutlinedButton.icon(
                   icon: const Icon(Icons.calendar_month, size: 16),
                   label: Text('${data.day}/${data.month}/${data.year}'),
                   onPressed: () async {
-                    final escolhida = await showDatePicker(context: context, initialDate: data, firstDate: DateTime(2015), lastDate: DateTime.now().add(const Duration(days: 365)));
-                    if (escolhida != null) setStateDialog(() => data = escolhida);
+                    final escolhida = await showDatePicker(
+                      context: context,
+                      initialDate: data,
+                      firstDate: DateTime(2015),
+                      lastDate: DateTime.now().add(const Duration(days: 365)),
+                    );
+                    if (escolhida != null) {
+                      setStateDialog(() => data = escolhida);
+                    }
                   },
                 ),
                 const SizedBox(height: 10),
                 TextField(
                   controller: notaController,
-                  keyboardType: const TextInputType.numberWithOptions(decimal: true),
-                  decoration: const InputDecoration(labelText: 'Nota geral (0 a 100) *', suffixText: '%'),
+                  keyboardType: const TextInputType.numberWithOptions(
+                    decimal: true,
+                  ),
+                  decoration: const InputDecoration(
+                    labelText: 'Nota geral (0 a 100) *',
+                    suffixText: '%',
+                  ),
                 ),
                 const SizedBox(height: 10),
-                TextField(controller: obsController, decoration: const InputDecoration(labelText: 'Observações (opcional)'), maxLines: 2),
+                TextField(
+                  controller: obsController,
+                  decoration: const InputDecoration(
+                    labelText: 'Observações (opcional)',
+                  ),
+                  maxLines: 2,
+                ),
                 if (_materias.isNotEmpty) ...[
                   const SizedBox(height: 16),
-                  const Text('NOTAS POR MATÉRIA (opcional)', style: TextStyle(fontSize: 11, fontWeight: FontWeight.bold, color: Colors.grey)),
+                  const Text(
+                    'NOTAS POR MATÉRIA (opcional)',
+                    style: TextStyle(
+                      fontSize: 11,
+                      fontWeight: FontWeight.bold,
+                      color: Colors.grey,
+                    ),
+                  ),
                   const SizedBox(height: 8),
-                  ..._materias.map((m) => Padding(
-                        padding: const EdgeInsets.only(bottom: 8),
-                        child: TextField(
-                          controller: controllersPorMateria[m['id'].toString()],
-                          keyboardType: const TextInputType.numberWithOptions(decimal: true),
-                          decoration: InputDecoration(labelText: m['nome'] ?? 'Matéria', suffixText: '%', isDense: true),
+                  ..._materias.map(
+                    (m) => Padding(
+                      padding: const EdgeInsets.only(bottom: 8),
+                      child: TextField(
+                        controller: controllersPorMateria[m['id'].toString()],
+                        keyboardType: const TextInputType.numberWithOptions(
+                          decimal: true,
                         ),
-                      )),
+                        decoration: InputDecoration(
+                          labelText: m['nome'] ?? 'Matéria',
+                          suffixText: '%',
+                          isDense: true,
+                        ),
+                      ),
+                    ),
+                  ),
                 ],
               ],
             ),
           ),
           actions: [
-            TextButton(onPressed: () => Navigator.pop(context, false), child: const Text('Cancelar')),
+            TextButton(
+              onPressed: () => Navigator.pop(context, false),
+              child: const Text('Cancelar'),
+            ),
             ElevatedButton(
               onPressed: () {
-                final pct = double.tryParse(notaController.text.replaceAll(',', '.'));
-                if (nomeController.text.trim().isEmpty || pct == null || pct < 0 || pct > 100) {
-                  ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Preencha o nome e uma nota geral válida (0 a 100).')));
+                final pct = double.tryParse(
+                  notaController.text.replaceAll(',', '.'),
+                );
+                if (nomeController.text.trim().isEmpty ||
+                    pct == null ||
+                    pct < 0 ||
+                    pct > 100) {
+                  ScaffoldMessenger.of(context).showSnackBar(
+                    const SnackBar(
+                      content: Text(
+                        'Preencha o nome e uma nota geral válida (0 a 100).',
+                      ),
+                    ),
+                  );
                   return;
                 }
                 Navigator.pop(context, true);
@@ -179,7 +276,8 @@ class _TelaSimuladosState extends State<TelaSimulados> {
       if (val != null) notasMaterias[materiaId] = val;
     });
 
-    final dataKey = '${data.year.toString().padLeft(4, '0')}-${data.month.toString().padLeft(2, '0')}-${data.day.toString().padLeft(2, '0')}';
+    final dataKey =
+        '${data.year.toString().padLeft(4, '0')}-${data.month.toString().padLeft(2, '0')}-${data.day.toString().padLeft(2, '0')}';
     final novoSim = {
       'id': existente?['id'] ?? 'sim_${DateTime.now().microsecondsSinceEpoch}',
       'concursoId': widget.concurso['id'].toString(),
@@ -197,13 +295,19 @@ class _TelaSimuladosState extends State<TelaSimulados> {
       } else {
         _simulados.insert(0, novoSim);
       }
-      _simulados.sort((a, b) => (b['criadoEm'] ?? '').toString().compareTo((a['criadoEm'] ?? '').toString()));
+      _simulados.sort(
+        (a, b) => (b['criadoEm'] ?? '').toString().compareTo(
+          (a['criadoEm'] ?? '').toString(),
+        ),
+      );
     });
     await _salvarTodos();
   }
 
   void _verDetalhes(Map<String, dynamic> sim) {
-    final notasMaterias = (sim['notasMaterias'] is Map) ? Map<String, dynamic>.from(sim['notasMaterias']) : <String, dynamic>{};
+    final notasMaterias = (sim['notasMaterias'] is Map)
+        ? Map<String, dynamic>.from(sim['notasMaterias'])
+        : <String, dynamic>{};
     showModalBottomSheet(
       context: context,
       isScrollControlled: true,
@@ -216,29 +320,70 @@ class _TelaSimuladosState extends State<TelaSimulados> {
             Row(
               mainAxisAlignment: MainAxisAlignment.spaceBetween,
               children: [
-                Expanded(child: Text(sim['nome'] ?? '', style: const TextStyle(fontSize: 18, fontWeight: FontWeight.bold))),
-                Text('${_fmtNota(sim['pct'])}%', style: TextStyle(fontSize: 22, fontWeight: FontWeight.bold, color: _corNota(num.tryParse(sim['pct'].toString()) ?? 0))),
+                Expanded(
+                  child: Text(
+                    sim['nome'] ?? '',
+                    style: const TextStyle(
+                      fontSize: 18,
+                      fontWeight: FontWeight.bold,
+                    ),
+                  ),
+                ),
+                Text(
+                  '${_fmtNota(sim['pct'])}%',
+                  style: TextStyle(
+                    fontSize: 22,
+                    fontWeight: FontWeight.bold,
+                    color: _corNota(num.tryParse(sim['pct'].toString()) ?? 0),
+                  ),
+                ),
               ],
             ),
-            Text(_fmtData(sim['criadoEm']?.toString() ?? ''), style: const TextStyle(color: Colors.grey, fontSize: 12)),
+            Text(
+              _fmtData(sim['criadoEm']?.toString() ?? ''),
+              style: const TextStyle(color: Colors.grey, fontSize: 12),
+            ),
             if ((sim['obs'] ?? '').toString().isNotEmpty) ...[
               const SizedBox(height: 12),
               Text(sim['obs'], style: const TextStyle(fontSize: 13)),
             ],
             if (notasMaterias.isNotEmpty) ...[
               const SizedBox(height: 16),
-              const Text('POR MATÉRIA', style: TextStyle(fontSize: 11, fontWeight: FontWeight.bold, color: Colors.grey)),
+              const Text(
+                'POR MATÉRIA',
+                style: TextStyle(
+                  fontSize: 11,
+                  fontWeight: FontWeight.bold,
+                  color: Colors.grey,
+                ),
+              ),
               const SizedBox(height: 8),
               ...notasMaterias.entries.map((e) {
-                final nomeMateria = _materias.firstWhere((m) => m['id'].toString() == e.key, orElse: () => {})['nome'] ?? 'Matéria';
+                final nomeMateria =
+                    _materias.firstWhere(
+                      (m) => m['id'].toString() == e.key,
+                      orElse: () => {},
+                    )['nome'] ??
+                    'Matéria';
                 final valor = num.tryParse(e.value.toString()) ?? 0;
                 return Padding(
                   padding: const EdgeInsets.only(bottom: 8),
                   child: Row(
                     mainAxisAlignment: MainAxisAlignment.spaceBetween,
                     children: [
-                      Expanded(child: Text(nomeMateria, overflow: TextOverflow.ellipsis)),
-                      Text('${_fmtNota(valor)}%', style: TextStyle(fontWeight: FontWeight.bold, color: _corNota(valor))),
+                      Expanded(
+                        child: Text(
+                          nomeMateria,
+                          overflow: TextOverflow.ellipsis,
+                        ),
+                      ),
+                      Text(
+                        '${_fmtNota(valor)}%',
+                        style: TextStyle(
+                          fontWeight: FontWeight.bold,
+                          color: _corNota(valor),
+                        ),
+                      ),
                     ],
                   ),
                 );
@@ -264,7 +409,10 @@ class _TelaSimuladosState extends State<TelaSimulados> {
                       Navigator.pop(context);
                       _excluir(sim);
                     },
-                    style: OutlinedButton.styleFrom(foregroundColor: Colors.red, side: const BorderSide(color: Colors.red)),
+                    style: OutlinedButton.styleFrom(
+                      foregroundColor: Colors.red,
+                      side: const BorderSide(color: Colors.red),
+                    ),
                     icon: const Icon(Icons.delete_outline, size: 16),
                     label: const Text('Excluir'),
                   ),
@@ -287,7 +435,10 @@ class _TelaSimuladosState extends State<TelaSimulados> {
   Widget build(BuildContext context) {
     return Scaffold(
       appBar: AppBar(title: const Text('Simulados')),
-      floatingActionButton: FloatingActionButton(onPressed: () => _abrirFormulario(), child: const Icon(Icons.add)),
+      floatingActionButton: FloatingActionButton(
+        onPressed: () => _abrirFormulario(),
+        child: const Icon(Icons.add),
+      ),
       body: _carregando
           ? const Center(child: CircularProgressIndicator())
           : RefreshIndicator(
@@ -300,39 +451,92 @@ class _TelaSimuladosState extends State<TelaSimulados> {
                       width: double.infinity,
                       padding: const EdgeInsets.all(16),
                       margin: const EdgeInsets.only(bottom: 16),
-                      decoration: BoxDecoration(color: Colors.blueAccent.withOpacity(0.08), borderRadius: BorderRadius.circular(12), border: Border.all(color: Colors.blueAccent.withOpacity(0.25))),
+                      decoration: BoxDecoration(
+                        color: Colors.blueAccent.withValues(alpha: 0.08),
+                        borderRadius: BorderRadius.circular(12),
+                        border: Border.all(
+                          color: Colors.blueAccent.withValues(alpha: 0.25),
+                        ),
+                      ),
                       child: Row(
                         mainAxisAlignment: MainAxisAlignment.spaceBetween,
                         children: [
                           Column(
                             crossAxisAlignment: CrossAxisAlignment.start,
                             children: [
-                              const Text('MÉDIA GERAL', style: TextStyle(fontSize: 10, fontWeight: FontWeight.bold, color: Colors.grey)),
-                              Text('${_fmtNota(_mediaGeral)}%', style: TextStyle(fontSize: 24, fontWeight: FontWeight.bold, color: _corNota(_mediaGeral ?? 0))),
+                              const Text(
+                                'MÉDIA GERAL',
+                                style: TextStyle(
+                                  fontSize: 10,
+                                  fontWeight: FontWeight.bold,
+                                  color: Colors.grey,
+                                ),
+                              ),
+                              Text(
+                                '${_fmtNota(_mediaGeral)}%',
+                                style: TextStyle(
+                                  fontSize: 24,
+                                  fontWeight: FontWeight.bold,
+                                  color: _corNota(_mediaGeral ?? 0),
+                                ),
+                              ),
                             ],
                           ),
-                          Text('${_simulados.length} simulado(s)', style: const TextStyle(color: Colors.grey, fontSize: 12)),
+                          Text(
+                            '${_simulados.length} simulado(s)',
+                            style: const TextStyle(
+                              color: Colors.grey,
+                              fontSize: 12,
+                            ),
+                          ),
                         ],
                       ),
                     ),
                   if (_simulados.isEmpty)
                     const Padding(
                       padding: EdgeInsets.symmetric(vertical: 48),
-                      child: Center(child: Text('Nenhum simulado registrado ainda.\nToque em + para adicionar.', textAlign: TextAlign.center, style: TextStyle(color: Colors.grey))),
+                      child: Center(
+                        child: Text(
+                          'Nenhum simulado registrado ainda.\nToque em + para adicionar.',
+                          textAlign: TextAlign.center,
+                          style: TextStyle(color: Colors.grey),
+                        ),
+                      ),
                     )
                   else
                     ..._simulados.map((sim) {
-                      final pct = num.tryParse(sim['pct']?.toString() ?? '0') ?? 0;
+                      final pct =
+                          num.tryParse(sim['pct']?.toString() ?? '0') ?? 0;
                       return Card(
                         margin: const EdgeInsets.only(bottom: 10),
                         child: ListTile(
                           onTap: () => _verDetalhes(sim),
                           leading: CircleAvatar(
-                            backgroundColor: _corNota(pct).withOpacity(0.15),
-                            child: Text('${_fmtNota(pct)}', style: TextStyle(color: _corNota(pct), fontWeight: FontWeight.bold, fontSize: 11)),
+                            backgroundColor: _corNota(
+                              pct,
+                            ).withValues(alpha: 0.15),
+                            child: Text(
+                              _fmtNota(pct),
+                              style: TextStyle(
+                                color: _corNota(pct),
+                                fontWeight: FontWeight.bold,
+                                fontSize: 11,
+                              ),
+                            ),
                           ),
-                          title: Text(sim['nome'] ?? '', maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 13)),
-                          subtitle: Text(_fmtData(sim['criadoEm']?.toString() ?? ''), style: const TextStyle(fontSize: 11)),
+                          title: Text(
+                            sim['nome'] ?? '',
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: const TextStyle(
+                              fontWeight: FontWeight.bold,
+                              fontSize: 13,
+                            ),
+                          ),
+                          subtitle: Text(
+                            _fmtData(sim['criadoEm']?.toString() ?? ''),
+                            style: const TextStyle(fontSize: 11),
+                          ),
                           trailing: const Icon(Icons.chevron_right),
                         ),
                       );

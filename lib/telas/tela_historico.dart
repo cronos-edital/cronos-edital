@@ -27,12 +27,20 @@ class _TelaHistoricoState extends State<TelaHistorico> {
     _carregar();
   }
 
-  Future<List<Map<String, dynamic>>> _lerLista(AppStorage prefs, String chave) async {
+  Future<List<Map<String, dynamic>>> _lerLista(
+    AppStorage prefs,
+    String chave,
+  ) async {
     final json = prefs.getString(chave);
     if (json == null || json.isEmpty) return [];
     try {
       final d = jsonDecode(json);
-      if (d is List) return d.whereType<Map>().map((e) => Map<String, dynamic>.from(e)).toList();
+      if (d is List) {
+        return d
+            .whereType<Map>()
+            .map((e) => Map<String, dynamic>.from(e))
+            .toList();
+      }
     } catch (_) {}
     return [];
   }
@@ -46,10 +54,16 @@ class _TelaHistoricoState extends State<TelaHistorico> {
     final todasQuestoes = await _lerLista(prefs, 'ct_questoes');
     final todasMaterias = await _lerLista(prefs, 'ct_materias');
 
-    final sessoes = todasSessoes.where((s) => (s['concursoId'] ?? '').toString() == idConcurso).toList();
-    final questoes = todasQuestoes.where((q) => (q['concursoId'] ?? '').toString() == idConcurso).toList();
+    final sessoes = todasSessoes
+        .where((s) => (s['concursoId'] ?? '').toString() == idConcurso)
+        .toList();
+    final questoes = todasQuestoes
+        .where((q) => (q['concursoId'] ?? '').toString() == idConcurso)
+        .toList();
     final materias = todasMaterias.where((m) {
-      final cid = (m['concursoId'] ?? m['concurso_id'] ?? m['id_concurso'] ?? '').toString();
+      final cid =
+          (m['concursoId'] ?? m['concurso_id'] ?? m['id_concurso'] ?? '')
+              .toString();
       return cid == idConcurso;
     }).toList();
 
@@ -58,10 +72,13 @@ class _TelaHistoricoState extends State<TelaHistorico> {
       final data = (s['data'] ?? '').toString();
       if (data.length < 10) continue;
       final key = data.substring(0, 10);
-      final segundos = int.tryParse(s['duracaoSegundos']?.toString() ?? '0') ?? 0;
+      final segundos =
+          int.tryParse(s['duracaoSegundos']?.toString() ?? '0') ?? 0;
       _segundosPorDia[key] = (_segundosPorDia[key] ?? 0) + segundos;
     }
-    _maxSegundosDia = _segundosPorDia.values.isEmpty ? 0 : _segundosPorDia.values.reduce((a, b) => a > b ? a : b);
+    _maxSegundosDia = _segundosPorDia.values.isEmpty
+        ? 0
+        : _segundosPorDia.values.reduce((a, b) => a > b ? a : b);
 
     setState(() {
       _sessoes = sessoes;
@@ -71,7 +88,8 @@ class _TelaHistoricoState extends State<TelaHistorico> {
     });
   }
 
-  String _key(DateTime d) => '${d.year.toString().padLeft(4, '0')}-${d.month.toString().padLeft(2, '0')}-${d.day.toString().padLeft(2, '0')}';
+  String _key(DateTime d) =>
+      '${d.year.toString().padLeft(4, '0')}-${d.month.toString().padLeft(2, '0')}-${d.day.toString().padLeft(2, '0')}';
 
   String _formatarTempo(int segundos) {
     if (segundos <= 0) return '0min';
@@ -87,7 +105,9 @@ class _TelaHistoricoState extends State<TelaHistorico> {
     int total = 0;
     _segundosPorDia.forEach((key, seg) {
       final data = DateTime.tryParse(key);
-      if (data != null && !data.isBefore(inicio) && !data.isAfter(fim)) total += seg;
+      if (data != null && !data.isBefore(inicio) && !data.isAfter(fim)) {
+        total += seg;
+      }
     });
     return total;
   }
@@ -95,7 +115,10 @@ class _TelaHistoricoState extends State<TelaHistorico> {
   int get _horasSemana {
     final hoje = DateTime.now();
     final inicioSemana = hoje.subtract(Duration(days: hoje.weekday - 1));
-    return _segundosEntre(DateTime(inicioSemana.year, inicioSemana.month, inicioSemana.day), hoje);
+    return _segundosEntre(
+      DateTime(inicioSemana.year, inicioSemana.month, inicioSemana.day),
+      hoje,
+    );
   }
 
   int get _horasMes {
@@ -124,9 +147,17 @@ class _TelaHistoricoState extends State<TelaHistorico> {
     return count;
   }
 
-  Color _corIntensidade(int segundosNoDia, bool dentroDoIntervalo, ColorScheme scheme) {
+  Color _corIntensidade(
+    int segundosNoDia,
+    bool dentroDoIntervalo,
+    ColorScheme scheme,
+  ) {
     if (!dentroDoIntervalo) return Colors.transparent;
-    if (segundosNoDia <= 0) return scheme.brightness == Brightness.dark ? Colors.white.withOpacity(0.045) : Colors.black.withOpacity(0.045);
+    if (segundosNoDia <= 0) {
+      return scheme.brightness == Brightness.dark
+          ? Colors.white.withValues(alpha: 0.045)
+          : Colors.black.withValues(alpha: 0.045);
+    }
     final ratio = _maxSegundosDia > 0 ? segundosNoDia / _maxSegundosDia : 0.0;
     final base = Colors.green;
     if (ratio >= 0.9) return base.shade700;
@@ -138,8 +169,12 @@ class _TelaHistoricoState extends State<TelaHistorico> {
 
   void _abrirDetalheDia(DateTime dia) {
     final key = _key(dia);
-    final sessoesDoDia = _sessoes.where((s) => (s['data'] ?? '').toString().startsWith(key)).toList();
-    final questoesDoDia = _questoes.where((q) => (q['data'] ?? '').toString().startsWith(key)).toList();
+    final sessoesDoDia = _sessoes
+        .where((s) => (s['data'] ?? '').toString().startsWith(key))
+        .toList();
+    final questoesDoDia = _questoes
+        .where((q) => (q['data'] ?? '').toString().startsWith(key))
+        .toList();
     final segundosTotal = _segundosPorDia[key] ?? 0;
 
     int resolvidas = 0;
@@ -153,7 +188,12 @@ class _TelaHistoricoState extends State<TelaHistorico> {
     final Map<String, int> segundosPorMateria = {};
     for (final s in sessoesDoDia) {
       final materiaId = (s['materiaId'] ?? '').toString();
-      final nome = _materias.firstWhere((m) => m['id'].toString() == materiaId, orElse: () => {})['nome'] ?? 'Geral';
+      final nome =
+          _materias.firstWhere(
+            (m) => m['id'].toString() == materiaId,
+            orElse: () => {},
+          )['nome'] ??
+          'Geral';
       final seg = int.tryParse(s['duracaoSegundos']?.toString() ?? '0') ?? 0;
       segundosPorMateria[nome] = (segundosPorMateria[nome] ?? 0) + seg;
     }
@@ -170,33 +210,73 @@ class _TelaHistoricoState extends State<TelaHistorico> {
           child: ListView(
             controller: scrollController,
             children: [
-              Text('${dia.day}/${dia.month}/${dia.year}', style: const TextStyle(fontSize: 18, fontWeight: FontWeight.bold)),
+              Text(
+                '${dia.day}/${dia.month}/${dia.year}',
+                style: const TextStyle(
+                  fontSize: 18,
+                  fontWeight: FontWeight.bold,
+                ),
+              ),
               const SizedBox(height: 12),
               Row(
                 children: [
-                  _chipResumoDia('Tempo', _formatarTempo(segundosTotal), Icons.timer_outlined),
+                  _chipResumoDia(
+                    'Tempo',
+                    _formatarTempo(segundosTotal),
+                    Icons.timer_outlined,
+                  ),
                   const SizedBox(width: 8),
-                  _chipResumoDia('Questões', resolvidas.toString(), Icons.checklist),
+                  _chipResumoDia(
+                    'Questões',
+                    resolvidas.toString(),
+                    Icons.checklist,
+                  ),
                   const SizedBox(width: 8),
-                  _chipResumoDia('Acertos', resolvidas > 0 ? '${((acertos / resolvidas) * 100).round()}%' : '—', Icons.track_changes),
+                  _chipResumoDia(
+                    'Acertos',
+                    resolvidas > 0
+                        ? '${((acertos / resolvidas) * 100).round()}%'
+                        : '—',
+                    Icons.track_changes,
+                  ),
                 ],
               ),
               const SizedBox(height: 20),
               if (segundosPorMateria.isEmpty)
-                const Padding(padding: EdgeInsets.symmetric(vertical: 16), child: Text('Nenhum estudo registrado neste dia.', style: TextStyle(color: Colors.grey)))
+                const Padding(
+                  padding: EdgeInsets.symmetric(vertical: 16),
+                  child: Text(
+                    'Nenhum estudo registrado neste dia.',
+                    style: TextStyle(color: Colors.grey),
+                  ),
+                )
               else ...[
-                const Text('POR MATÉRIA', style: TextStyle(fontSize: 11, fontWeight: FontWeight.bold, color: Colors.grey)),
+                const Text(
+                  'POR MATÉRIA',
+                  style: TextStyle(
+                    fontSize: 11,
+                    fontWeight: FontWeight.bold,
+                    color: Colors.grey,
+                  ),
+                ),
                 const SizedBox(height: 8),
-                ...segundosPorMateria.entries.map((e) => Padding(
-                      padding: const EdgeInsets.only(bottom: 8),
-                      child: Row(
-                        mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                        children: [
-                          Expanded(child: Text(e.key, overflow: TextOverflow.ellipsis)),
-                          Text(_formatarTempo(e.value), style: const TextStyle(fontWeight: FontWeight.bold)),
-                        ],
-                      ),
-                    )),
+                ...segundosPorMateria.entries.map(
+                  (e) => Padding(
+                    padding: const EdgeInsets.only(bottom: 8),
+                    child: Row(
+                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                      children: [
+                        Expanded(
+                          child: Text(e.key, overflow: TextOverflow.ellipsis),
+                        ),
+                        Text(
+                          _formatarTempo(e.value),
+                          style: const TextStyle(fontWeight: FontWeight.bold),
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
               ],
             ],
           ),
@@ -209,13 +289,22 @@ class _TelaHistoricoState extends State<TelaHistorico> {
     return Expanded(
       child: Container(
         padding: const EdgeInsets.symmetric(vertical: 10),
-        decoration: BoxDecoration(borderRadius: BorderRadius.circular(10), border: Border.all(color: Theme.of(context).dividerColor)),
+        decoration: BoxDecoration(
+          borderRadius: BorderRadius.circular(10),
+          border: Border.all(color: Theme.of(context).dividerColor),
+        ),
         child: Column(
           children: [
             Icon(icone, size: 16, color: Colors.blueAccent),
             const SizedBox(height: 4),
-            Text(valor, style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 13)),
-            Text(rotulo, style: const TextStyle(fontSize: 9, color: Colors.grey)),
+            Text(
+              valor,
+              style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 13),
+            ),
+            Text(
+              rotulo,
+              style: const TextStyle(fontSize: 9, color: Colors.grey),
+            ),
           ],
         ),
       ),
@@ -232,7 +321,9 @@ class _TelaHistoricoState extends State<TelaHistorico> {
 
     final semanas = <List<DateTime>>[];
     for (int w = 0; w < _semanasExibidas; w++) {
-      semanas.add(List.generate(7, (d) => inicioSegunda.add(Duration(days: w * 7 + d))));
+      semanas.add(
+        List.generate(7, (d) => inicioSegunda.add(Duration(days: w * 7 + d))),
+      );
     }
 
     const rotulosDias = ['S', 'T', 'Q', 'Q', 'S', 'S', 'D'];
@@ -244,7 +335,19 @@ class _TelaHistoricoState extends State<TelaHistorico> {
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Column(
-            children: List.generate(7, (i) => SizedBox(height: 16, width: 16, child: Center(child: Text(rotulosDias[i], style: const TextStyle(fontSize: 8, color: Colors.grey))))),
+            children: List.generate(
+              7,
+              (i) => SizedBox(
+                height: 16,
+                width: 16,
+                child: Center(
+                  child: Text(
+                    rotulosDias[i],
+                    style: const TextStyle(fontSize: 8, color: Colors.grey),
+                  ),
+                ),
+              ),
+            ),
           ),
           const SizedBox(width: 4),
           ...semanas.map((semana) {
@@ -258,13 +361,24 @@ class _TelaHistoricoState extends State<TelaHistorico> {
                   return Padding(
                     padding: const EdgeInsets.only(bottom: 3),
                     child: GestureDetector(
-                      onTap: dentroDoIntervalo ? () => _abrirDetalheDia(dia) : null,
+                      onTap: dentroDoIntervalo
+                          ? () => _abrirDetalheDia(dia)
+                          : null,
                       child: Tooltip(
-                        message: dentroDoIntervalo ? '${dia.day}/${dia.month}: ${_formatarTempo(segundos)}' : '',
+                        message: dentroDoIntervalo
+                            ? '${dia.day}/${dia.month}: ${_formatarTempo(segundos)}'
+                            : '',
                         child: Container(
                           width: 14,
                           height: 14,
-                          decoration: BoxDecoration(color: _corIntensidade(segundos, dentroDoIntervalo, scheme), borderRadius: BorderRadius.circular(3)),
+                          decoration: BoxDecoration(
+                            color: _corIntensidade(
+                              segundos,
+                              dentroDoIntervalo,
+                              scheme,
+                            ),
+                            borderRadius: BorderRadius.circular(3),
+                          ),
                         ),
                       ),
                     ),
@@ -291,17 +405,42 @@ class _TelaHistoricoState extends State<TelaHistorico> {
                 children: [
                   Row(
                     children: [
-                      _cartaoResumo('Esta semana', _formatarTempo(_horasSemana), Colors.blue, Icons.calendar_view_week),
+                      _cartaoResumo(
+                        'Esta semana',
+                        _formatarTempo(_horasSemana),
+                        Colors.blue,
+                        Icons.calendar_view_week,
+                      ),
                       const SizedBox(width: 10),
-                      _cartaoResumo('Este mês', _formatarTempo(_horasMes), Colors.purple, Icons.calendar_month),
+                      _cartaoResumo(
+                        'Este mês',
+                        _formatarTempo(_horasMes),
+                        Colors.purple,
+                        Icons.calendar_month,
+                      ),
                       const SizedBox(width: 10),
-                      _cartaoResumo('Sequência', '$_streakAtual dia(s)', Colors.orange, Icons.local_fire_department_outlined),
+                      _cartaoResumo(
+                        'Sequência',
+                        '$_streakAtual dia(s)',
+                        Colors.orange,
+                        Icons.local_fire_department_outlined,
+                      ),
                     ],
                   ),
                   const SizedBox(height: 24),
-                  const Text('DIAS ESTUDADOS', style: TextStyle(fontSize: 11, fontWeight: FontWeight.bold, color: Colors.grey)),
+                  const Text(
+                    'DIAS ESTUDADOS',
+                    style: TextStyle(
+                      fontSize: 11,
+                      fontWeight: FontWeight.bold,
+                      color: Colors.grey,
+                    ),
+                  ),
                   const SizedBox(height: 4),
-                  const Text('Arraste pra ver mais semanas • toque num dia pra ver detalhes', style: TextStyle(fontSize: 11, color: Colors.grey)),
+                  const Text(
+                    'Arraste pra ver mais semanas • toque num dia pra ver detalhes',
+                    style: TextStyle(fontSize: 11, color: Colors.grey),
+                  ),
                   const SizedBox(height: 12),
                   _construirHeatmap(),
                   const SizedBox(height: 24),
@@ -315,14 +454,32 @@ class _TelaHistoricoState extends State<TelaHistorico> {
     return Expanded(
       child: Container(
         padding: const EdgeInsets.all(12),
-        decoration: BoxDecoration(color: cor.withOpacity(0.08), borderRadius: BorderRadius.circular(12), border: Border.all(color: cor.withOpacity(0.25))),
+        decoration: BoxDecoration(
+          color: cor.withValues(alpha: 0.08),
+          borderRadius: BorderRadius.circular(12),
+          border: Border.all(color: cor.withValues(alpha: 0.25)),
+        ),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             Icon(icone, size: 16, color: cor),
             const SizedBox(height: 6),
-            Text(valor, style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold, color: cor)),
-            Text(titulo, style: TextStyle(fontSize: 9, color: cor.withOpacity(0.85), fontWeight: FontWeight.bold)),
+            Text(
+              valor,
+              style: TextStyle(
+                fontSize: 16,
+                fontWeight: FontWeight.bold,
+                color: cor,
+              ),
+            ),
+            Text(
+              titulo,
+              style: TextStyle(
+                fontSize: 9,
+                color: cor.withValues(alpha: 0.85),
+                fontWeight: FontWeight.bold,
+              ),
+            ),
           ],
         ),
       ),

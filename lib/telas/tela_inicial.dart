@@ -57,9 +57,14 @@ class _TelaInicialMobileState extends State<TelaInicialMobile> {
 
     if (concursosDecodificados.isNotEmpty) {
       try {
-        List<dynamic> questoesDecodificadas = questoesJson != null ? jsonDecode(questoesJson) : [];
+        List<dynamic> questoesDecodificadas = questoesJson != null
+            ? jsonDecode(questoesJson)
+            : [];
 
-        await _calcularEstatisticasReais(materiasDecodificadas, questoesDecodificadas);
+        await _calcularEstatisticasReais(
+          materiasDecodificadas,
+          questoesDecodificadas,
+        );
         if (!mounted) return;
         setState(() {
           _concursos = concursosDecodificados;
@@ -81,7 +86,9 @@ class _TelaInicialMobileState extends State<TelaInicialMobile> {
           if (!mounted) return;
           ScaffoldMessenger.of(context).showSnackBar(
             const SnackBar(
-              content: Text('❄️ Você ficou um dia sem estudar, mas congelamos sua sequência automaticamente!'),
+              content: Text(
+                '❄️ Você ficou um dia sem estudar, mas congelamos sua sequência automaticamente!',
+              ),
               backgroundColor: Colors.blueAccent,
             ),
           );
@@ -92,7 +99,9 @@ class _TelaInicialMobileState extends State<TelaInicialMobile> {
           if (!mounted) return;
           ScaffoldMessenger.of(context).showSnackBar(
             SnackBar(
-              content: Text('🏅 Marco de ${streak.marcoBatidoAgora} dias seguidos alcançado!'),
+              content: Text(
+                '🏅 Marco de ${streak.marcoBatidoAgora} dias seguidos alcançado!',
+              ),
               backgroundColor: Colors.amber.shade800,
             ),
           );
@@ -139,7 +148,9 @@ class _TelaInicialMobileState extends State<TelaInicialMobile> {
     }
 
     final dias = info.diasRestantes ?? 0;
-    final corAviso = dias <= 7 ? Colors.red : (dias <= 30 ? Colors.orange : Colors.grey);
+    final corAviso = dias <= 7
+        ? Colors.red
+        : (dias <= 30 ? Colors.orange : Colors.grey);
 
     return Padding(
       padding: const EdgeInsets.only(right: 4),
@@ -147,13 +158,23 @@ class _TelaInicialMobileState extends State<TelaInicialMobile> {
         message: 'Licença expira em $dias dia(s)',
         child: Container(
           padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
-          decoration: BoxDecoration(color: corAviso.withOpacity(0.12), borderRadius: BorderRadius.circular(12)),
+          decoration: BoxDecoration(
+            color: corAviso.withValues(alpha: 0.12),
+            borderRadius: BorderRadius.circular(12),
+          ),
           child: Row(
             mainAxisSize: MainAxisSize.min,
             children: [
               Icon(Icons.timer_outlined, size: 13, color: corAviso),
               const SizedBox(width: 4),
-              Text('${dias}d', style: TextStyle(fontSize: 11, fontWeight: FontWeight.bold, color: corAviso)),
+              Text(
+                '${dias}d',
+                style: TextStyle(
+                  fontSize: 11,
+                  fontWeight: FontWeight.bold,
+                  color: corAviso,
+                ),
+              ),
             ],
           ),
         ),
@@ -172,7 +193,10 @@ class _TelaInicialMobileState extends State<TelaInicialMobile> {
       elevation: 0,
       margin: const EdgeInsets.only(bottom: 16),
       color: Theme.of(context).cardColor,
-      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12), side: BorderSide(color: Theme.of(context).dividerColor)),
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(12),
+        side: BorderSide(color: Theme.of(context).dividerColor),
+      ),
       child: Padding(
         padding: const EdgeInsets.all(16.0),
         child: Column(
@@ -180,20 +204,45 @@ class _TelaInicialMobileState extends State<TelaInicialMobile> {
           children: [
             const Row(
               children: [
-                Icon(Icons.emoji_events_outlined, size: 16, color: Colors.amber),
+                Icon(
+                  Icons.emoji_events_outlined,
+                  size: 16,
+                  color: Colors.amber,
+                ),
                 SizedBox(width: 6),
-                Text('MATÉRIAS MAIS ESTUDADAS', style: TextStyle(fontSize: 10, fontWeight: FontWeight.bold, color: Colors.grey, letterSpacing: 1.2)),
+                Text(
+                  'MATÉRIAS MAIS ESTUDADAS',
+                  style: TextStyle(
+                    fontSize: 10,
+                    fontWeight: FontWeight.bold,
+                    color: Colors.grey,
+                    letterSpacing: 1.2,
+                  ),
+                ),
               ],
             ),
             const SizedBox(height: 14),
             ...List.generate(_rankingMaterias.length, (index) {
               final item = _rankingMaterias[index];
-              final proporcao = maiorTempo > 0 ? item.segundos / maiorTempo : 0.0;
+              final proporcao = maiorTempo > 0
+                  ? item.segundos / maiorTempo
+                  : 0.0;
               return Padding(
-                padding: EdgeInsets.only(bottom: index == _rankingMaterias.length - 1 ? 0 : 12),
+                padding: EdgeInsets.only(
+                  bottom: index == _rankingMaterias.length - 1 ? 0 : 12,
+                ),
                 child: Row(
                   children: [
-                    SizedBox(width: 28, child: Text(medalhas[index], style: const TextStyle(fontSize: 13, fontWeight: FontWeight.bold))),
+                    SizedBox(
+                      width: 28,
+                      child: Text(
+                        medalhas[index],
+                        style: const TextStyle(
+                          fontSize: 13,
+                          fontWeight: FontWeight.bold,
+                        ),
+                      ),
+                    ),
                     Expanded(
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
@@ -202,10 +251,24 @@ class _TelaInicialMobileState extends State<TelaInicialMobile> {
                             mainAxisAlignment: MainAxisAlignment.spaceBetween,
                             children: [
                               Expanded(
-                                child: Text(item.nome, style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w600), overflow: TextOverflow.ellipsis),
+                                child: Text(
+                                  item.nome,
+                                  style: const TextStyle(
+                                    fontSize: 12,
+                                    fontWeight: FontWeight.w600,
+                                  ),
+                                  overflow: TextOverflow.ellipsis,
+                                ),
                               ),
                               const SizedBox(width: 8),
-                              Text(_formatarTempo(item.segundos), style: const TextStyle(fontSize: 11, fontWeight: FontWeight.bold, color: Colors.blueAccent)),
+                              Text(
+                                _formatarTempo(item.segundos),
+                                style: const TextStyle(
+                                  fontSize: 11,
+                                  fontWeight: FontWeight.bold,
+                                  color: Colors.blueAccent,
+                                ),
+                              ),
                             ],
                           ),
                           const SizedBox(height: 4),
@@ -219,7 +282,13 @@ class _TelaInicialMobileState extends State<TelaInicialMobile> {
                             ),
                           ),
                           const SizedBox(height: 2),
-                          Text(item.concursoNome, style: const TextStyle(fontSize: 9, color: Colors.grey)),
+                          Text(
+                            item.concursoNome,
+                            style: const TextStyle(
+                              fontSize: 9,
+                              color: Colors.grey,
+                            ),
+                          ),
                         ],
                       ),
                     ),
@@ -258,15 +327,22 @@ class _TelaInicialMobileState extends State<TelaInicialMobile> {
 
     final agrupados = <String, List<Map<String, dynamic>>>{};
     for (final simulado in simulados) {
-      final concursoId = (simulado['concursoId'] ?? simulado['concurso_id'] ?? '').toString();
+      final concursoId =
+          (simulado['concursoId'] ?? simulado['concurso_id'] ?? '').toString();
       if (concursoId.isEmpty) continue;
-      agrupados.putIfAbsent(concursoId, () => <Map<String, dynamic>>[]).add(simulado);
+      agrupados
+          .putIfAbsent(concursoId, () => <Map<String, dynamic>>[])
+          .add(simulado);
     }
 
     final chavesOrdenadas = agrupados.keys.toList()
       ..sort((a, b) {
-        final nomeA = (mapaConcurso[a]?['titulo'] ?? mapaConcurso[a]?['nome'] ?? 'Edital').toString();
-        final nomeB = (mapaConcurso[b]?['titulo'] ?? mapaConcurso[b]?['nome'] ?? 'Edital').toString();
+        final nomeA =
+            (mapaConcurso[a]?['titulo'] ?? mapaConcurso[a]?['nome'] ?? 'Edital')
+                .toString();
+        final nomeB =
+            (mapaConcurso[b]?['titulo'] ?? mapaConcurso[b]?['nome'] ?? 'Edital')
+                .toString();
         return nomeA.toLowerCase().compareTo(nomeB.toLowerCase());
       });
 
@@ -283,19 +359,33 @@ class _TelaInicialMobileState extends State<TelaInicialMobile> {
             mainAxisSize: MainAxisSize.min,
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              const Text('Todos os simulados', style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold)),
+              const Text(
+                'Todos os simulados',
+                style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold),
+              ),
               const SizedBox(height: 8),
-              const Text('Agrupados por edital', style: TextStyle(fontSize: 12, color: Colors.grey)),
+              const Text(
+                'Agrupados por edital',
+                style: TextStyle(fontSize: 12, color: Colors.grey),
+              ),
               const SizedBox(height: 16),
               if (chavesOrdenadas.isEmpty)
                 const Padding(
                   padding: EdgeInsets.only(bottom: 12),
-                  child: Text('Nenhum simulado cadastrado.', style: TextStyle(color: Colors.grey)),
+                  child: Text(
+                    'Nenhum simulado cadastrado.',
+                    style: TextStyle(color: Colors.grey),
+                  ),
                 )
               else
                 ...chavesOrdenadas.map((concursoId) {
-                  final nomeEdital = (mapaConcurso[concursoId]?['titulo'] ?? mapaConcurso[concursoId]?['nome'] ?? 'Edital').toString();
-                  final simuladosDoEdital = agrupados[concursoId] ?? const <Map<String, dynamic>>[];
+                  final nomeEdital =
+                      (mapaConcurso[concursoId]?['titulo'] ??
+                              mapaConcurso[concursoId]?['nome'] ??
+                              'Edital')
+                          .toString();
+                  final simuladosDoEdital =
+                      agrupados[concursoId] ?? const <Map<String, dynamic>>[];
                   return Container(
                     width: double.infinity,
                     margin: const EdgeInsets.only(bottom: 12),
@@ -308,11 +398,22 @@ class _TelaInicialMobileState extends State<TelaInicialMobile> {
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        Text(nomeEdital, style: const TextStyle(fontSize: 13, fontWeight: FontWeight.bold)),
+                        Text(
+                          nomeEdital,
+                          style: const TextStyle(
+                            fontSize: 13,
+                            fontWeight: FontWeight.bold,
+                          ),
+                        ),
                         const SizedBox(height: 8),
                         ...simuladosDoEdital.map((simulado) {
-                          final nome = (simulado['nome'] ?? 'Simulado').toString();
-                          final nota = num.tryParse(simulado['pct']?.toString() ?? '0') ?? 0;
+                          final nome = (simulado['nome'] ?? 'Simulado')
+                              .toString();
+                          final nota =
+                              num.tryParse(
+                                simulado['pct']?.toString() ?? '0',
+                              ) ??
+                              0;
                           final data = (simulado['criadoEm'] ?? '').toString();
                           return Padding(
                             padding: const EdgeInsets.only(bottom: 8),
@@ -322,7 +423,15 @@ class _TelaInicialMobileState extends State<TelaInicialMobile> {
                                   width: 28,
                                   height: 28,
                                   decoration: BoxDecoration(
-                                    color: nota >= 70 ? Colors.green.withOpacity(0.15) : (nota >= 50 ? Colors.orange.withOpacity(0.15) : Colors.red.withOpacity(0.15)),
+                                    color: nota >= 70
+                                        ? Colors.green.withValues(alpha: 0.15)
+                                        : (nota >= 50
+                                              ? Colors.orange.withValues(
+                                                  alpha: 0.15,
+                                                )
+                                              : Colors.red.withValues(
+                                                  alpha: 0.15,
+                                                )),
                                     borderRadius: BorderRadius.circular(8),
                                   ),
                                   child: Center(
@@ -331,7 +440,11 @@ class _TelaInicialMobileState extends State<TelaInicialMobile> {
                                       style: TextStyle(
                                         fontSize: 9,
                                         fontWeight: FontWeight.bold,
-                                        color: nota >= 70 ? Colors.green : (nota >= 50 ? Colors.orange : Colors.red),
+                                        color: nota >= 70
+                                            ? Colors.green
+                                            : (nota >= 50
+                                                  ? Colors.orange
+                                                  : Colors.red),
                                       ),
                                     ),
                                   ),
@@ -339,11 +452,26 @@ class _TelaInicialMobileState extends State<TelaInicialMobile> {
                                 const SizedBox(width: 10),
                                 Expanded(
                                   child: Column(
-                                    crossAxisAlignment: CrossAxisAlignment.start,
+                                    crossAxisAlignment:
+                                        CrossAxisAlignment.start,
                                     children: [
-                                      Text(nome, style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w600)),
+                                      Text(
+                                        nome,
+                                        style: const TextStyle(
+                                          fontSize: 12,
+                                          fontWeight: FontWeight.w600,
+                                        ),
+                                      ),
                                       const SizedBox(height: 2),
-                                      Text(data.length >= 10 ? '${data.substring(8, 10)}/${data.substring(5, 7)}/${data.substring(0, 4)}' : data, style: const TextStyle(fontSize: 10, color: Colors.grey)),
+                                      Text(
+                                        data.length >= 10
+                                            ? '${data.substring(8, 10)}/${data.substring(5, 7)}/${data.substring(0, 4)}'
+                                            : data,
+                                        style: const TextStyle(
+                                          fontSize: 10,
+                                          color: Colors.grey,
+                                        ),
+                                      ),
                                     ],
                                   ),
                                 ),
@@ -363,7 +491,10 @@ class _TelaInicialMobileState extends State<TelaInicialMobile> {
   }
 
   // ── Cálculo Real baseado em Concurso, Matérias, Sessões e Questões ──
-  Future<void> _calcularEstatisticasReais(List<dynamic> materias, List<dynamic> questoes) async {
+  Future<void> _calcularEstatisticasReais(
+    List<dynamic> materias,
+    List<dynamic> questoes,
+  ) async {
     final resultado = await const EstatisticasConcursosService().calcular(
       concursos: _concursos.whereType<Map<String, dynamic>>().toList(),
       materias: materias,
@@ -384,7 +515,10 @@ class _TelaInicialMobileState extends State<TelaInicialMobile> {
     return '${h}h${m}min';
   }
 
-  Future<void> _alternarContarEstatisticas(Map<String, dynamic> concurso, bool valor) async {
+  Future<void> _alternarContarEstatisticas(
+    Map<String, dynamic> concurso,
+    bool valor,
+  ) async {
     setState(() {
       concurso['contarEstatisticas'] = valor;
     });
@@ -399,7 +533,9 @@ class _TelaInicialMobileState extends State<TelaInicialMobile> {
       } catch (_) {}
     }
     final idConcurso = concurso['id'].toString();
-    final idx = lista.indexWhere((c) => c is Map && c['id'].toString() == idConcurso);
+    final idx = lista.indexWhere(
+      (c) => c is Map && c['id'].toString() == idConcurso,
+    );
     if (idx >= 0) {
       final atualizado = Map<String, dynamic>.from(lista[idx] as Map);
       atualizado['contarEstatisticas'] = valor;
@@ -411,49 +547,76 @@ class _TelaInicialMobileState extends State<TelaInicialMobile> {
     final questoesJson = prefs.getString('ct_questoes');
     await _calcularEstatisticasReais(
       materias,
-      questoesJson != null && questoesJson.isNotEmpty ? jsonDecode(questoesJson) : [],
+      questoesJson != null && questoesJson.isNotEmpty
+          ? jsonDecode(questoesJson)
+          : [],
     );
     if (mounted) setState(() {});
   }
 
-  Future<void> _abrirEdital(BuildContext context, Map<String, dynamic> concurso) async {
+  Future<void> _abrirEdital(
+    BuildContext context,
+    Map<String, dynamic> concurso,
+  ) async {
     await Navigator.push(
       context,
-      MaterialPageRoute(builder: (context) => edital_tela.TelaEdital(concurso: concurso)),
+      MaterialPageRoute(
+        builder: (context) => edital_tela.TelaEdital(concurso: concurso),
+      ),
     );
     await _carregarDadosLocais();
   }
 
-  Future<void> _abrirCronometro(BuildContext context, {String? materiaIdInicial}) async {
+  Future<void> _abrirCronometro(
+    BuildContext context, {
+    String? materiaIdInicial,
+  }) async {
     final resultado = await Navigator.push(
       context,
-      MaterialPageRoute(builder: (context) => CronometroScreen(materiaIdInicial: materiaIdInicial)),
+      MaterialPageRoute(
+        builder: (context) =>
+            CronometroScreen(materiaIdInicial: materiaIdInicial),
+      ),
     );
     if (resultado == true) {
       await _carregarDadosLocais();
     }
   }
 
-  Future<void> _editarConcurso(BuildContext context, Map<String, dynamic> concurso) async {
+  Future<void> _editarConcurso(
+    BuildContext context,
+    Map<String, dynamic> concurso,
+  ) async {
     final resultado = await Navigator.push(
       context,
-      MaterialPageRoute(builder: (context) => cadastro_tela.TelaCadastroEdital(concursoExistente: concurso)),
+      MaterialPageRoute(
+        builder: (context) =>
+            cadastro_tela.TelaCadastroEdital(concursoExistente: concurso),
+      ),
     );
     if (resultado == true) {
       await _carregarDadosLocais();
     }
   }
 
-  Future<void> _confirmarEExcluirConcurso(BuildContext context, Map<String, dynamic> concurso) async {
+  Future<void> _confirmarEExcluirConcurso(
+    BuildContext context,
+    Map<String, dynamic> concurso,
+  ) async {
     final nome = concurso['nome'] ?? concurso['titulo'] ?? 'este concurso';
     final confirmar = await showDialog<bool>(
       context: context,
       builder: (context) => AlertDialog(
         title: const Text('Excluir edital?'),
-        content: Text('Isso vai apagar "$nome" e todas as matérias, tópicos, sessões de estudo e questões '
-            'ligadas a ele — do celular e, na próxima sincronização, também do PC. Essa ação não pode ser desfeita.'),
+        content: Text(
+          'Isso vai apagar "$nome" e todas as matérias, tópicos, sessões de estudo e questões '
+          'ligadas a ele — do celular e, na próxima sincronização, também do PC. Essa ação não pode ser desfeita.',
+        ),
         actions: [
-          TextButton(onPressed: () => Navigator.pop(context, false), child: const Text('Cancelar')),
+          TextButton(
+            onPressed: () => Navigator.pop(context, false),
+            child: const Text('Cancelar'),
+          ),
           TextButton(
             onPressed: () => Navigator.pop(context, true),
             style: TextButton.styleFrom(foregroundColor: Colors.red),
@@ -469,7 +632,11 @@ class _TelaInicialMobileState extends State<TelaInicialMobile> {
 
     if (context.mounted) {
       ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text('"$nome" excluído. Sincronize para remover também do PC.')),
+        SnackBar(
+          content: Text(
+            '"$nome" excluído. Sincronize para remover também do PC.',
+          ),
+        ),
       );
     }
   }
@@ -504,7 +671,10 @@ class _TelaInicialMobileState extends State<TelaInicialMobile> {
           ],
         ),
         actions: [
-          TextButton(onPressed: () => Navigator.pop(context), child: const Text('Fechar')),
+          TextButton(
+            onPressed: () => Navigator.pop(context),
+            child: const Text('Fechar'),
+          ),
         ],
       ),
     );
@@ -516,7 +686,9 @@ class _TelaInicialMobileState extends State<TelaInicialMobile> {
   Future<void> _abrirCadastroEdital(BuildContext context) async {
     final resultado = await Navigator.push(
       context,
-      MaterialPageRoute(builder: (context) => cadastro_tela.TelaCadastroEdital()),
+      MaterialPageRoute(
+        builder: (context) => cadastro_tela.TelaCadastroEdital(),
+      ),
     );
     if (resultado == true) {
       await _carregarDadosLocais();
@@ -541,13 +713,22 @@ class _TelaInicialMobileState extends State<TelaInicialMobile> {
               TextField(
                 controller: ipController,
                 keyboardType: TextInputType.number,
-                decoration: const InputDecoration(labelText: 'IP Local', border: OutlineInputBorder()),
+                decoration: const InputDecoration(
+                  labelText: 'IP Local',
+                  border: OutlineInputBorder(),
+                ),
               ),
             ],
           ),
           actions: [
-            TextButton(onPressed: () => Navigator.pop(context, null), child: const Text('Cancelar')),
-            ElevatedButton(onPressed: () => Navigator.pop(context, ipController.text.trim()), child: const Text('Sincronizar')),
+            TextButton(
+              onPressed: () => Navigator.pop(context, null),
+              child: const Text('Cancelar'),
+            ),
+            ElevatedButton(
+              onPressed: () => Navigator.pop(context, ipController.text.trim()),
+              child: const Text('Sincronizar'),
+            ),
           ],
         );
       },
@@ -565,7 +746,10 @@ class _TelaInicialMobileState extends State<TelaInicialMobile> {
     Navigator.pop(context);
 
     ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(content: Text(resultado['mensagem']), backgroundColor: resultado['ok'] ? Colors.green : Colors.red),
+      SnackBar(
+        content: Text(resultado['mensagem']),
+        backgroundColor: resultado['ok'] ? Colors.green : Colors.red,
+      ),
     );
 
     if (resultado['ok']) await _carregarDadosLocais();
@@ -582,8 +766,12 @@ class _TelaInicialMobileState extends State<TelaInicialMobile> {
       }
     }
     return Container(
-      width: 60, height: 60,
-      decoration: BoxDecoration(color: Colors.grey.shade100, borderRadius: BorderRadius.circular(8)),
+      width: 60,
+      height: 60,
+      decoration: BoxDecoration(
+        color: Colors.grey.shade100,
+        borderRadius: BorderRadius.circular(8),
+      ),
       child: const Icon(Icons.account_balance, color: Colors.grey, size: 30),
     );
   }
@@ -595,7 +783,8 @@ class _TelaInicialMobileState extends State<TelaInicialMobile> {
 
     final onSurface = Theme.of(context).colorScheme.onSurface;
     final corFogo = streak.diasSeguidos > 0 ? Colors.deepOrange : Colors.grey;
-    final noRecorde = streak.diasSeguidos > 0 && streak.diasSeguidos >= streak.recorde;
+    final noRecorde =
+        streak.diasSeguidos > 0 && streak.diasSeguidos >= streak.recorde;
 
     return InkWell(
       borderRadius: BorderRadius.circular(12),
@@ -605,11 +794,20 @@ class _TelaInicialMobileState extends State<TelaInicialMobile> {
         padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
         decoration: BoxDecoration(
           gradient: streak.diasSeguidos > 0
-              ? LinearGradient(colors: [Colors.deepOrange.withOpacity(0.12), Colors.orange.withOpacity(0.04)])
+              ? LinearGradient(
+                  colors: [
+                    Colors.deepOrange.withValues(alpha: 0.12),
+                    Colors.orange.withValues(alpha: 0.04),
+                  ],
+                )
               : null,
           color: streak.diasSeguidos > 0 ? null : Theme.of(context).cardColor,
           borderRadius: BorderRadius.circular(12),
-          border: Border.all(color: streak.diasSeguidos > 0 ? Colors.deepOrange.withOpacity(0.25) : Theme.of(context).dividerColor),
+          border: Border.all(
+            color: streak.diasSeguidos > 0
+                ? Colors.deepOrange.withValues(alpha: 0.25)
+                : Theme.of(context).dividerColor,
+          ),
         ),
         child: Row(
           children: [
@@ -622,8 +820,14 @@ class _TelaInicialMobileState extends State<TelaInicialMobile> {
                   Row(
                     children: [
                       Text(
-                        streak.diasSeguidos > 0 ? '${streak.diasSeguidos} dia(s) seguidos' : 'Comece sua sequência hoje',
-                        style: TextStyle(fontSize: 15, fontWeight: FontWeight.bold, color: onSurface),
+                        streak.diasSeguidos > 0
+                            ? '${streak.diasSeguidos} dia(s) seguidos'
+                            : 'Comece sua sequência hoje',
+                        style: TextStyle(
+                          fontSize: 15,
+                          fontWeight: FontWeight.bold,
+                          color: onSurface,
+                        ),
                       ),
                       if (noRecorde) ...[
                         const SizedBox(width: 6),
@@ -640,7 +844,10 @@ class _TelaInicialMobileState extends State<TelaInicialMobile> {
                   ),
                   if (!noRecorde && streak.recorde > 0) ...[
                     const SizedBox(height: 2),
-                    Text('Seu recorde: ${streak.recorde} dia(s)', style: const TextStyle(fontSize: 10, color: Colors.grey)),
+                    Text(
+                      'Seu recorde: ${streak.recorde} dia(s)',
+                      style: const TextStyle(fontSize: 10, color: Colors.grey),
+                    ),
                   ],
                 ],
               ),
@@ -649,18 +856,34 @@ class _TelaInicialMobileState extends State<TelaInicialMobile> {
               mainAxisSize: MainAxisSize.min,
               children: [
                 Tooltip(
-                  message: '${streak.congelamentosDisponiveis} congelamento(s) disponível(is)\nProtegem sua sequência se você faltar um dia.',
+                  message:
+                      '${streak.congelamentosDisponiveis} congelamento(s) disponível(is)\nProtegem sua sequência se você faltar um dia.',
                   child: Column(
                     mainAxisSize: MainAxisSize.min,
                     children: [
-                      const Icon(Icons.ac_unit, size: 18, color: Colors.lightBlue),
+                      const Icon(
+                        Icons.ac_unit,
+                        size: 18,
+                        color: Colors.lightBlue,
+                      ),
                       const SizedBox(height: 2),
-                      Text('${streak.congelamentosDisponiveis}', style: const TextStyle(fontSize: 12, fontWeight: FontWeight.bold, color: Colors.lightBlue)),
+                      Text(
+                        '${streak.congelamentosDisponiveis}',
+                        style: const TextStyle(
+                          fontSize: 12,
+                          fontWeight: FontWeight.bold,
+                          color: Colors.lightBlue,
+                        ),
+                      ),
                     ],
                   ),
                 ),
                 const SizedBox(height: 4),
-                const Icon(Icons.calendar_month_outlined, size: 14, color: Colors.grey),
+                const Icon(
+                  Icons.calendar_month_outlined,
+                  size: 14,
+                  color: Colors.grey,
+                ),
               ],
             ),
           ],
@@ -674,17 +897,22 @@ class _TelaInicialMobileState extends State<TelaInicialMobile> {
     final dados = await StreakService.obterHeatmapGlobal(semanas: 12);
     if (!mounted) return;
 
-    final maxSegundos = dados.values.isEmpty ? 0 : dados.values.reduce((a, b) => a > b ? a : b);
+    final maxSegundos = dados.values.isEmpty
+        ? 0
+        : dados.values.reduce((a, b) => a > b ? a : b);
     final hoje = DateTime.now();
     final fimSemana = hoje.add(Duration(days: 7 - hoje.weekday));
     final inicio = fimSemana.subtract(const Duration(days: 12 * 7 - 1));
     final inicioSegunda = inicio.subtract(Duration(days: inicio.weekday - 1));
 
-    String key(DateTime d) => '${d.year.toString().padLeft(4, '0')}-${d.month.toString().padLeft(2, '0')}-${d.day.toString().padLeft(2, '0')}';
+    String key(DateTime d) =>
+        '${d.year.toString().padLeft(4, '0')}-${d.month.toString().padLeft(2, '0')}-${d.day.toString().padLeft(2, '0')}';
 
     final semanas = <List<DateTime>>[];
     for (int w = 0; w < 12; w++) {
-      semanas.add(List.generate(7, (d) => inicioSegunda.add(Duration(days: w * 7 + d))));
+      semanas.add(
+        List.generate(7, (d) => inicioSegunda.add(Duration(days: w * 7 + d))),
+      );
     }
     const rotulosDias = ['S', 'T', 'Q', 'Q', 'S', 'S', 'D'];
 
@@ -699,9 +927,15 @@ class _TelaInicialMobileState extends State<TelaInicialMobile> {
             mainAxisSize: MainAxisSize.min,
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              const Text('Seu calendário de estudo', style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold)),
+              const Text(
+                'Seu calendário de estudo',
+                style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold),
+              ),
               const SizedBox(height: 4),
-              const Text('Últimas 12 semanas — toda matéria, todo edital.', style: TextStyle(fontSize: 11, color: Colors.grey)),
+              const Text(
+                'Últimas 12 semanas — toda matéria, todo edital.',
+                style: TextStyle(fontSize: 11, color: Colors.grey),
+              ),
               const SizedBox(height: 16),
               SingleChildScrollView(
                 scrollDirection: Axis.horizontal,
@@ -710,7 +944,22 @@ class _TelaInicialMobileState extends State<TelaInicialMobile> {
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Column(
-                      children: List.generate(7, (i) => SizedBox(height: 16, width: 16, child: Center(child: Text(rotulosDias[i], style: const TextStyle(fontSize: 8, color: Colors.grey))))),
+                      children: List.generate(
+                        7,
+                        (i) => SizedBox(
+                          height: 16,
+                          width: 16,
+                          child: Center(
+                            child: Text(
+                              rotulosDias[i],
+                              style: const TextStyle(
+                                fontSize: 8,
+                                color: Colors.grey,
+                              ),
+                            ),
+                          ),
+                        ),
+                      ),
                     ),
                     const SizedBox(width: 4),
                     ...semanas.map((semana) {
@@ -720,12 +969,18 @@ class _TelaInicialMobileState extends State<TelaInicialMobile> {
                           children: semana.map((dia) {
                             final dentroDoIntervalo = !dia.isAfter(hoje);
                             final segundos = dados[key(dia)] ?? 0;
-                            final ratio = maxSegundos > 0 ? segundos / maxSegundos : 0.0;
+                            final ratio = maxSegundos > 0
+                                ? segundos / maxSegundos
+                                : 0.0;
                             Color cor;
                             if (!dentroDoIntervalo) {
                               cor = Colors.transparent;
                             } else if (segundos <= 0) {
-                              cor = Theme.of(context).brightness == Brightness.dark ? Colors.white.withOpacity(0.045) : Colors.black.withOpacity(0.045);
+                              cor =
+                                  Theme.of(context).brightness ==
+                                      Brightness.dark
+                                  ? Colors.white.withValues(alpha: 0.045)
+                                  : Colors.black.withValues(alpha: 0.045);
                             } else if (ratio >= 0.72) {
                               cor = Colors.deepOrange.shade700;
                             } else if (ratio >= 0.4) {
@@ -738,7 +993,10 @@ class _TelaInicialMobileState extends State<TelaInicialMobile> {
                               child: Container(
                                 width: 14,
                                 height: 14,
-                                decoration: BoxDecoration(color: cor, borderRadius: BorderRadius.circular(3)),
+                                decoration: BoxDecoration(
+                                  color: cor,
+                                  borderRadius: BorderRadius.circular(3),
+                                ),
                               ),
                             );
                           }).toList(),
@@ -753,9 +1011,15 @@ class _TelaInicialMobileState extends State<TelaInicialMobile> {
                 Row(
                   mainAxisAlignment: MainAxisAlignment.spaceAround,
                   children: [
-                    _statMiniCalendario('${_streak!.diasSeguidos}', 'Sequência atual'),
+                    _statMiniCalendario(
+                      '${_streak!.diasSeguidos}',
+                      'Sequência atual',
+                    ),
                     _statMiniCalendario('${_streak!.recorde}', 'Recorde'),
-                    _statMiniCalendario('${_streak!.congelamentosDisponiveis}', 'Congelamentos'),
+                    _statMiniCalendario(
+                      '${_streak!.congelamentosDisponiveis}',
+                      'Congelamentos',
+                    ),
                   ],
                 ),
             ],
@@ -768,7 +1032,10 @@ class _TelaInicialMobileState extends State<TelaInicialMobile> {
   Widget _statMiniCalendario(String valor, String rotulo) {
     return Column(
       children: [
-        Text(valor, style: const TextStyle(fontSize: 18, fontWeight: FontWeight.bold)),
+        Text(
+          valor,
+          style: const TextStyle(fontSize: 18, fontWeight: FontWeight.bold),
+        ),
         Text(rotulo, style: const TextStyle(fontSize: 10, color: Colors.grey)),
       ],
     );
@@ -784,9 +1051,9 @@ class _TelaInicialMobileState extends State<TelaInicialMobile> {
       margin: const EdgeInsets.only(bottom: 12),
       padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
       decoration: BoxDecoration(
-        color: Colors.blueAccent.withOpacity(0.08),
+        color: Colors.blueAccent.withValues(alpha: 0.08),
         borderRadius: BorderRadius.circular(12),
-        border: Border.all(color: Colors.blueAccent.withOpacity(0.3)),
+        border: Border.all(color: Colors.blueAccent.withValues(alpha: 0.3)),
       ),
       child: Row(
         children: [
@@ -798,7 +1065,15 @@ class _TelaInicialMobileState extends State<TelaInicialMobile> {
               children: [
                 Row(
                   children: [
-                    const Expanded(child: Text('Hora de manter o ritmo?', style: TextStyle(fontSize: 13, fontWeight: FontWeight.bold))),
+                    const Expanded(
+                      child: Text(
+                        'Hora de manter o ritmo?',
+                        style: TextStyle(
+                          fontSize: 13,
+                          fontWeight: FontWeight.bold,
+                        ),
+                      ),
+                    ),
                     InkWell(
                       onTap: _abrirConfiguracaoPeriodoSugestao,
                       borderRadius: BorderRadius.circular(12),
@@ -810,21 +1085,30 @@ class _TelaInicialMobileState extends State<TelaInicialMobile> {
                   ],
                 ),
                 const SizedBox(height: 2),
-                Text(sugestao.mensagem, style: const TextStyle(fontSize: 11, color: Colors.grey)),
+                Text(
+                  sugestao.mensagem,
+                  style: const TextStyle(fontSize: 11, color: Colors.grey),
+                ),
               ],
             ),
           ),
           const SizedBox(width: 8),
           ElevatedButton(
-            onPressed: () => _abrirCronometro(context, materiaIdInicial: sugestao.materiaId),
+            onPressed: () =>
+                _abrirCronometro(context, materiaIdInicial: sugestao.materiaId),
             style: ElevatedButton.styleFrom(
               backgroundColor: Colors.blueAccent,
               foregroundColor: Colors.white,
               padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
               minimumSize: Size.zero,
-              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(8),
+              ),
             ),
-            child: const Text('Estudar', style: TextStyle(fontSize: 12, fontWeight: FontWeight.bold)),
+            child: const Text(
+              'Estudar',
+              style: TextStyle(fontSize: 12, fontWeight: FontWeight.bold),
+            ),
           ),
         ],
       ),
@@ -844,12 +1128,20 @@ class _TelaInicialMobileState extends State<TelaInicialMobile> {
         top: false,
         child: StatefulBuilder(
           builder: (context, setStateSheet) => Padding(
-            padding: EdgeInsets.only(left: 20, right: 20, top: 20, bottom: MediaQuery.of(context).viewInsets.bottom + 20),
+            padding: EdgeInsets.only(
+              left: 20,
+              right: 20,
+              top: 20,
+              bottom: MediaQuery.of(context).viewInsets.bottom + 20,
+            ),
             child: Column(
               mainAxisSize: MainAxisSize.min,
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                const Text('Período do padrão', style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold)),
+                const Text(
+                  'Período do padrão',
+                  style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold),
+                ),
                 const SizedBox(height: 4),
                 const Text(
                   'Em que ciclo o app deve procurar repetições de matéria? (Ex.: a cada 7 dias = mesma matéria no mesmo dia da semana.)',
@@ -862,7 +1154,8 @@ class _TelaInicialMobileState extends State<TelaInicialMobile> {
                     ButtonSegment(value: 'semanas', label: Text('Semanas')),
                   ],
                   selected: {unidade},
-                  onSelectionChanged: (novo) => setStateSheet(() => unidade = novo.first),
+                  onSelectionChanged: (novo) =>
+                      setStateSheet(() => unidade = novo.first),
                   showSelectedIcon: false,
                 ),
                 const SizedBox(height: 16),
@@ -872,18 +1165,34 @@ class _TelaInicialMobileState extends State<TelaInicialMobile> {
                     const SizedBox(width: 12),
                     IconButton(
                       icon: const Icon(Icons.remove_circle_outline),
-                      onPressed: quantidade > 1 ? () => setStateSheet(() => quantidade--) : null,
+                      onPressed: quantidade > 1
+                          ? () => setStateSheet(() => quantidade--)
+                          : null,
                     ),
                     SizedBox(
                       width: 32,
-                      child: Text(quantidade.toString(), textAlign: TextAlign.center, style: const TextStyle(fontSize: 16, fontWeight: FontWeight.bold)),
+                      child: Text(
+                        quantidade.toString(),
+                        textAlign: TextAlign.center,
+                        style: const TextStyle(
+                          fontSize: 16,
+                          fontWeight: FontWeight.bold,
+                        ),
+                      ),
                     ),
                     IconButton(
                       icon: const Icon(Icons.add_circle_outline),
-                      onPressed: quantidade < 30 ? () => setStateSheet(() => quantidade++) : null,
+                      onPressed: quantidade < 30
+                          ? () => setStateSheet(() => quantidade++)
+                          : null,
                     ),
                     const SizedBox(width: 4),
-                    Text(unidade == 'dias' ? (quantidade == 1 ? 'dia' : 'dias') : (quantidade == 1 ? 'semana' : 'semanas'), style: const TextStyle(fontSize: 13)),
+                    Text(
+                      unidade == 'dias'
+                          ? (quantidade == 1 ? 'dia' : 'dias')
+                          : (quantidade == 1 ? 'semana' : 'semanas'),
+                      style: const TextStyle(fontSize: 13),
+                    ),
                   ],
                 ),
                 const SizedBox(height: 20),
@@ -891,7 +1200,10 @@ class _TelaInicialMobileState extends State<TelaInicialMobile> {
                   width: double.infinity,
                   child: ElevatedButton(
                     onPressed: () async {
-                      await RecordesPessoaisService.salvarPeriodoConfigurado(unidade: unidade, quantidade: quantidade);
+                      await RecordesPessoaisService.salvarPeriodoConfigurado(
+                        unidade: unidade,
+                        quantidade: quantidade,
+                      );
                       if (context.mounted) Navigator.pop(context, true);
                     },
                     child: const Text('Salvar'),
@@ -921,9 +1233,9 @@ class _TelaInicialMobileState extends State<TelaInicialMobile> {
           margin: const EdgeInsets.only(bottom: 12),
           padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
           decoration: BoxDecoration(
-            color: Colors.amber.withOpacity(0.08),
+            color: Colors.amber.withValues(alpha: 0.08),
             borderRadius: BorderRadius.circular(12),
-            border: Border.all(color: Colors.amber.withOpacity(0.3)),
+            border: Border.all(color: Colors.amber.withValues(alpha: 0.3)),
           ),
           child: Row(
             children: [
@@ -933,9 +1245,18 @@ class _TelaInicialMobileState extends State<TelaInicialMobile> {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Text(d.titulo, style: const TextStyle(fontSize: 13, fontWeight: FontWeight.bold)),
+                    Text(
+                      d.titulo,
+                      style: const TextStyle(
+                        fontSize: 13,
+                        fontWeight: FontWeight.bold,
+                      ),
+                    ),
                     const SizedBox(height: 2),
-                    Text(d.subtitulo, style: const TextStyle(fontSize: 11, color: Colors.grey)),
+                    Text(
+                      d.subtitulo,
+                      style: const TextStyle(fontSize: 11, color: Colors.grey),
+                    ),
                   ],
                 ),
               ),
@@ -948,8 +1269,10 @@ class _TelaInicialMobileState extends State<TelaInicialMobile> {
 
   Widget _construirEstatisticasGerais() {
     String tempoDisplay = _formatarTempo(_totalSegundosGerais);
-    String questoesDisplay = _totalQuestoesGerais > 0 ? _totalQuestoesGerais.toString() : '0';
-    
+    String questoesDisplay = _totalQuestoesGerais > 0
+        ? _totalQuestoesGerais.toString()
+        : '0';
+
     String taxaDisplay = '-';
     if (_totalQuestoesGerais > 0) {
       double taxa = (_totalAcertosGerais / _totalQuestoesGerais) * 100;
@@ -959,20 +1282,39 @@ class _TelaInicialMobileState extends State<TelaInicialMobile> {
     return Card(
       elevation: 0,
       color: Theme.of(context).cardColor,
-      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12), side: BorderSide(color: Theme.of(context).dividerColor)),
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(12),
+        side: BorderSide(color: Theme.of(context).dividerColor),
+      ),
       child: Padding(
         padding: const EdgeInsets.all(16.0),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            const Text('ESTATÍSTICAS GERAIS', style: TextStyle(fontSize: 10, fontWeight: FontWeight.bold, color: Colors.grey, letterSpacing: 1.2)),
+            const Text(
+              'ESTATÍSTICAS GERAIS',
+              style: TextStyle(
+                fontSize: 10,
+                fontWeight: FontWeight.bold,
+                color: Colors.grey,
+                letterSpacing: 1.2,
+              ),
+            ),
             const SizedBox(height: 16),
             Row(
               mainAxisAlignment: MainAxisAlignment.spaceBetween,
               children: [
                 _itemEstatistica(tempoDisplay, 'Horas totais', Colors.blue),
-                _itemEstatistica(questoesDisplay, 'Questões resolvidas', Colors.orange),
-                _itemEstatistica(taxaDisplay, 'Taxa média de acertos', Colors.green),
+                _itemEstatistica(
+                  questoesDisplay,
+                  'Questões resolvidas',
+                  Colors.orange,
+                ),
+                _itemEstatistica(
+                  taxaDisplay,
+                  'Taxa média de acertos',
+                  Colors.green,
+                ),
               ],
             ),
             const Padding(
@@ -984,19 +1326,47 @@ class _TelaInicialMobileState extends State<TelaInicialMobile> {
                 Expanded(
                   child: Container(
                     padding: const EdgeInsets.all(12),
-                    decoration: BoxDecoration(color: Theme.of(context).brightness == Brightness.dark ? Colors.white.withOpacity(0.04) : Colors.grey.shade50, borderRadius: BorderRadius.circular(8), border: Border.all(color: Theme.of(context).dividerColor)),
+                    decoration: BoxDecoration(
+                      color: Theme.of(context).brightness == Brightness.dark
+                          ? Colors.white.withValues(alpha: 0.04)
+                          : Colors.grey.shade50,
+                      borderRadius: BorderRadius.circular(8),
+                      border: Border.all(color: Theme.of(context).dividerColor),
+                    ),
                     child: Column(
                       children: const [
-                        Text('-', style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold, color: Colors.green)),
+                        Text(
+                          '-',
+                          style: TextStyle(
+                            fontSize: 16,
+                            fontWeight: FontWeight.bold,
+                            color: Colors.green,
+                          ),
+                        ),
                         SizedBox(height: 4),
-                        Text('Último Simulado', style: TextStyle(fontSize: 10, fontWeight: FontWeight.bold)),
-                        Text('média geral: -', style: TextStyle(fontSize: 9, color: Colors.grey)),
+                        Text(
+                          'Último Simulado',
+                          style: TextStyle(
+                            fontSize: 10,
+                            fontWeight: FontWeight.bold,
+                          ),
+                        ),
+                        Text(
+                          'média geral: -',
+                          style: TextStyle(fontSize: 9, color: Colors.grey),
+                        ),
                       ],
                     ),
                   ),
                 ),
                 const SizedBox(width: 16),
-                Expanded(child: _itemEstatistica(_totalConcursos.toString(), 'Concursos realizados', Colors.deepPurple)),
+                Expanded(
+                  child: _itemEstatistica(
+                    _totalConcursos.toString(),
+                    'Concursos realizados',
+                    Colors.deepPurple,
+                  ),
+                ),
               ],
             ),
           ],
@@ -1008,9 +1378,24 @@ class _TelaInicialMobileState extends State<TelaInicialMobile> {
   Widget _itemEstatistica(String valor, String rotulo, Color cor) {
     return Column(
       children: [
-        Text(valor, style: TextStyle(fontSize: 20, fontWeight: FontWeight.bold, color: cor)),
+        Text(
+          valor,
+          style: TextStyle(
+            fontSize: 20,
+            fontWeight: FontWeight.bold,
+            color: cor,
+          ),
+        ),
         const SizedBox(height: 4),
-        Text(rotulo, textAlign: TextAlign.center, style: const TextStyle(fontSize: 9, color: Colors.grey, fontWeight: FontWeight.w600)),
+        Text(
+          rotulo,
+          textAlign: TextAlign.center,
+          style: const TextStyle(
+            fontSize: 9,
+            color: Colors.grey,
+            fontWeight: FontWeight.w600,
+          ),
+        ),
       ],
     );
   }
@@ -1018,12 +1403,27 @@ class _TelaInicialMobileState extends State<TelaInicialMobile> {
   Widget _miniEstatisticaConcurso(String valor, String rotulo) {
     return Container(
       padding: const EdgeInsets.symmetric(vertical: 12),
-      decoration: BoxDecoration(color: Theme.of(context).brightness == Brightness.dark ? Colors.white.withOpacity(0.05) : Colors.grey.shade100, borderRadius: BorderRadius.circular(8)),
+      decoration: BoxDecoration(
+        color: Theme.of(context).brightness == Brightness.dark
+            ? Colors.white.withValues(alpha: 0.05)
+            : Colors.grey.shade100,
+        borderRadius: BorderRadius.circular(8),
+      ),
       child: Column(
         children: [
-          Text(valor, style: const TextStyle(fontSize: 14, fontWeight: FontWeight.bold)),
+          Text(
+            valor,
+            style: const TextStyle(fontSize: 14, fontWeight: FontWeight.bold),
+          ),
           const SizedBox(height: 4),
-          Text(rotulo, style: const TextStyle(fontSize: 9, color: Colors.grey, fontWeight: FontWeight.bold)),
+          Text(
+            rotulo,
+            style: const TextStyle(
+              fontSize: 9,
+              color: Colors.grey,
+              fontWeight: FontWeight.bold,
+            ),
+          ),
         ],
       ),
     );
@@ -1031,18 +1431,23 @@ class _TelaInicialMobileState extends State<TelaInicialMobile> {
 
   Widget _construirCartaoConcurso(Map<String, dynamic> concurso) {
     String titulo = concurso['titulo'] ?? concurso['nome'] ?? 'Sem Título';
-    String banca = concurso['banca'] ?? concurso['instituicao'] ?? 'Banca indefinida';
+    String banca =
+        concurso['banca'] ?? concurso['instituicao'] ?? 'Banca indefinida';
     String cargo = concurso['cargo'] ?? 'Cargo indefinido';
     String logoBase64 = concurso['logoBase64'] ?? '';
-    
+
     var salarioCru = concurso['salario'];
-    String salario = salarioCru != null && salarioCru.toString().trim().isNotEmpty ? salarioCru.toString() : 'R\$ -';
+    String salario =
+        salarioCru != null && salarioCru.toString().trim().isNotEmpty
+        ? salarioCru.toString()
+        : 'R\$ -';
     if (!salario.contains('R\$') && salario != 'R\$ -') {
       salario = 'R\$ $salario';
     }
 
     String diasProva = '-';
-    String dataProvaString = concurso['data_prova'] ?? concurso['dataProva'] ?? '';
+    String dataProvaString =
+        concurso['data_prova'] ?? concurso['dataProva'] ?? '';
     if (dataProvaString.isNotEmpty) {
       try {
         DateTime dataProva = DateTime.parse(dataProvaString);
@@ -1060,15 +1465,18 @@ class _TelaInicialMobileState extends State<TelaInicialMobile> {
     String horasCard = segundosCard > 0 ? _formatarTempo(segundosCard) : '-';
 
     int questoesCardNum = concurso['_questoesCalculadas'] ?? 0;
-    String questoesCard = questoesCardNum > 0 ? questoesCardNum.toString() : '-';
+    String questoesCard = questoesCardNum > 0
+        ? questoesCardNum.toString()
+        : '-';
 
     int acertosCardNum = concurso['_acertosCalculados'] ?? 0;
     String acertosCard = questoesCardNum > 0 ? '$acertosCardNum' : '-';
 
     String totalTopicos = concurso['total_topicos']?.toString() ?? '0';
-    String topicosConcluidos = concurso['topicos_concluidos']?.toString() ?? '0';
+    String topicosConcluidos =
+        concurso['topicos_concluidos']?.toString() ?? '0';
     String totalMaterias = concurso['total_materias']?.toString() ?? '0';
-    
+
     int tTotal = int.tryParse(totalTopicos) ?? 0;
     int tConc = int.tryParse(topicosConcluidos) ?? 0;
     double progressoValor = tTotal > 0 ? (tConc / tTotal) : 0.0;
@@ -1077,7 +1485,10 @@ class _TelaInicialMobileState extends State<TelaInicialMobile> {
     return Card(
       elevation: 0,
       margin: const EdgeInsets.only(bottom: 16),
-      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12), side: BorderSide(color: Theme.of(context).dividerColor)),
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(12),
+        side: BorderSide(color: Theme.of(context).dividerColor),
+      ),
       color: Theme.of(context).cardColor,
       child: Padding(
         padding: const EdgeInsets.all(16.0),
@@ -1093,26 +1504,76 @@ class _TelaInicialMobileState extends State<TelaInicialMobile> {
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      Text(titulo, style: const TextStyle(fontSize: 16, fontWeight: FontWeight.bold)),
-                      Text(banca, style: const TextStyle(fontSize: 11, color: Colors.grey)),
+                      Text(
+                        titulo,
+                        style: const TextStyle(
+                          fontSize: 16,
+                          fontWeight: FontWeight.bold,
+                        ),
+                      ),
+                      Text(
+                        banca,
+                        style: const TextStyle(
+                          fontSize: 11,
+                          color: Colors.grey,
+                        ),
+                      ),
                       const SizedBox(height: 2),
-                      Text(cargo, style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w600)),
-                      Text(salario, style: const TextStyle(fontSize: 11, color: Colors.grey)),
+                      Text(
+                        cargo,
+                        style: const TextStyle(
+                          fontSize: 12,
+                          fontWeight: FontWeight.w600,
+                        ),
+                      ),
+                      Text(
+                        salario,
+                        style: const TextStyle(
+                          fontSize: 11,
+                          color: Colors.grey,
+                        ),
+                      ),
                       const SizedBox(height: 6),
                       Row(
                         children: const [
-                          Icon(Icons.sports_martial_arts, size: 14, color: Colors.grey),
+                          Icon(
+                            Icons.sports_martial_arts,
+                            size: 14,
+                            color: Colors.grey,
+                          ),
                           SizedBox(width: 4),
-                          Text('FAIXA BRANCA', style: TextStyle(fontSize: 10, fontWeight: FontWeight.bold, color: Colors.grey)),
+                          Text(
+                            'FAIXA BRANCA',
+                            style: TextStyle(
+                              fontSize: 10,
+                              fontWeight: FontWeight.bold,
+                              color: Colors.grey,
+                            ),
+                          ),
                         ],
-                      )
+                      ),
                     ],
                   ),
                 ),
                 Column(
                   children: [
-                    Text(diasProva, style: const TextStyle(fontSize: 26, fontWeight: FontWeight.bold, color: Colors.redAccent)),
-                    const Text('DIAS P/\nPROVA', textAlign: TextAlign.center, style: TextStyle(fontSize: 9, color: Colors.grey, fontWeight: FontWeight.bold)),
+                    Text(
+                      diasProva,
+                      style: const TextStyle(
+                        fontSize: 26,
+                        fontWeight: FontWeight.bold,
+                        color: Colors.redAccent,
+                      ),
+                    ),
+                    const Text(
+                      'DIAS P/\nPROVA',
+                      textAlign: TextAlign.center,
+                      style: TextStyle(
+                        fontSize: 9,
+                        color: Colors.grey,
+                        fontWeight: FontWeight.bold,
+                      ),
+                    ),
                   ],
                 ),
               ],
@@ -1122,41 +1583,74 @@ class _TelaInicialMobileState extends State<TelaInicialMobile> {
               children: [
                 Expanded(child: _miniEstatisticaConcurso(horasCard, 'HORAS')),
                 const SizedBox(width: 8),
-                Expanded(child: _miniEstatisticaConcurso(questoesCard, 'QUESTÕES')),
+                Expanded(
+                  child: _miniEstatisticaConcurso(questoesCard, 'QUESTÕES'),
+                ),
                 const SizedBox(width: 8),
-                Expanded(child: _miniEstatisticaConcurso(acertosCard, 'ACERTOS')),
+                Expanded(
+                  child: _miniEstatisticaConcurso(acertosCard, 'ACERTOS'),
+                ),
               ],
             ),
             const SizedBox(height: 16),
             Row(
               mainAxisAlignment: MainAxisAlignment.spaceBetween,
               children: [
-                Text('Progresso $tConc / $tTotal ($progressoPercentual)', style: const TextStyle(fontSize: 11, fontWeight: FontWeight.bold)),
-                Text('Matérias $totalMaterias  Tópicos $tTotal', style: const TextStyle(fontSize: 10, color: Colors.grey, fontWeight: FontWeight.bold)),
+                Text(
+                  'Progresso $tConc / $tTotal ($progressoPercentual)',
+                  style: const TextStyle(
+                    fontSize: 11,
+                    fontWeight: FontWeight.bold,
+                  ),
+                ),
+                Text(
+                  'Matérias $totalMaterias  Tópicos $tTotal',
+                  style: const TextStyle(
+                    fontSize: 10,
+                    color: Colors.grey,
+                    fontWeight: FontWeight.bold,
+                  ),
+                ),
               ],
             ),
             const SizedBox(height: 8),
-            LinearProgressIndicator(value: progressoValor, backgroundColor: Theme.of(context).dividerColor, color: Theme.of(context).colorScheme.primary, minHeight: 6, borderRadius: BorderRadius.circular(3)),
+            LinearProgressIndicator(
+              value: progressoValor,
+              backgroundColor: Theme.of(context).dividerColor,
+              color: Theme.of(context).colorScheme.primary,
+              minHeight: 6,
+              borderRadius: BorderRadius.circular(3),
+            ),
             const SizedBox(height: 16),
             Row(
               mainAxisAlignment: MainAxisAlignment.spaceBetween,
               children: [
-                const Text('Contar nas estatísticas gerais', style: TextStyle(fontSize: 12)),
+                const Text(
+                  'Contar nas estatísticas gerais',
+                  style: TextStyle(fontSize: 12),
+                ),
                 SizedBox(
                   height: 24,
                   child: Switch(
                     value: concurso['contarEstatisticas'] != false,
-                    onChanged: (val) => _alternarContarEstatisticas(concurso, val),
-                    activeColor: Colors.blueAccent,
+                    onChanged: (val) =>
+                        _alternarContarEstatisticas(concurso, val),
+                    activeThumbColor: Colors.blueAccent,
                   ),
-                )
+                ),
               ],
             ),
-            const Padding(padding: EdgeInsets.symmetric(vertical: 12.0), child: Divider(height: 1)),
+            const Padding(
+              padding: EdgeInsets.symmetric(vertical: 12.0),
+              child: Divider(height: 1),
+            ),
             Row(
               mainAxisAlignment: MainAxisAlignment.spaceBetween,
               children: [
-                const Text('Último estudo: nenhum\nestudo', style: TextStyle(fontSize: 10, color: Colors.grey)),
+                const Text(
+                  'Último estudo: nenhum\nestudo',
+                  style: TextStyle(fontSize: 10, color: Colors.grey),
+                ),
                 Row(
                   children: [
                     OutlinedButton(
@@ -1165,20 +1659,31 @@ class _TelaInicialMobileState extends State<TelaInicialMobile> {
                         padding: const EdgeInsets.symmetric(horizontal: 12),
                         minimumSize: const Size(0, 32),
                         side: BorderSide(color: Theme.of(context).dividerColor),
-                        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(6))
+                        shape: RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(6),
+                        ),
                       ),
-                      child: const Text('Editar', style: TextStyle(fontSize: 11)),
+                      child: const Text(
+                        'Editar',
+                        style: TextStyle(fontSize: 11),
+                      ),
                     ),
                     const SizedBox(width: 6),
                     OutlinedButton(
-                      onPressed: () => _confirmarEExcluirConcurso(context, concurso),
+                      onPressed: () =>
+                          _confirmarEExcluirConcurso(context, concurso),
                       style: OutlinedButton.styleFrom(
                         padding: const EdgeInsets.symmetric(horizontal: 12),
                         minimumSize: const Size(0, 32),
                         side: const BorderSide(color: Colors.redAccent),
-                        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(6))
+                        shape: RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(6),
+                        ),
                       ),
-                      child: const Text('Excluir', style: TextStyle(fontSize: 11, color: Colors.redAccent)),
+                      child: const Text(
+                        'Excluir',
+                        style: TextStyle(fontSize: 11, color: Colors.redAccent),
+                      ),
                     ),
                     const SizedBox(width: 6),
                     TextButton(
@@ -1187,12 +1692,19 @@ class _TelaInicialMobileState extends State<TelaInicialMobile> {
                         padding: const EdgeInsets.symmetric(horizontal: 12),
                         minimumSize: const Size(0, 32),
                       ),
-                      child: const Text('Abrir →', style: TextStyle(fontSize: 12, fontWeight: FontWeight.bold, color: Colors.blueAccent)),
+                      child: const Text(
+                        'Abrir →',
+                        style: TextStyle(
+                          fontSize: 12,
+                          fontWeight: FontWeight.bold,
+                          color: Colors.blueAccent,
+                        ),
+                      ),
                     ),
                   ],
-                )
+                ),
               ],
-            )
+            ),
           ],
         ),
       ),
@@ -1231,9 +1743,7 @@ class _TelaInicialMobileState extends State<TelaInicialMobile> {
             ],
           ),
         ),
-        actions: [
-          _construirSeloLicenca(),
-        ],
+        actions: [_construirSeloLicenca()],
       ),
       floatingActionButton: FloatingActionButton.extended(
         onPressed: () => _abrirCronometro(context),
@@ -1256,7 +1766,7 @@ class _TelaInicialMobileState extends State<TelaInicialMobile> {
                 border: Border.all(color: tema.dividerColor),
                 boxShadow: [
                   BoxShadow(
-                    color: Colors.black.withOpacity(0.03),
+                    color: Colors.black.withValues(alpha: 0.03),
                     blurRadius: 8,
                     offset: const Offset(0, 2),
                   ),
@@ -1266,24 +1776,51 @@ class _TelaInicialMobileState extends State<TelaInicialMobile> {
                 mainAxisAlignment: MainAxisAlignment.spaceAround,
                 children: [
                   IconButton(
-                    icon: const Icon(Icons.quiz_outlined, color: Colors.blueAccent),
+                    icon: const Icon(
+                      Icons.quiz_outlined,
+                      color: Colors.blueAccent,
+                    ),
                     tooltip: 'Todos os simulados',
                     onPressed: _abrirTodosSimulados,
                   ),
                   IconButton(
-                    icon: const Icon(Icons.school_outlined, color: Colors.indigo),
+                    icon: const Icon(
+                      Icons.school_outlined,
+                      color: Colors.indigo,
+                    ),
                     tooltip: 'Matérias',
-                    onPressed: () => Navigator.push(context, MaterialPageRoute(builder: (context) => const TelaMateriasAgrupadas())).then((_) => _carregarDadosLocais()),
+                    onPressed: () => Navigator.push(
+                      context,
+                      MaterialPageRoute(
+                        builder: (context) => const TelaMateriasAgrupadas(),
+                      ),
+                    ).then((_) => _carregarDadosLocais()),
                   ),
                   IconButton(
-                    icon: const Icon(Icons.workspace_premium_outlined, color: Colors.amber),
+                    icon: const Icon(
+                      Icons.workspace_premium_outlined,
+                      color: Colors.amber,
+                    ),
                     tooltip: 'Editais Premium',
-                    onPressed: () => Navigator.push(context, MaterialPageRoute(builder: (context) => const TelaEditaisPremium())).then((_) => _carregarDadosLocais()),
+                    onPressed: () => Navigator.push(
+                      context,
+                      MaterialPageRoute(
+                        builder: (context) => const TelaEditaisPremium(),
+                      ),
+                    ).then((_) => _carregarDadosLocais()),
                   ),
                   IconButton(
-                    icon: const Icon(Icons.menu_book_outlined, color: Colors.teal),
+                    icon: const Icon(
+                      Icons.menu_book_outlined,
+                      color: Colors.teal,
+                    ),
                     tooltip: 'Minha Biblioteca',
-                    onPressed: () => Navigator.push(context, MaterialPageRoute(builder: (context) => const TelaBiblioteca())),
+                    onPressed: () => Navigator.push(
+                      context,
+                      MaterialPageRoute(
+                        builder: (context) => const TelaBiblioteca(),
+                      ),
+                    ),
                   ),
                   IconButton(
                     icon: const Icon(Icons.brightness_6_outlined),
@@ -1301,11 +1838,42 @@ class _TelaInicialMobileState extends State<TelaInicialMobile> {
 
             Container(
               padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
-              decoration: BoxDecoration(color: Colors.blue.withOpacity(0.1), borderRadius: BorderRadius.circular(16)),
-              child: const Text('MURAL DE CONCURSOS', style: TextStyle(fontSize: 10, fontWeight: FontWeight.bold, color: Colors.blueAccent)),
+              decoration: BoxDecoration(
+                color: Colors.blue.withValues(alpha: 0.1),
+                borderRadius: BorderRadius.circular(16),
+              ),
+              child: const Text(
+                'MURAL DE CONCURSOS',
+                style: TextStyle(
+                  fontSize: 10,
+                  fontWeight: FontWeight.bold,
+                  color: Colors.blueAccent,
+                ),
+              ),
             ),
             const SizedBox(height: 12),
-            RichText(text: TextSpan(children: [TextSpan(text: 'Meus ', style: TextStyle(color: onSurface, fontSize: 32, fontWeight: FontWeight.bold)), const TextSpan(text: 'Concursos', style: TextStyle(color: Colors.deepPurpleAccent, fontSize: 32, fontWeight: FontWeight.bold))])),
+            RichText(
+              text: TextSpan(
+                children: [
+                  TextSpan(
+                    text: 'Meus ',
+                    style: TextStyle(
+                      color: onSurface,
+                      fontSize: 32,
+                      fontWeight: FontWeight.bold,
+                    ),
+                  ),
+                  const TextSpan(
+                    text: 'Concursos',
+                    style: TextStyle(
+                      color: Colors.deepPurpleAccent,
+                      fontSize: 32,
+                      fontWeight: FontWeight.bold,
+                    ),
+                  ),
+                ],
+              ),
+            ),
             const SizedBox(height: 8),
             const Text(
               'Cada concurso é uma batalha. Guarde cada reprovação, cada aprovação: essa é a história da sua jornada.',
@@ -1324,23 +1892,41 @@ class _TelaInicialMobileState extends State<TelaInicialMobile> {
               child: Container(
                 width: double.infinity,
                 margin: const EdgeInsets.only(bottom: 16),
-                padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 16,
+                  vertical: 14,
+                ),
                 decoration: BoxDecoration(
-                  color: Colors.purple.withOpacity(0.08),
+                  color: Colors.purple.withValues(alpha: 0.08),
                   borderRadius: BorderRadius.circular(12),
-                  border: Border.all(color: Colors.purple.withOpacity(0.25)),
+                  border: Border.all(
+                    color: Colors.purple.withValues(alpha: 0.25),
+                  ),
                 ),
                 child: Row(
                   children: [
-                    const Icon(Icons.quiz_outlined, color: Colors.purple, size: 22),
+                    const Icon(
+                      Icons.quiz_outlined,
+                      color: Colors.purple,
+                      size: 22,
+                    ),
                     const SizedBox(width: 12),
                     Expanded(
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: const [
-                          Text('Todos os simulados', style: TextStyle(fontSize: 14, fontWeight: FontWeight.bold)),
+                          Text(
+                            'Todos os simulados',
+                            style: TextStyle(
+                              fontSize: 14,
+                              fontWeight: FontWeight.bold,
+                            ),
+                          ),
                           SizedBox(height: 2),
-                          Text('Agrupados por edital', style: TextStyle(fontSize: 11, color: Colors.grey)),
+                          Text(
+                            'Agrupados por edital',
+                            style: TextStyle(fontSize: 11, color: Colors.grey),
+                          ),
                         ],
                       ),
                     ),
@@ -1363,22 +1949,59 @@ class _TelaInicialMobileState extends State<TelaInicialMobile> {
                     children: [
                       Row(
                         children: [
-                          const Text('CONCURSOS EM FOCO TOTAL', style: TextStyle(fontSize: 10, fontWeight: FontWeight.bold, color: Colors.blueAccent, letterSpacing: 0.5)),
+                          const Text(
+                            'CONCURSOS EM FOCO TOTAL',
+                            style: TextStyle(
+                              fontSize: 10,
+                              fontWeight: FontWeight.bold,
+                              color: Colors.blueAccent,
+                              letterSpacing: 0.5,
+                            ),
+                          ),
                           const SizedBox(width: 4),
-                          const Icon(Icons.track_changes, size: 12, color: Colors.redAccent),
+                          const Icon(
+                            Icons.track_changes,
+                            size: 12,
+                            color: Colors.redAccent,
+                          ),
                         ],
                       ),
                       const SizedBox(height: 4),
-                      Text('Prioridade absoluta', style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold, color: onSurface)),
+                      Text(
+                        'Prioridade absoluta',
+                        style: TextStyle(
+                          fontSize: 18,
+                          fontWeight: FontWeight.bold,
+                          color: onSurface,
+                        ),
+                      ),
                       const SizedBox(height: 2),
-                      const Text('Concursos que estao no centro da sua rotina agora.', style: TextStyle(fontSize: 11, color: Colors.grey)),
+                      const Text(
+                        'Concursos que estao no centro da sua rotina agora.',
+                        style: TextStyle(fontSize: 11, color: Colors.grey),
+                      ),
                     ],
                   ),
                 ),
                 Container(
-                  padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
-                  decoration: BoxDecoration(color: tema.brightness == Brightness.dark ? Colors.white12 : Colors.grey.shade200, borderRadius: BorderRadius.circular(12)),
-                  child: Text('$_totalConcursos concursos', style: TextStyle(fontSize: 10, fontWeight: FontWeight.bold, color: onSurface.withOpacity(0.7))),
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 10,
+                    vertical: 4,
+                  ),
+                  decoration: BoxDecoration(
+                    color: tema.brightness == Brightness.dark
+                        ? Colors.white12
+                        : Colors.grey.shade200,
+                    borderRadius: BorderRadius.circular(12),
+                  ),
+                  child: Text(
+                    '$_totalConcursos concursos',
+                    style: TextStyle(
+                      fontSize: 10,
+                      fontWeight: FontWeight.bold,
+                      color: onSurface.withValues(alpha: 0.7),
+                    ),
+                  ),
                 ),
               ],
             ),
@@ -1392,7 +2015,9 @@ class _TelaInicialMobileState extends State<TelaInicialMobile> {
                 style: ElevatedButton.styleFrom(
                   backgroundColor: Colors.indigo,
                   foregroundColor: Colors.white,
-                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(8),
+                  ),
                   padding: const EdgeInsets.symmetric(vertical: 12),
                 ),
               ),
@@ -1400,11 +2025,32 @@ class _TelaInicialMobileState extends State<TelaInicialMobile> {
             const SizedBox(height: 24),
 
             if (_carregando)
-              const Center(child: Padding(padding: EdgeInsets.all(32.0), child: CircularProgressIndicator()))
+              const Center(
+                child: Padding(
+                  padding: EdgeInsets.all(32.0),
+                  child: CircularProgressIndicator(),
+                ),
+              )
             else if (_concursos.isEmpty)
-              const Center(child: Padding(padding: EdgeInsets.all(32.0), child: Text('Nenhum concurso encontrado.', style: TextStyle(color: Colors.grey))))
+              const Center(
+                child: Padding(
+                  padding: EdgeInsets.all(32.0),
+                  child: Text(
+                    'Nenhum concurso encontrado.',
+                    style: TextStyle(color: Colors.grey),
+                  ),
+                ),
+              )
             else
-              Column(children: _concursos.map((item) => _construirCartaoConcurso(item as Map<String, dynamic>)).toList()),
+              Column(
+                children: _concursos
+                    .map(
+                      (item) => _construirCartaoConcurso(
+                        item as Map<String, dynamic>,
+                      ),
+                    )
+                    .toList(),
+              ),
 
             Container(
               width: double.infinity,
@@ -1417,15 +2063,30 @@ class _TelaInicialMobileState extends State<TelaInicialMobile> {
                 onPressed: () => _abrirCadastroEdital(context),
                 style: OutlinedButton.styleFrom(
                   padding: const EdgeInsets.symmetric(vertical: 24),
-                  side: BorderSide(color: tema.dividerColor, style: BorderStyle.solid),
-                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12))
+                  side: BorderSide(
+                    color: tema.dividerColor,
+                    style: BorderStyle.solid,
+                  ),
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(12),
+                  ),
                 ),
                 child: Column(
                   children: [
                     const Icon(Icons.add, color: Colors.grey),
                     const SizedBox(height: 8),
-                    Text('Novo concurso', style: TextStyle(fontWeight: FontWeight.bold, color: onSurface)),
-                    const Text('Importe JSON ou cadastre\nmanualmente', textAlign: TextAlign.center, style: TextStyle(fontSize: 10, color: Colors.grey)),
+                    Text(
+                      'Novo concurso',
+                      style: TextStyle(
+                        fontWeight: FontWeight.bold,
+                        color: onSurface,
+                      ),
+                    ),
+                    const Text(
+                      'Importe JSON ou cadastre\nmanualmente',
+                      textAlign: TextAlign.center,
+                      style: TextStyle(fontSize: 10, color: Colors.grey),
+                    ),
                   ],
                 ),
               ),

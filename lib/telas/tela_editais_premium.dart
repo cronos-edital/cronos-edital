@@ -5,7 +5,8 @@ import '../db/app_storage.dart';
 import '../db/database_helper.dart';
 import '../servicos/limpeza_duplicados_service.dart';
 
-const String _kCatalogUrl = 'https://raw.githubusercontent.com/michel-softwares/Editais-Premium/main/catalog.json';
+const String _kCatalogUrl =
+    'https://raw.githubusercontent.com/michel-softwares/Editais-Premium/main/catalog.json';
 
 // Chaves usadas para cache local (offline-first)
 const String _kChaveCacheCatalogo = 'premium_catalogo_cache';
@@ -43,7 +44,8 @@ class TelaEditaisPremium extends StatefulWidget {
 class _TelaEditaisPremiumState extends State<TelaEditaisPremium> {
   bool _carregando = true;
   String? _erro;
-  bool _offline = false; // true quando estamos mostrando dados de cache sem confirmação do servidor
+  bool _offline =
+      false; // true quando estamos mostrando dados de cache sem confirmação do servidor
   List<Map<String, dynamic>> _itens = [];
   Set<String> _instalados = {};
   String _busca = '';
@@ -60,11 +62,17 @@ class _TelaEditaisPremiumState extends State<TelaEditaisPremium> {
     // (a flag interna do serviço garante isso). Se remover algo, avisa o
     // usuário; se já rodou antes ou não havia nada, é transparente.
     final removidos = await LimpezaDuplicadosService.executar(
-      removerDoSqlite: (id, materiaIds) => DatabaseHelper.instance.excluirConcursoLocal(id, materiaIds),
+      removerDoSqlite: (id, materiaIds) =>
+          DatabaseHelper.instance.excluirConcursoLocal(id, materiaIds),
     );
     if (removidos > 0 && mounted) {
       ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text('$removidos concurso(s) duplicado(s) removido(s) automaticamente.'), backgroundColor: Colors.blueGrey),
+        SnackBar(
+          content: Text(
+            '$removidos concurso(s) duplicado(s) removido(s) automaticamente.',
+          ),
+          backgroundColor: Colors.blueGrey,
+        ),
       );
     }
     await _carregarCatalogo();
@@ -90,7 +98,8 @@ class _TelaEditaisPremiumState extends State<TelaEditaisPremium> {
         await _popularItens(dadosCache, prefs);
         setState(() {
           _carregando = false;
-          _offline = true; // até confirmar com o servidor, tratamos como offline
+          _offline =
+              true; // até confirmar com o servidor, tratamos como offline
         });
       } catch (_) {
         // cache corrompido, ignora e segue para tentar a rede
@@ -100,11 +109,17 @@ class _TelaEditaisPremiumState extends State<TelaEditaisPremium> {
     // 2. Tenta atualizar da internet com timestamp para burlar cache de CDN
     try {
       final uriComTimestamp = Uri.parse(_kCatalogUrl).replace(
-        queryParameters: {'t': DateTime.now().millisecondsSinceEpoch.toString()},
+        queryParameters: {
+          't': DateTime.now().millisecondsSinceEpoch.toString(),
+        },
       );
 
-      final resposta = await http.get(uriComTimestamp).timeout(const Duration(seconds: 15));
-      if (resposta.statusCode != 200) throw Exception('HTTP ${resposta.statusCode}');
+      final resposta = await http
+          .get(uriComTimestamp)
+          .timeout(const Duration(seconds: 15));
+      if (resposta.statusCode != 200) {
+        throw Exception('HTTP ${resposta.statusCode}');
+      }
       final corpo = utf8.decode(resposta.bodyBytes);
       final dados = jsonDecode(corpo);
 
@@ -120,7 +135,8 @@ class _TelaEditaisPremiumState extends State<TelaEditaisPremium> {
       if (cacheJson == null) {
         // Não tínhamos nada em cache e a rede falhou: aí sim é erro bloqueante
         setState(() {
-          _erro = 'Não foi possível carregar a biblioteca premium. Verifique sua internet e tente de novo.';
+          _erro =
+              'Não foi possível carregar a biblioteca premium. Verifique sua internet e tente de novo.';
           _carregando = false;
         });
       } else {
@@ -136,7 +152,9 @@ class _TelaEditaisPremiumState extends State<TelaEditaisPremium> {
   /// Normaliza a lista de editais e atualiza o Set de instalados a partir
   /// dos concursos já salvos localmente.
   Future<void> _popularItens(dynamic dados, AppStorage prefs) async {
-    final lista = (dados is Map && dados['editais'] is List) ? dados['editais'] as List : [];
+    final lista = (dados is Map && dados['editais'] is List)
+        ? dados['editais'] as List
+        : [];
     final itens = lista
         .whereType<Map>()
         .map((item) => _normalizarItem(Map<String, dynamic>.from(item)))
@@ -156,17 +174,36 @@ class _TelaEditaisPremiumState extends State<TelaEditaisPremium> {
     });
   }
 
-  String _resolverUrl(String? valor) => normalizarUrlPremium(valor, baseUrl: _kCatalogUrl);
+  String _resolverUrl(String? valor) =>
+      normalizarUrlPremium(valor, baseUrl: _kCatalogUrl);
 
   Map<String, dynamic> _normalizarItem(Map<String, dynamic> item) {
-    final titulo = (item['titulo'] ?? item['orgao'] ?? item['nome'] ?? 'Edital Premium').toString().trim();
+    final titulo =
+        (item['titulo'] ?? item['orgao'] ?? item['nome'] ?? 'Edital Premium')
+            .toString()
+            .trim();
     final cargo = (item['cargo'] ?? '').toString().trim();
     final banca = (item['banca'] ?? 'A definir').toString().trim();
     final orgao = (item['orgao'] ?? '').toString().trim();
     final ano = item['ano']?.toString() ?? '';
-    final dataProva = (item['dataProva'] ?? item['dataDaProva'] ?? item['provaData'] ?? item['examDate'] ?? item['dataProvaObjetiva'])?.toString();
-    final salario = (item['salario'] ?? item['salarioInicial'] ?? item['remuneracao'] ?? item['remuneracaoInicial'] ?? item['salary'] ?? item['vencimento'])?.toString();
-    final tags = (item['tags'] is List) ? (item['tags'] as List).map((t) => t.toString()).toList() : <String>[];
+    final dataProva =
+        (item['dataProva'] ??
+                item['dataDaProva'] ??
+                item['provaData'] ??
+                item['examDate'] ??
+                item['dataProvaObjetiva'])
+            ?.toString();
+    final salario =
+        (item['salario'] ??
+                item['salarioInicial'] ??
+                item['remuneracao'] ??
+                item['remuneracaoInicial'] ??
+                item['salary'] ??
+                item['vencimento'])
+            ?.toString();
+    final tags = (item['tags'] is List)
+        ? (item['tags'] as List).map((t) => t.toString()).toList()
+        : <String>[];
 
     return {
       'id': (item['id'] ?? _slug([titulo, cargo, ano].join(' '))).toString(),
@@ -183,13 +220,15 @@ class _TelaEditaisPremiumState extends State<TelaEditaisPremium> {
     };
   }
 
-  String _slug(String texto) => texto.toLowerCase().trim().replaceAll(RegExp(r'[^a-z0-9]+'), '-');
+  String _slug(String texto) =>
+      texto.toLowerCase().trim().replaceAll(RegExp(r'[^a-z0-9]+'), '-');
 
   List<Map<String, dynamic>> get _itensFiltrados {
     if (_busca.trim().isEmpty) return _itens;
     final termo = _busca.toLowerCase();
     return _itens.where((i) {
-      final texto = '${i['titulo']} ${i['cargo']} ${i['banca']} ${i['orgao']}'.toLowerCase();
+      final texto = '${i['titulo']} ${i['cargo']} ${i['banca']} ${i['orgao']}'
+          .toLowerCase();
       return texto.contains(termo);
     }).toList();
   }
@@ -198,7 +237,9 @@ class _TelaEditaisPremiumState extends State<TelaEditaisPremium> {
   /// com fallback para o cache local caso esteja offline.
   Future<void> _instalar(Map<String, dynamic> item) async {
     final id = item['id'].toString();
-    if ((await DatabaseHelper.instance.getConcursos()).any((concurso) => concurso['id']?.toString() == id)) {
+    if ((await DatabaseHelper.instance.getConcursos()).any(
+      (concurso) => concurso['id']?.toString() == id,
+    )) {
       if (mounted) {
         setState(() => _instalados.add(id));
         ScaffoldMessenger.of(context).showSnackBar(
@@ -229,9 +270,13 @@ class _TelaEditaisPremiumState extends State<TelaEditaisPremium> {
 
         for (final url in urlsTentativas.where((u) => u.isNotEmpty)) {
           final uriComTimestamp = Uri.parse(url).replace(
-            queryParameters: {'t': DateTime.now().millisecondsSinceEpoch.toString()},
+            queryParameters: {
+              't': DateTime.now().millisecondsSinceEpoch.toString(),
+            },
           );
-          final resposta = await http.get(uriComTimestamp).timeout(const Duration(seconds: 20));
+          final resposta = await http
+              .get(uriComTimestamp)
+              .timeout(const Duration(seconds: 20));
           if (resposta.statusCode == 200) {
             conteudo = utf8.decode(resposta.bodyBytes);
             await prefs.setString(chaveCacheEdital, conteudo);
@@ -249,16 +294,24 @@ class _TelaEditaisPremiumState extends State<TelaEditaisPremium> {
         if (cacheado != null && cacheado.isNotEmpty) {
           conteudo = cacheado;
         } else {
-          throw Exception('Sem conexão com a internet e edital não disponível offline.');
+          throw Exception(
+            'Sem conexão com a internet e edital não disponível offline.',
+          );
         }
       }
 
       final dados = jsonDecode(conteudo);
 
-      const tiposAceitos = ['concursotrack_single_export', 'track_concursos_single_export', 'track_concursos_template_export'];
+      const tiposAceitos = [
+        'concursotrack_single_export',
+        'track_concursos_single_export',
+        'track_concursos_template_export',
+      ];
       if (dados is! Map || !tiposAceitos.contains(dados['type'])) {
         await prefs.remove(chaveCacheEdital);
-        throw Exception('Formato de arquivo inválido — não é um edital exportável reconhecido.');
+        throw Exception(
+          'Formato de arquivo inválido — não é um edital exportável reconhecido.',
+        );
       }
 
       await _importarConcursoCompleto(dados, idCatalogo: id);
@@ -269,13 +322,20 @@ class _TelaEditaisPremiumState extends State<TelaEditaisPremium> {
           _instalandoId = null;
         });
         ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('"${item['titulo']}" instalado! Confira na tela inicial.'), backgroundColor: Colors.green),
+          SnackBar(
+            content: Text(
+              '"${item['titulo']}" instalado! Confira na tela inicial.',
+            ),
+            backgroundColor: Colors.green,
+          ),
         );
       }
     } catch (e) {
       if (mounted) {
         setState(() => _instalandoId = null);
-        final semRede = e.toString().contains('SocketException') || e.toString().contains('Failed host lookup');
+        final semRede =
+            e.toString().contains('SocketException') ||
+            e.toString().contains('Failed host lookup');
         final mensagem = semRede
             ? 'Sem conexão com a internet. Conecte-se para baixar este edital.'
             : 'Não foi possível instalar: $e';
@@ -286,27 +346,39 @@ class _TelaEditaisPremiumState extends State<TelaEditaisPremium> {
     }
   }
 
-  Future<void> _importarConcursoCompleto(Map dados, {String? idCatalogo}) async {
-    final rawConcurso = dados['concurso'] ?? dados['edital'] ?? dados['concursoPublico'];
+  Future<void> _importarConcursoCompleto(
+    Map dados, {
+    String? idCatalogo,
+  }) async {
+    final rawConcurso =
+        dados['concurso'] ?? dados['edital'] ?? dados['concursoPublico'];
     final cData = rawConcurso is Map
-      ? Map<String, dynamic>.from(rawConcurso)
-      : Map<String, dynamic>.from(dados);
+        ? Map<String, dynamic>.from(rawConcurso)
+        : Map<String, dynamic>.from(dados);
     final agora = DateTime.now();
 
-    final concursoId = idCatalogo ??
-      cData['id']?.toString() ??
-      cData['idConcurso']?.toString() ??
-      cData['concursoId']?.toString() ??
-      'concurso_${agora.microsecondsSinceEpoch}';
+    final concursoId =
+        idCatalogo ??
+        cData['id']?.toString() ??
+        cData['idConcurso']?.toString() ??
+        cData['concursoId']?.toString() ??
+        'concurso_${agora.microsecondsSinceEpoch}';
 
     String? dataProvaNormalizada;
     final dataProvaRaw = cData['dataProva']?.toString() ?? '';
     final match = RegExp(r'^(\d{4})-(\d{2})-(\d{2})').firstMatch(dataProvaRaw);
-    if (match != null) dataProvaNormalizada = '${match[1]}-${match[2]}-${match[3]}';
+    if (match != null) {
+      dataProvaNormalizada = '${match[1]}-${match[2]}-${match[3]}';
+    }
 
     final novoConcurso = <String, dynamic>{
       'id': concursoId,
-      'nome': (cData['nome'] ?? cData['titulo'] ?? cData['orgao'] ?? 'Novo Concurso').toString(),
+      'nome':
+          (cData['nome'] ??
+                  cData['titulo'] ??
+                  cData['orgao'] ??
+                  'Novo Concurso')
+              .toString(),
       'cargo': (cData['cargo'] ?? '').toString(),
       'salario': (cData['salario'] ?? '').toString(),
       'banca': (cData['banca'] ?? '').toString(),
@@ -324,35 +396,58 @@ class _TelaEditaisPremiumState extends State<TelaEditaisPremium> {
     final novosTopicos = <Map<String, dynamic>>[];
     final novosSubtopicos = <Map<String, dynamic>>[];
 
-    final rawMaterias = dados['materias'] ?? dados['disciplinas'] ?? cData['materias'] ?? cData['disciplinas'];
+    final rawMaterias =
+        dados['materias'] ??
+        dados['disciplinas'] ??
+        cData['materias'] ??
+        cData['disciplinas'];
     final sourceMaterias = rawMaterias is List ? rawMaterias : const [];
     for (final m in sourceMaterias) {
       if (m is! Map) continue;
 
-        final materiaId = m['id']?.toString() ??
+      final materiaId =
+          m['id']?.toString() ??
           m['idMateria']?.toString() ??
           'materia_${agora.microsecondsSinceEpoch}_${novasMaterias.length}';
-      novasMaterias.add({'id': materiaId, 'concursoId': concursoId, 'nome': (m['nome'] ?? 'Matéria').toString()});
+      novasMaterias.add({
+        'id': materiaId,
+        'concursoId': concursoId,
+        'nome': (m['nome'] ?? 'Matéria').toString(),
+      });
 
-        final rawTopicos = m['topicos'] ?? m['assuntos'] ?? m['conteudos'];
-        final sourceTopicos = rawTopicos is List ? rawTopicos : const [];
+      final rawTopicos = m['topicos'] ?? m['assuntos'] ?? m['conteudos'];
+      final sourceTopicos = rawTopicos is List ? rawTopicos : const [];
       for (final t in sourceTopicos) {
         if (t is! Map) continue;
 
-        final topicoId = t['id']?.toString() ??
-          t['idTopico']?.toString() ??
-          'topico_${agora.microsecondsSinceEpoch}_${novosTopicos.length}';
-        novosTopicos.add({'id': topicoId, 'materiaId': materiaId, 'nome': (t['nome'] ?? 'Tópico').toString(), 'estudado': false});
+        final topicoId =
+            t['id']?.toString() ??
+            t['idTopico']?.toString() ??
+            'topico_${agora.microsecondsSinceEpoch}_${novosTopicos.length}';
+        novosTopicos.add({
+          'id': topicoId,
+          'materiaId': materiaId,
+          'nome': (t['nome'] ?? 'Tópico').toString(),
+          'estudado': false,
+        });
 
         final rawSubtopicos = t['subtopicos'] ?? t['subtemas'];
-        final sourceSubtopicos = rawSubtopicos is List ? rawSubtopicos : const [];
+        final sourceSubtopicos = rawSubtopicos is List
+            ? rawSubtopicos
+            : const [];
         for (final s in sourceSubtopicos) {
           if (s is! Map) continue;
 
-            final subtopicoId = s['id']?.toString() ??
+          final subtopicoId =
+              s['id']?.toString() ??
               s['idSubtopico']?.toString() ??
               'subtopico_${agora.microsecondsSinceEpoch}_${novosSubtopicos.length}';
-          novosSubtopicos.add({'id': subtopicoId, 'topicoId': topicoId, 'nome': (s['nome'] ?? 'Subtópico').toString(), 'estudado': false});
+          novosSubtopicos.add({
+            'id': subtopicoId,
+            'topicoId': topicoId,
+            'nome': (s['nome'] ?? 'Subtópico').toString(),
+            'estudado': false,
+          });
         }
       }
     }
@@ -371,14 +466,19 @@ class _TelaEditaisPremiumState extends State<TelaEditaisPremium> {
     }
 
     final concursosAtuais = await DatabaseHelper.instance.getConcursos();
-    final eraReinstalacao = concursosAtuais.any((c) => c['id']?.toString() == concursoId);
+    final eraReinstalacao = concursosAtuais.any(
+      (c) => c['id']?.toString() == concursoId,
+    );
 
     final excluidos = await ler('ct_excluidos_concursos');
     final excluidosFiltrados = excluidos.where((e) {
       if (e is Map) return e['id'].toString() != concursoId;
       return true;
     }).toList();
-    await prefs.setString('ct_excluidos_concursos', jsonEncode(excluidosFiltrados));
+    await prefs.setString(
+      'ct_excluidos_concursos',
+      jsonEncode(excluidosFiltrados),
+    );
 
     var materiasAtuais = await ler('ct_materias');
     var topicosAtuais = await ler('ct_topicos');
@@ -391,9 +491,23 @@ class _TelaEditaisPremiumState extends State<TelaEditaisPremium> {
           .map((m) => m['id'].toString())
           .toSet();
 
-      materiasAtuais = materiasAtuais.where((m) => !(m is Map && m['concursoId'].toString() == concursoId)).toList();
-      topicosAtuais = topicosAtuais.where((t) => !(t is Map && materiaIdsAntigas.contains(t['materiaId'].toString()))).toList();
-      subtopicosAtuais = subtopicosAtuais.where((s) => !(s is Map && topicosAtuais.any((t) => t['id'] == s['topicoId']))).toList();
+      materiasAtuais = materiasAtuais
+          .where((m) => !(m is Map && m['concursoId'].toString() == concursoId))
+          .toList();
+      topicosAtuais = topicosAtuais
+          .where(
+            (t) =>
+                !(t is Map &&
+                    materiaIdsAntigas.contains(t['materiaId'].toString())),
+          )
+          .toList();
+      subtopicosAtuais = subtopicosAtuais
+          .where(
+            (s) =>
+                !(s is Map &&
+                    topicosAtuais.any((t) => t['id'] == s['topicoId'])),
+          )
+          .toList();
     }
 
     if (novosTopicos.isNotEmpty) topicosAtuais.addAll(novosTopicos);
@@ -418,70 +532,94 @@ class _TelaEditaisPremiumState extends State<TelaEditaisPremium> {
     return Scaffold(
       appBar: AppBar(
         title: const Text('Editais Premium'),
-        actions: [IconButton(icon: const Icon(Icons.refresh), onPressed: _carregarCatalogo)],
+        actions: [
+          IconButton(
+            icon: const Icon(Icons.refresh),
+            onPressed: _carregarCatalogo,
+          ),
+        ],
       ),
       body: _carregando
           ? const Center(child: CircularProgressIndicator())
           : _erro != null
-              ? Center(
-                  child: Padding(
-                    padding: const EdgeInsets.all(24),
-                    child: Column(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        Text(_erro!, textAlign: TextAlign.center, style: const TextStyle(color: Colors.grey)),
-                        const SizedBox(height: 12),
-                        ElevatedButton(onPressed: _carregarCatalogo, child: const Text('Tentar de novo')),
-                      ],
-                    ),
-                  ),
-                )
-              : Column(
+          ? Center(
+              child: Padding(
+                padding: const EdgeInsets.all(24),
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
                   children: [
-                    if (_offline)
-                      Container(
-                        width: double.infinity,
-                        color: Colors.orange.withOpacity(0.15),
-                        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
-                        child: Row(
-                          children: const [
-                            Icon(Icons.wifi_off, size: 14, color: Colors.orange),
-                            SizedBox(width: 6),
-                            Expanded(
-                              child: Text(
-                                'Mostrando última lista salva. Conecte-se para atualizar.',
-                                style: TextStyle(fontSize: 11, color: Colors.orange),
-                              ),
-                            ),
-                          ],
-                        ),
-                      ),
-                    Padding(
-                      padding: const EdgeInsets.all(12),
-                      child: TextField(
-                        decoration: const InputDecoration(
-                          hintText: 'Buscar por nome, cargo ou banca...',
-                          prefixIcon: Icon(Icons.search),
-                          border: OutlineInputBorder(),
-                          isDense: true,
-                        ),
-                        onChanged: (v) => setState(() => _busca = v),
-                      ),
+                    Text(
+                      _erro!,
+                      textAlign: TextAlign.center,
+                      style: const TextStyle(color: Colors.grey),
                     ),
-                    Expanded(
-                      child: _itensFiltrados.isEmpty
-                          ? const Center(child: Text('Nenhum edital encontrado.', style: TextStyle(color: Colors.grey)))
-                          : RefreshIndicator(
-                              onRefresh: _carregarCatalogo,
-                              child: ListView.builder(
-                                padding: const EdgeInsets.symmetric(horizontal: 12),
-                                itemCount: _itensFiltrados.length,
-                                itemBuilder: (context, index) => _cartaoItem(_itensFiltrados[index]),
-                              ),
-                            ),
+                    const SizedBox(height: 12),
+                    ElevatedButton(
+                      onPressed: _carregarCatalogo,
+                      child: const Text('Tentar de novo'),
                     ),
                   ],
                 ),
+              ),
+            )
+          : Column(
+              children: [
+                if (_offline)
+                  Container(
+                    width: double.infinity,
+                    color: Colors.orange.withValues(alpha: 0.15),
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 12,
+                      vertical: 6,
+                    ),
+                    child: Row(
+                      children: const [
+                        Icon(Icons.wifi_off, size: 14, color: Colors.orange),
+                        SizedBox(width: 6),
+                        Expanded(
+                          child: Text(
+                            'Mostrando última lista salva. Conecte-se para atualizar.',
+                            style: TextStyle(
+                              fontSize: 11,
+                              color: Colors.orange,
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                Padding(
+                  padding: const EdgeInsets.all(12),
+                  child: TextField(
+                    decoration: const InputDecoration(
+                      hintText: 'Buscar por nome, cargo ou banca...',
+                      prefixIcon: Icon(Icons.search),
+                      border: OutlineInputBorder(),
+                      isDense: true,
+                    ),
+                    onChanged: (v) => setState(() => _busca = v),
+                  ),
+                ),
+                Expanded(
+                  child: _itensFiltrados.isEmpty
+                      ? const Center(
+                          child: Text(
+                            'Nenhum edital encontrado.',
+                            style: TextStyle(color: Colors.grey),
+                          ),
+                        )
+                      : RefreshIndicator(
+                          onRefresh: _carregarCatalogo,
+                          child: ListView.builder(
+                            padding: const EdgeInsets.symmetric(horizontal: 12),
+                            itemCount: _itensFiltrados.length,
+                            itemBuilder: (context, index) =>
+                                _cartaoItem(_itensFiltrados[index]),
+                          ),
+                        ),
+                ),
+              ],
+            ),
     );
   }
 
@@ -501,7 +639,13 @@ class _TelaEditaisPremiumState extends State<TelaEditaisPremium> {
             ClipRRect(
               borderRadius: BorderRadius.circular(8),
               child: (item['imageUrl'] as String).isNotEmpty
-                  ? Image.network(item['imageUrl'], width: 56, height: 56, fit: BoxFit.cover, errorBuilder: (_, __, ___) => _placeholderLogo(item))
+                  ? Image.network(
+                      item['imageUrl'],
+                      width: 56,
+                      height: 56,
+                      fit: BoxFit.cover,
+                      errorBuilder: (_, _, _) => _placeholderLogo(item),
+                    )
                   : _placeholderLogo(item),
             ),
             const SizedBox(width: 12),
@@ -509,15 +653,30 @@ class _TelaEditaisPremiumState extends State<TelaEditaisPremium> {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Text(item['titulo'], style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 13), maxLines: 2, overflow: TextOverflow.ellipsis),
-                  if ((item['cargo'] as String).isNotEmpty) Text(item['cargo'], style: const TextStyle(fontSize: 11, color: Colors.grey)),
+                  Text(
+                    item['titulo'],
+                    style: const TextStyle(
+                      fontWeight: FontWeight.bold,
+                      fontSize: 13,
+                    ),
+                    maxLines: 2,
+                    overflow: TextOverflow.ellipsis,
+                  ),
+                  if ((item['cargo'] as String).isNotEmpty)
+                    Text(
+                      item['cargo'],
+                      style: const TextStyle(fontSize: 11, color: Colors.grey),
+                    ),
                   const SizedBox(height: 4),
                   Wrap(
                     spacing: 6,
                     runSpacing: 4,
                     children: [
-                      if ((item['banca'] as String).isNotEmpty) _tagPequena(item['banca']),
-                      if (item['salario'] != null && item['salario'].toString().isNotEmpty) _tagPequena('R\$ ${item['salario']}'),
+                      if ((item['banca'] as String).isNotEmpty)
+                        _tagPequena(item['banca']),
+                      if (item['salario'] != null &&
+                          item['salario'].toString().isNotEmpty)
+                        _tagPequena('R\$ ${item['salario']}'),
                       ...tags.take(2).map((t) => _tagPequena(t)),
                     ],
                   ),
@@ -525,13 +684,28 @@ class _TelaEditaisPremiumState extends State<TelaEditaisPremium> {
                   SizedBox(
                     width: double.infinity,
                     child: jaInstalado
-                        ? OutlinedButton.icon(onPressed: null, icon: const Icon(Icons.check, size: 16), label: const Text('Instalado'))
+                        ? OutlinedButton.icon(
+                            onPressed: null,
+                            icon: const Icon(Icons.check, size: 16),
+                            label: const Text('Instalado'),
+                          )
                         : ElevatedButton.icon(
-                            onPressed: instalandoAgora ? null : () => _instalar(item),
+                            onPressed: instalandoAgora
+                                ? null
+                                : () => _instalar(item),
                             icon: instalandoAgora
-                                ? const SizedBox(width: 14, height: 14, child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white))
+                                ? const SizedBox(
+                                    width: 14,
+                                    height: 14,
+                                    child: CircularProgressIndicator(
+                                      strokeWidth: 2,
+                                      color: Colors.white,
+                                    ),
+                                  )
                                 : const Icon(Icons.download, size: 16),
-                            label: Text(instalandoAgora ? 'Instalando...' : 'Instalar'),
+                            label: Text(
+                              instalandoAgora ? 'Instalando...' : 'Instalar',
+                            ),
                           ),
                   ),
                 ],
@@ -552,37 +726,97 @@ class _TelaEditaisPremiumState extends State<TelaEditaisPremium> {
     IconData icone;
     Color cor;
 
-    if (_contemAlguma(texto, ['soldado', 'policial', 'guarda', 'gcm', 'pm ', 'delegado', 'investigador', 'perito', 'penal'])) {
+    if (_contemAlguma(texto, [
+      'soldado',
+      'policial',
+      'guarda',
+      'gcm',
+      'pm ',
+      'delegado',
+      'investigador',
+      'perito',
+      'penal',
+    ])) {
       icone = Icons.local_police;
       cor = Colors.indigo;
     } else if (_contemAlguma(texto, ['bombeiro', 'cbm'])) {
       icone = Icons.local_fire_department;
       cor = Colors.deepOrange;
-    } else if (_contemAlguma(texto, ['cadete', 'sargento', 'espcex', 'eags', 'militar', 'oficial de estado'])) {
+    } else if (_contemAlguma(texto, [
+      'cadete',
+      'sargento',
+      'espcex',
+      'eags',
+      'militar',
+      'oficial de estado',
+    ])) {
       icone = Icons.military_tech;
       cor = Colors.brown;
-    } else if (_contemAlguma(texto, ['banc', 'caixa', 'bnb', 'banrisul', 'banco do brasil', 'escriturário', 'escriturario'])) {
+    } else if (_contemAlguma(texto, [
+      'banc',
+      'caixa',
+      'bnb',
+      'banrisul',
+      'banco do brasil',
+      'escriturário',
+      'escriturario',
+    ])) {
       icone = Icons.account_balance_wallet;
       cor = Colors.green;
-    } else if (_contemAlguma(texto, ['advogado', 'jurídic', 'juridic', 'direito', 'oab', 'defensoria'])) {
+    } else if (_contemAlguma(texto, [
+      'advogado',
+      'jurídic',
+      'juridic',
+      'direito',
+      'oab',
+      'defensoria',
+    ])) {
       icone = Icons.gavel;
       cor = Colors.deepPurple;
-    } else if (_contemAlguma(texto, ['ti ', 'tecnologia', 'sistemas', 'desenvolv', 'informática', 'informatica', 'software', 'programação', 'programacao'])) {
+    } else if (_contemAlguma(texto, [
+      'ti ',
+      'tecnologia',
+      'sistemas',
+      'desenvolv',
+      'informática',
+      'informatica',
+      'software',
+      'programação',
+      'programacao',
+    ])) {
       icone = Icons.computer;
       cor = Colors.blue;
     } else if (_contemAlguma(texto, ['engenheiro', 'engenharia'])) {
       icone = Icons.engineering;
       cor = Colors.teal;
-    } else if (_contemAlguma(texto, ['auditor', 'fiscal', 'receita', 'tributári', 'tributari'])) {
+    } else if (_contemAlguma(texto, [
+      'auditor',
+      'fiscal',
+      'receita',
+      'tributári',
+      'tributari',
+    ])) {
       icone = Icons.request_quote;
       cor = Colors.amber.shade800;
-    } else if (_contemAlguma(texto, ['judiciári', 'judiciari', 'tribunal', 'tj', 'trf', 'tst'])) {
+    } else if (_contemAlguma(texto, [
+      'judiciári',
+      'judiciari',
+      'tribunal',
+      'tj',
+      'trf',
+      'tst',
+    ])) {
       icone = Icons.balance;
       cor = Colors.blueGrey.shade700;
     } else if (_contemAlguma(texto, ['censitári', 'censitari', 'ibge'])) {
       icone = Icons.groups;
       cor = Colors.cyan.shade700;
-    } else if (_contemAlguma(texto, ['administrativ', 'assistente', 'agente social', 'escrevente'])) {
+    } else if (_contemAlguma(texto, [
+      'administrativ',
+      'assistente',
+      'agente social',
+      'escrevente',
+    ])) {
       icone = Icons.badge;
       cor = Colors.blueGrey;
     } else {
@@ -593,16 +827,30 @@ class _TelaEditaisPremiumState extends State<TelaEditaisPremium> {
     return Container(
       width: 56,
       height: 56,
-      decoration: BoxDecoration(color: cor.withOpacity(0.15), borderRadius: BorderRadius.circular(8)),
+      decoration: BoxDecoration(
+        color: cor.withValues(alpha: 0.15),
+        borderRadius: BorderRadius.circular(8),
+      ),
       child: Icon(icone, color: cor),
     );
   }
 
-  bool _contemAlguma(String texto, List<String> termos) => termos.any((t) => texto.contains(t));
+  bool _contemAlguma(String texto, List<String> termos) =>
+      termos.any((t) => texto.contains(t));
 
   Widget _tagPequena(String texto) => Container(
-        padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
-        decoration: BoxDecoration(color: Colors.blueAccent.withOpacity(0.1), borderRadius: BorderRadius.circular(6)),
-        child: Text(texto, style: const TextStyle(fontSize: 9, color: Colors.blueAccent, fontWeight: FontWeight.bold)),
-      );
+    padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+    decoration: BoxDecoration(
+      color: Colors.blueAccent.withValues(alpha: 0.1),
+      borderRadius: BorderRadius.circular(6),
+    ),
+    child: Text(
+      texto,
+      style: const TextStyle(
+        fontSize: 9,
+        color: Colors.blueAccent,
+        fontWeight: FontWeight.bold,
+      ),
+    ),
+  );
 }
