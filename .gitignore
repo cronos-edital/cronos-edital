@@ -102,3 +102,4 @@ devtools_options.yaml
 .continue/agents/new-config.yaml
 .continue/mcpServers/new-mcp-server-1.yaml
 .continue/mcpServers/new-mcp-server.yaml
+.aider*
