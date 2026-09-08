@@ -14,17 +14,41 @@ class TelaBiblioteca extends StatefulWidget {
   State<TelaBiblioteca> createState() => _TelaBibliotecaState();
 }
 
-class _TelaBibliotecaState extends State<TelaBiblioteca> with SingleTickerProviderStateMixin {
+class _TelaBibliotecaState extends State<TelaBiblioteca>
+    with SingleTickerProviderStateMixin {
   late TabController _tabController;
   final TextEditingController _busca = TextEditingController();
   bool _carregando = true;
   List<Map<String, dynamic>> _recursos = [];
+  Map<String, String> _nomesMateriasCache = {};
 
   @override
   void initState() {
     super.initState();
-    _tabController = TabController(length: 3, vsync: this);
-    _carregarRecursos();
+    _tabController = TabController(length: 4, vsync: this);
+    _carregarDadosIniciais();
+  }
+
+  Future<void> _carregarDadosIniciais() async {
+    await _carregarNomesMaterias();
+    await _carregarRecursos();
+  }
+
+  Future<void> _carregarNomesMaterias() async {
+    try {
+      final agrupadas = await AgrupadorMateriasService.obterMateriasAgrupadas();
+      final mapa = <String, String>{};
+      for (var conteudo in agrupadas.values) {
+        for (var mat in conteudo.materias) {
+          mapa[mat.id] = '${mat.nome} (${conteudo.concursoNome})';
+        }
+      }
+      if (mounted) {
+        setState(() {
+          _nomesMateriasCache = mapa;
+        });
+      }
+    } catch (_) {}
   }
 
   Future<void> _carregarRecursos() async {
@@ -32,87 +56,68 @@ class _TelaBibliotecaState extends State<TelaBiblioteca> with SingleTickerProvid
     try {
       String? tipo;
       if (_tabController.index == 1) tipo = 'pdf';
-      if (_tabController.index == 2) tipo = 'nota';
+      if (_tabController.index == 2) tipo = 'epub';
+      if (_tabController.index == 3) tipo = 'nota';
 
       final recursos = await RecursosService.listarRecursos(
         tipo: tipo,
         busca: _busca.text.isEmpty ? null : _busca.text,
       );
-      setState(() {
-        _recursos = recursos;
-        _carregando = false;
-      });
+      if (mounted) {
+        setState(() {
+          _recursos = recursos;
+          _carregando = false;
+        });
+      }
     } catch (e) {
       if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('Erro ao carregar: $e')),
-        );
+        ScaffoldMessenger.of(
+          context,
+        ).showSnackBar(SnackBar(content: Text('Erro ao carregar: $e')));
       }
-      setState(() => _carregando = false);
+      if (mounted) setState(() => _carregando = false);
     }
   }
 
-  Future<void> _importarPDF() async {
+  Future<void> _importarArquivo(
+    String tipo,
+    String label,
+    List<String> extensoes,
+  ) async {
     try {
-      const typeGroup = XTypeGroup(
-        label: 'PDFs',
-        extensions: ['pdf'],
-      );
+      final typeGroup = XTypeGroup(label: label, extensions: extensoes);
       final XFile? arquivo = await openFile(acceptedTypeGroups: [typeGroup]);
 
-      if (arquivo != null) {
-        if (mounted) {
-          _mostrarDialogAdicionarRecurso(
-            nomeArquivo: arquivo.name,
-            caminhoLocal: arquivo.path,
-            tipo: 'pdf',
-          );
-        }
+      if (arquivo != null && mounted) {
+        _mostrarDialogAdicionarRecurso(
+          nomeArquivo: arquivo.name,
+          caminhoLocal: arquivo.path,
+          tipo: tipo,
+        );
       }
     } catch (e) {
       if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('Erro ao importar: $e')),
-        );
+        ScaffoldMessenger.of(
+          context,
+        ).showSnackBar(SnackBar(content: Text('Erro ao importar: $e')));
       }
     }
   }
 
-  Future<void> _importarNota() async {
-    try {
-      const typeGroup = XTypeGroup(
-        label: 'Documentos de Texto',
-        extensions: ['txt', 'md'],
-      );
-      final XFile? arquivo = await openFile(acceptedTypeGroups: [typeGroup]);
-
-      if (arquivo != null) {
-        if (mounted) {
-          _mostrarDialogAdicionarRecurso(
-            nomeArquivo: arquivo.name,
-            caminhoLocal: arquivo.path,
-            tipo: 'nota',
-          );
-        }
-      }
-    } catch (e) {
-      if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('Erro ao importar: $e')),
-        );
-      }
-    }
-  }
-
-  // Método auxiliar para buscar tópicos salvos no SharedPreferences
-  Future<List<Map<String, dynamic>>> _carregarTopicosDaMateria(String materiaId) async {
+  Future<List<Map<String, dynamic>>> _carregarTopicosDaMateria(
+    String materiaId,
+  ) async {
     try {
       final prefs = await AppStorage.getInstance();
       final topicosJson = prefs.getString('ct_topicos') ?? '[]';
       final lista = jsonDecode(topicosJson) as List;
       return lista
           .whereType<Map>()
-          .where((t) => (t['materiaId'] ?? t['materia_id'] ?? '').toString() == materiaId)
+          .where(
+            (t) =>
+                (t['materiaId'] ?? t['materia_id'] ?? '').toString() ==
+                materiaId,
+          )
           .map((t) => Map<String, dynamic>.from(t))
           .toList();
     } catch (_) {
@@ -127,7 +132,8 @@ class _TelaBibliotecaState extends State<TelaBiblioteca> with SingleTickerProvid
   }) async {
     Map<String, ConteudoConcurso> concursosAgrupados = {};
     try {
-      concursosAgrupados = await AgrupadorMateriasService.obterMateriasAgrupadas();
+      concursosAgrupados =
+          await AgrupadorMateriasService.obterMateriasAgrupadas();
     } catch (_) {}
 
     String? concursoIdSelecionado;
@@ -143,8 +149,10 @@ class _TelaBibliotecaState extends State<TelaBiblioteca> with SingleTickerProvid
       builder: (context) => StatefulBuilder(
         builder: (context, setStateDialog) {
           List<MateriaDados> materiasDisponiveis = [];
-          if (concursoIdSelecionado != null && concursosAgrupados.containsKey(concursoIdSelecionado)) {
-            materiasDisponiveis = concursosAgrupados[concursoIdSelecionado]!.materias;
+          if (concursoIdSelecionado != null &&
+              concursosAgrupados.containsKey(concursoIdSelecionado)) {
+            materiasDisponiveis =
+                concursosAgrupados[concursoIdSelecionado]!.materias;
           }
 
           return AlertDialog(
@@ -159,25 +167,34 @@ class _TelaBibliotecaState extends State<TelaBiblioteca> with SingleTickerProvid
                     style: const TextStyle(fontSize: 12, color: Colors.grey),
                   ),
                   const SizedBox(height: 16),
-                  
+
                   // 1. Edital
-                  const Text('1. Selecionar Edital:', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 13)),
+                  const Text(
+                    '1. Selecionar Edital:',
+                    style: TextStyle(fontWeight: FontWeight.bold, fontSize: 13),
+                  ),
                   const SizedBox(height: 8),
                   DropdownButton<String?>(
                     value: concursoIdSelecionado,
                     isExpanded: true,
                     hint: const Text('Selecione o edital'),
                     items: [
-                      const DropdownMenuItem(value: null, child: Text('Nenhum edital específico')),
+                      const DropdownMenuItem(
+                        value: null,
+                        child: Text('Nenhum edital específico'),
+                      ),
                       ...concursosAgrupados.entries.map((entry) {
                         final conteudo = entry.value;
                         return DropdownMenuItem(
                           value: conteudo.concursoId,
-                          child: Text('${conteudo.concursoNome} (${conteudo.banca})', overflow: TextOverflow.ellipsis),
+                          child: Text(
+                            '${conteudo.concursoNome} (${conteudo.banca})',
+                            overflow: TextOverflow.ellipsis,
+                          ),
                         );
                       }),
                     ],
-                    onChanged: (v) async {
+                    onChanged: (v) {
                       setStateDialog(() {
                         concursoIdSelecionado = v;
                         materiaIdSelecionado = null;
@@ -190,18 +207,30 @@ class _TelaBibliotecaState extends State<TelaBiblioteca> with SingleTickerProvid
                   const SizedBox(height: 16),
 
                   // 2. Matéria
-                  const Text('2. Selecionar Matéria:', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 13)),
+                  const Text(
+                    '2. Selecionar Matéria:',
+                    style: TextStyle(fontWeight: FontWeight.bold, fontSize: 13),
+                  ),
                   const SizedBox(height: 8),
                   DropdownButton<String?>(
                     value: materiaIdSelecionado,
                     isExpanded: true,
-                    hint: Text(concursoIdSelecionado == null ? 'Primeiro selecione um edital' : 'Selecione a matéria'),
+                    hint: Text(
+                      concursoIdSelecionado == null
+                          ? 'Primeiro selecione um edital'
+                          : 'Selecione a matéria',
+                    ),
                     items: [
-                      const DropdownMenuItem(value: null, child: Text('Nenhuma matéria específica')),
-                      ...materiasDisponiveis.map((m) => DropdownMenuItem(
-                            value: m.id,
-                            child: Text(m.nome, overflow: TextOverflow.ellipsis),
-                          )),
+                      const DropdownMenuItem(
+                        value: null,
+                        child: Text('Nenhuma matéria específica'),
+                      ),
+                      ...materiasDisponiveis.map(
+                        (m) => DropdownMenuItem(
+                          value: m.id,
+                          child: Text(m.nome, overflow: TextOverflow.ellipsis),
+                        ),
+                      ),
                     ],
                     onChanged: concursoIdSelecionado == null
                         ? null
@@ -212,10 +241,12 @@ class _TelaBibliotecaState extends State<TelaBiblioteca> with SingleTickerProvid
                               topicosDisponiveis = [];
                             });
                             if (v != null) {
-                              final topicos = await _carregarTopicosDaMateria(v);
-                              setStateDialog(() {
-                                topicosDisponiveis = topicos;
-                              });
+                              final topicos = await _carregarTopicosDaMateria(
+                                v,
+                              );
+                              setStateDialog(
+                                () => topicosDisponiveis = topicos,
+                              );
                             }
                           },
                   ),
@@ -223,18 +254,33 @@ class _TelaBibliotecaState extends State<TelaBiblioteca> with SingleTickerProvid
                   const SizedBox(height: 16),
 
                   // 3. Tópico
-                  const Text('3. Selecionar Tópico (Opcional):', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 13)),
+                  const Text(
+                    '3. Selecionar Tópico (Opcional):',
+                    style: TextStyle(fontWeight: FontWeight.bold, fontSize: 13),
+                  ),
                   const SizedBox(height: 8),
                   DropdownButton<String?>(
                     value: topicoIdSelecionado,
                     isExpanded: true,
-                    hint: Text(materiaIdSelecionado == null ? 'Primeiro selecione uma matéria' : 'Selecione o tópico'),
+                    hint: Text(
+                      materiaIdSelecionado == null
+                          ? 'Primeiro selecione uma matéria'
+                          : 'Selecione o tópico',
+                    ),
                     items: [
-                      const DropdownMenuItem(value: null, child: Text('Nenhum tópico específico')),
-                      ...topicosDisponiveis.map((t) => DropdownMenuItem(
-                            value: t['id']?.toString(),
-                            child: Text(t['nome'] ?? t['titulo'] ?? 'Tópico', overflow: TextOverflow.ellipsis),
-                          )),
+                      const DropdownMenuItem(
+                        value: null,
+                        child: Text('Nenhum tópico específico'),
+                      ),
+                      ...topicosDisponiveis.map(
+                        (t) => DropdownMenuItem(
+                          value: t['id']?.toString(),
+                          child: Text(
+                            t['nome'] ?? t['titulo'] ?? 'Tópico',
+                            overflow: TextOverflow.ellipsis,
+                          ),
+                        ),
+                      ),
                     ],
                     onChanged: materiaIdSelecionado == null
                         ? null
@@ -242,7 +288,10 @@ class _TelaBibliotecaState extends State<TelaBiblioteca> with SingleTickerProvid
                   ),
 
                   const SizedBox(height: 16),
-                  const Text('Descrição (opcional):', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 13)),
+                  const Text(
+                    'Descrição (opcional):',
+                    style: TextStyle(fontWeight: FontWeight.bold, fontSize: 13),
+                  ),
                   const SizedBox(height: 8),
                   TextField(
                     controller: descricaoController,
@@ -267,22 +316,157 @@ class _TelaBibliotecaState extends State<TelaBiblioteca> with SingleTickerProvid
                     nome: nomeArquivo,
                     tipo: tipo,
                     caminhoLocal: caminhoLocal,
-                    materiaId: materiaIdSelecionado,
-                    topicoId: topicoIdSelecionado, // Salva o tópico vinculado
-                    descricao: descricaoController.text.isEmpty ? null : descricaoController.text,
+                    materiaIds: materiaIdSelecionado != null
+                        ? [materiaIdSelecionado!]
+                        : [],
+                    topicoIds: topicoIdSelecionado != null
+                        ? [topicoIdSelecionado!]
+                        : [],
+                    descricao: descricaoController.text.isEmpty
+                        ? null
+                        : descricaoController.text,
                   );
                   if (mounted) {
                     Navigator.pop(context);
                     _carregarRecursos();
                     ScaffoldMessenger.of(context).showSnackBar(
                       const SnackBar(
-                        content: Text('✅ Recurso adicionado e vinculado com sucesso!'),
+                        content: Text(
+                          '✅ Recurso adicionado e vinculado com sucesso!',
+                        ),
                         backgroundColor: Colors.green,
                       ),
                     );
                   }
                 },
                 child: const Text('Adicionar'),
+              ),
+            ],
+          );
+        },
+      ),
+    );
+  }
+
+  void _mostrarDialogVincularMais(Map<String, dynamic> recurso) async {
+    Map<String, ConteudoConcurso> concursosAgrupados = {};
+    try {
+      concursosAgrupados =
+          await AgrupadorMateriasService.obterMateriasAgrupadas();
+    } catch (_) {}
+
+    String? concursoIdSelecionado;
+    String? materiaIdSelecionado;
+
+    if (!mounted) return;
+
+    showDialog(
+      context: context,
+      builder: (context) => StatefulBuilder(
+        builder: (context, setStateDialog) {
+          List<MateriaDados> materiasDisponiveis = [];
+          if (concursoIdSelecionado != null &&
+              concursosAgrupados.containsKey(concursoIdSelecionado)) {
+            materiasDisponiveis =
+                concursosAgrupados[concursoIdSelecionado]!.materias;
+          }
+
+          return AlertDialog(
+            title: Text('Vincular "${recurso['nome']}" a outra matéria'),
+            content: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                const Text(
+                  'Selecione o edital:',
+                  style: TextStyle(fontWeight: FontWeight.bold, fontSize: 13),
+                ),
+                const SizedBox(height: 8),
+                DropdownButton<String?>(
+                  value: concursoIdSelecionado,
+                  isExpanded: true,
+                  hint: const Text('Selecione o edital'),
+                  items: [
+                    const DropdownMenuItem(
+                      value: null,
+                      child: Text('Selecione'),
+                    ),
+                    ...concursosAgrupados.entries.map(
+                      (entry) => DropdownMenuItem(
+                        value: entry.value.concursoId,
+                        child: Text(
+                          '${entry.value.concursoNome} (${entry.value.banca})',
+                          overflow: TextOverflow.ellipsis,
+                        ),
+                      ),
+                    ),
+                  ],
+                  onChanged: (v) {
+                    setStateDialog(() {
+                      concursoIdSelecionado = v;
+                      materiaIdSelecionado = null;
+                    });
+                  },
+                ),
+                const SizedBox(height: 16),
+                const Text(
+                  'Selecione a matéria:',
+                  style: TextStyle(fontWeight: FontWeight.bold, fontSize: 13),
+                ),
+                const SizedBox(height: 8),
+                DropdownButton<String?>(
+                  value: materiaIdSelecionado,
+                  isExpanded: true,
+                  hint: Text(
+                    concursoIdSelecionado == null
+                        ? 'Primeiro escolha o edital'
+                        : 'Selecione a matéria',
+                  ),
+                  items: [
+                    const DropdownMenuItem(
+                      value: null,
+                      child: Text('Selecione'),
+                    ),
+                    ...materiasDisponiveis.map(
+                      (m) => DropdownMenuItem(
+                        value: m.id,
+                        child: Text(m.nome, overflow: TextOverflow.ellipsis),
+                      ),
+                    ),
+                  ],
+                  onChanged: concursoIdSelecionado == null
+                      ? null
+                      : (v) => setStateDialog(() => materiaIdSelecionado = v),
+                ),
+              ],
+            ),
+            actions: [
+              TextButton(
+                onPressed: () => Navigator.pop(context),
+                child: const Text('Cancelar'),
+              ),
+              ElevatedButton(
+                onPressed: materiaIdSelecionado == null
+                    ? null
+                    : () async {
+                        await RecursosService.vincularRecursoA(
+                          recurso['id'],
+                          materiaId: materiaIdSelecionado,
+                        );
+                        if (mounted) {
+                          Navigator.pop(context);
+                          _carregarDadosIniciais();
+                          ScaffoldMessenger.of(context).showSnackBar(
+                            const SnackBar(
+                              content: Text(
+                                '✅ Novo vínculo adicionado com sucesso!',
+                              ),
+                              backgroundColor: Colors.green,
+                            ),
+                          );
+                        }
+                      },
+                child: const Text('Vincular'),
               ),
             ],
           );
@@ -298,25 +482,28 @@ class _TelaBibliotecaState extends State<TelaBiblioteca> with SingleTickerProvid
         final arquivo = File(caminho);
         if (await arquivo.exists()) {
           final resultado = await OpenFile.open(caminho);
-
           if (resultado.type != ResultType.done && mounted) {
             ScaffoldMessenger.of(context).showSnackBar(
-              SnackBar(content: Text('Não foi possível abrir o arquivo: ${resultado.message}')),
+              SnackBar(
+                content: Text('Não foi possível abrir: ${resultado.message}'),
+              ),
             );
           }
-        } else {
-          if (mounted) {
-            ScaffoldMessenger.of(context).showSnackBar(
-              const SnackBar(content: Text('O arquivo original não foi encontrado no dispositivo.')),
-            );
-          }
+        } else if (mounted) {
+          ScaffoldMessenger.of(context).showSnackBar(
+            const SnackBar(
+              content: Text(
+                'O arquivo original não foi encontrado no dispositivo.',
+              ),
+            ),
+          );
         }
       }
     } catch (e) {
       if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('Erro ao abrir arquivo: $e')),
-        );
+        ScaffoldMessenger.of(
+          context,
+        ).showSnackBar(SnackBar(content: Text('Erro ao abrir: $e')));
       }
     }
   }
@@ -339,17 +526,22 @@ class _TelaBibliotecaState extends State<TelaBiblioteca> with SingleTickerProvid
           tabs: const [
             Tab(text: 'Todos', icon: Icon(Icons.all_inclusive)),
             Tab(text: 'PDFs', icon: Icon(Icons.picture_as_pdf)),
+            Tab(text: 'EPUBs', icon: Icon(Icons.book)),
             Tab(text: 'Notas', icon: Icon(Icons.note)),
           ],
         ),
       ),
       floatingActionButton: PopupMenuButton<String>(
         onSelected: (valor) {
-          if (valor == 'pdf') _importarPDF();
-          if (valor == 'nota') _importarNota();
+          if (valor == 'pdf') _importarArquivo('pdf', 'PDFs', ['pdf']);
+          if (valor == 'epub')
+            _importarArquivo('epub', 'Livros EPUB', ['epub']);
+          if (valor == 'nota')
+            _importarArquivo('nota', 'Documentos de Texto', ['txt', 'md']);
         },
         itemBuilder: (context) => [
           const PopupMenuItem(value: 'pdf', child: Text('Importar PDF')),
+          const PopupMenuItem(value: 'epub', child: Text('Importar EPUB')),
           const PopupMenuItem(value: 'nota', child: Text('Importar Nota')),
         ],
         child: FloatingActionButton(
@@ -382,13 +574,20 @@ class _TelaBibliotecaState extends State<TelaBiblioteca> with SingleTickerProvid
                           child: Column(
                             mainAxisAlignment: MainAxisAlignment.center,
                             children: [
-                              Icon(Icons.folder_open, size: 64, color: Colors.grey[300]),
+                              Icon(
+                                Icons.folder_open,
+                                size: 64,
+                                color: Colors.grey[300],
+                              ),
                               const SizedBox(height: 16),
                               const Text('Nenhum recurso encontrado'),
                               const SizedBox(height: 8),
                               const Text(
-                                'Toque em [+] para adicionar PDF ou Anotações',
-                                style: TextStyle(color: Colors.grey, fontSize: 12),
+                                'Toque em [+] para adicionar PDF, EPUB ou Anotações',
+                                style: TextStyle(
+                                  color: Colors.grey,
+                                  fontSize: 12,
+                                ),
                               ),
                             ],
                           ),
@@ -398,11 +597,26 @@ class _TelaBibliotecaState extends State<TelaBiblioteca> with SingleTickerProvid
                           itemCount: _recursos.length,
                           itemBuilder: (context, index) {
                             final recurso = _recursos[index];
+                            final materiaIds = List<String>.from(
+                              recurso['materiaIds'] ?? [],
+                            );
+
                             return Card(
-                              margin: const EdgeInsets.symmetric(vertical: 4, horizontal: 0),
+                              margin: const EdgeInsets.symmetric(
+                                vertical: 4,
+                                horizontal: 0,
+                              ),
                               child: ListTile(
-                                leading: Icon(RecursosService.obterIconeTipo(recurso['tipo'] ?? 'outro')),
-                                title: Text(recurso['nome'] ?? 'Sem nome', maxLines: 1, overflow: TextOverflow.ellipsis),
+                                leading: Icon(
+                                  RecursosService.obterIconeTipo(
+                                    recurso['tipo'] ?? 'outro',
+                                  ),
+                                ),
+                                title: Text(
+                                  recurso['nome'] ?? 'Sem nome',
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                ),
                                 subtitle: Column(
                                   crossAxisAlignment: CrossAxisAlignment.start,
                                   mainAxisSize: MainAxisSize.min,
@@ -414,27 +628,76 @@ class _TelaBibliotecaState extends State<TelaBiblioteca> with SingleTickerProvid
                                         overflow: TextOverflow.ellipsis,
                                         style: const TextStyle(fontSize: 11),
                                       ),
+                                    const SizedBox(height: 2),
                                     Text(
-                                      RecursosService.formatarTamanho(recurso['tamanhoBytes'] ?? 0),
-                                      style: TextStyle(fontSize: 11, color: Colors.grey[600]),
+                                      'Tamanho: ${RecursosService.formatarTamanho(recurso['tamanhoBytes'] ?? 0)}',
+                                      style: TextStyle(
+                                        fontSize: 11,
+                                        color: Colors.grey[600],
+                                      ),
                                     ),
+                                    if (materiaIds.isNotEmpty) ...[
+                                      const SizedBox(height: 4),
+                                      Wrap(
+                                        spacing: 4,
+                                        runSpacing: 2,
+                                        children: materiaIds.map((mId) {
+                                          final nomeMat =
+                                              _nomesMateriasCache[mId] ??
+                                              'Matéria vinculada';
+                                          return Chip(
+                                            label: Text(
+                                              nomeMat,
+                                              style: const TextStyle(
+                                                fontSize: 10,
+                                              ),
+                                            ),
+                                            visualDensity:
+                                                VisualDensity.compact,
+                                            materialTapTargetSize:
+                                                MaterialTapTargetSize
+                                                    .shrinkWrap,
+                                            padding: EdgeInsets.zero,
+                                          );
+                                        }).toList(),
+                                      ),
+                                    ],
                                   ],
                                 ),
+                                isThreeLine: true,
                                 trailing: PopupMenuButton(
                                   itemBuilder: (context) => [
-                                    const PopupMenuItem(value: 'abrir', child: Text('Abrir')),
-                                    const PopupMenuItem(value: 'deletar', child: Text('Deletar')),
+                                    const PopupMenuItem(
+                                      value: 'abrir',
+                                      child: Text('Abrir'),
+                                    ),
+                                    const PopupMenuItem(
+                                      value: 'vincular_mais',
+                                      child: Text('Vincular a outra matéria'),
+                                    ),
+                                    const PopupMenuItem(
+                                      value: 'deletar',
+                                      child: Text('Deletar'),
+                                    ),
                                   ],
                                   onSelected: (value) async {
                                     if (value == 'abrir') {
                                       _abrirRecurso(recurso);
+                                    } else if (value == 'vincular_mais') {
+                                      _mostrarDialogVincularMais(recurso);
                                     } else if (value == 'deletar') {
-                                      await RecursosService.deletarRecurso(recurso['id']);
+                                      await RecursosService.deletarRecurso(
+                                        recurso['id'],
+                                      );
                                       _carregarRecursos();
                                       if (mounted) {
-                                        ScaffoldMessenger.of(context).showSnackBar(
+                                        ScaffoldMessenger.of(
+                                          context,
+                                        ).showSnackBar(
                                           const SnackBar(
-                                            content: Text('❌ Removido da biblioteca'),
+                                            content: Text(
+                                              '❌ Removido da biblioteca',
+                                            ),
                                             backgroundColor: Colors.red,
                                           ),
                                         );

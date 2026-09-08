@@ -142,8 +142,9 @@ class _TelaCadastroEditalState extends State<TelaCadastroEdital> {
                   final subs = subsJson
                       .map((s) {
                         if (s is String) return s;
-                        if (s is Map)
+                        if (s is Map) {
                           return (s['nome'] ?? s['name'] ?? '').toString();
+                        }
                         return s.toString();
                       })
                       .where((s) => s.trim().isNotEmpty)

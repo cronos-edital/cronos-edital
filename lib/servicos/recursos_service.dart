@@ -3,26 +3,11 @@ import 'dart:io';
 import 'package:flutter/material.dart';
 import '../db/app_storage.dart';
 
-/// Serviço para gerenciar PDFs e anotações vinculadas às matérias
+/// Serviço para gerenciar PDFs, EPUBs e anotações vinculadas a múltiplas matérias e tópicos
 class RecursosService {
   static const String _kRecursos = 'ct_recursos';
 
-  /// Estrutura de um recurso armazenado:
-  /// {
-  ///   'id': 'recurso_1695340200000',
-  ///   'nome': 'Lei_Seca_2024.pdf',
-  ///   'tipo': 'pdf' | 'nota' | 'link',
-  ///   'tamanhoBytes': 2048576,
-  ///   'materiaId': 'materia_123' (nullable),
-  ///   'topicoId': 'topico_456' (nullable),
-  ///   'caminhoLocal': '/storage/emulated/.../documento.pdf',
-  ///   'url': null (se for link, aqui vai a URL),
-  ///   'criado': '2024-08-31T14:30:00Z',
-  ///   'modificado': '2024-08-31T14:30:00Z',
-  ///   'descricao': 'Resumo de Direito Constitucional'
-  /// }
-
-  /// Lista todos os recursos com filtros opcionais
+  /// Lista todos os recursos com suporte a filtros múltiplos
   static Future<List<Map<String, dynamic>>> listarRecursos({
     String? materiaId,
     String? topicoId,
@@ -36,17 +21,40 @@ class RecursosService {
     if (json != null && json.isNotEmpty) {
       try {
         final lista = jsonDecode(json) as List;
-        recursos = lista.map((e) => Map<String, dynamic>.from(e as Map)).toList();
+        recursos = lista.map((e) {
+          final map = Map<String, dynamic>.from(e as Map);
+
+          // Compatibilidade retroativa: se o item antigo tiver string única, converte para lista
+          if (map['materiaIds'] == null) {
+            final mId = map['materiaId']?.toString();
+            map['materiaIds'] = (mId != null && mId.isNotEmpty)
+                ? [mId]
+                : <String>[];
+          }
+          if (map['topicoIds'] == null) {
+            final tId = map['topicoId']?.toString();
+            map['topicoIds'] = (tId != null && tId.isNotEmpty)
+                ? [tId]
+                : <String>[];
+          }
+          return map;
+        }).toList();
       } catch (_) {}
     }
 
-    // Aplicar filtros
+    // Aplicar filtros suportando listas de vínculos
     if (materiaId != null && materiaId.isNotEmpty) {
-      recursos = recursos.where((r) => r['materiaId'] == materiaId).toList();
+      recursos = recursos.where((r) {
+        final mList = List<String>.from(r['materiaIds'] ?? []);
+        return mList.contains(materiaId);
+      }).toList();
     }
 
     if (topicoId != null && topicoId.isNotEmpty) {
-      recursos = recursos.where((r) => r['topicoId'] == topicoId).toList();
+      recursos = recursos.where((r) {
+        final tList = List<String>.from(r['topicoIds'] ?? []);
+        return tList.contains(topicoId);
+      }).toList();
     }
 
     if (tipo != null && tipo.isNotEmpty) {
@@ -73,19 +81,37 @@ class RecursosService {
     return recursos;
   }
 
-  /// Adiciona um novo recurso (arquivo local) com suporte a materiaId e topicoId
+  /// Adiciona um novo recurso aceitando listas opcionais de matérias e tópicos
   static Future<void> adicionarRecurso({
     required String nome,
     required String tipo,
     required String caminhoLocal,
-    String? materiaId,
-    String? topicoId,
+    List<String>? materiaIds,
+    List<String>? topicoIds,
+    String? materiaId, // Compatibilidade com chamada antiga unitária
+    String? topicoId, // Compatibilidade com chamada antiga unitária
     String? descricao,
   }) async {
     final prefs = await AppStorage.getInstance();
     final agora = DateTime.now();
 
-    // Calcular tamanho do arquivo
+    // Normaliza os IDs passados em lista ou unitário
+    final listaMaterias = <String>[];
+    if (materiaIds != null) listaMaterias.addAll(materiaIds);
+    if (materiaId != null &&
+        materiaId.isNotEmpty &&
+        !listaMaterias.contains(materiaId)) {
+      listaMaterias.add(materiaId);
+    }
+
+    final listaTopicos = <String>[];
+    if (topicoIds != null) listaTopicos.addAll(topicoIds);
+    if (topicoId != null &&
+        topicoId.isNotEmpty &&
+        !listaTopicos.contains(topicoId)) {
+      listaTopicos.add(topicoId);
+    }
+
     int tamanhoBytes = 0;
     try {
       final file = File(caminhoLocal);
@@ -99,8 +125,8 @@ class RecursosService {
       'nome': nome,
       'tipo': tipo,
       'tamanhoBytes': tamanhoBytes,
-      'materiaId': materiaId,
-      'topicoId': topicoId,
+      'materiaIds': listaMaterias,
+      'topicoIds': listaTopicos,
       'caminhoLocal': caminhoLocal,
       'criado': agora.toIso8601String(),
       'modificado': agora.toIso8601String(),
@@ -112,12 +138,68 @@ class RecursosService {
     await prefs.setString(_kRecursos, jsonEncode(lista));
   }
 
-  /// Atualiza metadados de um recurso
+  /// Adiciona um vínculo de matéria ou tópico a um recurso existente sem duplicá-lo
+  static Future<void> vincularRecursoA(
+    String recursoId, {
+    String? materiaId,
+    String? topicoId,
+  }) async {
+    final prefs = await AppStorage.getInstance();
+    final lista = await listarRecursos();
+
+    final idx = lista.indexWhere((r) => r['id'] == recursoId);
+    if (idx < 0) return;
+
+    final materiaIds = List<String>.from(lista[idx]['materiaIds'] ?? []);
+    final topicoIds = List<String>.from(lista[idx]['topicoIds'] ?? []);
+
+    if (materiaId != null &&
+        materiaId.isNotEmpty &&
+        !materiaIds.contains(materiaId)) {
+      materiaIds.add(materiaId);
+    }
+    if (topicoId != null &&
+        topicoId.isNotEmpty &&
+        !topicoIds.contains(topicoId)) {
+      topicoIds.add(topicoId);
+    }
+
+    lista[idx]['materiaIds'] = materiaIds;
+    lista[idx]['topicoIds'] = topicoIds;
+    lista[idx]['modificado'] = DateTime.now().toIso8601String();
+
+    await prefs.setString(_kRecursos, jsonEncode(lista));
+  }
+
+  /// Remove um vínculo específico de matéria ou tópico do recurso
+  static Future<void> desvincularRecursoDe(
+    String recursoId, {
+    String? materiaId,
+    String? topicoId,
+  }) async {
+    final prefs = await AppStorage.getInstance();
+    final lista = await listarRecursos();
+
+    final idx = lista.indexWhere((r) => r['id'] == recursoId);
+    if (idx < 0) return;
+
+    final materiaIds = List<String>.from(lista[idx]['materiaIds'] ?? []);
+    final topicoIds = List<String>.from(lista[idx]['topicoIds'] ?? []);
+
+    if (materiaId != null) materiaIds.remove(materiaId);
+    if (topicoId != null) topicoIds.remove(topicoId);
+
+    lista[idx]['materiaIds'] = materiaIds;
+    lista[idx]['topicoIds'] = topicoIds;
+    lista[idx]['modificado'] = DateTime.now().toIso8601String();
+
+    await prefs.setString(_kRecursos, jsonEncode(lista));
+  }
+
+  /// Atualiza metadados gerais do recurso
   static Future<void> atualizarRecurso({
     required String recursoId,
     String? nome,
-    String? materiaId,
-    String? topicoId,
     String? descricao,
   }) async {
     final prefs = await AppStorage.getInstance();
@@ -127,15 +209,13 @@ class RecursosService {
     if (idx < 0) return;
 
     if (nome != null) lista[idx]['nome'] = nome;
-    if (materiaId != null) lista[idx]['materiaId'] = materiaId;
-    if (topicoId != null) lista[idx]['topicoId'] = topicoId;
     if (descricao != null) lista[idx]['descricao'] = descricao;
     lista[idx]['modificado'] = DateTime.now().toIso8601String();
 
     await prefs.setString(_kRecursos, jsonEncode(lista));
   }
 
-  /// Deleta um recurso apenas da base interna do app
+  /// Deleta o recurso por completo
   static Future<void> deletarRecurso(String recursoId) async {
     final prefs = await AppStorage.getInstance();
     final lista = await listarRecursos();
@@ -148,7 +228,8 @@ class RecursosService {
   static String formatarTamanho(int bytes) {
     if (bytes < 1024) return '$bytes B';
     if (bytes < 1024 * 1024) return '${(bytes / 1024).toStringAsFixed(1)} KB';
-    if (bytes < 1024 * 1024 * 1024) return '${(bytes / (1024 * 1024)).toStringAsFixed(1)} MB';
+    if (bytes < 1024 * 1024 * 1024)
+      return '${(bytes / (1024 * 1024)).toStringAsFixed(1)} MB';
     return '${(bytes / (1024 * 1024 * 1024)).toStringAsFixed(1)} GB';
   }
 
@@ -157,6 +238,8 @@ class RecursosService {
     switch (tipo) {
       case 'pdf':
         return Icons.picture_as_pdf;
+      case 'epub':
+        return Icons.book;
       case 'nota':
         return Icons.note_outlined;
       case 'link':

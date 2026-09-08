@@ -1,5 +1,4 @@
 import 'dart:convert';
-
 import 'package:sqflite/sqflite.dart';
 import 'package:path/path.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -34,7 +33,12 @@ class DatabaseHelper {
     final dbPath = await getDatabasesPath();
     final path = join(dbPath, filePath);
 
-    return await openDatabase(path, version: 6, onCreate: _createDB, onUpgrade: _upgradeDB);
+    return await openDatabase(
+      path,
+      version: 6,
+      onCreate: _createDB,
+      onUpgrade: _upgradeDB,
+    );
   }
 
   Future _upgradeDB(Database db, int oldVersion, int newVersion) async {
@@ -58,7 +62,6 @@ class DatabaseHelper {
   }
 
   Future _createDB(Database db, int version) async {
-    // Tabela de Concursos (vem do PC via sync)
     await db.execute('''
       CREATE TABLE concursos (
         id TEXT PRIMARY KEY,
@@ -69,7 +72,6 @@ class DatabaseHelper {
       )
     ''');
 
-    // Tabela de Matérias (vem do PC via sync)
     await db.execute('''
       CREATE TABLE materias (
         id TEXT PRIMARY KEY,
@@ -78,7 +80,6 @@ class DatabaseHelper {
       )
     ''');
 
-    // Tabela de Sessões (Leitura e ESCRITA no App - OFFLINE FIRST)
     await db.execute('''
       CREATE TABLE sessoes (
         id TEXT PRIMARY KEY,
@@ -97,7 +98,6 @@ class DatabaseHelper {
     await _createDomainRecordsTable(db);
     await _createSettingsTable(db);
     await _createSessionIndexes(db);
-    // Nota: 'sincronizado' = 0 (Não enviado ao PC), 1 (Já enviado ao PC)
   }
 
   Future<void> _createDomainRecordsTable(DatabaseExecutor db) async {
@@ -126,23 +126,31 @@ class DatabaseHelper {
   }
 
   Future<void> _createSessionIndexes(DatabaseExecutor db) async {
-    await db.execute('CREATE INDEX IF NOT EXISTS idx_sessoes_data ON sessoes (data)');
-    await db.execute('CREATE INDEX IF NOT EXISTS idx_sessoes_concurso ON sessoes (concursoId)');
+    await db.execute(
+      'CREATE INDEX IF NOT EXISTS idx_sessoes_data ON sessoes (data)',
+    );
+    await db.execute(
+      'CREATE INDEX IF NOT EXISTS idx_sessoes_concurso ON sessoes (concursoId)',
+    );
   }
 
   Future<String?> lerConfiguracao(String key) async {
     final db = await instance.database;
-    final rows = await db.query('app_settings', where: 'key = ?', whereArgs: [key], limit: 1);
+    final rows = await db.query(
+      'app_settings',
+      where: 'key = ?',
+      whereArgs: [key],
+      limit: 1,
+    );
     return rows.isEmpty ? null : rows.first['value'] as String;
   }
 
   Future<void> salvarConfiguracao(String key, String value) async {
     final db = await instance.database;
-    await db.insert(
-      'app_settings',
-      {'key': key, 'value': value},
-      conflictAlgorithm: ConflictAlgorithm.replace,
-    );
+    await db.insert('app_settings', {
+      'key': key,
+      'value': value,
+    }, conflictAlgorithm: ConflictAlgorithm.replace);
   }
 
   Future<void> removerConfiguracao(String key) async {
@@ -168,19 +176,24 @@ class DatabaseHelper {
   ) async {
     final db = await instance.database;
     await db.transaction((txn) async {
-      await txn.delete('domain_records', where: 'collection = ?', whereArgs: [collection]);
+      await txn.delete(
+        'domain_records',
+        where: 'collection = ?',
+        whereArgs: [collection],
+      );
       final batch = txn.batch();
       for (var index = 0; index < records.length; index++) {
         final record = records[index];
         final map = record is Map ? Map<String, dynamic>.from(record) : null;
         final id = map?['id']?.toString();
         final recordId = id == null || id.isEmpty ? 'position_$index' : id;
+
         batch.insert('domain_records', {
           'collection': collection,
           'recordId': recordId,
           'position': index,
           'payload': jsonEncode(record),
-        });
+        }, conflictAlgorithm: ConflictAlgorithm.replace);
       }
       await batch.commit(noResult: true);
     });
@@ -193,17 +206,23 @@ class DatabaseHelper {
       final registros = jsonDecode(json);
       if (registros is! List) continue;
       if (key == 'ct_concursos') {
-        await sincronizarConcursos(registros.whereType<Map>().map(Map<String, dynamic>.from).toList());
+        await sincronizarConcursos(
+          registros.whereType<Map>().map(Map<String, dynamic>.from).toList(),
+        );
         await prefs.remove(key);
         continue;
       }
       if (key == 'ct_materias') {
-        await sincronizarMaterias(registros.whereType<Map>().map(Map<String, dynamic>.from).toList());
+        await sincronizarMaterias(
+          registros.whereType<Map>().map(Map<String, dynamic>.from).toList(),
+        );
         await prefs.remove(key);
         continue;
       }
       if (key == 'ct_sessoes') {
-        await substituirSessoes(registros.whereType<Map>().map(Map<String, dynamic>.from).toList());
+        await substituirSessoes(
+          registros.whereType<Map>().map(Map<String, dynamic>.from).toList(),
+        );
         await prefs.remove(key);
         continue;
       }
@@ -216,33 +235,49 @@ class DatabaseHelper {
   }
 
   static const _colecoesMigraveis = <String>{
-    'ct_concursos', 'ct_materias', 'ct_topicos', 'ct_subtopicos', 'ct_sessoes',
-    'ct_questoes', 'ct_excluidos_concursos', 'ct_simulados', 'ct_recursos',
-    'ct_flashcard_decks', 'ct_flashcards', 'ct_flashcard_log', 'ct_revisoes',
+    'ct_concursos',
+    'ct_materias',
+    'ct_topicos',
+    'ct_subtopicos',
+    'ct_sessoes',
+    'ct_questoes',
+    'ct_excluidos_concursos',
+    'ct_simulados',
+    'ct_recursos',
+    'ct_flashcard_decks',
+    'ct_flashcards',
+    'ct_flashcard_log',
+    'ct_revisoes',
   };
 
-  // ----------------------------------------------------
-  // MÉTODOS PARA O CRONÔMETRO (SESSÕES)
-  // ----------------------------------------------------
-
-  // Grava o tempo que você estudou no parque (offline)
   Future<void> inserirSessao(Map<String, dynamic> sessao) async {
     final db = await instance.database;
-    // Força o status para não sincronizado (0) ao inserir localmente
     final registro = Map<String, dynamic>.from(sessao);
     registro['sincronizado'] = 0;
-    await db.insert('sessoes', registro, conflictAlgorithm: ConflictAlgorithm.replace);
+    await db.insert(
+      'sessoes',
+      registro,
+      conflictAlgorithm: ConflictAlgorithm.replace,
+    );
   }
 
-  // Busca todas as sessões que o celular gravou mas ainda não enviou pro Python
   Future<List<Map<String, dynamic>>> getSessoesNaoSincronizadas() async {
     final db = await instance.database;
-    return await db.query('sessoes', where: 'sincronizado = ?', whereArgs: [0]);
+    final result = await db.query(
+      'sessoes',
+      where: 'sincronizado = ?',
+      whereArgs: [0],
+    );
+    return result.map((e) => Map<String, dynamic>.from(e)).toList();
   }
 
   Future<List<Map<String, dynamic>>> getSessoes() async {
     final db = await instance.database;
-    return db.query('sessoes', orderBy: 'data DESC, horaInicio DESC');
+    final result = await db.query(
+      'sessoes',
+      orderBy: 'data DESC, horaInicio DESC',
+    );
+    return result.map((e) => Map<String, dynamic>.from(e)).toList();
   }
 
   Future<Set<String>> getDiasEstudados() async {
@@ -252,7 +287,10 @@ class DatabaseHelper {
       FROM sessoes
       WHERE duracaoSegundos > 0 AND data IS NOT NULL AND length(data) >= 10
     ''');
-    return rows.map((row) => row['dia']?.toString()).whereType<String>().toSet();
+    return rows
+        .map((row) => row['dia']?.toString())
+        .whereType<String>()
+        .toSet();
   }
 
   Future<Map<String, int>> getSegundosPorConcurso() async {
@@ -272,12 +310,15 @@ class DatabaseHelper {
   Future<Map<String, int>> getSegundosPorDia({required DateTime desde}) async {
     final db = await instance.database;
     final inicio = desde.toIso8601String().substring(0, 10);
-    final rows = await db.rawQuery('''
+    final rows = await db.rawQuery(
+      '''
       SELECT substr(data, 1, 10) AS dia, COALESCE(SUM(duracaoSegundos), 0) AS segundos
       FROM sessoes
       WHERE data >= ? AND duracaoSegundos > 0
       GROUP BY substr(data, 1, 10)
-    ''', [inicio]);
+    ''',
+      [inicio],
+    );
     return {
       for (final row in rows)
         row['dia'].toString(): (row['segundos'] as num?)?.toInt() ?? 0,
@@ -287,8 +328,16 @@ class DatabaseHelper {
   Future<void> substituirSessoes(List<Map<String, dynamic>> sessoes) async {
     final db = await instance.database;
     await db.transaction((txn) async {
+      final sessoesNaoSincronizadas = await txn.query(
+        'sessoes',
+        where: 'sincronizado = ?',
+        whereArgs: [0],
+      );
+
       await txn.delete('sessoes');
+
       final batch = txn.batch();
+
       for (final sessao in sessoes) {
         final id = sessao['id']?.toString();
         if (id == null || id.isEmpty) continue;
@@ -306,11 +355,19 @@ class DatabaseHelper {
           'sincronizado': sessao['sincronizado'] as int? ?? 1,
         }, conflictAlgorithm: ConflictAlgorithm.replace);
       }
+
+      for (final sessaoLocal in sessoesNaoSincronizadas) {
+        batch.insert(
+          'sessoes',
+          Map<String, dynamic>.from(sessaoLocal),
+          conflictAlgorithm: ConflictAlgorithm.replace,
+        );
+      }
+
       await batch.commit(noResult: true);
     });
   }
 
-  // Chamado após a API do Python responder "Recebi os dados!"
   Future<void> marcarSessoesComoSincronizadas(List<String> ids) async {
     if (ids.isEmpty) return;
     final db = await instance.database;
@@ -326,14 +383,9 @@ class DatabaseHelper {
     await batch.commit(noResult: true);
   }
 
-  // ----------------------------------------------------
-  // MÉTODOS PARA OS EDITAIS (PULL DO PC)
-  // ----------------------------------------------------
-
-  // Substitui o cache local de concursos pelo estado atual do PC.
-  // Usamos delete + insert em transação para que concursos removidos
-  // no desktop também somem do celular (evita "fantasmas" na lista).
-  Future<void> sincronizarConcursos(List<Map<String, dynamic>> concursos) async {
+  Future<void> sincronizarConcursos(
+    List<Map<String, dynamic>> concursos,
+  ) async {
     final db = await instance.database;
     await db.transaction((txn) async {
       await txn.delete('concursos');
@@ -341,17 +393,13 @@ class DatabaseHelper {
       for (var c in concursos) {
         final id = c['id']?.toString();
         if (id == null || id.isEmpty) continue;
-        batch.insert(
-          'concursos',
-          {
-            'id': id,
-            'nome': (c['nome'] ?? '').toString(),
-            'banca': (c['banca'] ?? '').toString(),
-            'logoBase64': c['logoBase64']?.toString(),
-            'logoEmoji': c['logoEmoji']?.toString(),
-          },
-          conflictAlgorithm: ConflictAlgorithm.replace,
-        );
+        batch.insert('concursos', {
+          'id': id,
+          'nome': (c['nome'] ?? '').toString(),
+          'banca': (c['banca'] ?? '').toString(),
+          'logoBase64': c['logoBase64']?.toString(),
+          'logoEmoji': c['logoEmoji']?.toString(),
+        }, conflictAlgorithm: ConflictAlgorithm.replace);
       }
       await batch.commit(noResult: true);
     });
@@ -365,44 +413,53 @@ class DatabaseHelper {
       for (var m in materias) {
         final id = m['id']?.toString();
         if (id == null || id.isEmpty) continue;
-        // O desktop pode gravar a chave do concurso-pai como concursoId,
-        // concurso_id ou id_concurso dependendo da versão do payload.
-        final concursoId = (m['concursoId'] ?? m['concurso_id'] ?? m['id_concurso'] ?? '').toString();
-        batch.insert(
-          'materias',
-          {
-            'id': id,
-            'concursoId': concursoId,
-            'nome': (m['nome'] ?? '').toString(),
-          },
-          conflictAlgorithm: ConflictAlgorithm.replace,
-        );
+        final concursoId =
+            (m['concursoId'] ?? m['concurso_id'] ?? m['id_concurso'] ?? '')
+                .toString();
+        batch.insert('materias', {
+          'id': id,
+          'concursoId': concursoId,
+          'nome': (m['nome'] ?? '').toString(),
+        }, conflictAlgorithm: ConflictAlgorithm.replace);
       }
       await batch.commit(noResult: true);
     });
   }
 
-  // Para carregar a lista nos Dropdowns da interface do App
   Future<List<Map<String, dynamic>>> getConcursos() async {
     final db = await instance.database;
-    return await db.query('concursos');
+    final result = await db.query('concursos');
+    return result.map((e) => Map<String, dynamic>.from(e)).toList();
   }
 
-  Future<List<Map<String, dynamic>>> getMateriasPorConcurso(String concursoId) async {
+  Future<List<Map<String, dynamic>>> getMateriasPorConcurso(
+    String concursoId,
+  ) async {
     final db = await instance.database;
-    return await db.query('materias', where: 'concursoId = ?', whereArgs: [concursoId]);
+    final result = await db.query(
+      'materias',
+      where: 'concursoId = ?',
+      whereArgs: [concursoId],
+    );
+    return result.map((e) => Map<String, dynamic>.from(e)).toList();
   }
 
-  // Insere/atualiza um concurso cadastrado localmente no app (fluxo offline
-  // de "Cadastrar Novo Concurso"), sem esperar por um sync do PC.
   Future<void> inserirConcursoLocal(Map<String, dynamic> concurso) async {
     final db = await instance.database;
-    await db.insert('concursos', concurso, conflictAlgorithm: ConflictAlgorithm.replace);
+    await db.insert(
+      'concursos',
+      concurso,
+      conflictAlgorithm: ConflictAlgorithm.replace,
+    );
   }
 
   Future<void> inserirMateriaLocal(Map<String, dynamic> materia) async {
     final db = await instance.database;
-    await db.insert('materias', materia, conflictAlgorithm: ConflictAlgorithm.replace);
+    await db.insert(
+      'materias',
+      materia,
+      conflictAlgorithm: ConflictAlgorithm.replace,
+    );
   }
 
   Future<void> substituirConcursoComMaterias(
@@ -426,46 +483,58 @@ class DatabaseHelper {
       if (existente.isNotEmpty) {
         throw StateError('O concurso $concursoId já está instalado.');
       }
-      await txn.insert(
-        'concursos',
-        {
-          'id': concursoId,
-          'nome': (concurso['nome'] ?? '').toString(),
-          'banca': (concurso['banca'] ?? '').toString(),
-          'logoBase64': concurso['logoBase64']?.toString(),
-          'logoEmoji': concurso['logoEmoji']?.toString(),
-        },
-        conflictAlgorithm: ConflictAlgorithm.replace,
+      await txn.insert('concursos', {
+        'id': concursoId,
+        'nome': (concurso['nome'] ?? '').toString(),
+        'banca': (concurso['banca'] ?? '').toString(),
+        'logoBase64': concurso['logoBase64']?.toString(),
+        'logoEmoji': concurso['logoEmoji']?.toString(),
+      }, conflictAlgorithm: ConflictAlgorithm.replace);
+      await txn.delete(
+        'materias',
+        where: 'concursoId = ?',
+        whereArgs: [concursoId],
       );
-      await txn.delete('materias', where: 'concursoId = ?', whereArgs: [concursoId]);
 
       for (final materia in materias) {
         final materiaId = materia['id']?.toString();
         if (materiaId == null || materiaId.isEmpty) continue;
-        await txn.insert(
-          'materias',
-          {
-            'id': materiaId,
-            'concursoId': concursoId,
-            'nome': (materia['nome'] ?? '').toString(),
-          },
-          conflictAlgorithm: ConflictAlgorithm.replace,
-        );
+        await txn.insert('materias', {
+          'id': materiaId,
+          'concursoId': concursoId,
+          'nome': (materia['nome'] ?? '').toString(),
+        }, conflictAlgorithm: ConflictAlgorithm.replace);
       }
     });
   }
 
-  // Remove um concurso e as matérias listadas (já filtradas pelo chamador)
-  // do SQLite local — usado tanto pela exclusão manual quanto pela
-  // aplicação de tombstones vindos de um sync.
-  Future<void> excluirConcursoLocal(String concursoId, List<String> materiaIds) async {
+  Future<void> excluirConcursoLocal(
+    String concursoId,
+    List<String> materiaIds,
+  ) async {
     final db = await instance.database;
     await db.transaction((txn) async {
       await txn.delete('concursos', where: 'id = ?', whereArgs: [concursoId]);
-      await txn.delete('materias', where: 'concursoId = ?', whereArgs: [concursoId]);
+      await txn.delete(
+        'materias',
+        where: 'concursoId = ?',
+        whereArgs: [concursoId],
+      );
+
+      // [CORREÇÃO] Apaga também as sessões associadas ao edital excluído
+      await txn.delete(
+        'sessoes',
+        where: 'concursoId = ?',
+        whereArgs: [concursoId],
+      );
+
       if (materiaIds.isNotEmpty) {
         final placeholders = List.filled(materiaIds.length, '?').join(',');
-        await txn.delete('materias', where: 'id IN ($placeholders)', whereArgs: materiaIds);
+        await txn.delete(
+          'materias',
+          where: 'id IN ($placeholders)',
+          whereArgs: materiaIds,
+        );
       }
     });
   }

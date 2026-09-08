@@ -12,11 +12,10 @@ import 'tela_cadastro_edital.dart' as cadastro_tela;
 import 'tela_materias_agrupadas.dart';
 import 'tela_biblioteca.dart';
 import '../cronometro_screen.dart';
-import '../db/database_helper.dart';
+// import '../db/database_helper.dart';
 import '../theme_controller.dart';
 import 'tela_editais_premium.dart';
-import '../servicos/estatisticas_concursos_service.dart';
-import '../servicos/concurso_cascade_service.dart';
+import '../controllers/tela_inicial_controller.dart';
 
 class TelaInicialMobile extends StatefulWidget {
   const TelaInicialMobile({super.key});
@@ -49,39 +48,28 @@ class _TelaInicialMobileState extends State<TelaInicialMobile> {
 
   Future<void> _carregarDadosLocais() async {
     setState(() => _carregando = true);
-    final prefs = await AppStorage.getInstance();
 
-    final concursosDecodificados = await DatabaseHelper.instance.getConcursos();
-    final materiasDecodificadas = await _lerMateriasDoBanco();
-    String? questoesJson = prefs.getString('ct_questoes');
+    // [NOVO] O Controller assume toda a responsabilidade de carregar e calcular
+    final dados = await TelaInicialController.carregarDadosCompletos();
 
-    if (concursosDecodificados.isNotEmpty) {
-      try {
-        List<dynamic> questoesDecodificadas = questoesJson != null
-            ? jsonDecode(questoesJson)
-            : [];
+    if (!mounted) return;
+    setState(() {
+      _concursos = dados.concursos;
+      _totalConcursos = dados.concursos.length;
+      _totalSegundosGerais = dados.totalSegundosGerais;
+      _totalQuestoesGerais = dados.totalQuestoesGerais;
+      _totalAcertosGerais = dados.totalAcertosGerais;
+      _streak = dados.streak;
+      _destaques = dados.destaques;
+      _sugestao = dados.sugestao;
+      _rankingMaterias = dados.rankingMaterias;
+      _infoLicenca = dados.infoLicenca;
+      _carregando = false;
+    });
 
-        await _calcularEstatisticasReais(
-          materiasDecodificadas,
-          questoesDecodificadas,
-        );
-        if (!mounted) return;
-        setState(() {
-          _concursos = concursosDecodificados;
-          _totalConcursos = _concursos.length;
-        });
-      } catch (e) {
-        debugPrint('Erro ao decodificar dados locais: $e');
-      }
-    }
-
-    // Atualiza o streak (aplica congelamento automático se necessário) toda
-    // vez que os dados são recarregados — cobre tanto a abertura do app
-    // quanto o retorno de uma sessão de estudo recém-registrada.
-    final streak = await StreakService.obterEAtualizar();
-    if (mounted) {
-      setState(() => _streak = streak);
-      if (streak.congelamentoUsadoAgora) {
+    // Tratamentos de alertas de Streak (mantidos limpos na tela)
+    if (dados.streak != null) {
+      if (dados.streak!.congelamentoUsadoAgora) {
         WidgetsBinding.instance.addPostFrameCallback((_) {
           if (!mounted) return;
           ScaffoldMessenger.of(context).showSnackBar(
@@ -94,13 +82,13 @@ class _TelaInicialMobileState extends State<TelaInicialMobile> {
           );
         });
       }
-      if (streak.marcoBatidoAgora != null) {
+      if (dados.streak!.marcoBatidoAgora != null) {
         WidgetsBinding.instance.addPostFrameCallback((_) {
           if (!mounted) return;
           ScaffoldMessenger.of(context).showSnackBar(
             SnackBar(
               content: Text(
-                '🏅 Marco de ${streak.marcoBatidoAgora} dias seguidos alcançado!',
+                '🏅 Marco de ${dados.streak!.marcoBatidoAgora} dias seguidos alcançado!',
               ),
               backgroundColor: Colors.amber.shade800,
             ),
@@ -108,31 +96,8 @@ class _TelaInicialMobileState extends State<TelaInicialMobile> {
         });
       }
     }
-
-    // Recordes/padrões pessoais — leve o suficiente para rodar toda vez
-    // que os dados são recarregados, sem precisar de estado persistido.
-    final destaques = await RecordesPessoaisService.obterDestaques();
-    final sugestao = await RecordesPessoaisService.obterSugestaoHoje();
-    final ranking = await RankingMateriasService.obterTop(limite: 5);
-    final infoLicenca = await LicencaService.obterInfoLicenca();
-    if (mounted) {
-      setState(() {
-        _destaques = destaques;
-        _sugestao = sugestao;
-        _rankingMaterias = ranking;
-        _infoLicenca = infoLicenca;
-      });
-    }
-
-    setState(() => _carregando = false);
   }
 
-  Future<List<Map<String, dynamic>>> _lerMateriasDoBanco() async {
-    final db = await DatabaseHelper.instance.database;
-    return db.query('materias');
-  }
-
-  // ── Selo de licença: vitalícia (ícone) ou dias restantes ──
   Widget _construirSeloLicenca() {
     final info = _infoLicenca;
     if (info == null) return const SizedBox.shrink();
@@ -182,7 +147,6 @@ class _TelaInicialMobileState extends State<TelaInicialMobile> {
     );
   }
 
-  // ── Ranking das 5 matérias mais estudadas (todos os concursos) ──
   Widget _construirCardRankingMaterias() {
     if (_rankingMaterias.isEmpty) return const SizedBox.shrink();
 
@@ -490,21 +454,6 @@ class _TelaInicialMobileState extends State<TelaInicialMobile> {
     );
   }
 
-  // ── Cálculo Real baseado em Concurso, Matérias, Sessões e Questões ──
-  Future<void> _calcularEstatisticasReais(
-    List<dynamic> materias,
-    List<dynamic> questoes,
-  ) async {
-    final resultado = await const EstatisticasConcursosService().calcular(
-      concursos: _concursos.whereType<Map<String, dynamic>>().toList(),
-      materias: materias,
-      questoes: questoes,
-    );
-    _totalSegundosGerais = resultado.segundosGerais;
-    _totalQuestoesGerais = resultado.questoesGerais;
-    _totalAcertosGerais = resultado.acertosGerais;
-  }
-
   String _formatarTempo(int segundos) {
     if (segundos == 0) return '0h';
     int minutos = segundos ~/ 60;
@@ -543,15 +492,7 @@ class _TelaInicialMobileState extends State<TelaInicialMobile> {
       await prefs.setString('ct_concursos', jsonEncode(lista));
     }
 
-    final materias = await _lerMateriasDoBanco();
-    final questoesJson = prefs.getString('ct_questoes');
-    await _calcularEstatisticasReais(
-      materias,
-      questoesJson != null && questoesJson.isNotEmpty
-          ? jsonDecode(questoesJson)
-          : [],
-    );
-    if (mounted) setState(() {});
+    await _carregarDadosLocais();
   }
 
   Future<void> _abrirEdital(
@@ -627,7 +568,8 @@ class _TelaInicialMobileState extends State<TelaInicialMobile> {
     );
     if (confirmar != true) return;
 
-    await const ConcursoCascadeService().excluir(concurso['id'].toString());
+    final storage = await AppStorage.getInstance();
+    await storage.apagarConcursoCompleto(concurso['id'].toString());
     await _carregarDadosLocais();
 
     if (context.mounted) {
@@ -734,6 +676,9 @@ class _TelaInicialMobileState extends State<TelaInicialMobile> {
       },
     );
 
+    // [CORREÇÃO] Dispose aplicado no ipController para evitar vazamento de memória após o diálogo fechar
+    ipController.dispose();
+
     if (ipDigitado == null || ipDigitado.isEmpty) return;
 
     showDialog(
@@ -776,7 +721,6 @@ class _TelaInicialMobileState extends State<TelaInicialMobile> {
     );
   }
 
-  // ── Card de Streak (sequência de dias estudados, com congelamento) ──
   Widget _construirCardStreak() {
     final streak = _streak;
     if (streak == null) return const SizedBox.shrink();
@@ -892,7 +836,6 @@ class _TelaInicialMobileState extends State<TelaInicialMobile> {
     );
   }
 
-  // ── Mini-calendário (heatmap) do streak, tocado a partir do card ──
   Future<void> _abrirMiniCalendarioStreak() async {
     final dados = await StreakService.obterHeatmapGlobal(semanas: 12);
     if (!mounted) return;
@@ -1041,7 +984,6 @@ class _TelaInicialMobileState extends State<TelaInicialMobile> {
     );
   }
 
-  // ── Sugestão preditiva: convite baseado no padrão, ANTES de estudar ──
   Widget _construirCardSugestao() {
     final sugestao = _sugestao;
     if (sugestao == null) return const SizedBox.shrink();
@@ -1115,7 +1057,6 @@ class _TelaInicialMobileState extends State<TelaInicialMobile> {
     );
   }
 
-  // ── Configuração do período usado para detectar o padrão da sugestão ──
   Future<void> _abrirConfiguracaoPeriodoSugestao() async {
     final atual = await RecordesPessoaisService.obterPeriodoConfigurado();
     String unidade = atual.unidade;
@@ -1221,7 +1162,6 @@ class _TelaInicialMobileState extends State<TelaInicialMobile> {
     }
   }
 
-  // ── Destaques pessoais (recordes e padrões, tipo "recorde pessoal" do Strava) ──
   Widget _construirCardDestaques() {
     if (_destaques.isEmpty) return const SizedBox.shrink();
 
@@ -1719,7 +1659,6 @@ class _TelaInicialMobileState extends State<TelaInicialMobile> {
       appBar: AppBar(
         elevation: 0,
         centerTitle: false,
-        // Logo atualizada para CronosEdital
         title: RichText(
           text: const TextSpan(
             children: [
@@ -1756,7 +1695,6 @@ class _TelaInicialMobileState extends State<TelaInicialMobile> {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            // ── Barra de Atalhos e Ferramentas (Material Design Limpo) ──
             Container(
               margin: const EdgeInsets.only(bottom: 20),
               padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 8),
