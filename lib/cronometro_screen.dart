@@ -3,6 +3,7 @@ import 'dart:convert';
 import 'package:flutter/material.dart';
 import 'db/app_storage.dart';
 import 'db/database_helper.dart';
+import 'log_utils.dart';
 
 enum ModoCronometro { livre, pomodoroFoco, pomodoroPausa, pomodoroLonga }
 
@@ -137,7 +138,11 @@ class _CronometroScreenState extends State<CronometroScreen> {
       try {
         final decoded = jsonDecode(topicosJson);
         if (decoded is List) todosTopicos = decoded;
-      } catch (_) {}
+      } catch (e) {
+        // Cache de tópicos corrompido: segue com lista vazia — o seletor
+        // de tópico simplesmente fica sem opções em vez de travar a tela.
+        logErroTratado('CronometroScreen._carregarTopicos', e);
+      }
     }
 
     final topicosDaMateria = todosTopicos

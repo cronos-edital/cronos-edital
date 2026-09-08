@@ -1,5 +1,6 @@
 import 'dart:convert';
 import '../db/app_storage.dart';
+import '../log_utils.dart';
 
 /// Serviço de limpeza única (migração) para remover concursos duplicados
 /// que ficaram no dispositivo por causa de um bug antigo na importação de
@@ -47,7 +48,10 @@ class LimpezaDuplicadosService {
       try {
         final d = jsonDecode(json);
         return d is List ? d : [];
-      } catch (_) {
+      } catch (e) {
+        // Coleção salva em formato antigo/corrompido: trata como vazia —
+        // essa migração é best-effort, não pode travar o app na abertura.
+        logErroTratado('LimpezaDuplicadosService._executarLimpeza.ler', e);
         return [];
       }
     }
@@ -144,9 +148,11 @@ class LimpezaDuplicadosService {
       for (final id in idsParaRemover) {
         try {
           await removerDoSqlite(id, materiaIdsPorConcurso[id] ?? const []);
-        } catch (_) {
+        } catch (e) {
           // Ignora falha individual de remoção no SQLite — o dado principal
-          // (SharedPreferences) já foi limpo, que é o que a UI usa.
+          // (SharedPreferences) já foi limpo, que é o que a UI usa. Loga
+          // para dar pra investigar inconsistência entre SQLite e prefs depois.
+          logErroTratado('LimpezaDuplicadosService._executarLimpeza.removerDoSqlite', e);
         }
       }
     }

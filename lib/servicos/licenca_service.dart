@@ -4,6 +4,7 @@ import 'package:cryptography/cryptography.dart';
 import 'package:device_info_plus/device_info_plus.dart';
 import 'package:package_info_plus/package_info_plus.dart';
 import '../db/app_storage.dart';
+import '../log_utils.dart';
 
 /// Sistema de licenciamento por dispositivo, sem servidor.
 ///
@@ -107,6 +108,10 @@ class LicencaService {
         android.fingerprint,
       ]);
     } catch (_) {
+      // Não é um erro de verdade: `androidInfo` sempre lança em qualquer
+      // plataforma que não seja Android — é assim que detectamos a
+      // plataforma aqui. Não logamos porque isso disparia em 100% das
+      // aberturas do app em iOS/desktop, poluindo o log sem necessidade.
       try {
         final ios = await deviceInfo.iosInfo;
         partes.addAll([
@@ -116,7 +121,8 @@ class LicencaService {
           ios.utsname.machine,
         ]);
       } catch (_) {
-        // Plataforma não suportada / erro ao ler — usa só o pacote quando disponível.
+        // Idem acima: plataforma não é iOS nem Android (ex: Linux/Windows
+        // no desenvolvimento) — usa só o pacote quando disponível, sem log.
       }
     }
 
@@ -209,7 +215,12 @@ class LicencaService {
       }
 
       return true;
-    } catch (_) {
+    } catch (e) {
+      // Código de licença malformado, adulterado, ou assinatura inválida:
+      // trata como licença inválida em vez de propagar a exceção — o
+      // chamador só precisa saber "válida ou não". Loga a exceção (não o
+      // payload) para ajudar a diferenciar bug de tentativa de fraude.
+      logErroTratado('LicencaService.validarLicenca', e);
       return false;
     }
   }
@@ -248,7 +259,11 @@ class LicencaService {
         diasRestantes: diasRestantes < 0 ? 0 : diasRestantes,
         validoAte: validoAte,
       );
-    } catch (_) {
+    } catch (e) {
+      // Código salvo corrompido: essa função é só para exibição (a
+      // validação de segurança já rodou em possuiLicencaValida), então
+      // retorna null e a tela trata como "sem info pra mostrar".
+      logErroTratado('LicencaService.obterInfoLicenca', e);
       return null;
     }
   }

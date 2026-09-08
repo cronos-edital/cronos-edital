@@ -1,6 +1,7 @@
 import 'dart:convert';
 import '../db/app_storage.dart';
 import '../db/database_helper.dart';
+import '../log_utils.dart';
 
 class EditalProcessadoData {
   final List<Map<String, dynamic>> materiasDesteConcurso;
@@ -35,7 +36,10 @@ class EditalController {
     try {
       final decoded = jsonDecode(json);
       return decoded is List ? decoded : [];
-    } catch (_) {
+    } catch (e) {
+      // Coleção salva em formato antigo/corrompido: trata como vazia — a
+      // tela do edital segue montando o resto dos dados normalmente.
+      logErroTratado('EditalController._lerLista', e);
       return [];
     }
   }

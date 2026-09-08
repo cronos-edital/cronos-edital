@@ -3,6 +3,7 @@ import 'package:file_selector/file_selector.dart';
 import 'package:flutter/material.dart';
 import '../db/app_storage.dart';
 import '../db/database_helper.dart';
+import '../log_utils.dart';
 
 class TelaCadastroEdital extends StatefulWidget {
   // Quando fornecido, a tela entra em modo EDIÇÃO: os campos vêm
@@ -94,6 +95,9 @@ class _TelaCadastroEditalState extends State<TelaCadastroEdital> {
       });
       _processarJSON();
     } catch (e) {
+      // Usuário já vê a mensagem de erro na tela (`_erroImportacao`); loga
+      // também para investigar falhas recorrentes de leitura de arquivo.
+      logErroTratado('TelaCadastroEdital._escolherArquivoJSON', e);
       setState(() => _erroImportacao = 'Erro ao abrir o arquivo: $e');
     }
   }
@@ -167,6 +171,9 @@ class _TelaCadastroEditalState extends State<TelaCadastroEdital> {
             : null;
       });
     } catch (e) {
+      // Usuário já vê a mensagem de erro na tela (`_erroImportacao`); loga
+      // também para investigar padrões recorrentes de JSON inválido.
+      logErroTratado('TelaCadastroEdital._processarJSON', e);
       setState(() {
         _materiasImportadas = [];
         _erroImportacao = 'JSON inválido: $e';
@@ -306,7 +313,11 @@ class _TelaCadastroEditalState extends State<TelaCadastroEdital> {
             .map((e) => Map<String, dynamic>.from(e as Map))
             .toList();
       }
-    } catch (_) {}
+    } catch (e) {
+      // Coleção salva em formato antigo/corrompido: trata como vazia — a
+      // pré-visualização de matérias importadas segue sem esses dados.
+      logErroTratado('TelaCadastroEdital._decodificarLista', e);
+    }
     return [];
   }
 

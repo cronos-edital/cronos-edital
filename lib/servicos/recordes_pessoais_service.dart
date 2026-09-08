@@ -1,5 +1,6 @@
 import 'dart:convert';
 import '../db/app_storage.dart';
+import '../log_utils.dart';
 
 /// Um destaque pessoal pronto para exibir — recorde batido ou padrão
 /// recorrente detectado nas próprias sessões de estudo.
@@ -101,7 +102,11 @@ class RecordesPessoaisService {
     try {
       final d = jsonDecode(json);
       if (d is List) return d.whereType<Map>().map((e) => Map<String, dynamic>.from(e)).toList();
-    } catch (_) {}
+    } catch (e) {
+      // Coleção salva em formato antigo/corrompido: trata como vazia — os
+      // destaques/sugestões pessoais simplesmente não aparecem, sem travar.
+      logErroTratado('RecordesPessoaisService._lerLista', e);
+    }
     return [];
   }
 

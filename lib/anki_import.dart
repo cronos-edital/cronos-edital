@@ -3,6 +3,7 @@ import 'dart:typed_data';
 import 'package:archive/archive.dart';
 import 'package:path_provider/path_provider.dart';
 import 'package:sqflite/sqflite.dart';
+import 'log_utils.dart';
 
 /// Resultado da leitura de um .apkg: um mapa nome-do-baralho -> lista de
 /// {front, back}, no mesmo formato usado pelos outros importadores
@@ -42,7 +43,11 @@ Future<ResultadoApkg> lerApkg(Uint8List bytes, {required String nomeArquivo}) as
   Archive archive;
   try {
     archive = ZipDecoder().decodeBytes(bytes);
-  } catch (_) {
+  } catch (e) {
+    // Converte o erro baixo-nível do decoder de zip numa mensagem que o
+    // usuário entende; loga o original (ex: corrupção específica do
+    // arquivo) porque a FormatException lançada abaixo não carrega detalhe.
+    logErroTratado('lerApkg[decodeBytes]', e);
     throw const FormatException(
       'Esse arquivo não é um .zip/.apkg válido — confirme se escolheu o arquivo certo.',
     );

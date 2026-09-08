@@ -1,6 +1,7 @@
 import 'dart:convert';
 import 'package:flutter/material.dart';
 import '../db/app_storage.dart';
+import '../log_utils.dart';
 
 class TelaHistorico extends StatefulWidget {
   final Map<String, dynamic> concurso;
@@ -41,7 +42,11 @@ class _TelaHistoricoState extends State<TelaHistorico> {
             .map((e) => Map<String, dynamic>.from(e))
             .toList();
       }
-    } catch (_) {}
+    } catch (e) {
+      // Coleção salva em formato antigo/corrompido: trata como vazia — o
+      // histórico simplesmente fica sem essa fonte de dados.
+      logErroTratado('TelaHistorico._lerLista', e);
+    }
     return [];
   }
 

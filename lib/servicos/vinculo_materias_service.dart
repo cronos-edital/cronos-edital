@@ -1,5 +1,6 @@
 import 'dart:convert';
 import '../db/app_storage.dart';
+import '../log_utils.dart';
 
 /// Serviço para vincular/reutilizar uma matéria comum entre editais.
 ///
@@ -139,7 +140,11 @@ class VinculoMateriasService {
     try {
       final d = jsonDecode(json);
       if (d is List) return d.whereType<Map>().map((e) => Map<String, dynamic>.from(e)).toList();
-    } catch (_) {}
+    } catch (e) {
+      // Coleção salva em formato antigo/corrompido: trata como vazia — a
+      // lista de matérias vinculáveis simplesmente fica sem essa fonte.
+      logErroTratado('VinculoMateriasService._decodificarLista', e);
+    }
     return [];
   }
 }

@@ -2,6 +2,7 @@ import 'dart:convert';
 import 'package:flutter/material.dart';
 import '../db/app_storage.dart';
 import '../cronometro_screen.dart';
+import '../log_utils.dart';
 
 class TelaCronograma extends StatefulWidget {
   final Map<String, dynamic> concurso;
@@ -66,7 +67,11 @@ class _TelaCronogramaState extends State<TelaCronograma> {
             .map((e) => Map<String, dynamic>.from(e))
             .toList();
       }
-    } catch (_) {}
+    } catch (e) {
+      // Coleção salva em formato antigo/corrompido: trata como vazia — o
+      // cronograma sugerido simplesmente fica sem essa fonte de dados.
+      logErroTratado('TelaCronograma._lerLista', e);
+    }
     return [];
   }
 
@@ -104,7 +109,11 @@ class _TelaCronogramaState extends State<TelaCronograma> {
                 .toDouble();
           }
         }
-      } catch (_) {}
+      } catch (e) {
+        // Configuração de horas salva em formato antigo/corrompido: segue
+        // com os valores padrão de `_dias` já definidos acima.
+        logErroTratado('TelaCronograma._carregar[config]', e);
+      }
     }
 
     setState(() {

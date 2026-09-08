@@ -1,6 +1,7 @@
 import 'dart:convert';
 import 'package:flutter/material.dart';
 import '../db/app_storage.dart';
+import '../log_utils.dart';
 
 class TelaRevisoes extends StatefulWidget {
   final Map<String, dynamic> concurso;
@@ -46,7 +47,11 @@ class _TelaRevisoesState extends State<TelaRevisoes>
             .map((e) => Map<String, dynamic>.from(e))
             .toList();
       }
-    } catch (_) {}
+    } catch (e) {
+      // Coleção salva em formato antigo/corrompido: trata como vazia — a
+      // tela de revisões simplesmente fica sem essa fonte de dados.
+      logErroTratado('TelaRevisoes._lerLista', e);
+    }
     return [];
   }
 
@@ -167,7 +172,11 @@ class _TelaRevisoesState extends State<TelaRevisoes>
       try {
         final d = jsonDecode(todasJson);
         if (d is List) todas = d;
-      } catch (_) {}
+      } catch (e) {
+        // Lista salva corrompida: recomeça de uma lista vazia — pior caso
+        // é perder revisões já concluídas anteriormente salvas nesse campo.
+        logErroTratado('TelaRevisoes._salvarRevisoes', e);
+      }
     }
     // Substitui pelo id, ou adiciona se for nova.
     for (final r in _revisoes) {
@@ -248,7 +257,11 @@ class _TelaRevisoesState extends State<TelaRevisoes>
       try {
         final d = jsonDecode(todasJson);
         if (d is List) todas = d;
-      } catch (_) {}
+      } catch (e) {
+        // Lista salva corrompida: recomeça de uma lista vazia — a exclusão
+        // segue em frente em vez de travar por causa de um cache inválido.
+        logErroTratado('TelaRevisoes._excluir', e);
+      }
     }
     todas.removeWhere((x) => x is Map && x['id'] == revisao['id']);
     await prefs.setString('ct_revisoes', jsonEncode(todas));

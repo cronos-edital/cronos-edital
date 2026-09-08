@@ -2,6 +2,7 @@ import 'dart:convert';
 import 'dart:io';
 import 'package:flutter/material.dart';
 import '../db/app_storage.dart';
+import '../log_utils.dart';
 
 /// Serviço para gerenciar PDFs, EPUBs e anotações vinculadas a múltiplas matérias e tópicos
 class RecursosService {
@@ -39,7 +40,11 @@ class RecursosService {
           }
           return map;
         }).toList();
-      } catch (_) {}
+      } catch (e) {
+        // Lista de recursos salva em formato antigo/corrompido: segue com
+        // lista vazia em vez de travar a biblioteca.
+        logErroTratado('RecursosService.listarRecursos', e);
+      }
     }
 
     // Aplicar filtros suportando listas de vínculos
@@ -118,7 +123,11 @@ class RecursosService {
       if (await file.exists()) {
         tamanhoBytes = await file.length();
       }
-    } catch (_) {}
+    } catch (e) {
+      // Falha ao ler o tamanho do arquivo (ex: já foi movido/apagado fora
+      // do app): mantém `tamanhoBytes = 0`, que é só informativo na UI.
+      logErroTratado('RecursosService.adicionarRecurso', e);
+    }
 
     final recurso = {
       'id': 'recurso_${agora.microsecondsSinceEpoch}',

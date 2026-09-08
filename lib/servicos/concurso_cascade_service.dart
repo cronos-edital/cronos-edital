@@ -2,6 +2,7 @@ import 'dart:convert';
 
 import '../db/app_storage.dart';
 import '../db/database_helper.dart';
+import '../log_utils.dart';
 
 class ConcursoCascadeService {
   const ConcursoCascadeService();
@@ -15,7 +16,10 @@ class ConcursoCascadeService {
       try {
         final dados = jsonDecode(json);
         return dados is List ? dados : [];
-      } catch (_) {
+      } catch (e) {
+        // Coleção salva em formato antigo/corrompido: trata como vazia para
+        // não impedir a exclusão em cascata do concurso.
+        logErroTratado('ConcursoCascadeService.excluir.ler', e);
         return [];
       }
     }
