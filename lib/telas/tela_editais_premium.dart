@@ -4,6 +4,7 @@ import 'package:http/http.dart' as http;
 import '../db/app_storage.dart';
 import '../db/database_helper.dart';
 import '../servicos/limpeza_duplicados_service.dart';
+import '../log_utils.dart';
 
 const String _kCatalogUrl =
     'https://raw.githubusercontent.com/michel-softwares/Editais-Premium/main/catalog.json';
@@ -29,7 +30,11 @@ String normalizarUrlPremium(String? valor, {String baseUrl = _kCatalogUrl}) {
 
   try {
     return Uri.parse(baseUrl).resolve(normalizado).toString();
-  } catch (_) {
+  } catch (e) {
+    // URL relativa que não resolve contra baseUrl (formato inesperado do
+    // catálogo): devolve como veio — a chamada HTTP adiante é quem vai
+    // efetivamente falhar e mostrar erro ao usuário, se for o caso.
+    logErroTratado('normalizarUrlPremium', e);
     return normalizado;
   }
 }
@@ -101,8 +106,9 @@ class _TelaEditaisPremiumState extends State<TelaEditaisPremium> {
           _offline =
               true; // até confirmar com o servidor, tratamos como offline
         });
-      } catch (_) {
+      } catch (e) {
         // cache corrompido, ignora e segue para tentar a rede
+        logErroTratado('TelaEditaisPremium._carregarCatalogo[cache]', e);
       }
     }
 
@@ -132,6 +138,10 @@ class _TelaEditaisPremiumState extends State<TelaEditaisPremium> {
         _erro = null;
       });
     } catch (e) {
+      // Falha de rede ao buscar o catálogo atualizado. Loga sempre; a UI
+      // só mostra erro bloqueante quando não há cache pra cair de volta
+      // (ramo abaixo) — senão segue offline silenciosamente.
+      logErroTratado('TelaEditaisPremium._carregarCatalogo[rede]', e);
       if (cacheJson == null) {
         // Não tínhamos nada em cache e a rede falhou: aí sim é erro bloqueante
         setState(() {
@@ -284,8 +294,9 @@ class _TelaEditaisPremiumState extends State<TelaEditaisPremium> {
             break;
           }
         }
-      } catch (_) {
+      } catch (e) {
         // Falha na rede, tentará usar o cache logo abaixo
+        logErroTratado('TelaEditaisPremium._instalar[download]', e);
       }
 
       // Se falhou na rede, recorre ao cache local
@@ -331,6 +342,9 @@ class _TelaEditaisPremiumState extends State<TelaEditaisPremium> {
         );
       }
     } catch (e) {
+      // Usuário já vê a mensagem de erro na SnackBar abaixo; loga também
+      // para diferenciar falhas de rede de formato de arquivo inválido.
+      logErroTratado('TelaEditaisPremium._instalar', e);
       if (mounted) {
         setState(() => _instalandoId = null);
         final semRede =
@@ -460,7 +474,10 @@ class _TelaEditaisPremiumState extends State<TelaEditaisPremium> {
       try {
         final d = jsonDecode(json);
         return d is List ? d : [];
-      } catch (_) {
+      } catch (e) {
+        // Coleção salva em formato antigo/corrompido: trata como vazia —
+        // a importação do edital premium segue em frente sem essa fonte.
+        logErroTratado('TelaEditaisPremium._importarConcursoCompleto.ler', e);
         return [];
       }
     }

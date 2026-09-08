@@ -4,6 +4,7 @@ import 'package:flutter/foundation.dart';
 import 'package:http/http.dart' as http;
 import '../db/app_storage.dart';
 import '../db/database_helper.dart';
+import '../log_utils.dart';
 
 class SincronizacaoService {
   static const List<String> _chavesArray = [
@@ -171,12 +172,17 @@ class SincronizacaoService {
       } else {
         return {'ok': false, 'mensagem': 'Erro no servidor: Código ${response.statusCode}'};
       }
-    } on TimeoutException {
-      debugPrint('ERRO: A conexão com o PC estourou o tempo limite (Timeout).');
+    } on TimeoutException catch (e) {
+      // PC não respondeu a tempo (rede lenta, IP errado, ou app desktop
+      // fechado): trata como falha de sincronização, não crash — o usuário
+      // já recebe a mensagem amigável abaixo.
+      logErroTratado('SincronizacaoService.sincronizarComPC[timeout]', e);
       return {'ok': false, 'mensagem': 'Tempo limite esgotado. O PC demorou muito para responder.'};
     } catch (e, stackTrace) {
-      debugPrint('ERRO DE CONEXÃO: $e');
-      debugPrint('$stackTrace');
+      // Qualquer outra falha de rede (IP inválido, firewall, PC fora do
+      // ar): idem acima, mensagem amigável pro usuário + log com stack
+      // trace pra diagnosticar problemas recorrentes de conectividade.
+      logErroTratado('SincronizacaoService.sincronizarComPC', e, stackTrace);
       return {'ok': false, 'mensagem': 'Não foi possível conectar ao PC. Verifique o IP e o Firewall.'};
     }
   }

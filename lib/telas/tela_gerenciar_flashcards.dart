@@ -2,6 +2,7 @@ import 'dart:convert';
 import 'package:flutter/material.dart';
 import '../db/app_storage.dart';
 import '../flashcards_srs.dart' as srs;
+import '../log_utils.dart';
 
 class TelaGerenciarFlashcards extends StatefulWidget {
   final String deckId;
@@ -48,7 +49,11 @@ class _TelaGerenciarFlashcardsState extends State<TelaGerenciarFlashcards> {
       if (d is List) {
         return d.map((e) => Map<String, dynamic>.from(e as Map)).toList();
       }
-    } catch (_) {}
+    } catch (e) {
+      // Coleção salva em formato antigo/corrompido: trata como vazia — a
+      // tela de gerenciamento simplesmente fica sem cards pra esse baralho.
+      logErroTratado('TelaGerenciarFlashcards._decodificarLista', e);
+    }
     return [];
   }
 

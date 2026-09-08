@@ -6,6 +6,7 @@ import '../db/app_storage.dart';
 import 'dart:convert';
 import '../servicos/recursos_service.dart';
 import '../servicos/agrupador_materias_service.dart';
+import '../log_utils.dart';
 
 class TelaBiblioteca extends StatefulWidget {
   const TelaBiblioteca({super.key});
@@ -48,7 +49,11 @@ class _TelaBibliotecaState extends State<TelaBiblioteca>
           _nomesMateriasCache = mapa;
         });
       }
-    } catch (_) {}
+    } catch (e) {
+      // Falha ao montar o cache de nomes (usado só para exibir "Matéria
+      // (Edital)" nos filtros): não é crítico, a tela segue sem esse rótulo.
+      logErroTratado('TelaBiblioteca._carregarNomesMaterias', e);
+    }
   }
 
   Future<void> _carregarRecursos() async {
@@ -70,6 +75,9 @@ class _TelaBibliotecaState extends State<TelaBiblioteca>
         });
       }
     } catch (e) {
+      // Usuário já vê a mensagem de erro na SnackBar abaixo; loga também
+      // para investigar falhas recorrentes ao listar recursos.
+      logErroTratado('TelaBiblioteca._carregarRecursos', e);
       if (mounted) {
         ScaffoldMessenger.of(
           context,
@@ -96,6 +104,9 @@ class _TelaBibliotecaState extends State<TelaBiblioteca>
         );
       }
     } catch (e) {
+      // Usuário já vê a mensagem de erro na SnackBar abaixo; loga também
+      // para investigar falhas recorrentes do seletor de arquivos.
+      logErroTratado('TelaBiblioteca._importarArquivo', e);
       if (mounted) {
         ScaffoldMessenger.of(
           context,
@@ -120,7 +131,10 @@ class _TelaBibliotecaState extends State<TelaBiblioteca>
           )
           .map((t) => Map<String, dynamic>.from(t))
           .toList();
-    } catch (_) {
+    } catch (e) {
+      // Cache de tópicos corrompido: trata como vazio — o diálogo de
+      // vínculo simplesmente fica sem opções de tópico pra essa matéria.
+      logErroTratado('TelaBiblioteca._carregarTopicosDaMateria', e);
       return [];
     }
   }
@@ -134,7 +148,11 @@ class _TelaBibliotecaState extends State<TelaBiblioteca>
     try {
       concursosAgrupados =
           await AgrupadorMateriasService.obterMateriasAgrupadas();
-    } catch (_) {}
+    } catch (e) {
+      // Falha ao carregar a árvore de concursos/matérias: o diálogo segue
+      // aberto, só fica sem essas opções de vínculo pré-carregadas.
+      logErroTratado('TelaBiblioteca._mostrarDialogAdicionarRecurso', e);
+    }
 
     String? concursoIdSelecionado;
     String? materiaIdSelecionado;
@@ -353,7 +371,11 @@ class _TelaBibliotecaState extends State<TelaBiblioteca>
     try {
       concursosAgrupados =
           await AgrupadorMateriasService.obterMateriasAgrupadas();
-    } catch (_) {}
+    } catch (e) {
+      // Falha ao carregar a árvore de concursos/matérias: o diálogo segue
+      // aberto, só fica sem essas opções de vínculo pré-carregadas.
+      logErroTratado('TelaBiblioteca._mostrarDialogVincularMais', e);
+    }
 
     String? concursoIdSelecionado;
     String? materiaIdSelecionado;
@@ -500,6 +522,9 @@ class _TelaBibliotecaState extends State<TelaBiblioteca>
         }
       }
     } catch (e) {
+      // Usuário já vê a mensagem de erro na SnackBar abaixo; loga também
+      // para investigar falhas recorrentes ao abrir o arquivo do recurso.
+      logErroTratado('TelaBiblioteca._abrirRecurso', e);
       if (mounted) {
         ScaffoldMessenger.of(
           context,

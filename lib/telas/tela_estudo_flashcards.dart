@@ -2,6 +2,7 @@ import 'dart:convert';
 import 'package:flutter/material.dart';
 import '../db/app_storage.dart';
 import '../flashcards_srs.dart' as srs;
+import '../log_utils.dart';
 
 class TelaEstudoFlashcards extends StatefulWidget {
   final String concursoId;
@@ -105,7 +106,12 @@ class _TelaEstudoFlashcardsState extends State<TelaEstudoFlashcards> {
       try {
         final decoded = jsonDecode(jsonCards);
         if (decoded is List) todosCards = decoded;
-      } catch (_) {}
+      } catch (e) {
+        // Lista de flashcards salva corrompida: recomeça de uma lista
+        // vazia — pior caso é perder cards antigos em vez de travar a
+        // gravação da resposta atual, que é o que importa nesse momento.
+        logErroTratado('TelaEstudoFlashcards._persistirCardELog[cards]', e);
+      }
     }
     final idx = todosCards.indexWhere(
       (c) => c is Map && c['id'] == cardAtualizado['id'],
@@ -124,7 +130,11 @@ class _TelaEstudoFlashcardsState extends State<TelaEstudoFlashcards> {
       try {
         final decoded = jsonDecode(jsonLog);
         if (decoded is List) todoLog = decoded;
-      } catch (_) {}
+      } catch (e) {
+        // Log de flashcards salvo corrompido: recomeça de uma lista vazia
+        // pelo mesmo motivo do bloco de cards acima.
+        logErroTratado('TelaEstudoFlashcards._persistirCardELog[log]', e);
+      }
     }
     todoLog.add(entradaLog);
     await prefs.setString('ct_flashcard_log', jsonEncode(todoLog));

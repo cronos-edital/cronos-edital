@@ -16,6 +16,7 @@ import '../cronometro_screen.dart';
 import '../theme_controller.dart';
 import 'tela_editais_premium.dart';
 import '../controllers/tela_inicial_controller.dart';
+import '../log_utils.dart';
 
 class TelaInicialMobile extends StatefulWidget {
   const TelaInicialMobile({super.key});
@@ -281,7 +282,11 @@ class _TelaInicialMobileState extends State<TelaInicialMobile> {
             }
           }
         }
-      } catch (_) {}
+      } catch (e) {
+        // Cache de simulados corrompido: trata como vazio — a tela "todos
+        // os simulados" simplesmente fica sem esses dados.
+        logErroTratado('TelaInicialMobile._abrirTodosSimulados', e);
+      }
     }
 
     final mapaConcurso = {
@@ -479,7 +484,12 @@ class _TelaInicialMobileState extends State<TelaInicialMobile> {
       try {
         final decoded = jsonDecode(json);
         if (decoded is List) lista = decoded;
-      } catch (_) {}
+      } catch (e) {
+        // Lista de concursos salva corrompida: aborta a persistência aqui
+        // (a UI já mudou via setState acima) — evita gravar uma lista
+        // vazia por cima de dados que só estavam ilegíveis, não perdidos.
+        logErroTratado('TelaInicialMobile._alternarContarEstatisticas', e);
+      }
     }
     final idConcurso = concurso['id'].toString();
     final idx = lista.indexWhere(
@@ -707,7 +717,9 @@ class _TelaInicialMobileState extends State<TelaInicialMobile> {
         Uint8List bytes = base64Decode(pureBase64);
         return Image.memory(bytes, width: 60, height: 60, fit: BoxFit.contain);
       } catch (e) {
-        debugPrint('Erro ao decodificar imagem: $e');
+        // Logo salva em base64 corrompido/incompleto: cai no fallback de
+        // ícone padrão logo abaixo, em vez de quebrar o card do concurso.
+        logErroTratado('TelaInicialMobile._construirLogo', e);
       }
     }
     return Container(
@@ -1397,6 +1409,9 @@ class _TelaInicialMobileState extends State<TelaInicialMobile> {
         int diferencaDias = dataProva.difference(hoje).inDays;
         diasProva = diferencaDias < 0 ? '0' : diferencaDias.toString();
       } catch (e) {
+        // Data da prova salva em formato inesperado: mostra o mesmo "-"
+        // usado quando não há data nenhuma, em vez de quebrar o card.
+        logErroTratado('TelaInicialMobile._construirCard[diasProva]', e);
         diasProva = '-';
       }
     }

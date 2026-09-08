@@ -5,6 +5,7 @@ import 'package:open_file/open_file.dart';
 import '../cronometro_screen.dart';
 import '../servicos/recursos_service.dart';
 import '../db/app_storage.dart';
+import '../log_utils.dart';
 
 class TelaMateriaDetalhes extends StatefulWidget {
   final String nomeMateria;
@@ -73,7 +74,10 @@ class _TelaMateriaDetalhesState extends State<TelaMateriaDetalhes> {
           _carregandoRecursos = false;
         });
       }
-    } catch (_) {
+    } catch (e) {
+      // Falha ao listar recursos vinculados: a tela segue sem essa seção
+      // em vez de travar a exibição do resto da matéria.
+      logErroTratado('TelaMateriaDetalhes._carregarRecursosVinculados', e);
       if (mounted) {
         setState(() => _carregandoRecursos = false);
       }
@@ -180,6 +184,9 @@ class _TelaMateriaDetalhesState extends State<TelaMateriaDetalhes> {
         }
       }
     } catch (e) {
+      // Usuário já vê a mensagem de erro na SnackBar abaixo; loga também
+      // para investigar falhas recorrentes ao abrir o arquivo do recurso.
+      logErroTratado('TelaMateriaDetalhes._abrirArquivoRecurso', e);
       if (mounted) {
         ScaffoldMessenger.of(
           context,

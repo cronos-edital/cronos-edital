@@ -1,5 +1,6 @@
 import 'dart:convert';
 import '../db/app_storage.dart';
+import '../log_utils.dart';
 
 /// Uma posição no ranking de matérias mais estudadas.
 class RankingMateria {
@@ -26,7 +27,11 @@ class RankingMateriasService {
     try {
       final d = jsonDecode(json);
       if (d is List) return d.whereType<Map>().map((e) => Map<String, dynamic>.from(e)).toList();
-    } catch (_) {}
+    } catch (e) {
+      // Coleção salva em formato antigo/corrompido: trata como vazia — o
+      // ranking simplesmente fica sem essa fonte em vez de travar a tela.
+      logErroTratado('RankingMateriasService._lerLista', e);
+    }
     return [];
   }
 

@@ -1,6 +1,7 @@
 import 'dart:convert';
 import 'package:flutter/material.dart';
 import '../db/app_storage.dart';
+import '../log_utils.dart';
 
 /// Serviço para gerenciar progresso e análises de simulados
 /// Fornece métricas de desempenho, tendências e recomendações
@@ -20,7 +21,10 @@ class SimuladosProgressoService {
       if (sim == null) return null;
 
       return _converterParaSimuladoCompleto(sim);
-    } catch (_) {
+    } catch (e) {
+      // Dado salvo em formato antigo ou corrompido: trata como "simulado
+      // não encontrado" em vez de derrubar a tela.
+      logErroTratado('SimuladosProgressoService.obterSimulado', e);
       return null;
     }
   }
@@ -41,7 +45,10 @@ class SimuladosProgressoService {
           .toList();
       resultado.sort((a, b) => b.data.compareTo(a.data));
       return resultado;
-    } catch (_) {
+    } catch (e) {
+      // Lista salva corrompida ou em formato antigo: trata como vazia para
+      // não travar as estatísticas do concurso.
+      logErroTratado('SimuladosProgressoService.obterSimuladosPorConcurso', e);
       return [];
     }
   }
@@ -104,7 +111,11 @@ class SimuladosProgressoService {
             .where((s) => (s['concursoId'] ?? '').toString() == concursoId)
             .cast<Map<String, dynamic>>()
             .toList();
-      } catch (_) {}
+      } catch (e) {
+        // Cache local de simulados corrompido: segue com lista vazia — a
+        // análise por matéria mostra "sem dados" em vez de travar.
+        logErroTratado('SimuladosProgressoService.obterAnalisesPorMateria[simulados]', e);
+      }
     }
 
     if (materiasJson != null) {
@@ -123,7 +134,11 @@ class SimuladosProgressoService {
             )
             .cast<Map<String, dynamic>>()
             .toList();
-      } catch (_) {}
+      } catch (e) {
+        // Cache local de matérias corrompido: segue com lista vazia pelo
+        // mesmo motivo do bloco de simulados acima.
+        logErroTratado('SimuladosProgressoService.obterAnalisesPorMateria[materias]', e);
+      }
     }
 
     final analises = <AnaliseMateria>[];
@@ -295,7 +310,11 @@ class SimuladosProgressoService {
       if (dataStr.isNotEmpty) {
         data = DateTime.parse(dataStr);
       }
-    } catch (_) {}
+    } catch (e) {
+      // Data salva em formato inesperado: mantém `data = DateTime.now()`
+      // já atribuído acima como fallback seguro.
+      logErroTratado('SimuladosProgressoService._converterParaSimuladoCompleto', e);
+    }
 
     return SimuladoCompleto(
       id: sim['id']?.toString() ?? '',

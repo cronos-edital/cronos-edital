@@ -1,6 +1,7 @@
 import 'dart:convert';
 import '../db/app_storage.dart';
 import '../db/database_helper.dart';
+import '../log_utils.dart';
 
 /// Serviço para agrupar matérias similares entre diferentes editais
 /// e sugerir vinculações.
@@ -74,7 +75,11 @@ class AgrupadorMateriasService {
     if (topicosJson != null && topicosJson.isNotEmpty) {
       try {
         topicos = jsonDecode(topicosJson);
-      } catch (_) {}
+      } catch (e) {
+        // Cache de tópicos corrompido: agrupa/compara matérias sem tópicos
+        // em vez de travar a tela de vínculos.
+        logErroTratado('AgrupadorMateriasService._obterTodasAsMaterias', e);
+      }
     }
 
     final concursoPorId = {

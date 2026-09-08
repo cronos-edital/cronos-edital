@@ -2,6 +2,7 @@ import 'dart:convert';
 import 'package:flutter/material.dart';
 import '../db/app_storage.dart';
 import '../flashcards_srs.dart' as srs;
+import '../log_utils.dart';
 
 class TelaNovoFlashcard extends StatefulWidget {
   final String concursoId;
@@ -141,7 +142,11 @@ class _TelaNovoFlashcardState extends State<TelaNovoFlashcard> {
     try {
       final d = jsonDecode(json);
       if (d is List) return d.map((e) => Map<String, dynamic>.from(e as Map)).toList();
-    } catch (_) {}
+    } catch (e) {
+      // Coleção salva em formato antigo/corrompido: trata como vazia — o
+      // novo card/baralho é criado do zero em vez de travar o salvamento.
+      logErroTratado('TelaNovoFlashcard._decodificarLista', e);
+    }
     return [];
   }
 

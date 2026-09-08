@@ -12,6 +12,7 @@ import 'tela_dashboard_simulados.dart';
 import 'tela_cronograma.dart';
 import '../servicos/vinculo_materias_service.dart';
 import '../controllers/edital_controller.dart';
+import '../log_utils.dart';
 
 class TelaEdital extends StatefulWidget {
   final Map<String, dynamic> concurso;
@@ -50,7 +51,10 @@ class _TelaEditalState extends State<TelaEdital> {
     try {
       final decoded = jsonDecode(json);
       return decoded is List ? decoded : [];
-    } catch (_) {
+    } catch (e) {
+      // Coleção salva em formato antigo/corrompido: trata como vazia — a
+      // tela do edital segue montando o resto dos dados normalmente.
+      logErroTratado('TelaEdital._lerLista', e);
       return [];
     }
   }
@@ -111,6 +115,9 @@ class _TelaEditalState extends State<TelaEdital> {
             ? '0 dias para a prova'
             : '$diferenca dias para a prova';
       } catch (e) {
+        // Data da prova salva em formato inesperado: mostra o mesmo texto
+        // usado quando não há data nenhuma, em vez de quebrar a tela.
+        logErroTratado('TelaEdital._calcularDiasProva', e);
         return 'Data não definida';
       }
     }

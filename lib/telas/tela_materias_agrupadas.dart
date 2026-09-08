@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:tracker_editais/servicos/agrupador_materias_service.dart';
 import 'package:tracker_editais/servicos/vinculo_materias_service.dart';
+import 'package:tracker_editais/log_utils.dart';
 
 class TelaMateriasAgrupadas extends StatefulWidget {
   const TelaMateriasAgrupadas({super.key});
@@ -38,6 +39,9 @@ class _TelaMateriasAgrupadasState extends State<TelaMateriasAgrupadas>
         });
       }
     } catch (e) {
+      // Usuário já vê a mensagem de erro na SnackBar abaixo; loga também
+      // para investigar falhas recorrentes de agrupamento de matérias.
+      logErroTratado('TelaMateriasAgrupadas._carregarDados', e);
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(content: Text('Erro ao carregar matérias: $e')),
@@ -506,6 +510,13 @@ class _TelaMateriasAgrupadasState extends State<TelaMateriasAgrupadas>
                                     _carregarDados();
                                   }
                                 } catch (e) {
+                                  // Usuário já vê a mensagem de erro na
+                                  // SnackBar abaixo; loga também para
+                                  // investigar falhas recorrentes de vínculo.
+                                  logErroTratado(
+                                    'TelaMateriasAgrupadas._vincularMateria',
+                                    e,
+                                  );
                                   setStateItem(() {
                                     vinculando = false;
                                     erroVinculo = e.toString();

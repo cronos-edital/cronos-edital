@@ -1,6 +1,7 @@
 import 'dart:convert';
 import 'package:flutter/material.dart';
 import '../db/app_storage.dart';
+import '../log_utils.dart';
 
 class TelaSimulados extends StatefulWidget {
   final Map<String, dynamic> concurso;
@@ -35,7 +36,11 @@ class _TelaSimuladosState extends State<TelaSimulados> {
             .map((e) => Map<String, dynamic>.from(e))
             .toList();
       }
-    } catch (_) {}
+    } catch (e) {
+      // Coleção salva em formato antigo/corrompido: trata como vazia — a
+      // tela de simulados simplesmente fica sem essa fonte de dados.
+      logErroTratado('TelaSimulados._lerLista', e);
+    }
     return [];
   }
 

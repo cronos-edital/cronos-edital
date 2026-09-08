@@ -1,6 +1,7 @@
 import 'dart:convert';
 import '../db/app_storage.dart';
 import '../db/database_helper.dart';
+import '../log_utils.dart';
 
 /// Resultado do cálculo/atualização do streak, pronto para exibir na tela.
 class StreakInfo {
@@ -159,7 +160,11 @@ class StreakService {
     try {
       final d = jsonDecode(json);
       if (d is List) return d.map((e) => e.toString()).toList();
-    } catch (_) {}
+    } catch (e) {
+      // Lista de dias-congelados salva em formato antigo/corrompido: trata
+      // como vazia — pior caso é recalcular o streak sem esse congelamento.
+      logErroTratado('StreakService._decodificarLista', e);
+    }
     return [];
   }
 }

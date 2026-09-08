@@ -7,6 +7,7 @@ import '../anki_import.dart';
 import 'tela_estudo_flashcards.dart';
 import 'tela_novo_flashcard.dart';
 import 'tela_gerenciar_flashcards.dart';
+import '../log_utils.dart';
 
 class _DeckNode {
   final Map<String, dynamic> deck;
@@ -58,7 +59,11 @@ class _TelaFlashcardsMobileState extends State<TelaFlashcardsMobile> {
             .map((e) => Map<String, dynamic>.from(e))
             .toList();
       }
-    } catch (_) {}
+    } catch (e) {
+      // Coleção salva em formato antigo/corrompido: trata como vazia — a
+      // tela de flashcards simplesmente fica sem essa fonte de dados.
+      logErroTratado('TelaFlashcardsMobile._lerLista', e);
+    }
     return [];
   }
 
@@ -346,6 +351,9 @@ class _TelaFlashcardsMobileState extends State<TelaFlashcardsMobile> {
         );
       }
     } catch (e) {
+      // Usuário já vê a mensagem de erro via `_mostrarErro`; loga também
+      // para investigar falhas recorrentes na importação JSON/CSV.
+      logErroTratado('TelaFlashcardsMobile._importar', e);
       _mostrarErro('Erro ao importar: $e');
     }
   }
@@ -454,6 +462,9 @@ class _TelaFlashcardsMobileState extends State<TelaFlashcardsMobile> {
         );
       }
     } catch (e) {
+      // Usuário já vê a mensagem de erro via `_mostrarErro`; loga também
+      // para investigar falhas recorrentes na importação de .apkg.
+      logErroTratado('TelaFlashcardsMobile._importarApkg', e);
       if (mounted && Navigator.canPop(context)) Navigator.pop(context);
       final mensagem = e is FormatException
           ? e.message
@@ -575,7 +586,10 @@ class _TelaFlashcardsMobileState extends State<TelaFlashcardsMobile> {
       try {
         final decoded = jsonDecode(json);
         return decoded is List ? decoded : [];
-      } catch (_) {
+      } catch (e) {
+        // Coleção salva em formato antigo/corrompido: trata como vazia — a
+        // importação segue em frente criando os decks/cards do zero.
+        logErroTratado('TelaFlashcardsMobile._salvarImportacao.ler', e);
         return [];
       }
     }
