@@ -268,6 +268,14 @@ class _TelaSimuladosState extends State<TelaSimulados> {
       ),
     );
 
+    // [CORREÇÃO] Dispose aplicado em todos os controllers para evitar vazamento de memória
+    nomeController.dispose();
+    notaController.dispose();
+    obsController.dispose();
+    for (final controller in controllersPorMateria.values) {
+      controller.dispose();
+    }
+
     if (salvou != true) return;
 
     final notasMaterias = <String, double>{};

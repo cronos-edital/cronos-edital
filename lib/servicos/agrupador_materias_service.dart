@@ -1,14 +1,27 @@
 import 'dart:convert';
 import '../db/app_storage.dart';
+import '../db/database_helper.dart';
 
 /// Serviço para agrupar matérias similares entre diferentes editais
 /// e sugerir vinculações.
 class AgrupadorMateriasService {
+  /// Remove acentos para melhorar a taxa de acerto na comparação (ex: Matemática == Matematica)
+  static String _removerAcentos(String str) {
+    var comAcento =
+        'ÀÁÂÃÄÅàáâãäåÒÓÔÕÕÖØòóôõöøÈÉÊËèéêëðÇçÐÌÍÎÏìíîïÙÚÛÜùúûüÑñŠšŸÿýŽž';
+    var semAcento =
+        'AAAAAAaaaaaaOOOOOOOooooooEEEEeeeeeCcDIIIIiiiiUUUUuuuuNnSsYyyZz';
+    for (int i = 0; i < comAcento.length; i++) {
+      str = str.replaceAll(comAcento[i], semAcento[i]);
+    }
+    return str;
+  }
+
   /// Calcula a similaridade entre duas strings usando distância de Levenshtein
   /// Retorna um valor entre 0 (sem similaridade) e 1 (idênticas)
   static double _calcularSimilaridade(String str1, String str2) {
-    final s1 = str1.toLowerCase().trim();
-    final s2 = str2.toLowerCase().trim();
+    final s1 = _removerAcentos(str1.toLowerCase().trim());
+    final s2 = _removerAcentos(str2.toLowerCase().trim());
 
     if (s1 == s2) return 1.0;
     if (s1.isEmpty || s2.isEmpty) return 0.0;
@@ -34,9 +47,9 @@ class AgrupadorMateriasService {
       for (int j = 1; j <= s2.length; j++) {
         final cost = s1[i - 1] == s2[j - 1] ? 0 : 1;
         matriz[i][j] = [
-          matriz[i - 1][j] + 1,      // Deleção
-          matriz[i][j - 1] + 1,      // Inserção
-          matriz[i - 1][j - 1] + cost // Substituição
+          matriz[i - 1][j] + 1, // Deleção
+          matriz[i][j - 1] + 1, // Inserção
+          matriz[i - 1][j - 1] + cost, // Substituição
         ].reduce((a, b) => a < b ? a : b);
       }
     }
@@ -46,45 +59,58 @@ class AgrupadorMateriasService {
     return 1.0 - (distancia / maxLen);
   }
 
-  /// Representa uma matéria com seus dados de concurso e tópicos
+  /// [CORREÇÃO] Agora busca os dados da fonte oficial em SQLite (DatabaseHelper)
   static Future<List<MateriaDados>> _obterTodasAsMaterias() async {
+    final db = await DatabaseHelper.instance.database;
+
+    // Busca concursos e matérias direto do SQLite
+    final concursos = await DatabaseHelper.instance.getConcursos();
+    final materiasRaw = await db.query('materias');
+
+    // Tópicos ainda vivem no AppStorage
     final prefs = await AppStorage.getInstance();
-
-    final concursosJson = prefs.getString('ct_concursos') ?? '[]';
-    final materiasJson = prefs.getString('ct_materias') ?? '[]';
-    final topicosJson = prefs.getString('ct_topicos') ?? '[]';
-
-    final concursos = jsonDecode(concursosJson) as List;
-    final materias = jsonDecode(materiasJson) as List;
-    final topicos = jsonDecode(topicosJson) as List;
+    final topicosJson = prefs.getString('ct_topicos');
+    List<dynamic> topicos = [];
+    if (topicosJson != null && topicosJson.isNotEmpty) {
+      try {
+        topicos = jsonDecode(topicosJson);
+      } catch (_) {}
+    }
 
     final concursoPorId = {
       for (final c in concursos)
         (c['id'] ?? '').toString(): {
           'nome': c['nome'] ?? 'Edital sem nome',
           'banca': c['banca'] ?? 'Banca desconhecida',
-        }
+        },
     };
 
     final topicosPorMateriaId = <String, List<String>>{};
     for (final t in topicos) {
+      if (t is! Map) continue;
       final materiaId = (t['materiaId'] ?? t['materia_id'] ?? '').toString();
-      final nomeTopic = (t['nome'] ?? t['name'] ?? 'Tópico sem nome').toString();
+      final nomeTopic =
+          (t['nome'] ?? t['titulo'] ?? t['name'] ?? 'Tópico sem nome')
+              .toString();
       topicosPorMateriaId.putIfAbsent(materiaId, () => []).add(nomeTopic);
     }
 
-    return materias.map((m) {
+    return materiasRaw.map((m) {
       final id = (m['id'] ?? '').toString();
-      final concursoId = (m['concursoId'] ?? m['concurso_id'] ?? m['id_concurso'] ?? '').toString();
+      final concursoId =
+          (m['concursoId'] ?? m['concurso_id'] ?? m['id_concurso'] ?? '')
+              .toString();
       final nome = (m['nome'] ?? 'Matéria sem nome').toString();
-      final concursoData = concursoPorId[concursoId] ?? {'nome': 'Edital desconhecido', 'banca': '?'};
+      final concursoData =
+          concursoPorId[concursoId] ??
+          {'nome': 'Edital desconhecido', 'banca': '?'};
 
       return MateriaDados(
         id: id,
         nome: nome,
         concursoId: concursoId,
-        concursoNome: concursoData['nome'] ?? 'Edital desconhecido',
-        banca: concursoData['banca'] ?? '?',
+        concursoNome: concursoData['nome']?.toString() ?? 'Edital desconhecido',
+        banca: concursoData['banca']?.toString() ?? '?',
         topicos: topicosPorMateriaId[id] ?? [],
       );
     }).toList();
@@ -111,6 +137,9 @@ class AgrupadorMateriasService {
       for (int j = i + 1; j < todasMaterias.length; j++) {
         if (jaProcesadas.contains(todasMaterias[j].id)) continue;
 
+        // Bônus de inteligência: não agrupa matérias do mesmo edital por engano
+        if (materiaAtual.concursoId == todasMaterias[j].concursoId) continue;
+
         final similaridade = _calcularSimilaridade(
           materiaAtual.nome,
           todasMaterias[j].nome,
@@ -123,7 +152,8 @@ class AgrupadorMateriasService {
       }
 
       if (materiasNoGrupo.length > 1) {
-        final chaveGrupo = 'grupo_${materiaAtual.nome.toLowerCase().replaceAll(RegExp(r'\s+'), '_')}';
+        final chaveGrupo =
+            'grupo_${_removerAcentos(materiaAtual.nome).toLowerCase().replaceAll(RegExp(r'\s+'), '_')}';
         grupos[chaveGrupo] = GrupoMateriaSimilar(
           nomePrincipal: materiaAtual.nome,
           materias: materiasNoGrupo,
@@ -135,8 +165,9 @@ class AgrupadorMateriasService {
       }
     }
 
-    return grupos.values.toList()
-      ..sort((a, b) => b.nivelSimilaridadeMedia.compareTo(a.nivelSimilaridadeMedia));
+    return grupos.values.toList()..sort(
+      (a, b) => b.nivelSimilaridadeMedia.compareTo(a.nivelSimilaridadeMedia),
+    );
   }
 
   /// Retorna todas as matérias agrupadas por concurso para visualização
@@ -190,7 +221,13 @@ class AgrupadorMateriasService {
     for (final outraMateria in todasMaterias) {
       if (outraMateria.id == materiaId) continue;
 
-      final similaridade = _calcularSimilaridade(materia.nome, outraMateria.nome);
+      // Evita cruzar como "similar" uma matéria do MESMO concurso
+      if (outraMateria.concursoId == materia.concursoId) continue;
+
+      final similaridade = _calcularSimilaridade(
+        materia.nome,
+        outraMateria.nome,
+      );
 
       if (similaridade >= limiarSimilaridade) {
         similares.add(
@@ -202,7 +239,9 @@ class AgrupadorMateriasService {
       }
     }
 
-    similares.sort((a, b) => b.nivelSimilaridade.compareTo(a.nivelSimilaridade));
+    similares.sort(
+      (a, b) => b.nivelSimilaridade.compareTo(a.nivelSimilaridade),
+    );
     return similares;
   }
 }
@@ -242,9 +281,12 @@ class GrupoMateriaSimilar {
 
   // Getters seguros dentro do escopo da classe
   String get concursoId => materias.isNotEmpty ? materias.first.concursoId : '';
-  String get concursoDestinoId => materias.isNotEmpty ? materias.first.concursoId : '';
-  String get concursoDestinoNome => materias.isNotEmpty ? materias.first.concursoNome : '';
-  String get percentualSimilaridade => '${(nivelSimilaridadeMedia * 100).toStringAsFixed(0)}%';
+  String get concursoDestinoId =>
+      materias.isNotEmpty ? materias.first.concursoId : '';
+  String get concursoDestinoNome =>
+      materias.isNotEmpty ? materias.first.concursoNome : '';
+  String get percentualSimilaridade =>
+      '${(nivelSimilaridadeMedia * 100).toStringAsFixed(0)}%';
 }
 
 /// Resultado de busca de matérias similares
@@ -257,7 +299,8 @@ class MateriaSimilarResultado {
     required this.nivelSimilaridade,
   });
 
-  String get percentualSimilaridade => '${(nivelSimilaridade * 100).toStringAsFixed(0)}%';
+  String get percentualSimilaridade =>
+      '${(nivelSimilaridade * 100).toStringAsFixed(0)}%';
 }
 
 /// Conteúdo de um concurso (nome, banca e matérias)

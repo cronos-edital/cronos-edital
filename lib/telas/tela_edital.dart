@@ -1,7 +1,7 @@
 import 'dart:convert';
 import 'package:flutter/material.dart';
 import '../db/app_storage.dart';
-import '../db/database_helper.dart';
+// import '../db/database_helper.dart';
 import 'tela_materia.dart';
 import '../cronometro_screen.dart';
 import 'tela_flashcards.dart';
@@ -11,6 +11,7 @@ import 'tela_simulados.dart';
 import 'tela_dashboard_simulados.dart';
 import 'tela_cronograma.dart';
 import '../servicos/vinculo_materias_service.dart';
+import '../controllers/edital_controller.dart';
 
 class TelaEdital extends StatefulWidget {
   final Map<String, dynamic> concurso;
@@ -64,127 +65,25 @@ class _TelaEditalState extends State<TelaEdital> {
 
   Future<void> _carregarEdital() async {
     setState(() => _carregando = true);
-    final prefs = await AppStorage.getInstance();
 
-    final todasMaterias = await DatabaseHelper.instance.getMateriasPorConcurso(
+    // [NOVO] O EditalController processa e devolve tudo mastigado
+    final resultado = await EditalController.processarEdital(
       widget.concurso['id'].toString(),
     );
-    _todosTopicos = await _lerLista(prefs, 'ct_topicos');
-    _todosSubtopicos = await _lerLista(prefs, 'ct_subtopicos');
-    _todasSessoes = await _lerLista(prefs, 'ct_sessoes');
-    _todasQuestoes = await _lerLista(prefs, 'ct_questoes');
 
-    final idConcurso = widget.concurso['id'].toString();
-
-    final materiasDoConcurso = todasMaterias
-        .whereType<Map>()
-        .where((m) => _idConcursoDaMateria(m) == idConcurso)
-        .map((m) => Map<String, dynamic>.from(m))
-        .toList();
-
-    materiasDoConcurso.sort((a, b) {
-      int ordemA = int.tryParse(a['ordem']?.toString() ?? '0') ?? 0;
-      int ordemB = int.tryParse(b['ordem']?.toString() ?? '0') ?? 0;
-      return ordemA.compareTo(ordemB);
-    });
-
-    _totalSegundosConcurso = 0;
-    _totalResolvidasConcurso = 0;
-    _totalAcertosConcurso = 0;
-    _totalTopicosConcurso = 0;
-    _totalTopicosConcluidosConcurso = 0;
-
-    String normalizar(String s) => s.trim().toLowerCase();
-
-    final sessoesDoConcursoAindaNaoAtribuidas = _todasSessoes
-        .whereType<Map>()
-        .where((s) => (s['concursoId'] ?? '').toString() == idConcurso)
-        .toList();
-    final questoesDoConcursoAindaNaoAtribuidas = _todasQuestoes
-        .whereType<Map>()
-        .where((q) => (q['concursoId'] ?? '').toString() == idConcurso)
-        .toList();
-
-    for (final materia in materiasDoConcurso) {
-      final materiaId = materia['id'].toString();
-      final nomeMateria = normalizar(
-        (materia['nome'] ?? materia['titulo'] ?? '').toString(),
-      );
-
-      final topicosDaMateria = _todosTopicos
-          .whereType<Map>()
-          .where((t) => (t['materiaId'] ?? '').toString() == materiaId)
-          .toList();
-
-      bool sessaoDestaMateria(Map s) {
-        if ((s['materiaId'] ?? '').toString() == materiaId) return true;
-        final nomeSessao = s['materiaNome'];
-        return nomeSessao != null &&
-            nomeMateria.isNotEmpty &&
-            normalizar(nomeSessao.toString()) == nomeMateria;
-      }
-
-      bool questaoDestaMateria(Map q) {
-        if ((q['materiaId'] ?? '').toString() == materiaId) return true;
-        final nomeQuestao = q['materiaNome'];
-        return nomeQuestao != null &&
-            nomeMateria.isNotEmpty &&
-            normalizar(nomeQuestao.toString()) == nomeMateria;
-      }
-
-      final sessoesDaMateria = sessoesDoConcursoAindaNaoAtribuidas
-          .where(sessaoDestaMateria)
-          .toList();
-      final segundos = sessoesDaMateria.fold<int>(
-        0,
-        (acc, s) =>
-            acc + (int.tryParse(s['duracaoSegundos']?.toString() ?? '0') ?? 0),
-      );
-      sessoesDoConcursoAindaNaoAtribuidas.removeWhere(sessaoDestaMateria);
-
-      final questoesDaMateria = questoesDoConcursoAindaNaoAtribuidas
-          .where(questaoDestaMateria)
-          .toList();
-      int resolvidas = 0;
-      int acertos = 0;
-      for (final q in questoesDaMateria) {
-        resolvidas += int.tryParse(q['resolvidas']?.toString() ?? '0') ?? 0;
-        acertos += int.tryParse(q['acertos']?.toString() ?? '0') ?? 0;
-      }
-      questoesDoConcursoAindaNaoAtribuidas.removeWhere(questaoDestaMateria);
-
-      final topicosConcluidos = topicosDaMateria
-          .where((t) => t['estudado'] == true)
-          .length;
-
-      materia['_segundos'] = segundos;
-      materia['_resolvidas'] = resolvidas;
-      materia['_acertos'] = acertos;
-      materia['_topicosTotal'] = topicosDaMateria.length;
-      materia['_topicosConcluidos'] = topicosConcluidos;
-
-      _totalSegundosConcurso += segundos;
-      _totalResolvidasConcurso += resolvidas;
-      _totalAcertosConcurso += acertos;
-      _totalTopicosConcurso += topicosDaMateria.length;
-      _totalTopicosConcluidosConcurso += topicosConcluidos;
-    }
-
-    _segundosNaoAtribuidos = sessoesDoConcursoAindaNaoAtribuidas.fold<int>(
-      0,
-      (acc, s) =>
-          acc + (int.tryParse(s['duracaoSegundos']?.toString() ?? '0') ?? 0),
-    );
-    _totalSegundosConcurso += _segundosNaoAtribuidos;
-    for (final q in questoesDoConcursoAindaNaoAtribuidas) {
-      _totalResolvidasConcurso +=
-          int.tryParse(q['resolvidas']?.toString() ?? '0') ?? 0;
-      _totalAcertosConcurso +=
-          int.tryParse(q['acertos']?.toString() ?? '0') ?? 0;
-    }
-
+    if (!mounted) return;
     setState(() {
-      _materiasDesteConcurso = materiasDoConcurso;
+      _materiasDesteConcurso = resultado.materiasDesteConcurso;
+      _totalSegundosConcurso = resultado.totalSegundosConcurso;
+      _totalResolvidasConcurso = resultado.totalResolvidasConcurso;
+      _totalAcertosConcurso = resultado.totalAcertosConcurso;
+      _totalTopicosConcurso = resultado.totalTopicosConcurso;
+      _totalTopicosConcluidosConcurso =
+          resultado.totalTopicosConcluidosConcurso;
+      _segundosNaoAtribuidos = resultado.segundosNaoAtribuidos;
+      _todosTopicos = resultado.todosTopicos;
+      _todosSubtopicos = resultado.todosSubtopicos;
+      _todasQuestoes = resultado.todasQuestoes;
       _carregando = false;
     });
   }
@@ -218,7 +117,6 @@ class _TelaEditalState extends State<TelaEdital> {
     return 'Data não definida';
   }
 
-  // ── Diálogo para configurar Data da Prova / Pré-Edital ──
   Future<void> _alterarConfiguracoesData() async {
     bool isPreEdital = widget.concurso['preEdital'] == true;
     DateTime? dataSelecionada;
@@ -283,7 +181,6 @@ class _TelaEditalState extends State<TelaEdital> {
                         ? null
                         : dataSelecionada?.toIso8601String();
 
-                    // Salvar alteração no SharedPreferences
                     final prefs = await AppStorage.getInstance();
                     final jsonConcursos = prefs.getString('ct_concursos');
                     if (jsonConcursos != null) {
@@ -315,6 +212,7 @@ class _TelaEditalState extends State<TelaEdital> {
     );
   }
 
+  // [AJUSTE DE LAYOUT] Removido o width fixo para permitir a expansão em grade (2x2)
   Widget _construirCardEstatistica(
     String valor,
     String subtitulo,
@@ -323,8 +221,6 @@ class _TelaEditalState extends State<TelaEdital> {
     Color corIcone,
   ) {
     return Container(
-      width: 140,
-      margin: const EdgeInsets.only(right: 12),
       padding: const EdgeInsets.all(12),
       decoration: BoxDecoration(
         color: Theme.of(context).cardColor,
@@ -425,12 +321,6 @@ class _TelaEditalState extends State<TelaEdital> {
     }
   }
 
-  // ── Vincular/reutilizar matéria de outro edital ──
-  //
-  // Abre uma busca com as matérias de TODOS os outros editais cadastrados
-  // no dispositivo. Ao escolher uma, ela é CLONADA (com tópicos e
-  // subtópicos) para dentro deste edital, com progresso próprio — não é
-  // um vínculo "ao vivo": estudar aqui não afeta o edital de origem.
   Future<void> _abrirVincularMateria() async {
     final idConcurso = widget.concurso['id'].toString();
     final candidatas = await VinculoMateriasService.listarMateriasDisponiveis(
@@ -624,6 +514,7 @@ class _TelaEditalState extends State<TelaEdital> {
             Text(
               titulo,
               style: const TextStyle(fontSize: 18, fontWeight: FontWeight.bold),
+              overflow: TextOverflow.ellipsis,
             ),
             GestureDetector(
               onTap: _alterarConfiguracoesData,
@@ -647,37 +538,6 @@ class _TelaEditalState extends State<TelaEdital> {
         elevation: 0,
         actions: [
           IconButton(
-            icon: const Icon(Icons.calendar_today_outlined),
-            tooltip: 'Cronograma Inteligente',
-            onPressed: () => Navigator.push(
-              context,
-              MaterialPageRoute(
-                builder: (context) => TelaCronograma(concurso: widget.concurso),
-              ),
-            ),
-          ),
-          IconButton(
-            icon: const Icon(Icons.assignment_outlined),
-            tooltip: 'Simulados',
-            onPressed: () => Navigator.push(
-              context,
-              MaterialPageRoute(
-                builder: (context) => TelaSimulados(concurso: widget.concurso),
-              ),
-            ),
-          ),
-          IconButton(
-            icon: const Icon(Icons.trending_up_outlined),
-            tooltip: 'Progresso Simulados',
-            onPressed: () => Navigator.push(
-              context,
-              MaterialPageRoute(
-                builder: (context) =>
-                    TelaDashboardSimulados(concurso: widget.concurso),
-              ),
-            ),
-          ),
-          IconButton(
             icon: const Icon(Icons.bar_chart_outlined),
             tooltip: 'Histórico',
             onPressed: () => Navigator.push(
@@ -687,26 +547,99 @@ class _TelaEditalState extends State<TelaEdital> {
               ),
             ),
           ),
-          IconButton(
-            icon: const Icon(Icons.refresh_outlined),
-            tooltip: 'Revisões',
-            onPressed: () => Navigator.push(
-              context,
-              MaterialPageRoute(
-                builder: (context) => TelaRevisoes(concurso: widget.concurso),
+          PopupMenuButton<String>(
+            icon: const Icon(Icons.more_vert),
+            tooltip: 'Mais Ferramentas',
+            onSelected: (value) {
+              if (value == 'cronograma') {
+                Navigator.push(
+                  context,
+                  MaterialPageRoute(
+                    builder: (context) =>
+                        TelaCronograma(concurso: widget.concurso),
+                  ),
+                );
+              } else if (value == 'simulados') {
+                Navigator.push(
+                  context,
+                  MaterialPageRoute(
+                    builder: (context) =>
+                        TelaSimulados(concurso: widget.concurso),
+                  ),
+                );
+              } else if (value == 'progresso') {
+                Navigator.push(
+                  context,
+                  MaterialPageRoute(
+                    builder: (context) =>
+                        TelaDashboardSimulados(concurso: widget.concurso),
+                  ),
+                );
+              } else if (value == 'revisoes') {
+                Navigator.push(
+                  context,
+                  MaterialPageRoute(
+                    builder: (context) =>
+                        TelaRevisoes(concurso: widget.concurso),
+                  ),
+                );
+              } else if (value == 'flashcards') {
+                Navigator.push(
+                  context,
+                  MaterialPageRoute(
+                    builder: (context) =>
+                        TelaFlashcardsMobile(concurso: widget.concurso),
+                  ),
+                );
+              }
+            },
+            itemBuilder: (BuildContext context) => <PopupMenuEntry<String>>[
+              const PopupMenuItem<String>(
+                value: 'cronograma',
+                child: ListTile(
+                  leading: Icon(Icons.calendar_today_outlined),
+                  title: Text('Cronograma Inteligente'),
+                  contentPadding: EdgeInsets.zero,
+                  dense: true,
+                ),
               ),
-            ),
-          ),
-          IconButton(
-            icon: const Icon(Icons.style_outlined),
-            tooltip: 'Flashcards',
-            onPressed: () => Navigator.push(
-              context,
-              MaterialPageRoute(
-                builder: (context) =>
-                    TelaFlashcardsMobile(concurso: widget.concurso),
+              const PopupMenuItem<String>(
+                value: 'simulados',
+                child: ListTile(
+                  leading: Icon(Icons.assignment_outlined),
+                  title: Text('Simulados'),
+                  contentPadding: EdgeInsets.zero,
+                  dense: true,
+                ),
               ),
-            ),
+              const PopupMenuItem<String>(
+                value: 'progresso',
+                child: ListTile(
+                  leading: Icon(Icons.trending_up_outlined),
+                  title: Text('Progresso Simulados'),
+                  contentPadding: EdgeInsets.zero,
+                  dense: true,
+                ),
+              ),
+              const PopupMenuItem<String>(
+                value: 'revisoes',
+                child: ListTile(
+                  leading: Icon(Icons.refresh_outlined),
+                  title: Text('Revisões'),
+                  contentPadding: EdgeInsets.zero,
+                  dense: true,
+                ),
+              ),
+              const PopupMenuItem<String>(
+                value: 'flashcards',
+                child: ListTile(
+                  leading: Icon(Icons.style_outlined),
+                  title: Text('Flashcards'),
+                  contentPadding: EdgeInsets.zero,
+                  dense: true,
+                ),
+              ),
+            ],
           ),
         ],
       ),
@@ -722,40 +655,58 @@ class _TelaEditalState extends State<TelaEdital> {
               onRefresh: _carregarEdital,
               child: CustomScrollView(
                 slivers: [
+                  // [NOVO LAYOUT] Grade 2x2 para os cartões de estatísticas (Sem scroll horizontal)
                   SliverToBoxAdapter(
-                    child: Container(
-                      height: 100,
-                      margin: const EdgeInsets.fromLTRB(16, 16, 0, 16),
-                      child: ListView(
-                        scrollDirection: Axis.horizontal,
+                    child: Padding(
+                      padding: const EdgeInsets.all(16.0),
+                      child: Column(
                         children: [
-                          _construirCardEstatistica(
-                            horasEstudadas,
-                            '',
-                            'HORAS ESTUDADAS',
-                            Icons.timer_outlined,
-                            Colors.blue,
+                          Row(
+                            children: [
+                              Expanded(
+                                child: _construirCardEstatistica(
+                                  horasEstudadas,
+                                  '',
+                                  'HORAS ESTUDADAS',
+                                  Icons.timer_outlined,
+                                  Colors.blue,
+                                ),
+                              ),
+                              const SizedBox(width: 12),
+                              Expanded(
+                                child: _construirCardEstatistica(
+                                  questoesResolvidas,
+                                  '',
+                                  'QUESTÕES RESOLVIDAS',
+                                  Icons.checklist,
+                                  Colors.deepPurpleAccent,
+                                ),
+                              ),
+                            ],
                           ),
-                          _construirCardEstatistica(
-                            questoesResolvidas,
-                            '',
-                            'QUESTÕES RESOLVIDAS',
-                            Icons.checklist,
-                            Colors.deepPurpleAccent,
-                          ),
-                          _construirCardEstatistica(
-                            taxaAcertos,
-                            '',
-                            'TAXA DE ACERTOS',
-                            Icons.track_changes,
-                            Colors.redAccent,
-                          ),
-                          _construirCardEstatistica(
-                            topicosConcluidosStr,
-                            '',
-                            'TÓPICOS CONCLUÍDOS',
-                            Icons.check_box_outlined,
-                            Colors.green,
+                          const SizedBox(height: 12),
+                          Row(
+                            children: [
+                              Expanded(
+                                child: _construirCardEstatistica(
+                                  taxaAcertos,
+                                  '',
+                                  'TAXA DE ACERTOS',
+                                  Icons.track_changes,
+                                  Colors.redAccent,
+                                ),
+                              ),
+                              const SizedBox(width: 12),
+                              Expanded(
+                                child: _construirCardEstatistica(
+                                  topicosConcluidosStr,
+                                  '',
+                                  'TÓPICOS CONCLUÍDOS',
+                                  Icons.check_box_outlined,
+                                  Colors.green,
+                                ),
+                              ),
+                            ],
                           ),
                         ],
                       ),

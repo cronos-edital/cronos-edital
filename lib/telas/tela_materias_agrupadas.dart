@@ -15,7 +15,6 @@ class _TelaMateriasAgrupadasState extends State<TelaMateriasAgrupadas>
   bool _carregando = true;
   List<GrupoMateriaSimilar> _gruposSimilares = [];
   Map<String, ConteudoConcurso> _materiasAgrupadas = {};
-  String? _mensagemSucesso;
 
   @override
   void initState() {
@@ -31,49 +30,20 @@ class _TelaMateriasAgrupadasState extends State<TelaMateriasAgrupadas>
           await AgrupadorMateriasService.obterGruposMateriaSimilar();
       final agrupadas = await AgrupadorMateriasService.obterMateriasAgrupadas();
 
-      setState(() {
-        _gruposSimilares = similares;
-        _materiasAgrupadas = agrupadas;
-        _carregando = false;
-      });
+      if (mounted) {
+        setState(() {
+          _gruposSimilares = similares;
+          _materiasAgrupadas = agrupadas;
+          _carregando = false;
+        });
+      }
     } catch (e) {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(content: Text('Erro ao carregar matérias: $e')),
         );
+        setState(() => _carregando = false);
       }
-      setState(() => _carregando = false);
-    }
-  }
-
-  Future<void> _vincularMateria(
-    String materiaOrigemId,
-    String materiaOrigemNome,
-    String concursoDestinoId,
-    String concursoDestinoNome,
-  ) async {
-    try {
-      final resultado = await VinculoMateriasService.vincularMateria(
-        materiaOrigemId: materiaOrigemId,
-        concursoDestinoId: concursoDestinoId,
-      );
-
-      if (resultado != null) {
-        setState(() {
-          _mensagemSucesso =
-              '✅ "$materiaOrigemNome" vinculada com sucesso a $concursoDestinoNome!';
-        });
-        _mostrarSnackBar('✅ Matéria vinculada com sucesso!', Colors.green);
-        await Future.delayed(const Duration(milliseconds: 500));
-        _carregarDados();
-      } else {
-        _mostrarSnackBar(
-          '⚠️ Não foi possível vincular. Matéria pode já estar vinculada.',
-          Colors.orange,
-        );
-      }
-    } catch (e) {
-      _mostrarSnackBar('❌ Erro ao vincular: $e', Colors.red);
     }
   }
 
@@ -81,9 +51,9 @@ class _TelaMateriasAgrupadasState extends State<TelaMateriasAgrupadas>
     if (!mounted) return;
     ScaffoldMessenger.of(context).showSnackBar(
       SnackBar(
-        content: Text(mensagem),
+        content: Text(mensagem, style: const TextStyle(color: Colors.white)),
         backgroundColor: cor,
-        duration: const Duration(seconds: 2),
+        duration: const Duration(seconds: 3),
       ),
     );
   }
@@ -173,7 +143,7 @@ class _TelaMateriasAgrupadasState extends State<TelaMateriasAgrupadas>
           width: 40,
           height: 40,
           decoration: BoxDecoration(
-            color: Colors.blue.shade100,
+            color: Colors.blue.withValues(alpha: 0.15),
             borderRadius: BorderRadius.circular(8),
           ),
           child: Center(
@@ -181,7 +151,7 @@ class _TelaMateriasAgrupadasState extends State<TelaMateriasAgrupadas>
               '${conteudo.materias.length}',
               style: const TextStyle(
                 fontWeight: FontWeight.bold,
-                color: Colors.blue,
+                color: Colors.blueAccent,
               ),
             ),
           ),
@@ -197,13 +167,17 @@ class _TelaMateriasAgrupadasState extends State<TelaMateriasAgrupadas>
     MateriaDados materia,
     ConteudoConcurso conteudo,
   ) {
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+
     return Padding(
       padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
       child: Container(
         decoration: BoxDecoration(
-          border: Border.all(color: Colors.grey.shade300),
+          border: Border.all(color: Theme.of(context).dividerColor),
           borderRadius: BorderRadius.circular(8),
-          color: Colors.grey.shade50,
+          color: isDark
+              ? Colors.white.withValues(alpha: 0.05)
+              : Colors.grey.shade50,
         ),
         padding: const EdgeInsets.all(12),
         child: Column(
@@ -257,12 +231,17 @@ class _TelaMateriasAgrupadasState extends State<TelaMateriasAgrupadas>
                       vertical: 4,
                     ),
                     decoration: BoxDecoration(
-                      color: Colors.amber.shade100,
+                      color: isDark
+                          ? Colors.amber.withValues(alpha: 0.15)
+                          : Colors.amber.shade100,
                       borderRadius: BorderRadius.circular(4),
                     ),
                     child: Text(
                       topico,
-                      style: const TextStyle(fontSize: 11),
+                      style: TextStyle(
+                        fontSize: 11,
+                        color: isDark ? Colors.amber.shade200 : Colors.black87,
+                      ),
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
                     ),
@@ -276,7 +255,7 @@ class _TelaMateriasAgrupadasState extends State<TelaMateriasAgrupadas>
                     '+${materia.topicos.length - 5} mais',
                     style: TextStyle(
                       fontSize: 11,
-                      color: Colors.grey[600],
+                      color: isDark ? Colors.grey[400] : Colors.grey[600],
                       fontStyle: FontStyle.italic,
                     ),
                   ),
@@ -322,10 +301,12 @@ class _TelaMateriasAgrupadasState extends State<TelaMateriasAgrupadas>
   }
 
   Widget _construirCardSugestao(GrupoMateriaSimilar grupo) {
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+
     return Card(
       margin: const EdgeInsets.symmetric(vertical: 8, horizontal: 8),
       elevation: 2,
-      color: Colors.amber.shade50,
+      color: isDark ? const Color(0xFF2A2210) : Colors.amber.shade50,
       child: Padding(
         padding: const EdgeInsets.all(16),
         child: Column(
@@ -339,7 +320,9 @@ class _TelaMateriasAgrupadasState extends State<TelaMateriasAgrupadas>
                     vertical: 6,
                   ),
                   decoration: BoxDecoration(
-                    color: Colors.amber.shade300,
+                    color: isDark
+                        ? Colors.amber.shade700
+                        : Colors.amber.shade300,
                     borderRadius: BorderRadius.circular(20),
                   ),
                   child: Text(
@@ -383,6 +366,8 @@ class _TelaMateriasAgrupadasState extends State<TelaMateriasAgrupadas>
     MateriaDados materia,
     GrupoMateriaSimilar grupo,
   ) {
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+
     return StatefulBuilder(
       builder: (context, setStateItem) {
         bool vinculando = false;
@@ -393,9 +378,11 @@ class _TelaMateriasAgrupadasState extends State<TelaMateriasAgrupadas>
           padding: const EdgeInsets.symmetric(vertical: 8),
           child: Container(
             decoration: BoxDecoration(
-              border: Border.all(color: Colors.grey.shade300),
+              border: Border.all(color: Theme.of(context).dividerColor),
               borderRadius: BorderRadius.circular(8),
-              color: Colors.white,
+              color: isDark
+                  ? Colors.white.withValues(alpha: 0.05)
+                  : Colors.white,
             ),
             padding: const EdgeInsets.all(12),
             child: Column(
@@ -419,10 +406,12 @@ class _TelaMateriasAgrupadasState extends State<TelaMateriasAgrupadas>
                             children: [
                               Expanded(
                                 child: Text(
-                                  materia.concursoNome,
+                                  'Edital: ${materia.concursoNome}',
                                   style: TextStyle(
                                     fontSize: 12,
-                                    color: Colors.grey[700],
+                                    color: isDark
+                                        ? Colors.grey[400]
+                                        : Colors.grey[700],
                                   ),
                                   maxLines: 1,
                                   overflow: TextOverflow.ellipsis,
@@ -452,12 +441,19 @@ class _TelaMateriasAgrupadasState extends State<TelaMateriasAgrupadas>
                           vertical: 2,
                         ),
                         decoration: BoxDecoration(
-                          color: Colors.green.shade100,
+                          color: isDark
+                              ? Colors.green.withValues(alpha: 0.15)
+                              : Colors.green.shade100,
                           borderRadius: BorderRadius.circular(3),
                         ),
                         child: Text(
                           topico,
-                          style: const TextStyle(fontSize: 10),
+                          style: TextStyle(
+                            fontSize: 10,
+                            color: isDark
+                                ? Colors.green.shade200
+                                : Colors.black87,
+                          ),
                           maxLines: 1,
                           overflow: TextOverflow.ellipsis,
                         ),
@@ -475,48 +471,49 @@ class _TelaMateriasAgrupadasState extends State<TelaMateriasAgrupadas>
                         onPressed: vinculando || jaVinculado
                             ? null
                             : () async {
-                                setStateItem(() => vinculando = true);
+                                setStateItem(() {
+                                  vinculando = true;
+                                  erroVinculo = null;
+                                });
+
                                 try {
-                                  final destinoId =
-                                      grupo.concursoId ??
-                                      grupo.concursoDestinoId;
-                                  final destinoNome = grupo.concursoDestinoNome;
+                                  // Descobre em qual dos editais do grupo o usuário está vinculando
+                                  // O ideal é vincular para os outros concursos do grupo que ainda não possuem essa matéria
+                                  for (final destino in grupo.materias) {
+                                    if (destino.id == materia.id) continue;
 
-                                  final resultado =
-                                      await VinculoMateriasService.vincularMateria(
-                                        materiaOrigemId: materia.id,
-                                        concursoDestinoId: destinoId,
-                                      );
-
-                                  if (resultado != null) {
-                                    setStateItem(() => jaVinculado = true);
-                                    _vincularMateria(
-                                      materia.id,
-                                      materia.nome,
-                                      destinoId,
-                                      destinoNome,
-                                    );
-                                    await Future.delayed(
-                                      const Duration(seconds: 2),
-                                    );
-                                    if (mounted) {
-                                      setStateItem(() {
-                                        vinculando = false;
-                                        jaVinculado = false;
-                                      });
-                                    }
-                                  } else {
-                                    setStateItem(
-                                      () => erroVinculo =
-                                          'Matéria já vinculada neste concurso',
+                                    await VinculoMateriasService.vincularMateria(
+                                      materiaOrigemId: materia.id,
+                                      concursoDestinoId: destino.concursoId,
                                     );
                                   }
-                                } catch (e) {
-                                  setStateItem(
-                                    () => erroVinculo = e.toString(),
+
+                                  setStateItem(() {
+                                    vinculando = false;
+                                    jaVinculado = true;
+                                  });
+
+                                  _mostrarSnackBar(
+                                    '✅ Matéria "${materia.nome}" vinculada com sucesso entre os editais!',
+                                    Colors.green,
                                   );
-                                } finally {
-                                  setStateItem(() => vinculando = false);
+
+                                  // Aguarda 1 segundo e recarrega os dados da tela inteira
+                                  await Future.delayed(
+                                    const Duration(seconds: 1),
+                                  );
+                                  if (mounted) {
+                                    _carregarDados();
+                                  }
+                                } catch (e) {
+                                  setStateItem(() {
+                                    vinculando = false;
+                                    erroVinculo = e.toString();
+                                  });
+                                  _mostrarSnackBar(
+                                    '❌ Erro ao vincular: $e',
+                                    Colors.red,
+                                  );
                                 }
                               },
                         icon: vinculando
@@ -539,7 +536,7 @@ class _TelaMateriasAgrupadasState extends State<TelaMateriasAgrupadas>
                               ? '✅ Vinculado!'
                               : vinculando
                               ? 'Vinculando...'
-                              : '🔗 Vincular Agora',
+                              : '🔗 Vincular entre editais',
                           style: const TextStyle(
                             fontSize: 13,
                             fontWeight: FontWeight.w600,
@@ -580,15 +577,21 @@ class _TelaMateriasAgrupadasState extends State<TelaMateriasAgrupadas>
                   Container(
                     padding: const EdgeInsets.all(8),
                     decoration: BoxDecoration(
-                      color: Colors.red.shade100,
+                      color: isDark
+                          ? Colors.red.withValues(alpha: 0.15)
+                          : Colors.red.shade100,
                       borderRadius: BorderRadius.circular(4),
-                      border: Border.all(color: Colors.red.shade300),
+                      border: Border.all(
+                        color: Colors.red.withValues(alpha: 0.5),
+                      ),
                     ),
                     child: Row(
                       children: [
                         Icon(
                           Icons.error_outline,
-                          color: Colors.red.shade700,
+                          color: isDark
+                              ? Colors.red.shade300
+                              : Colors.red.shade700,
                           size: 18,
                         ),
                         const SizedBox(width: 8),
@@ -596,7 +599,9 @@ class _TelaMateriasAgrupadasState extends State<TelaMateriasAgrupadas>
                           child: Text(
                             erroVinculo!,
                             style: TextStyle(
-                              color: Colors.red.shade700,
+                              color: isDark
+                                  ? Colors.red.shade300
+                                  : Colors.red.shade700,
                               fontSize: 12,
                             ),
                           ),
@@ -604,7 +609,9 @@ class _TelaMateriasAgrupadasState extends State<TelaMateriasAgrupadas>
                         IconButton(
                           icon: Icon(
                             Icons.close,
-                            color: Colors.red.shade700,
+                            color: isDark
+                                ? Colors.red.shade300
+                                : Colors.red.shade700,
                             size: 18,
                           ),
                           onPressed: () =>
@@ -628,13 +635,13 @@ class _TelaMateriasAgrupadasState extends State<TelaMateriasAgrupadas>
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
       decoration: BoxDecoration(
-        color: cor.withValues(alpha: 0.2),
+        color: cor.withValues(alpha: 0.15),
         borderRadius: BorderRadius.circular(4),
-        border: Border.all(color: cor, width: 1),
+        border: Border.all(color: cor.withValues(alpha: 0.5), width: 1),
       ),
       child: Text(
         texto,
-        style: TextStyle(fontSize: 11, color: cor, fontWeight: FontWeight.w500),
+        style: TextStyle(fontSize: 11, color: cor, fontWeight: FontWeight.bold),
       ),
     );
   }
