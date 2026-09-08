@@ -176,26 +176,65 @@ class DatabaseHelper {
   ) async {
     final db = await instance.database;
     await db.transaction((txn) async {
-      await txn.delete(
+      // Grava só o que mudou em vez de apagar a coleção inteira e reinserir
+      // tudo de novo. Todo `AppStorage.setString`/`.remove` de uma coleção
+      // de domínio (tópicos, flashcards, revisões, log de flashcards, etc.)
+      // passa por aqui com a LISTA INTEIRA — e o caso mais comum de longe é
+      // "adicionar 1 registro no fim" (1 flashcard, 1 revisão, 1 log de
+      // estudo). Sem esse diff, cada uma dessas ações reescrevia no SQLite
+      // a coleção inteira, o que piora a cada dia de uso acumulado.
+      final existentes = await txn.query(
         'domain_records',
+        columns: ['recordId', 'position', 'payload'],
         where: 'collection = ?',
         whereArgs: [collection],
       );
+      final existentesPorId = {
+        for (final row in existentes)
+          row['recordId'] as String:
+              (row['position'] as int, row['payload'] as String),
+      };
+
+      final idsNovos = <String>{};
       final batch = txn.batch();
+      var houveEscrita = false;
+
       for (var index = 0; index < records.length; index++) {
         final record = records[index];
         final map = record is Map ? Map<String, dynamic>.from(record) : null;
         final id = map?['id']?.toString();
         final recordId = id == null || id.isEmpty ? 'position_$index' : id;
+        idsNovos.add(recordId);
 
+        final payload = jsonEncode(record);
+        final atual = existentesPorId[recordId];
+        if (atual != null && atual.$1 == index && atual.$2 == payload) {
+          continue; // já está salvo exatamente assim — não regrava
+        }
+
+        houveEscrita = true;
         batch.insert('domain_records', {
           'collection': collection,
           'recordId': recordId,
           'position': index,
-          'payload': jsonEncode(record),
+          'payload': payload,
         }, conflictAlgorithm: ConflictAlgorithm.replace);
       }
-      await batch.commit(noResult: true);
+
+      final idsRemovidos = existentesPorId.keys.toSet().difference(idsNovos);
+      if (idsRemovidos.isNotEmpty) {
+        final placeholders = List.filled(idsRemovidos.length, '?').join(',');
+        batch.delete(
+          'domain_records',
+          where: 'collection = ? AND recordId IN ($placeholders)',
+          whereArgs: [collection, ...idsRemovidos],
+        );
+        houveEscrita = true;
+      }
+
+      if (houveEscrita) {
+        await batch.commit(noResult: true);
+      }
     });
   }
 
