@@ -9,8 +9,8 @@ class TodosSimuladosSheet extends StatelessWidget {
   static Future<void> show(
     BuildContext context, {
     required SimuladosAgrupadosData dados,
-  }) {
-    return showModalBottomSheet<void>(
+  }) async {
+    await showModalBottomSheet<void>(
       context: context,
       isScrollControlled: true,
       builder: (_) => TodosSimuladosSheet(dados: dados),
