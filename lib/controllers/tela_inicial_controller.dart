@@ -1,6 +1,7 @@
 import 'dart:convert';
 import '../db/app_storage.dart';
 import '../db/database_helper.dart';
+import '../log_utils.dart';
 import 'package:tracker_editais/servicos/streak_service.dart';
 import 'package:tracker_editais/servicos/recordes_pessoais_service.dart';
 import 'package:tracker_editais/servicos/ranking_materias_service.dart';
@@ -139,27 +140,32 @@ class TelaInicialController {
     );
   }
 
-  /// Persiste a preferência sem expor AppStorage para a camada de UI.
-  static Future<void> alterarContarEstatisticas(
+  static Future<bool> alterarContarEstatisticas(
     String concursoId,
     bool valor,
   ) async {
     final prefs = await AppStorage.getInstance();
     final json = prefs.getString('ct_concursos');
-    if (json == null || json.isEmpty) return;
+    if (json == null || json.isEmpty) return false;
 
-    final decoded = jsonDecode(json);
-    if (decoded is! List) return;
+    try {
+      final decoded = jsonDecode(json);
+      if (decoded is! List) return false;
 
-    final index = decoded.indexWhere(
-      (item) => item is Map && item['id'].toString() == concursoId,
-    );
-    if (index < 0) return;
+      final index = decoded.indexWhere(
+        (item) => item is Map && item['id'].toString() == concursoId,
+      );
+      if (index < 0) return false;
 
-    final atualizado = Map<String, dynamic>.from(decoded[index] as Map);
-    atualizado['contarEstatisticas'] = valor;
-    decoded[index] = atualizado;
+      final atualizado = Map<String, dynamic>.from(decoded[index] as Map);
+      atualizado['contarEstatisticas'] = valor;
+      decoded[index] = atualizado;
 
-    await prefs.setString('ct_concursos', jsonEncode(decoded));
+      await prefs.setString('ct_concursos', jsonEncode(decoded));
+      return true;
+    } catch (e) {
+      logErroTratado('TelaInicialController.alterarContarEstatisticas', e);
+      return false;
+    }
   }
 }
