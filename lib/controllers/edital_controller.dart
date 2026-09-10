@@ -37,8 +37,6 @@ class EditalController {
       final decoded = jsonDecode(json);
       return decoded is List ? decoded : [];
     } catch (e) {
-      // Coleção salva em formato antigo/corrompido: trata como vazia — a
-      // tela do edital segue montando o resto dos dados normalmente.
       logErroTratado('EditalController._lerLista', e);
       return [];
     }
@@ -50,6 +48,32 @@ class EditalController {
             materia['id_concurso'] ??
             '')
         .toString();
+  }
+
+  static Future<void> atualizarConfiguracoesData({
+    required Map<String, dynamic> concurso,
+    required bool preEdital,
+    required DateTime? dataProva,
+  }) async {
+    concurso['preEdital'] = preEdital;
+    concurso['data_prova'] = preEdital ? null : dataProva?.toIso8601String();
+
+    final prefs = await AppStorage.getInstance();
+    final jsonConcursos = prefs.getString('ct_concursos');
+    if (jsonConcursos == null || jsonConcursos.isEmpty) return;
+
+    final decoded = jsonDecode(jsonConcursos);
+    if (decoded is! List) return;
+
+    for (var i = 0; i < decoded.length; i++) {
+      if (decoded[i] is Map &&
+          decoded[i]['id'].toString() == concurso['id'].toString()) {
+        decoded[i]['preEdital'] = preEdital;
+        decoded[i]['data_prova'] = concurso['data_prova'];
+      }
+    }
+
+    await prefs.setString('ct_concursos', jsonEncode(decoded));
   }
 
   static Future<EditalProcessadoData> processarEdital(String concursoId) async {
@@ -70,16 +94,16 @@ class EditalController {
         .toList();
 
     materiasDoConcurso.sort((a, b) {
-      int ordemA = int.tryParse(a['ordem']?.toString() ?? '0') ?? 0;
-      int ordemB = int.tryParse(b['ordem']?.toString() ?? '0') ?? 0;
+      final ordemA = int.tryParse(a['ordem']?.toString() ?? '0') ?? 0;
+      final ordemB = int.tryParse(b['ordem']?.toString() ?? '0') ?? 0;
       return ordemA.compareTo(ordemB);
     });
 
-    int totalSegundosConcurso = 0;
-    int totalResolvidasConcurso = 0;
-    int totalAcertosConcurso = 0;
-    int totalTopicosConcurso = 0;
-    int totalTopicosConcluidosConcurso = 0;
+    var totalSegundosConcurso = 0;
+    var totalResolvidasConcurso = 0;
+    var totalAcertosConcurso = 0;
+    var totalTopicosConcurso = 0;
+    var totalTopicosConcluidosConcurso = 0;
 
     String normalizar(String s) => s.trim().toLowerCase();
 
@@ -135,8 +159,8 @@ class EditalController {
           .where(questaoDestaMateria)
           .toList();
 
-      int resolvidas = 0;
-      int acertos = 0;
+      var resolvidas = 0;
+      var acertos = 0;
       for (final q in questoesDaMateria) {
         resolvidas += int.tryParse(q['resolvidas']?.toString() ?? '0') ?? 0;
         acertos += int.tryParse(q['acertos']?.toString() ?? '0') ?? 0;
