@@ -17,7 +17,10 @@ class EstatisticasGeraisCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final tempoDisplay = TempoUtils.formatarDuracao(totalSegundos);
+    final tempoDisplay = TempoUtils.formatarDuracao(
+      totalSegundos,
+      valorZero: '0h',
+    );
     final questoesDisplay = totalQuestoes.toString();
     final taxaDisplay = totalQuestoes > 0
         ? '${((totalAcertos / totalQuestoes) * 100).toStringAsFixed(0)}%'
