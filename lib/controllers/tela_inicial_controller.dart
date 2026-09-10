@@ -1,12 +1,10 @@
 import 'dart:convert';
-import 'package:flutter/material.dart';
 import '../db/app_storage.dart';
 import '../db/database_helper.dart';
 import 'package:tracker_editais/servicos/streak_service.dart';
 import 'package:tracker_editais/servicos/recordes_pessoais_service.dart';
 import 'package:tracker_editais/servicos/ranking_materias_service.dart';
 import 'package:tracker_editais/servicos/licenca_service.dart';
-import 'package:tracker_editais/servicos/estatisticas_concursos_service.dart';
 
 class TelaInicialData {
   final List<dynamic> concursos;
@@ -44,37 +42,37 @@ class TelaInicialController {
         .toList();
     final sessoesDecodificadas = await DatabaseHelper.instance.getSessoes();
 
-    String? questoesJson = prefs.getString('ct_questoes');
-    List<dynamic> questoesDecodificadas = questoesJson != null
+    final questoesJson = prefs.getString('ct_questoes');
+    final List<dynamic> questoesDecodificadas = questoesJson != null
         ? jsonDecode(questoesJson)
         : [];
 
-    String? topicosJson = prefs.getString('ct_topicos');
-    List<dynamic> topicosDecodificados = topicosJson != null
+    final topicosJson = prefs.getString('ct_topicos');
+    final List<dynamic> topicosDecodificados = topicosJson != null
         ? jsonDecode(topicosJson)
         : [];
 
-    int totalSegundosGerais = 0;
-    int totalQuestoesGerais = 0;
-    int totalAcertosGerais = 0;
+    var totalSegundosGerais = 0;
+    var totalQuestoesGerais = 0;
+    var totalAcertosGerais = 0;
 
     if (concursosDecodificados.isNotEmpty) {
-      for (var s in sessoesDecodificadas) {
+      for (final s in sessoesDecodificadas) {
         totalSegundosGerais +=
-            (int.tryParse(s['duracaoSegundos']?.toString() ?? '0') ?? 0);
+            int.tryParse(s['duracaoSegundos']?.toString() ?? '0') ?? 0;
       }
 
-      for (var q in questoesDecodificadas) {
+      for (final q in questoesDecodificadas) {
         totalQuestoesGerais +=
-            (int.tryParse(q['resolvidas']?.toString() ?? '0') ?? 0);
+            int.tryParse(q['resolvidas']?.toString() ?? '0') ?? 0;
         totalAcertosGerais +=
-            (int.tryParse(q['acertos']?.toString() ?? '0') ?? 0);
+            int.tryParse(q['acertos']?.toString() ?? '0') ?? 0;
       }
 
-      for (var c in concursosDecodificados) {
-        String cId = c['id'].toString();
+      for (final c in concursosDecodificados) {
+        final cId = c['id'].toString();
 
-        var matsConcurso = materiasDecodificadas
+        final matsConcurso = materiasDecodificadas
             .where(
               (m) =>
                   (m['concursoId'] ??
@@ -87,13 +85,11 @@ class TelaInicialController {
             .toList();
         c['total_materias'] = matsConcurso.length;
 
-        int topicosTotal = 0;
-        int topicosConc = 0;
-        Set<String> matsIds = matsConcurso
-            .map((m) => m['id'].toString())
-            .toSet();
+        var topicosTotal = 0;
+        var topicosConc = 0;
+        final matsIds = matsConcurso.map((m) => m['id'].toString()).toSet();
 
-        for (var t in topicosDecodificados) {
+        for (final t in topicosDecodificados) {
           if (t is Map && matsIds.contains((t['materiaId'] ?? '').toString())) {
             topicosTotal++;
             if (t['estudado'] == true) topicosConc++;
@@ -102,21 +98,21 @@ class TelaInicialController {
         c['total_topicos'] = topicosTotal;
         c['topicos_concluidos'] = topicosConc;
 
-        int cSegundos = 0;
-        for (var s in sessoesDecodificadas) {
+        var cSegundos = 0;
+        for (final s in sessoesDecodificadas) {
           if ((s['concursoId'] ?? '').toString() == cId) {
             cSegundos +=
-                (int.tryParse(s['duracaoSegundos']?.toString() ?? '0') ?? 0);
+                int.tryParse(s['duracaoSegundos']?.toString() ?? '0') ?? 0;
           }
         }
         c['_segundosCalculados'] = cSegundos;
 
-        int cRes = 0;
-        int cAcertos = 0;
-        for (var q in questoesDecodificadas) {
+        var cRes = 0;
+        var cAcertos = 0;
+        for (final q in questoesDecodificadas) {
           if ((q['concursoId'] ?? '').toString() == cId) {
-            cRes += (int.tryParse(q['resolvidas']?.toString() ?? '0') ?? 0);
-            cAcertos += (int.tryParse(q['acertos']?.toString() ?? '0') ?? 0);
+            cRes += int.tryParse(q['resolvidas']?.toString() ?? '0') ?? 0;
+            cAcertos += int.tryParse(q['acertos']?.toString() ?? '0') ?? 0;
           }
         }
         c['_questoesCalculadas'] = cRes;
@@ -141,5 +137,29 @@ class TelaInicialController {
       rankingMaterias: ranking,
       infoLicenca: infoLicenca,
     );
+  }
+
+  /// Persiste a preferência sem expor AppStorage para a camada de UI.
+  static Future<void> alterarContarEstatisticas(
+    String concursoId,
+    bool valor,
+  ) async {
+    final prefs = await AppStorage.getInstance();
+    final json = prefs.getString('ct_concursos');
+    if (json == null || json.isEmpty) return;
+
+    final decoded = jsonDecode(json);
+    if (decoded is! List) return;
+
+    final index = decoded.indexWhere(
+      (item) => item is Map && item['id'].toString() == concursoId,
+    );
+    if (index < 0) return;
+
+    final atualizado = Map<String, dynamic>.from(decoded[index] as Map);
+    atualizado['contarEstatisticas'] = valor;
+    decoded[index] = atualizado;
+
+    await prefs.setString('ct_concursos', jsonEncode(decoded));
   }
 }
