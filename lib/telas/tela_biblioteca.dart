@@ -559,10 +559,12 @@ class _TelaBibliotecaState extends State<TelaBiblioteca>
       floatingActionButton: PopupMenuButton<String>(
         onSelected: (valor) {
           if (valor == 'pdf') _importarArquivo('pdf', 'PDFs', ['pdf']);
-          if (valor == 'epub')
+          if (valor == 'epub') {
             _importarArquivo('epub', 'Livros EPUB', ['epub']);
-          if (valor == 'nota')
+          }
+          if (valor == 'nota') {
             _importarArquivo('nota', 'Documentos de Texto', ['txt', 'md']);
+          }
         },
         itemBuilder: (context) => [
           const PopupMenuItem(value: 'pdf', child: Text('Importar PDF')),

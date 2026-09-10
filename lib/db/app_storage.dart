@@ -53,8 +53,9 @@ class AppStorage {
   Future<bool> setString(String key, String value) async {
     if (_tabelasPrincipais.contains(key)) {
       final decoded = jsonDecode(value);
-      if (decoded is! List)
+      if (decoded is! List) {
         throw FormatException('$key deve conter uma lista JSON');
+      }
       final registros = decoded
           .whereType<Map>()
           .map(Map<String, dynamic>.from)
@@ -76,8 +77,9 @@ class AppStorage {
     }
     if (!_colecoes.contains(key)) return _prefs.setString(key, value);
     final decoded = jsonDecode(value);
-    if (decoded is! List)
+    if (decoded is! List) {
       throw FormatException('$key deve conter uma lista JSON');
+    }
 
     // [CORREÇÃO] Filtro Anti-Duplicação Agressivo (Bloqueia clones mesmo se o ID mudar no PC)
     final mapUnicos = <String, dynamic>{};

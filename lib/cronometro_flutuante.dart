@@ -26,7 +26,7 @@ class CronometroFlutuante {
   // Nomes para exibir nos "dropdowns" falsos
   String _concursoNome = 'Carregando...';
   String _materiaNome = 'Selecionar matéria...';
-  String _topicoNome = 'Geral (sem subtópico)...';
+  final String _topicoNome = 'Geral (sem subtópico)...';
 
   int _segundosTotaisEstudados =
       0; // O que realmente vai pro banco (só Livre e Foco)
@@ -174,8 +174,9 @@ class CronometroFlutuante {
   }
 
   Future<void> _pararESalvar(BuildContext context) async {
-    if (!_isPaused.value)
+    if (!_isPaused.value) {
       _pausarOuContinuar(); // Força pausa para capturar o último segundo
+    }
 
     if (_segundosTotaisEstudados == 0) {
       _fechar();
@@ -365,7 +366,7 @@ class _CronometroWidgetUIState extends State<_CronometroWidgetUI> {
           ),
           ValueListenableBuilder<int>(
             valueListenable: widget.segundosNotifier,
-            builder: (_, seg, __) => Text(
+            builder: (_, seg, _) => Text(
               _formatTime(seg),
               style: const TextStyle(
                 color: Colors.white,
@@ -376,7 +377,7 @@ class _CronometroWidgetUIState extends State<_CronometroWidgetUI> {
           ),
           ValueListenableBuilder<bool>(
             valueListenable: widget.isPausedNotifier,
-            builder: (_, isPaused, __) => GestureDetector(
+            builder: (_, isPaused, _) => GestureDetector(
               onTap: widget.onPauseToggle,
               child: Icon(
                 isPaused ? Icons.play_arrow : Icons.pause,
@@ -637,8 +638,9 @@ class _CronometroWidgetUIState extends State<_CronometroWidgetUI> {
                                 // Botão Reset (Apenas reinicia o contador atual)
                                 GestureDetector(
                                   onTap: () {
-                                    if (modoAtual == ModoCronometro.livre)
+                                    if (modoAtual == ModoCronometro.livre) {
                                       return; // Livre não reseta
+                                    }
                                     widget.onMudarModo(modoAtual);
                                   },
                                   child: Container(

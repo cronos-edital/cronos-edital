@@ -260,8 +260,9 @@ class _CronometroScreenState extends State<CronometroScreen> {
   }
 
   Future<void> _pararESalvar() async {
-    if (!_isPaused)
+    if (!_isPaused) {
       _pausarOuContinuar(); // Garante que contabilizou o último segundo
+    }
 
     if (_segundosTotaisEstudados == 0) return;
 
