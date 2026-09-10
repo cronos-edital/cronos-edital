@@ -75,7 +75,10 @@ class RankingMateriasCard extends StatelessWidget {
                               ),
                               const SizedBox(width: 8),
                               Text(
-                                TempoUtils.formatarDuracao(item.segundos),
+                                TempoUtils.formatarDuracao(
+                                  item.segundos,
+                                  valorZero: '0h',
+                                ),
                                 style: const TextStyle(
                                   fontSize: 11,
                                   fontWeight: FontWeight.bold,
