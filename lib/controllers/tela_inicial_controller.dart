@@ -31,6 +31,18 @@ class TelaInicialData {
   });
 }
 
+class SimuladosAgrupadosData {
+  final Map<String, Map<String, dynamic>> concursosPorId;
+  final Map<String, List<Map<String, dynamic>>> simuladosPorConcurso;
+  final List<String> concursoIdsOrdenados;
+
+  const SimuladosAgrupadosData({
+    required this.concursosPorId,
+    required this.simuladosPorConcurso,
+    required this.concursoIdsOrdenados,
+  });
+}
+
 class TelaInicialController {
   static Future<TelaInicialData> carregarDadosCompletos() async {
     final prefs = await AppStorage.getInstance();
@@ -137,6 +149,62 @@ class TelaInicialController {
       sugestao: sugestao,
       rankingMaterias: ranking,
       infoLicenca: infoLicenca,
+    );
+  }
+
+  static Future<SimuladosAgrupadosData> carregarSimuladosAgrupados(
+    List<dynamic> concursos,
+  ) async {
+    final prefs = await AppStorage.getInstance();
+    final simuladosJson = prefs.getString('ct_simulados');
+    final simulados = <Map<String, dynamic>>[];
+
+    if (simuladosJson != null && simuladosJson.isNotEmpty) {
+      try {
+        final decoded = jsonDecode(simuladosJson);
+        if (decoded is List) {
+          for (final item in decoded) {
+            if (item is Map) simulados.add(Map<String, dynamic>.from(item));
+          }
+        }
+      } catch (e) {
+        logErroTratado('TelaInicialController.carregarSimuladosAgrupados', e);
+      }
+    }
+
+    final concursosPorId = <String, Map<String, dynamic>>{};
+    for (final concurso in concursos) {
+      if (concurso is Map) {
+        final mapa = Map<String, dynamic>.from(concurso);
+        concursosPorId[(mapa['id'] ?? '').toString()] = mapa;
+      }
+    }
+
+    final simuladosPorConcurso = <String, List<Map<String, dynamic>>>{};
+    for (final simulado in simulados) {
+      final concursoId =
+          (simulado['concursoId'] ?? simulado['concurso_id'] ?? '').toString();
+      if (concursoId.isEmpty) continue;
+      simuladosPorConcurso
+          .putIfAbsent(concursoId, () => <Map<String, dynamic>>[])
+          .add(simulado);
+    }
+
+    final concursoIdsOrdenados = simuladosPorConcurso.keys.toList()
+      ..sort((a, b) {
+        final nomeA =
+            (concursosPorId[a]?['titulo'] ?? concursosPorId[a]?['nome'] ?? 'Edital')
+                .toString();
+        final nomeB =
+            (concursosPorId[b]?['titulo'] ?? concursosPorId[b]?['nome'] ?? 'Edital')
+                .toString();
+        return nomeA.toLowerCase().compareTo(nomeB.toLowerCase());
+      });
+
+    return SimuladosAgrupadosData(
+      concursosPorId: concursosPorId,
+      simuladosPorConcurso: simuladosPorConcurso,
+      concursoIdsOrdenados: concursoIdsOrdenados,
     );
   }
 
