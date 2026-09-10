@@ -30,7 +30,6 @@ class _TelaEditalState extends State<TelaEdital> {
   List<Map<String, dynamic>> _materiasDesteConcurso = [];
   List<dynamic> _todosTopicos = [];
   List<dynamic> _todosSubtopicos = [];
-  final List<dynamic> _todasSessoes = [];
   List<dynamic> _todasQuestoes = [];
 
   int _totalSegundosConcurso = 0;
