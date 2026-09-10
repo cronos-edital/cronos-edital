@@ -1,11 +1,11 @@
 {
-    "name": "Tracker Editais",
-    "short_name": "Tracker Editais",
+    "name": "Cronos Edital",
+    "short_name": "Cronos Edital",
     "start_url": ".",
     "display": "standalone",
     "background_color": "#0175C2",
     "theme_color": "#0175C2",
-    "description": "A new Flutter project.",
+    "description": "Organização de editais, estudos e desempenho para concursos públicos.",
     "orientation": "portrait-primary",
     "prefer_related_applications": false,
     "icons": [
