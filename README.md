@@ -1,26 +1,92 @@
-# Tracker Editais
+# Cronos Edital
 
-Aplicativo de gestão de concursos, estudos e acompanhamento de desempenho.
+**Cronos Edital** é um aplicativo Flutter para organizar a preparação para concursos públicos a partir do edital, reunindo planejamento, execução dos estudos e acompanhamento de desempenho em um único lugar.
 
-## Visão geral
+> Organize seu edital. Evolua seus estudos.
 
-- acompanhamento de editais e matérias;
-- controle de progresso e desempenho;
-- experiência mobile moderna e profissional;
-- arquitetura offline-first com sincronização local.
+## Objetivo
+
+O projeto foi pensado para transformar o edital em um plano de estudo prático e mensurável. A proposta é permitir que o usuário acompanhe matérias, tópicos, sessões de estudo, revisões, simulados e evolução sem depender de múltiplas ferramentas.
+
+## Funcionalidades atuais
+
+- cadastro e gerenciamento de concursos e editais;
+- organização de matérias e conteúdos do edital;
+- cronograma de estudos;
+- cronômetro de estudo e registro de sessões;
+- histórico de estudos;
+- acompanhamento de progresso e estatísticas por concurso;
+- simulados e dashboard de desempenho;
+- flashcards com revisão espaçada;
+- importação de conteúdo para flashcards;
+- biblioteca de materiais;
+- suporte a tema claro e escuro;
+- persistência local com SQLite;
+- funcionamento orientado a dados locais;
+- controle de licença por dispositivo.
 
 ## Stack
 
-- Flutter
-- Dart
-- SQLite local
-- SharedPreferences
+- **Flutter**
+- **Dart**
+- **SQLite / sqflite**
+- **SharedPreferences**
+- **Material 3**
 
-## Build
+## Estrutura principal
+
+```text
+lib/
+├── controllers/   # coordenação de estado e regras das telas
+├── db/            # persistência e acesso ao SQLite
+├── servicos/      # regras de negócio e integrações
+├── telas/         # telas e fluxos da aplicação
+├── utils/         # utilitários compartilhados
+├── widgets/       # componentes reutilizáveis
+├── app_theme.dart # identidade visual e temas
+└── main.dart      # bootstrap da aplicação
+```
+
+## Executando o projeto
 
 ```bash
 flutter pub get
+flutter run
+```
+
+## Qualidade e testes
+
+Antes de gerar uma nova versão:
+
+```bash
+flutter analyze
 flutter test
+```
+
+## Build Android
+
+```bash
 flutter build apk --release
 ```
-# app_concursos
+
+O APK será gerado na pasta padrão de saída do Flutter em `build/app/outputs/flutter-apk/`.
+
+## Direção atual do projeto
+
+O Cronos Edital está em processo de evolução arquitetural. O foco atual é reduzir o acoplamento entre interface, estado e persistência, quebrar telas grandes em componentes menores e consolidar regras de negócio em controllers e services reutilizáveis.
+
+As mudanças devem preservar os dados locais existentes e priorizar refatorações incrementais, testáveis e de baixo risco.
+
+## Princípios do projeto
+
+- experiência simples para quem estuda diariamente;
+- organização orientada ao edital;
+- dados locais como fonte principal da aplicação;
+- evolução incremental da arquitetura;
+- componentes reutilizáveis;
+- código legível e testável;
+- preservação dos dados do usuário durante refatorações.
+
+## Status
+
+Projeto em desenvolvimento ativo.
