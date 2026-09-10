@@ -8,6 +8,10 @@ void main() {
       expect(TempoUtils.formatarDuracao(-10), '0min');
     });
 
+    test('permite preservar rotulo de zero específico da tela', () {
+      expect(TempoUtils.formatarDuracao(0, valorZero: '0h'), '0h');
+    });
+
     test('formata minutos sem horas', () {
       expect(TempoUtils.formatarDuracao(59 * 60), '59min');
     });
