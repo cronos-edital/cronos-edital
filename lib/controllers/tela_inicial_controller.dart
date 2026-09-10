@@ -1,12 +1,10 @@
 import 'dart:convert';
-import 'package:flutter/material.dart';
 import '../db/app_storage.dart';
 import '../db/database_helper.dart';
 import 'package:tracker_editais/servicos/streak_service.dart';
 import 'package:tracker_editais/servicos/recordes_pessoais_service.dart';
 import 'package:tracker_editais/servicos/ranking_materias_service.dart';
 import 'package:tracker_editais/servicos/licenca_service.dart';
-import 'package:tracker_editais/servicos/estatisticas_concursos_service.dart';
 
 class TelaInicialData {
   final List<dynamic> concursos;

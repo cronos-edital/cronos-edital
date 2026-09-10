@@ -28,7 +28,7 @@ class _TelaEditalState extends State<TelaEdital> {
   List<Map<String, dynamic>> _materiasDesteConcurso = [];
   List<dynamic> _todosTopicos = [];
   List<dynamic> _todosSubtopicos = [];
-  List<dynamic> _todasSessoes = [];
+  final List<dynamic> _todasSessoes = [];
   List<dynamic> _todasQuestoes = [];
 
   // Estatísticas agregadas do concurso inteiro (topo da tela)
