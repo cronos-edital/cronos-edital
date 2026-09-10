@@ -5,7 +5,7 @@ import 'package:tracker_editais/main.dart';
 
 void main() {
   testWidgets('a app inicializa sem quebrar', (WidgetTester tester) async {
-    await tester.pumpWidget(const MeuRastreadorApp());
+    await tester.pumpWidget(const CronosEditalApp());
     await tester.pump();
 
     expect(find.byType(MaterialApp), findsOneWidget);
