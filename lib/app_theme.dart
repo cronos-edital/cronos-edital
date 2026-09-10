@@ -3,8 +3,8 @@ import 'package:flutter/material.dart';
 class AppBrand {
   AppBrand._();
 
-  static const name = 'Tracker Editais';
-  static const tagline = 'Gestão inteligente de concursos';
+  static const name = 'Cronos Edital';
+  static const tagline = 'Organize seu edital. Evolua seus estudos.';
   static const navy = Color(0xFF0F172A);
   static const blue = Color(0xFF2563EB);
   static const sky = Color(0xFF60A5FA);
@@ -14,7 +14,7 @@ class AppBrand {
   static const mist = Color(0xFFF8FAFC);
 }
 
-/// Paleta profissional e moderna para a aplicação Tracker Editais.
+/// Paleta profissional e moderna para o Cronos Edital.
 class AppTheme {
   AppTheme._();
 
