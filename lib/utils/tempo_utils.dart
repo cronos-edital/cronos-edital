@@ -1,8 +1,11 @@
 class TempoUtils {
   const TempoUtils._();
 
-  static String formatarDuracao(int segundos) {
-    if (segundos <= 0) return '0min';
+  static String formatarDuracao(
+    int segundos, {
+    String valorZero = '0min',
+  }) {
+    if (segundos <= 0) return valorZero;
 
     final minutos = segundos ~/ 60;
     if (minutos < 60) return '${minutos}min';
