@@ -191,11 +191,7 @@ class _TelaInicialMobileState extends State<TelaInicialMobile> {
 
     if (context.mounted) {
       ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text(
-            '"$nome" excluído deste dispositivo.',
-          ),
-        ),
+        SnackBar(content: Text('"$nome" excluído deste dispositivo.')),
       );
     }
   }
@@ -333,7 +329,9 @@ class _TelaInicialMobileState extends State<TelaInicialMobile> {
                             if (!dentroDoIntervalo) {
                               cor = Colors.transparent;
                             } else if (segundos <= 0) {
-                              cor = Theme.of(context).brightness == Brightness.dark
+                              cor =
+                                  Theme.of(context).brightness ==
+                                      Brightness.dark
                                   ? Colors.white.withValues(alpha: 0.045)
                                   : Colors.black.withValues(alpha: 0.045);
                             } else if (ratio >= 0.72) {
@@ -551,10 +549,8 @@ class _TelaInicialMobileState extends State<TelaInicialMobile> {
             SugestaoCard(
               sugestao: _sugestao,
               onConfigurar: _abrirConfiguracaoPeriodoSugestao,
-              onEstudar: (materiaId) => _abrirCronometro(
-                context,
-                materiaIdInicial: materiaId,
-              ),
+              onEstudar: (materiaId) =>
+                  _abrirCronometro(context, materiaIdInicial: materiaId),
             ),
             DestaquesCard(destaques: _destaques),
             RankingMateriasCard(ranking: _rankingMaterias),
@@ -646,9 +642,7 @@ class _TelaInicialMobileState extends State<TelaInicialMobile> {
             tooltip: 'Minha Biblioteca',
             onPressed: () => Navigator.push(
               context,
-              MaterialPageRoute(
-                builder: (context) => const TelaBiblioteca(),
-              ),
+              MaterialPageRoute(builder: (context) => const TelaBiblioteca()),
             ),
           ),
           IconButton(
@@ -867,7 +861,9 @@ class _TelaInicialMobileState extends State<TelaInicialMobile> {
         style: OutlinedButton.styleFrom(
           padding: const EdgeInsets.symmetric(vertical: 24),
           side: BorderSide(color: tema.dividerColor),
-          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(12),
+          ),
         ),
         child: Column(
           children: [
