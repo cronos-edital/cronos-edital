@@ -192,7 +192,9 @@ class _TelaInicialMobileState extends State<TelaInicialMobile> {
     if (context.mounted) {
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
-          content: Text('"$nome" excluído deste dispositivo.'),
+          content: Text(
+            '"$nome" excluído deste dispositivo.',
+          ),
         ),
       );
     }
