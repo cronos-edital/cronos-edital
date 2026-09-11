@@ -43,9 +43,9 @@ Obtenha o SHA-256 do certificado:
 keytool -list -v -keystore upload-keystore.jks -alias upload
 ```
 
-Copie o valor `SHA256` do certificado e cadastre em **Settings > Secrets and variables > Actions > Variables** como:
+Copie o valor `SHA256` do certificado e cadastre `ANDROID_RELEASE_CERT_SHA256` em **Settings > Secrets and variables > Actions**.
 
-- `ANDROID_RELEASE_CERT_SHA256`
+O local preferencial é **Variables > Repository variables**, pois o fingerprint do certificado é público. Por compatibilidade operacional, o workflow também aceita o mesmo nome em **Secrets > Repository secrets** caso já tenha sido cadastrado dessa forma. Se ambos existirem, a Repository Variable tem prioridade.
 
 O pipeline compara esse fingerprint com o keystore antes do build e com o APK depois do build.
 
