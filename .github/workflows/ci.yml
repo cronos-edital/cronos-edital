@@ -59,12 +59,6 @@ jobs:
             DART_FILES=$(git diff --name-only --diff-filter=ACMR HEAD^ HEAD -- '*.dart' || true)
           fi
 
-          # Diagnostico temporario: inclui a tela tocada pela remocao da sincronizacao LAN.
-          if ! grep -qx 'lib/telas/tela_inicial.dart' <<< "$DART_FILES"; then
-            DART_FILES="${DART_FILES}"$'\nlib/telas/tela_inicial.dart'
-          fi
-          DART_FILES=$(echo "$DART_FILES" | sed '/^$/d')
-
           if [[ -z "$DART_FILES" ]]; then
             echo "No changed Dart files to validate."
             exit 0
