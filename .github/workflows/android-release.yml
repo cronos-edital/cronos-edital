@@ -1,4 +1,4 @@
-name: Android APK
+name: Android Release
 
 on:
   workflow_dispatch:
@@ -10,14 +10,21 @@ permissions:
   contents: read
 
 concurrency:
-  group: android-apk-${{ github.ref }}
+  group: android-release-${{ github.ref }}
   cancel-in-progress: true
 
 jobs:
-  build-apk:
-    name: Build APK
+  build-android:
+    name: Build Android Release
     runs-on: ubuntu-latest
-    timeout-minutes: 30
+    timeout-minutes: 35
+    env:
+      ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+      ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+      ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+      ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+      ANDROID_KEYSTORE_PATH: upload-keystore.jks
+      ANDROID_RELEASE_CERT_SHA256: ${{ vars.ANDROID_RELEASE_CERT_SHA256 }}
 
     steps:
       - name: Checkout
@@ -36,6 +43,62 @@ jobs:
           channel: stable
           cache: true
 
+      - name: Validate release signing configuration
+        shell: bash
+        run: |
+          missing=0
+          for variable in \
+            ANDROID_KEYSTORE_BASE64 \
+            ANDROID_KEYSTORE_PASSWORD \
+            ANDROID_KEY_ALIAS \
+            ANDROID_KEY_PASSWORD \
+            ANDROID_RELEASE_CERT_SHA256
+          do
+            if [[ -z "${!variable}" ]]; then
+              echo "::error::Configuracao obrigatoria ausente: $variable"
+              missing=1
+            fi
+          done
+
+          if [[ "$missing" -ne 0 ]]; then
+            exit 1
+          fi
+
+      - name: Prepare release keystore
+        shell: bash
+        run: |
+          printf '%s' "$ANDROID_KEYSTORE_BASE64" | base64 --decode > android/app/upload-keystore.jks
+          chmod 600 android/app/upload-keystore.jks
+
+      - name: Validate release certificate
+        shell: bash
+        run: |
+          expected=$(printf '%s' "$ANDROID_RELEASE_CERT_SHA256" | tr -d ':[:space:]' | tr '[:lower:]' '[:upper:]')
+          actual=$(
+            keytool -list -v \
+              -keystore android/app/upload-keystore.jks \
+              -alias "$ANDROID_KEY_ALIAS" \
+              -storepass "$ANDROID_KEYSTORE_PASSWORD" \
+              | sed -n 's/.*SHA256: //p' \
+              | head -n 1 \
+              | tr -d ':[:space:]' \
+              | tr '[:lower:]' '[:upper:]'
+          )
+
+          if [[ -z "$actual" ]]; then
+            echo "::error::Nao foi possivel obter o SHA-256 do certificado de release."
+            exit 1
+          fi
+
+          if [[ "$actual" != "$expected" ]]; then
+            echo "::error::O certificado do keystore nao corresponde ao certificado de release esperado."
+            echo "Esperado: $expected"
+            echo "Encontrado: $actual"
+            exit 1
+          fi
+
+          echo "Certificado de release validado: $actual"
+
       - name: Install dependencies
         run: flutter pub get
 
@@ -48,10 +111,62 @@ jobs:
       - name: Build release APK
         run: flutter build apk --release --build-number=${{ github.run_number }}
 
-      - name: Upload APK artifact
+      - name: Build release AAB
+        run: flutter build appbundle --release --build-number=${{ github.run_number }}
+
+      - name: Verify APK signature
+        shell: bash
+        run: |
+          android_sdk="${ANDROID_HOME:-${ANDROID_SDK_ROOT:-}}"
+          if [[ -z "$android_sdk" ]]; then
+            echo "::error::Android SDK nao encontrado no runner."
+            exit 1
+          fi
+
+          apksigner=$(find "$android_sdk/build-tools" -type f -name apksigner | sort -V | tail -n 1)
+
+          if [[ -z "$apksigner" ]]; then
+            echo "::error::apksigner nao encontrado no Android SDK."
+            exit 1
+          fi
+
+          "$apksigner" verify --verbose --print-certs build/app/outputs/flutter-apk/app-release.apk | tee /tmp/apksigner.txt
+
+          expected=$(printf '%s' "$ANDROID_RELEASE_CERT_SHA256" | tr -d ':[:space:]' | tr '[:lower:]' '[:upper:]')
+          actual=$(
+            sed -n 's/.*certificate SHA-256 digest: //p' /tmp/apksigner.txt \
+              | head -n 1 \
+              | tr -d ':[:space:]' \
+              | tr '[:lower:]' '[:upper:]'
+          )
+
+          if [[ -z "$actual" || "$actual" != "$expected" ]]; then
+            echo "::error::APK nao foi assinado com o certificado de producao esperado."
+            exit 1
+          fi
+
+          echo "APK assinado corretamente com o certificado de producao."
+
+      - name: Generate checksums
+        shell: bash
+        run: |
+          find build/app/outputs -type f \( -name '*.apk' -o -name '*.aab' \) -print0 \
+            | sort -z \
+            | xargs -0 sha256sum > SHA256SUMS.txt
+          cat SHA256SUMS.txt
+
+      - name: Upload Android release artifacts
         uses: actions/upload-artifact@v4
         with:
-          name: app-concursos-apk-${{ github.run_number }}
-          path: build/app/outputs/flutter-apk/app-release.apk
+          name: app-concursos-android-${{ github.run_number }}
+          path: |
+            build/app/outputs/flutter-apk/app-release.apk
+            build/app/outputs/bundle/release/*.aab
+            SHA256SUMS.txt
           if-no-files-found: error
           retention-days: 14
+
+      - name: Remove release keystore
+        if: always()
+        shell: bash
+        run: rm -f android/app/upload-keystore.jks
