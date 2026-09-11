@@ -39,7 +39,7 @@ class LicencaService {
   // `ferramenta_gerar_licenca/gerar_chaves.dart` (rode uma vez, guarde a
   // chave privada em local seguro, e cole a chave pública impressa aqui).
   static const String _chavePublicaBase64 =
-      'ZusLWMzDUUHnWTHFUqxD1sUWdVfK5VnhTtM9dIqBca4=';
+      'xkFgx-5vO9psl5pBwQPTc87qEbfOlFYfxdLjQkw2Jko=';
 
   static const List<String> _pacotesCompativeis = [
     'com.example.tracker_editais',
