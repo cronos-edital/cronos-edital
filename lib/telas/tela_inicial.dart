@@ -1,6 +1,5 @@
 import 'package:flutter/material.dart';
 import '../db/app_storage.dart';
-import '../servicos/sincronizacao_service.dart';
 import '../servicos/streak_service.dart';
 import '../servicos/recordes_pessoais_service.dart';
 import '../servicos/ranking_materias_service.dart';
@@ -169,7 +168,7 @@ class _TelaInicialMobileState extends State<TelaInicialMobile> {
         title: const Text('Excluir edital?'),
         content: Text(
           'Isso vai apagar "$nome" e todas as matérias, tópicos, sessões de estudo e questões '
-          'ligadas a ele — do celular e, na próxima sincronização, também do PC. Essa ação não pode ser desfeita.',
+          'ligadas a ele neste dispositivo. Essa ação não pode ser desfeita.',
         ),
         actions: [
           TextButton(
@@ -192,11 +191,7 @@ class _TelaInicialMobileState extends State<TelaInicialMobile> {
 
     if (context.mounted) {
       ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text(
-            '"$nome" excluído. Sincronize para remover também do PC.',
-          ),
-        ),
+        SnackBar(content: Text('"$nome" excluído deste dispositivo.')),
       );
     }
   }
@@ -249,67 +244,6 @@ class _TelaInicialMobileState extends State<TelaInicialMobile> {
       ),
     );
     if (resultado == true) await _carregarDadosLocais();
-  }
-
-  Future<void> _iniciarSincronizacao(BuildContext context) async {
-    final syncService = SincronizacaoService();
-    final ipSalvo = await syncService.obterUltimoIp();
-    final ipController = TextEditingController(text: ipSalvo);
-
-    final ipDigitado = await showDialog<String>(
-      context: context,
-      builder: (context) => AlertDialog(
-        title: const Text('Sincronizar com o PC'),
-        content: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            const Text('Certifique-se de que o app desktop está aberto.'),
-            const SizedBox(height: 16),
-            TextField(
-              controller: ipController,
-              keyboardType: TextInputType.number,
-              decoration: const InputDecoration(
-                labelText: 'IP Local',
-                border: OutlineInputBorder(),
-              ),
-            ),
-          ],
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(context),
-            child: const Text('Cancelar'),
-          ),
-          ElevatedButton(
-            onPressed: () => Navigator.pop(context, ipController.text.trim()),
-            child: const Text('Sincronizar'),
-          ),
-        ],
-      ),
-    );
-
-    ipController.dispose();
-    if (ipDigitado == null || ipDigitado.isEmpty) return;
-
-    if (!context.mounted) return;
-    showDialog(
-      context: context,
-      barrierDismissible: false,
-      builder: (context) => const Center(child: CircularProgressIndicator()),
-    );
-
-    final resultado = await syncService.sincronizarComPC(ipDigitado);
-    if (!context.mounted) return;
-    Navigator.pop(context);
-
-    ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(
-        content: Text(resultado['mensagem']),
-        backgroundColor: resultado['ok'] ? Colors.green : Colors.red,
-      ),
-    );
-
-    if (resultado['ok']) await _carregarDadosLocais();
   }
 
   Future<void> _abrirMiniCalendarioStreak() async {
@@ -717,11 +651,6 @@ class _TelaInicialMobileState extends State<TelaInicialMobile> {
             icon: const Icon(Icons.brightness_6_outlined),
             tooltip: 'Tema',
             onPressed: () => _abrirSeletorDeTema(context),
-          ),
-          IconButton(
-            icon: const Icon(Icons.sync, color: Colors.green),
-            tooltip: 'Sincronizar',
-            onPressed: () => _iniciarSincronizacao(context),
           ),
         ],
       ),
