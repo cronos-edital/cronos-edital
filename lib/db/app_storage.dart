@@ -1,6 +1,9 @@
 import 'dart:convert';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'database_helper.dart';
+import '../log_utils.dart';
+import '../servicos/data_recovery_service.dart';
+import '../utils/collection_deduplicator.dart';
 
 /// Compatibilidade para preferências simples e armazenamento transacional do domínio.
 class AppStorage {
@@ -14,6 +17,13 @@ class AppStorage {
   static Future<AppStorage> getInstance() async {
     if (_instance != null) return _instance!;
     final prefs = await SharedPreferences.getInstance();
+
+    // Antes da migração para SQLite, quarentena qualquer valor legado que não
+    // seja uma lista JSON válida. O conteúdo bruto é preservado em backup e a
+    // chave ativa é removida somente depois de o backup ter sido confirmado.
+    // Assim a migração não trava nem converte corrupção em perda silenciosa.
+    await _quarantineCorruptedLegacyJson(prefs);
+
     final storage = AppStorage._(prefs);
     await DatabaseHelper.instance.database;
     await DatabaseHelper.instance.migrarPreferenciasDeDominio(prefs);
@@ -44,7 +54,9 @@ class AppStorage {
   }
 
   String? getString(String key) =>
-      _colecoes.contains(key) || _sqliteStrings.contains(key)
+      _colecoes.contains(key) ||
+          _sqliteStrings.contains(key) ||
+          _tabelasPrincipais.contains(key)
       ? _cache[key]
       : _prefs.getString(key);
   bool? getBool(String key) => _prefs.getBool(key);
@@ -52,10 +64,11 @@ class AppStorage {
 
   Future<bool> setString(String key, String value) async {
     if (_tabelasPrincipais.contains(key)) {
-      final decoded = jsonDecode(value);
-      if (decoded is! List) {
-        throw FormatException('$key deve conter uma lista JSON');
-      }
+      final decoded = await _decodeListWithBackup(
+        key,
+        value,
+        reason: 'json_invalido_em_escrita',
+      );
       final registros = decoded
           .whereType<Map>()
           .map(Map<String, dynamic>.from)
@@ -76,53 +89,30 @@ class AppStorage {
       return true;
     }
     if (!_colecoes.contains(key)) return _prefs.setString(key, value);
-    final decoded = jsonDecode(value);
-    if (decoded is! List) {
-      throw FormatException('$key deve conter uma lista JSON');
+
+    final decoded = await _decodeListWithBackup(
+      key,
+      value,
+      reason: 'json_invalido_em_escrita',
+    );
+
+    // IDs estáveis têm precedência. Nome normalizado só é fallback explícito
+    // para registros sem ID em tópicos/subtópicos. Entidades com IDs distintos
+    // nunca são colapsadas apenas porque possuem o mesmo nome.
+    final deduplication = CollectionDeduplicator.deduplicate(key, decoded);
+    if (deduplication.changed) {
+      await DataRecoveryService.preserve(
+        prefs: _prefs,
+        sourceKey: key,
+        rawValue: value,
+        reason: 'antes_deduplicacao',
+        affectedRecordIds: deduplication.removed.map(
+          CollectionDeduplicator.describeRecord,
+        ),
+      );
     }
 
-    // [CORREÇÃO] Filtro Anti-Duplicação Agressivo (Bloqueia clones mesmo se o ID mudar no PC)
-    final mapUnicos = <String, dynamic>{};
-    final listaSemId = <dynamic>[];
-
-    for (final item in decoded) {
-      if (item is! Map) {
-        listaSemId.add(item);
-        continue;
-      }
-
-      final id = item['id']?.toString();
-      final materiaId = item['materiaId']?.toString();
-      final topicoId = item['topicoId']?.toString();
-      final nome = (item['nome'] ?? item['titulo'] ?? '')
-          .toString()
-          .trim()
-          .toLowerCase();
-
-      String? signature;
-      if (key == 'ct_topicos' &&
-          materiaId != null &&
-          materiaId.isNotEmpty &&
-          nome.isNotEmpty) {
-        signature = 'topico_${materiaId}_$nome';
-      } else if (key == 'ct_subtopicos' &&
-          topicoId != null &&
-          topicoId.isNotEmpty &&
-          nome.isNotEmpty) {
-        signature = 'subtopico_${topicoId}_$nome';
-      } else if (id != null && id.isNotEmpty) {
-        signature = id;
-      }
-
-      if (signature != null) {
-        mapUnicos[signature] =
-            item; // O registro mais recente sobrepõe o antigo
-      } else {
-        listaSemId.add(item);
-      }
-    }
-
-    final listaDeduplicada = [...listaSemId, ...mapUnicos.values];
+    final listaDeduplicada = deduplication.records;
 
     final operation = _writeQueue.then((_) async {
       await DatabaseHelper.instance.substituirColecaoDominios(
@@ -139,6 +129,70 @@ class AppStorage {
   Future<bool> setBool(String key, bool value) => _prefs.setBool(key, value);
   Future<bool> setInt(String key, int value) => _prefs.setInt(key, value);
 
+  /// Lê uma coleção sem esconder corrupção. Se o JSON estiver inválido, cria
+  /// um backup recuperável e lança a exceção para que a operação chamadora
+  /// aborte antes de persistir qualquer lista vazia derivada do erro.
+  Future<List<dynamic>> lerListaJsonProtegida(
+    String key, {
+    required String origem,
+  }) async {
+    final raw = getString(key);
+    if (raw == null || raw.isEmpty) return [];
+    return _decodeListWithBackup(
+      key,
+      raw,
+      reason: 'json_corrompido_em_leitura:$origem',
+    );
+  }
+
+  /// Snapshot explícito antes de limpeza/exclusão. Retorna `null` quando não
+  /// existe conteúdo ativo para preservar.
+  Future<DataRecoveryBackup?> criarBackupColecao(
+    String key, {
+    required String reason,
+    Iterable<String> affectedRecordIds = const [],
+  }) async {
+    final raw = getString(key);
+    if (raw == null) return null;
+    return DataRecoveryService.preserve(
+      prefs: _prefs,
+      sourceKey: key,
+      rawValue: raw,
+      reason: reason,
+      affectedRecordIds: affectedRecordIds,
+    );
+  }
+
+  List<DataRecoveryBackup> listarBackupsRecuperacao() {
+    return DataRecoveryService.list(_prefs);
+  }
+
+  Future<String> exportarBackupRecuperacao(String backupId) {
+    return DataRecoveryService.exportToFile(_prefs, backupId);
+  }
+
+  /// Restaura diretamente apenas snapshots que ainda são listas JSON válidas.
+  /// Um backup de JSON realmente corrompido deve primeiro ser exportado e
+  /// reparado manualmente; reintroduzir corrupção automaticamente seria repetir
+  /// o problema que esta proteção tenta evitar.
+  Future<void> restaurarBackupRecuperacao(String backupId) async {
+    final backup = DataRecoveryService.getBackup(_prefs, backupId);
+    final raw = DataRecoveryService.readPayload(_prefs, backupId);
+    if (backup == null || raw == null) {
+      throw StateError('Backup $backupId não encontrado.');
+    }
+
+    final decoded = jsonDecode(raw);
+    if (decoded is! List) {
+      throw FormatException(
+        'O backup de ${backup.sourceKey} não contém uma lista JSON válida. '
+        'Exporte e repare o arquivo antes de restaurar.',
+      );
+    }
+
+    await setString(backup.sourceKey, raw);
+  }
+
   Future<void> atualizarTabelasPrincipaisNoCache() async {
     _cache['ct_concursos'] = jsonEncode(
       await DatabaseHelper.instance.getConcursos(),
@@ -154,60 +208,96 @@ class AppStorage {
     await atualizarTabelasPrincipaisNoCache();
   }
 
-  // [NOVO] Função definitiva para apagar um edital: Varre DB e limpa a memória do app em cascata
+  // Exclui um edital somente depois de validar todas as coleções e criar
+  // snapshots recuperáveis das fontes que serão alteradas.
   Future<void> apagarConcursoCompleto(String concursoId) async {
     final materias = await DatabaseHelper.instance.getMateriasPorConcurso(
       concursoId,
     );
     final materiaIds = materias.map((m) => m['id'].toString()).toSet();
 
+    // Primeiro lê e valida TODAS as coleções. Se uma delas estiver corrompida,
+    // _decodeListWithBackup preserva o valor bruto e lança antes de qualquer
+    // exclusão no SQLite ou gravação de listas filtradas.
+    final registrosPorColecao = <String, List<dynamic>>{};
+    for (final collection in _colecoes) {
+      final jsonStr = _cache[collection];
+      if (jsonStr == null || jsonStr.isEmpty) {
+        registrosPorColecao[collection] = const [];
+        continue;
+      }
+      registrosPorColecao[collection] = await _decodeListWithBackup(
+        collection,
+        jsonStr,
+        reason: 'json_corrompido_antes_exclusao_concurso',
+      );
+    }
+
+    final topicoIds = (registrosPorColecao['ct_topicos'] ?? const [])
+        .whereType<Map>()
+        .where(
+          (item) => materiaIds.contains((item['materiaId'] ?? '').toString()),
+        )
+        .map((item) => item['id']?.toString() ?? '')
+        .where((id) => id.isNotEmpty)
+        .toSet();
+
+    final filtradosPorColecao = <String, List<dynamic>>{};
+    final colecoesAlteradas = <String>{};
+
+    for (final collection in _colecoes) {
+      final records = registrosPorColecao[collection] ?? const [];
+      final filtrados = records.where((item) {
+        if (item is! Map) return true;
+
+        if (item['concursoId']?.toString() == concursoId) return false;
+
+        final materiaId = item['materiaId']?.toString();
+        if (materiaId != null && materiaIds.contains(materiaId)) return false;
+
+        final topicoId = item['topicoId']?.toString();
+        if (topicoId != null && topicoIds.contains(topicoId)) return false;
+
+        return true;
+      }).toList();
+
+      filtradosPorColecao[collection] = filtrados;
+      if (filtrados.length != records.length) {
+        colecoesAlteradas.add(collection);
+      }
+    }
+
+    final affectedIds = <String>{concursoId, ...materiaIds, ...topicoIds};
+
+    // As tabelas principais também são preservadas antes da remoção SQLite.
+    for (final key in const ['ct_concursos', 'ct_materias', 'ct_sessoes']) {
+      await criarBackupColecao(
+        key,
+        reason: 'antes_exclusao_concurso',
+        affectedRecordIds: affectedIds,
+      );
+    }
+    for (final collection in colecoesAlteradas) {
+      await criarBackupColecao(
+        collection,
+        reason: 'antes_exclusao_concurso',
+        affectedRecordIds: affectedIds,
+      );
+    }
+
+    // Somente após validação + backups a operação destrutiva começa.
     await DatabaseHelper.instance.excluirConcursoLocal(
       concursoId,
       materiaIds.toList(),
     );
 
-    final topicoIds = <String>{};
-
-    for (final collection in _colecoes) {
-      final jsonStr = _cache[collection];
-      if (jsonStr == null || jsonStr.isEmpty) continue;
-
-      final List<dynamic> records = jsonDecode(jsonStr);
-      bool mudou = false;
-
-      final filtrados = records.where((item) {
-        if (item is! Map) return true;
-
-        if (item['concursoId']?.toString() == concursoId) {
-          mudou = true;
-          return false;
-        }
-
-        final mId = item['materiaId']?.toString();
-        if (mId != null && materiaIds.contains(mId)) {
-          if (collection == 'ct_topicos' && item['id'] != null) {
-            topicoIds.add(item['id'].toString());
-          }
-          mudou = true;
-          return false;
-        }
-
-        final tId = item['topicoId']?.toString();
-        if (tId != null && topicoIds.contains(tId)) {
-          mudou = true;
-          return false;
-        }
-
-        return true;
-      }).toList();
-
-      if (mudou) {
-        await DatabaseHelper.instance.substituirColecaoDominios(
-          collection,
-          filtrados,
-        );
-        _cache[collection] = jsonEncode(filtrados);
-      }
+    for (final collection in colecoesAlteradas) {
+      final filtrados = filtradosPorColecao[collection] ?? const [];
+      await DatabaseHelper.instance.substituirColecaoDominios(
+        collection,
+        filtrados,
+      );
+      _cache[collection] = jsonEncode(filtrados);
     }
 
     await atualizarTabelasPrincipaisNoCache();
@@ -238,6 +328,69 @@ class AppStorage {
     _writeQueue = operation.catchError((_) {});
     await operation;
     return true;
+  }
+
+  Future<List<dynamic>> _decodeListWithBackup(
+    String key,
+    String raw, {
+    required String reason,
+  }) async {
+    try {
+      final decoded = jsonDecode(raw);
+      if (decoded is! List) {
+        throw FormatException('$key deve conter uma lista JSON');
+      }
+      return decoded;
+    } catch (error, stackTrace) {
+      await DataRecoveryService.preserve(
+        prefs: _prefs,
+        sourceKey: key,
+        rawValue: raw,
+        reason: reason,
+        error: error,
+      );
+      logErroTratado(
+        'AppStorage._decodeListWithBackup[$key]',
+        error,
+        stackTrace,
+      );
+      rethrow;
+    }
+  }
+
+  static Future<void> _quarantineCorruptedLegacyJson(
+    SharedPreferences prefs,
+  ) async {
+    final keys = <String>{..._colecoes, ..._tabelasPrincipais};
+
+    for (final key in keys) {
+      final raw = prefs.getString(key);
+      if (raw == null || raw.isEmpty) continue;
+
+      try {
+        final decoded = jsonDecode(raw);
+        if (decoded is! List) {
+          throw FormatException('$key deve conter uma lista JSON');
+        }
+      } catch (error, stackTrace) {
+        await DataRecoveryService.preserve(
+          prefs: prefs,
+          sourceKey: key,
+          rawValue: raw,
+          reason: 'json_corrompido_antes_migracao',
+          error: error,
+        );
+        logErroTratado(
+          'AppStorage._quarantineCorruptedLegacyJson[$key]',
+          error,
+          stackTrace,
+        );
+
+        // A chave ativa só é retirada DEPOIS que preserve() confirma payload
+        // e metadados. O valor original continua disponível no backup.
+        await prefs.remove(key);
+      }
+    }
   }
 
   static const _colecoes = <String>{
