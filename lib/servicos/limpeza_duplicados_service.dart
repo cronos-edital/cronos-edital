@@ -15,71 +15,77 @@ class LimpezaDuplicadosService {
   static const String _kFlagLimpezaFeita = 'ct_limpeza_duplicados_v1_feita';
 
   /// Executa a limpeza de concursos duplicados, se ainda não tiver rodado
-  /// neste dispositivo. Agrupa concursos por (nome + banca) normalizados e,
-  /// para cada grupo com mais de um concurso, mantém apenas o mais recente
-  /// (`criadoEm` mais novo, ou o último da lista se não houver essa data) e
-  /// remove os demais — junto com as matérias/tópicos/subtópicos órfãos e
-  /// os registros correspondentes no SQLite.
+  /// neste dispositivo.
   ///
-  /// Retorna quantos concursos duplicados foram removidos (0 se a limpeza
-  /// já tinha rodado antes, ou se não havia duplicados).
-  static Future<int> executar({Future<void> Function(String concursoId, List<String> materiaIds)? removerDoSqlite}) async {
+  /// A identidade estável (ID) continua soberana. A comparação por
+  /// nome+banca+cargo existe somente como fallback explícito da migração
+  /// legada de editais `origem=premium`, cujo bug histórico podia gerar IDs
+  /// diferentes para o mesmo item do catálogo.
+  ///
+  /// Antes de qualquer remoção são criados snapshots das coleções afetadas.
+  /// Se houver JSON corrompido ou se o backup falhar, a operação aborta sem
+  /// marcar a migração como concluída e poderá ser tentada novamente.
+  static Future<int> executar({
+    Future<void> Function(String concursoId, List<String> materiaIds)?
+    removerDoSqlite,
+  }) async {
     final prefs = await AppStorage.getInstance();
 
     final jaExecutou = prefs.getBool(_kFlagLimpezaFeita) ?? false;
     if (jaExecutou) return 0;
 
     try {
-      return await _executarLimpeza(prefs, removerDoSqlite);
-    } finally {
-      // Marca como feito mesmo se não houver nada para limpar, ou se der
-      // erro no meio — não queremos tentar de novo a cada abertura do app.
+      final removidos = await _executarLimpeza(prefs, removerDoSqlite);
       await prefs.setBool(_kFlagLimpezaFeita, true);
+      return removidos;
+    } catch (error, stackTrace) {
+      // Não marca a flag: se a causa for um cache corrompido, o backup fica
+      // disponível para diagnóstico e a limpeza pode ser repetida depois da
+      // recuperação, sem ter apagado dados no meio do caminho.
+      logErroTratado('LimpezaDuplicadosService.executar', error, stackTrace);
+      return 0;
     }
   }
 
   static Future<int> _executarLimpeza(
     AppStorage prefs,
-    Future<void> Function(String concursoId, List<String> materiaIds)? removerDoSqlite,
+    Future<void> Function(String concursoId, List<String> materiaIds)?
+    removerDoSqlite,
   ) async {
-    List<dynamic> ler(String chave) {
-      final json = prefs.getString(chave);
-      if (json == null || json.isEmpty) return [];
-      try {
-        final d = jsonDecode(json);
-        return d is List ? d : [];
-      } catch (e) {
-        // Coleção salva em formato antigo/corrompido: trata como vazia —
-        // essa migração é best-effort, não pode travar o app na abertura.
-        logErroTratado('LimpezaDuplicadosService._executarLimpeza.ler', e);
-        return [];
-      }
-    }
-
-    final concursos = ler('ct_concursos').whereType<Map>().map((c) => Map<String, dynamic>.from(c)).toList();
+    final concursos = (await prefs.lerListaJsonProtegida(
+      'ct_concursos',
+      origem: 'LimpezaDuplicadosService',
+    )).whereType<Map>().map((c) => Map<String, dynamic>.from(c)).toList();
     if (concursos.length < 2) return 0;
 
-    // Agrupa por chave normalizada (nome + banca + cargo, minúsculo e sem espaços extras)
-    String chaveDe(Map<String, dynamic> c) {
+    // Fallback de nome SOMENTE para registros premium legados. Concursos
+    // manuais com o mesmo nome/banca/cargo são entidades legítimas distintas
+    // e jamais entram neste agrupamento.
+    String? chaveFallbackPremium(Map<String, dynamic> c) {
+      if ((c['origem'] ?? '').toString() != 'premium') return null;
+
       final nome = (c['nome'] ?? '').toString().trim().toLowerCase();
       final banca = (c['banca'] ?? '').toString().trim().toLowerCase();
       final cargo = (c['cargo'] ?? '').toString().trim().toLowerCase();
-      return '$nome|$banca|$cargo';
+      if (nome.isEmpty) return null;
+      return 'premium:$nome|$banca|$cargo';
     }
 
-    final grupos = <String, List<Map<String, dynamic>>>{};
-    for (final c in concursos) {
-      grupos.putIfAbsent(chaveDe(c), () => []).add(c);
+    final gruposFallback = <String, List<Map<String, dynamic>>>{};
+    for (final concurso in concursos) {
+      final chave = chaveFallbackPremium(concurso);
+      if (chave == null) continue;
+      gruposFallback.putIfAbsent(chave, () => []).add(concurso);
     }
 
     final idsParaRemover = <String>{};
 
-    for (final grupo in grupos.values) {
+    for (final grupo in gruposFallback.values) {
       if (grupo.length < 2) continue;
 
       // Ordena para escolher qual manter: prioriza 'criadoEm' mais recente;
-      // se não houver essa data em algum, cai para a ordem original (assume
-      // que o último da lista é o mais recente, já que são adicionados no fim).
+      // se as datas não existirem/forem inválidas, mantém a ordem recebida e
+      // usa o último registro como candidato mais novo.
       grupo.sort((a, b) {
         final dataA = DateTime.tryParse((a['criadoEm'] ?? '').toString());
         final dataB = DateTime.tryParse((b['criadoEm'] ?? '').toString());
@@ -87,72 +93,129 @@ class LimpezaDuplicadosService {
         return 0;
       });
 
-      // Mantém o último (mais recente); marca os demais para remoção.
       final manter = grupo.last;
-      for (final c in grupo) {
-        if (c['id'] != manter['id']) {
-          idsParaRemover.add(c['id'].toString());
-        }
+      final idManter = manter['id']?.toString().trim() ?? '';
+      for (final concurso in grupo) {
+        final id = concurso['id']?.toString().trim() ?? '';
+        if (id.isEmpty || id == idManter) continue;
+        idsParaRemover.add(id);
       }
     }
 
     if (idsParaRemover.isEmpty) return 0;
 
-    // Calcula, por concurso removido, quais materiaIds pertenciam a ele —
-    // usado tanto para limpar SharedPreferences quanto para repassar ao
-    // SQLite (que exige a lista explícita de materiaIds na remoção).
-    final materiasPreExclusao = ler('ct_materias').whereType<Map>().map((m) => Map<String, dynamic>.from(m)).toList();
+    // Lê TUDO antes da primeira escrita. Qualquer corrupção lança exceção,
+    // gera backup pela camada AppStorage e aborta a limpeza inteira.
+    final materiasPreExclusao = (await prefs.lerListaJsonProtegida(
+      'ct_materias',
+      origem: 'LimpezaDuplicadosService',
+    )).whereType<Map>().map((m) => Map<String, dynamic>.from(m)).toList();
+    final topicos = (await prefs.lerListaJsonProtegida(
+      'ct_topicos',
+      origem: 'LimpezaDuplicadosService',
+    )).whereType<Map>().map((t) => Map<String, dynamic>.from(t)).toList();
+    final subtopicos = (await prefs.lerListaJsonProtegida(
+      'ct_subtopicos',
+      origem: 'LimpezaDuplicadosService',
+    )).whereType<Map>().map((s) => Map<String, dynamic>.from(s)).toList();
+    final excluidosAtuais = (await prefs.lerListaJsonProtegida(
+      'ct_excluidos_concursos',
+      origem: 'LimpezaDuplicadosService',
+    )).whereType<Map>().map((e) => Map<String, dynamic>.from(e)).toList();
+
     final materiaIdsPorConcurso = <String, List<String>>{
       for (final id in idsParaRemover)
-        id: materiasPreExclusao.where((m) => m['concursoId'].toString() == id).map((m) => m['id'].toString()).toList(),
+        id: materiasPreExclusao
+            .where((m) => m['concursoId'].toString() == id)
+            .map((m) => m['id'].toString())
+            .toList(),
     };
+    final materiaIdsRemovidas = materiaIdsPorConcurso.values
+        .expand((ids) => ids)
+        .toSet();
+    final topicoIdsRemovidos = topicos
+        .where((t) => materiaIdsRemovidas.contains(t['materiaId'].toString()))
+        .map((t) => t['id'].toString())
+        .toSet();
 
-    // Remove os concursos duplicados
-    final concursosLimpos = concursos.where((c) => !idsParaRemover.contains(c['id'].toString())).toList();
+    // Snapshot obrigatório antes da primeira mutação. Se qualquer gravação de
+    // backup falhar, preserve() lança e nada abaixo é executado.
+    await prefs.criarBackupColecao(
+      'ct_concursos',
+      reason: 'antes_limpeza_duplicados',
+      affectedRecordIds: idsParaRemover,
+    );
+    await prefs.criarBackupColecao(
+      'ct_materias',
+      reason: 'antes_limpeza_duplicados',
+      affectedRecordIds: materiaIdsRemovidas,
+    );
+    await prefs.criarBackupColecao(
+      'ct_topicos',
+      reason: 'antes_limpeza_duplicados',
+      affectedRecordIds: topicoIdsRemovidos,
+    );
+    await prefs.criarBackupColecao(
+      'ct_subtopicos',
+      reason: 'antes_limpeza_duplicados',
+      affectedRecordIds: topicoIdsRemovidos,
+    );
+    await prefs.criarBackupColecao(
+      'ct_excluidos_concursos',
+      reason: 'antes_limpeza_duplicados',
+      affectedRecordIds: idsParaRemover,
+    );
+
+    final concursosLimpos = concursos
+        .where((c) => !idsParaRemover.contains(c['id'].toString()))
+        .toList();
     await prefs.setString('ct_concursos', jsonEncode(concursosLimpos));
 
-    // Registra os IDs removidos como "excluídos" (tombstone/lápide). Isso é
-    // essencial: a sincronização com o desktop mescla listas por união de ID
-    // (nunca remove nada por conta própria), então sem essa lápide o
-    // concurso duplicado que já foi sincronizado para o desktop antes desta
-    // limpeza voltaria a aparecer no celular na próxima sincronização — e
-    // continuaria duplicado no desktop também, já que o desktop nunca fica
-    // sabendo que esse ID deveria sumir.
-    final excluidosAtuais = ler('ct_excluidos_concursos').whereType<Map>().map((e) => Map<String, dynamic>.from(e)).toList();
-    final idsJaExcluidos = excluidosAtuais.map((e) => e['id'].toString()).toSet();
+    // Tombstones impedem que IDs removidos reapareçam em sincronizações.
+    final idsJaExcluidos = excluidosAtuais
+        .map((e) => e['id'].toString())
+        .toSet();
     for (final id in idsParaRemover) {
       if (!idsJaExcluidos.contains(id)) {
-        excluidosAtuais.add({'id': id, 'excluidoEm': DateTime.now().toIso8601String()});
+        excluidosAtuais.add({
+          'id': id,
+          'excluidoEm': DateTime.now().toIso8601String(),
+        });
       }
     }
-    await prefs.setString('ct_excluidos_concursos', jsonEncode(excluidosAtuais));
+    await prefs.setString(
+      'ct_excluidos_concursos',
+      jsonEncode(excluidosAtuais),
+    );
 
-    // Remove matérias órfãs (vinculadas aos concursos removidos)
-    final materiaIdsRemovidas = materiaIdsPorConcurso.values.expand((ids) => ids).toSet();
-    final materiasLimpas = materiasPreExclusao.where((m) => !materiaIdsRemovidas.contains(m['id'].toString())).toList();
+    final materiasLimpas = materiasPreExclusao
+        .where((m) => !materiaIdsRemovidas.contains(m['id'].toString()))
+        .toList();
     await prefs.setString('ct_materias', jsonEncode(materiasLimpas));
 
-    // Remove tópicos órfãos (vinculados às matérias removidas)
-    final topicos = ler('ct_topicos').whereType<Map>().map((t) => Map<String, dynamic>.from(t)).toList();
-    final topicoIdsRemovidos = topicos.where((t) => materiaIdsRemovidas.contains(t['materiaId'].toString())).map((t) => t['id'].toString()).toSet();
-    final topicosLimpos = topicos.where((t) => !topicoIdsRemovidos.contains(t['id'].toString())).toList();
+    final topicosLimpos = topicos
+        .where((t) => !topicoIdsRemovidos.contains(t['id'].toString()))
+        .toList();
     await prefs.setString('ct_topicos', jsonEncode(topicosLimpos));
 
-    // Remove subtópicos órfãos (vinculados aos tópicos removidos)
-    final subtopicos = ler('ct_subtopicos').whereType<Map>().map((s) => Map<String, dynamic>.from(s)).toList();
-    final subtopicosLimpos = subtopicos.where((s) => !topicoIdsRemovidos.contains(s['topicoId'].toString())).toList();
+    final subtopicosLimpos = subtopicos
+        .where((s) => !topicoIdsRemovidos.contains(s['topicoId'].toString()))
+        .toList();
     await prefs.setString('ct_subtopicos', jsonEncode(subtopicosLimpos));
 
-    // Remove do SQLite, se um callback de remoção foi fornecido
     if (removerDoSqlite != null) {
       for (final id in idsParaRemover) {
         try {
           await removerDoSqlite(id, materiaIdsPorConcurso[id] ?? const []);
-        } catch (e) {
-          // Ignora falha individual de remoção no SQLite — o dado principal
-          // (SharedPreferences) já foi limpo, que é o que a UI usa. Loga
-          // para dar pra investigar inconsistência entre SQLite e prefs depois.
-          logErroTratado('LimpezaDuplicadosService._executarLimpeza.removerDoSqlite', e);
+        } catch (error, stackTrace) {
+          // O snapshot permite recuperação, mas a falha do SQLite precisa ser
+          // visível no diagnóstico porque pode deixar fontes inconsistentes.
+          logErroTratado(
+            'LimpezaDuplicadosService._executarLimpeza.removerDoSqlite',
+            error,
+            stackTrace,
+          );
+          rethrow;
         }
       }
     }
