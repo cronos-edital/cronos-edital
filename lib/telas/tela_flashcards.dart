@@ -37,7 +37,6 @@ class _TelaFlashcardsMobileState extends State<TelaFlashcardsMobile> {
   bool _carregando = true;
   List<Map<String, dynamic>> _decks = [];
   List<Map<String, dynamic>> _cards = [];
-  List<Map<String, dynamic>> _log = [];
   List<_DeckNode> _arvore = [];
   srs.FlashcardStats? _stats;
 
@@ -91,7 +90,6 @@ class _TelaFlashcardsMobileState extends State<TelaFlashcardsMobile> {
     setState(() {
       _decks = decks;
       _cards = cards;
-      _log = log;
       _arvore = _construirArvore(decks, cards);
       _stats = srs.calcStats(cards, decks, log);
       _carregando = false;

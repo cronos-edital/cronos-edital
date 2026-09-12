@@ -205,23 +205,25 @@ class _TelaInicialMobileState extends State<TelaInicialMobile> {
         content: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
-            RadioListTile<ThemeMode>(
-              title: const Text('Automático (segue o sistema)'),
-              value: ThemeMode.system,
+            RadioGroup<ThemeMode>(
               groupValue: modoAtual,
               onChanged: (v) => Navigator.pop(context, v),
-            ),
-            RadioListTile<ThemeMode>(
-              title: const Text('Claro'),
-              value: ThemeMode.light,
-              groupValue: modoAtual,
-              onChanged: (v) => Navigator.pop(context, v),
-            ),
-            RadioListTile<ThemeMode>(
-              title: const Text('Escuro'),
-              value: ThemeMode.dark,
-              groupValue: modoAtual,
-              onChanged: (v) => Navigator.pop(context, v),
+              child: Column(
+                children: [
+                  const RadioListTile<ThemeMode>(
+                    title: Text('Automático (segue o sistema)'),
+                    value: ThemeMode.system,
+                  ),
+                  const RadioListTile<ThemeMode>(
+                    title: Text('Claro'),
+                    value: ThemeMode.light,
+                  ),
+                  const RadioListTile<ThemeMode>(
+                    title: Text('Escuro'),
+                    value: ThemeMode.dark,
+                  ),
+                ],
+              ),
             ),
           ],
         ),
