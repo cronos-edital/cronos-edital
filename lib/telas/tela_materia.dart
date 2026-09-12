@@ -204,7 +204,14 @@ class _TelaMateriaDetalhesState extends State<TelaMateriaDetalhes> {
 
   List<Map<String, dynamic>> _recursosDoTopico(String topicoId) {
     return _recursosDaMateria
-        .where((r) => (r['topicoId'] ?? '').toString() == topicoId)
+        .where((r) {
+          final topicoIds = r['topicoIds'];
+          if (topicoIds is List) {
+            return topicoIds.map((id) => id.toString()).contains(topicoId);
+          }
+          // Compatibilidade com recursos salvos antes da migração para listas.
+          return (r['topicoId'] ?? '').toString() == topicoId;
+        })
         .toList();
   }
 
