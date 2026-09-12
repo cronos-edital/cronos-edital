@@ -1,5 +1,7 @@
 import 'dart:convert';
+import 'dart:io';
 import 'package:file_selector/file_selector.dart';
+import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
 import '../db/app_storage.dart';
 import '../flashcards_srs.dart' as srs;
@@ -370,22 +372,31 @@ class _TelaFlashcardsMobileState extends State<TelaFlashcardsMobile> {
   }
 
   Future<void> _importarApkg() async {
+    var dialogAberto = false;
     try {
-      // Não filtramos por extensão/MIME aqui de propósito: ".apkg" não é
-      // um tipo MIME registrado no Android, então o seletor de arquivos
-      // acaba escondendo/desabilitando esses arquivos quando tentamos
-      // restringir por ele. Mostramos todos os arquivos e validamos a
-      // extensão manualmente depois que o usuário escolhe.
-      // Em alguns Android (MIUI/Xiaomi em especial), deixar o XTypeGroup
-      // completamente vazio faz o seletor de arquivos do sistema não
-      // reconhecer NADA como selecionável — precisa declarar "*/*"
-      // explicitamente para liberar todos os arquivos de verdade.
-      const XTypeGroup typeGroup = XTypeGroup(
-        label: 'Todos os arquivos',
-        mimeTypes: ['*/*'],
+      // O file_selector Android carrega o arquivo inteiro em
+      // FileResponse.bytes ao abrir o seletor. Para arquivos grandes isso
+      // pode causar OOM antes da validação. O file_picker retorna o caminho
+      // sem carregar os bytes quando withData é false.
+      final selecao = await FilePicker.platform.pickFiles(
+        allowMultiple: false,
+        withData: false,
       );
-      final XFile? arquivo = await openFile(acceptedTypeGroups: [typeGroup]);
-      if (arquivo == null) return;
+      if (selecao == null) return;
+      final arquivoSelecionado = selecao.files.single;
+      final caminhoArquivo = arquivoSelecionado.path;
+      if (caminhoArquivo == null || caminhoArquivo.isEmpty) {
+        throw const FormatException(
+          'Não foi possível acessar o arquivo selecionado sem carregá-lo em memória.',
+        );
+      }
+
+      final arquivo = File(caminhoArquivo);
+      final tamanhoArquivo = await arquivo.length();
+      if (tamanhoArquivo > LimitesApkg.tamanhoMaximoArquivo) {
+        _mostrarErro('O arquivo .apkg excede o limite de 100 MB.');
+        return;
+      }
 
       // Não checamos a extensão do nome do arquivo aqui: em alguns
       // gerenciadores de arquivo do Android, o nome devolvido pelo
@@ -407,14 +418,18 @@ class _TelaFlashcardsMobileState extends State<TelaFlashcardsMobile> {
             ),
           ),
         );
+        dialogAberto = true;
       }
 
       final bytes = await arquivo.readAsBytes();
       ResultadoApkg resultado;
       try {
-        resultado = await lerApkg(bytes, nomeArquivo: arquivo.name);
+        resultado = await lerApkg(bytes, nomeArquivo: arquivoSelecionado.name);
       } finally {
-        if (mounted) Navigator.pop(context); // fecha o "Lendo..."
+        if (mounted && dialogAberto && Navigator.canPop(context)) {
+          Navigator.pop(context); // fecha o "Lendo..."
+          dialogAberto = false;
+        }
       }
 
       final totalCards = resultado.porBaralho.values.fold<int>(
@@ -432,7 +447,7 @@ class _TelaFlashcardsMobileState extends State<TelaFlashcardsMobile> {
         builder: (context) => AlertDialog(
           title: const Text('Confirmar importação do Anki'),
           content: Text(
-            '$totalCards card(s) encontrados em "${arquivo.name}".\n\n'
+            '$totalCards card(s) encontrados em "${arquivoSelecionado.name}".\n\n'
             'Áudios e imagens do Anki não são suportados — apenas o texto de cada card é importado. '
             'Todos entram como cards novos, com a repetição espaçada zerada (não trazemos o histórico de revisões do Anki).',
           ),
@@ -465,7 +480,10 @@ class _TelaFlashcardsMobileState extends State<TelaFlashcardsMobile> {
       // Usuário já vê a mensagem de erro via `_mostrarErro`; loga também
       // para investigar falhas recorrentes na importação de .apkg.
       logErroTratado('TelaFlashcardsMobile._importarApkg', e);
-      if (mounted && Navigator.canPop(context)) Navigator.pop(context);
+      if (mounted && dialogAberto && Navigator.canPop(context)) {
+        Navigator.pop(context);
+        dialogAberto = false;
+      }
       final mensagem = e is FormatException
           ? e.message
           : 'Erro ao importar .apkg: $e';
@@ -627,8 +645,33 @@ class _TelaFlashcardsMobileState extends State<TelaFlashcardsMobile> {
       }
     }
 
-    await prefs.setString('ct_flashcard_decks', jsonEncode(decksAtuais));
-    await prefs.setString('ct_flashcards', jsonEncode(cardsAtuais));
+    final decksAnteriores = prefs.getString('ct_flashcard_decks');
+    final cardsAnteriores = prefs.getString('ct_flashcards');
+    try {
+      await prefs.setString('ct_flashcard_decks', jsonEncode(decksAtuais));
+      await prefs.setString('ct_flashcards', jsonEncode(cardsAtuais));
+    } catch (e) {
+      // Se a segunda gravação falhar, restaura o primeiro JSON para não
+      // deixar decks e cards em estados diferentes.
+      try {
+        if (decksAnteriores == null) {
+          await prefs.remove('ct_flashcard_decks');
+        } else {
+          await prefs.setString('ct_flashcard_decks', decksAnteriores);
+        }
+        if (cardsAnteriores == null) {
+          await prefs.remove('ct_flashcards');
+        } else {
+          await prefs.setString('ct_flashcards', cardsAnteriores);
+        }
+      } catch (rollbackError) {
+        logErroTratado(
+          'TelaFlashcardsMobile._salvarImportacao.rollback',
+          rollbackError,
+        );
+      }
+      rethrow;
+    }
   }
 
   Widget _cartaoEstatistica(
