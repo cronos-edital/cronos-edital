@@ -6,7 +6,8 @@ import '../log_utils.dart';
 
 class TelaNovoFlashcard extends StatefulWidget {
   final String concursoId;
-  final List<Map<String, dynamic>> decks; // baralhos já existentes deste concurso
+  final List<Map<String, dynamic>>
+  decks; // baralhos já existentes deste concurso
   final String? deckIdInicial;
 
   const TelaNovoFlashcard({
@@ -28,7 +29,10 @@ class _TelaNovoFlashcardState extends State<TelaNovoFlashcard> {
 
   final _frenteController = TextEditingController();
   final _versoController = TextEditingController(); // flip
-  final List<TextEditingController> _opcoesControllers = List.generate(4, (_) => TextEditingController());
+  final List<TextEditingController> _opcoesControllers = List.generate(
+    4,
+    (_) => TextEditingController(),
+  );
   int _opcaoCorretaQuiz = 0; // índice da opção certa, para o tipo 'quiz'
   bool _respostaCertoCespe = true; // para o tipo 'cespe'
   final _explicacaoController = TextEditingController();
@@ -38,7 +42,8 @@ class _TelaNovoFlashcardState extends State<TelaNovoFlashcard> {
   @override
   void initState() {
     super.initState();
-    if (widget.deckIdInicial != null && widget.decks.any((d) => d['id'].toString() == widget.deckIdInicial)) {
+    if (widget.deckIdInicial != null &&
+        widget.decks.any((d) => d['id'].toString() == widget.deckIdInicial)) {
       _deckId = widget.deckIdInicial;
     } else if (widget.decks.isNotEmpty) {
       _deckId = widget.decks.first['id'].toString();
@@ -61,21 +66,31 @@ class _TelaNovoFlashcardState extends State<TelaNovoFlashcard> {
 
   Future<void> _salvar() async {
     if (_frenteController.text.trim().isEmpty) {
-      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Preencha a frente/pergunta do card.')));
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Preencha a frente/pergunta do card.')),
+      );
       return;
     }
     if (_criandoNovoBaralho && _novoBaralhoController.text.trim().isEmpty) {
-      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Dê um nome ao novo baralho.')));
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Dê um nome ao novo baralho.')),
+      );
       return;
     }
     if (_tipo == 'flip' && _versoController.text.trim().isEmpty) {
-      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Preencha o verso do card.')));
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Preencha o verso do card.')),
+      );
       return;
     }
     if (_tipo == 'quiz') {
-      final opcoesPreenchidas = _opcoesControllers.where((c) => c.text.trim().isNotEmpty).length;
+      final opcoesPreenchidas = _opcoesControllers
+          .where((c) => c.text.trim().isNotEmpty)
+          .length;
       if (opcoesPreenchidas < 2) {
-        ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Preencha pelo menos 2 alternativas.')));
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('Preencha pelo menos 2 alternativas.')),
+        );
         return;
       }
     }
@@ -88,7 +103,9 @@ class _TelaNovoFlashcardState extends State<TelaNovoFlashcard> {
     String deckId;
     if (_criandoNovoBaralho) {
       deckId = 'deck_${agora.microsecondsSinceEpoch}';
-      final decksAtuais = _decodificarLista(prefs.getString('ct_flashcard_decks'));
+      final decksAtuais = _decodificarLista(
+        prefs.getString('ct_flashcard_decks'),
+      );
       decksAtuais.add({
         'id': deckId,
         'concursoId': widget.concursoId,
@@ -141,7 +158,8 @@ class _TelaNovoFlashcardState extends State<TelaNovoFlashcard> {
     if (json == null || json.isEmpty) return [];
     try {
       final d = jsonDecode(json);
-      if (d is List) return d.map((e) => Map<String, dynamic>.from(e as Map)).toList();
+      if (d is List)
+        return d.map((e) => Map<String, dynamic>.from(e as Map)).toList();
     } catch (e) {
       // Coleção salva em formato antigo/corrompido: trata como vazia — o
       // novo card/baralho é criado do zero em vez de travar o salvamento.
@@ -157,13 +175,32 @@ class _TelaNovoFlashcardState extends State<TelaNovoFlashcard> {
       body: ListView(
         padding: const EdgeInsets.all(16).copyWith(bottom: 40),
         children: [
-          const Text('TIPO DE CARD', style: TextStyle(fontSize: 11, fontWeight: FontWeight.bold, color: Colors.grey)),
+          const Text(
+            'TIPO DE CARD',
+            style: TextStyle(
+              fontSize: 11,
+              fontWeight: FontWeight.bold,
+              color: Colors.grey,
+            ),
+          ),
           const SizedBox(height: 8),
           SegmentedButton<String>(
             segments: const [
-              ButtonSegment(value: 'flip', label: Text('Básico'), icon: Icon(Icons.flip_outlined)),
-              ButtonSegment(value: 'quiz', label: Text('Múltipla escolha'), icon: Icon(Icons.checklist)),
-              ButtonSegment(value: 'cespe', label: Text('Certo/Errado'), icon: Icon(Icons.rule)),
+              ButtonSegment(
+                value: 'flip',
+                label: Text('Básico'),
+                icon: Icon(Icons.flip_outlined),
+              ),
+              ButtonSegment(
+                value: 'quiz',
+                label: Text('Múltipla escolha'),
+                icon: Icon(Icons.checklist),
+              ),
+              ButtonSegment(
+                value: 'cespe',
+                label: Text('Certo/Errado'),
+                icon: Icon(Icons.rule),
+              ),
             ],
             selected: {_tipo},
             onSelectionChanged: (novo) => setState(() => _tipo = novo.first),
@@ -171,30 +208,67 @@ class _TelaNovoFlashcardState extends State<TelaNovoFlashcard> {
           ),
           const SizedBox(height: 20),
 
-          const Text('BARALHO', style: TextStyle(fontSize: 11, fontWeight: FontWeight.bold, color: Colors.grey)),
+          const Text(
+            'BARALHO',
+            style: TextStyle(
+              fontSize: 11,
+              fontWeight: FontWeight.bold,
+              color: Colors.grey,
+            ),
+          ),
           const SizedBox(height: 8),
           if (!_criandoNovoBaralho && widget.decks.isNotEmpty)
             DropdownButtonFormField<String>(
               initialValue: _deckId,
-              decoration: const InputDecoration(border: OutlineInputBorder(), isDense: true, contentPadding: EdgeInsets.symmetric(horizontal: 12, vertical: 10)),
+              decoration: const InputDecoration(
+                border: OutlineInputBorder(),
+                isDense: true,
+                contentPadding: EdgeInsets.symmetric(
+                  horizontal: 12,
+                  vertical: 10,
+                ),
+              ),
               items: widget.decks
-                  .map((d) => DropdownMenuItem(value: d['id'].toString(), child: Text(d['nome'] ?? d['name'] ?? 'Baralho', overflow: TextOverflow.ellipsis)))
+                  .map(
+                    (d) => DropdownMenuItem(
+                      value: d['id'].toString(),
+                      child: Text(
+                        d['nome'] ?? d['name'] ?? 'Baralho',
+                        overflow: TextOverflow.ellipsis,
+                      ),
+                    ),
+                  )
                   .toList(),
               onChanged: (v) => setState(() => _deckId = v),
             ),
           TextButton.icon(
-            onPressed: () => setState(() => _criandoNovoBaralho = !_criandoNovoBaralho),
+            onPressed: () =>
+                setState(() => _criandoNovoBaralho = !_criandoNovoBaralho),
             icon: Icon(_criandoNovoBaralho ? Icons.close : Icons.add),
-            label: Text(_criandoNovoBaralho ? 'Usar baralho existente' : 'Criar novo baralho'),
+            label: Text(
+              _criandoNovoBaralho
+                  ? 'Usar baralho existente'
+                  : 'Criar novo baralho',
+            ),
           ),
           if (_criandoNovoBaralho)
             TextFormField(
               controller: _novoBaralhoController,
-              decoration: const InputDecoration(labelText: 'Nome do novo baralho', border: OutlineInputBorder()),
+              decoration: const InputDecoration(
+                labelText: 'Nome do novo baralho',
+                border: OutlineInputBorder(),
+              ),
             ),
 
           const SizedBox(height: 20),
-          const Text('CONTEÚDO', style: TextStyle(fontSize: 11, fontWeight: FontWeight.bold, color: Colors.grey)),
+          const Text(
+            'CONTEÚDO',
+            style: TextStyle(
+              fontSize: 11,
+              fontWeight: FontWeight.bold,
+              color: Colors.grey,
+            ),
+          ),
           const SizedBox(height: 8),
           TextFormField(
             controller: _frenteController,
@@ -210,31 +284,53 @@ class _TelaNovoFlashcardState extends State<TelaNovoFlashcard> {
             TextFormField(
               controller: _versoController,
               maxLines: 3,
-              decoration: const InputDecoration(labelText: 'Verso (resposta)', border: OutlineInputBorder()),
+              decoration: const InputDecoration(
+                labelText: 'Verso (resposta)',
+                border: OutlineInputBorder(),
+              ),
             ),
 
           if (_tipo == 'quiz') ...[
-            for (int i = 0; i < _opcoesControllers.length; i++)
-              Padding(
-                padding: const EdgeInsets.only(bottom: 8),
-                child: Row(
-                  children: [
-                    Radio<int>(value: i, groupValue: _opcaoCorretaQuiz, onChanged: (v) => setState(() => _opcaoCorretaQuiz = v!)),
-                    Expanded(
-                      child: TextFormField(
-                        controller: _opcoesControllers[i],
-                        decoration: InputDecoration(labelText: 'Alternativa ${String.fromCharCode(65 + i)}', border: const OutlineInputBorder(), isDense: true),
+            RadioGroup<int>(
+              groupValue: _opcaoCorretaQuiz,
+              onChanged: (v) => setState(() => _opcaoCorretaQuiz = v!),
+              child: Column(
+                children: [
+                  for (int i = 0; i < _opcoesControllers.length; i++)
+                    Padding(
+                      padding: const EdgeInsets.only(bottom: 8),
+                      child: Row(
+                        children: [
+                          Radio<int>(value: i),
+                          Expanded(
+                            child: TextFormField(
+                              controller: _opcoesControllers[i],
+                              decoration: InputDecoration(
+                                labelText:
+                                    'Alternativa ${String.fromCharCode(65 + i)}',
+                                border: const OutlineInputBorder(),
+                                isDense: true,
+                              ),
+                            ),
+                          ),
+                        ],
                       ),
                     ),
-                  ],
-                ),
+                ],
               ),
-            const Text('Marque a alternativa correta com o botão à esquerda.', style: TextStyle(fontSize: 11, color: Colors.grey)),
+            ),
+            const Text(
+              'Marque a alternativa correta com o botão à esquerda.',
+              style: TextStyle(fontSize: 11, color: Colors.grey),
+            ),
             const SizedBox(height: 8),
             TextFormField(
               controller: _explicacaoController,
               maxLines: 2,
-              decoration: const InputDecoration(labelText: 'Explicação (opcional)', border: OutlineInputBorder()),
+              decoration: const InputDecoration(
+                labelText: 'Explicação (opcional)',
+                border: OutlineInputBorder(),
+              ),
             ),
           ],
 
@@ -245,13 +341,17 @@ class _TelaNovoFlashcardState extends State<TelaNovoFlashcard> {
                 ButtonSegment(value: false, label: Text('ERRADO')),
               ],
               selected: {_respostaCertoCespe},
-              onSelectionChanged: (v) => setState(() => _respostaCertoCespe = v.first),
+              onSelectionChanged: (v) =>
+                  setState(() => _respostaCertoCespe = v.first),
             ),
             const SizedBox(height: 12),
             TextFormField(
               controller: _explicacaoController,
               maxLines: 2,
-              decoration: const InputDecoration(labelText: 'Explicação/justificativa (opcional)', border: OutlineInputBorder()),
+              decoration: const InputDecoration(
+                labelText: 'Explicação/justificativa (opcional)',
+                border: OutlineInputBorder(),
+              ),
             ),
           ],
 
@@ -260,9 +360,15 @@ class _TelaNovoFlashcardState extends State<TelaNovoFlashcard> {
             width: double.infinity,
             child: ElevatedButton(
               onPressed: _salvando ? null : _salvar,
-              style: ElevatedButton.styleFrom(padding: const EdgeInsets.symmetric(vertical: 14)),
+              style: ElevatedButton.styleFrom(
+                padding: const EdgeInsets.symmetric(vertical: 14),
+              ),
               child: _salvando
-                  ? const SizedBox(height: 18, width: 18, child: CircularProgressIndicator(strokeWidth: 2))
+                  ? const SizedBox(
+                      height: 18,
+                      width: 18,
+                      child: CircularProgressIndicator(strokeWidth: 2),
+                    )
                   : const Text('Salvar card'),
             ),
           ),

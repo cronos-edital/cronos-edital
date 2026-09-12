@@ -37,7 +37,6 @@ class TelaMateriaDetalhes extends StatefulWidget {
 
 class _TelaMateriaDetalhesState extends State<TelaMateriaDetalhes> {
   List<Map<String, dynamic>> _recursosDaMateria = [];
-  bool _carregandoRecursos = true;
   bool _houveAlteracao = false;
 
   // Listas locais mutáveis para refletir a marcação em tempo real na tela
@@ -60,10 +59,7 @@ class _TelaMateriaDetalhesState extends State<TelaMateriaDetalhes> {
   }
 
   Future<void> _carregarRecursosVinculados() async {
-    if (widget.materiaId == null || widget.materiaId!.isEmpty) {
-      setState(() => _carregandoRecursos = false);
-      return;
-    }
+    if (widget.materiaId == null || widget.materiaId!.isEmpty) return;
     try {
       final recursos = await RecursosService.listarRecursos(
         materiaId: widget.materiaId,
@@ -71,16 +67,12 @@ class _TelaMateriaDetalhesState extends State<TelaMateriaDetalhes> {
       if (mounted) {
         setState(() {
           _recursosDaMateria = recursos;
-          _carregandoRecursos = false;
         });
       }
     } catch (e) {
       // Falha ao listar recursos vinculados: a tela segue sem essa seção
       // em vez de travar a exibição do resto da matéria.
       logErroTratado('TelaMateriaDetalhes._carregarRecursosVinculados', e);
-      if (mounted) {
-        setState(() => _carregandoRecursos = false);
-      }
     }
   }
 

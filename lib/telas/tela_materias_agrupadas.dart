@@ -371,13 +371,12 @@ class _TelaMateriasAgrupadasState extends State<TelaMateriasAgrupadas>
     GrupoMateriaSimilar grupo,
   ) {
     final isDark = Theme.of(context).brightness == Brightness.dark;
+    bool vinculando = false;
+    bool jaVinculado = false;
+    String? erroVinculo;
 
     return StatefulBuilder(
       builder: (context, setStateItem) {
-        bool vinculando = false;
-        bool jaVinculado = false;
-        String? erroVinculo;
-
         return Padding(
           padding: const EdgeInsets.symmetric(vertical: 8),
           child: Container(
