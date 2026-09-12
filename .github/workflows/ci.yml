@@ -40,6 +40,29 @@ jobs:
             exit 1
           fi
 
+      # Arquivos temporários/artefatos de outro serviço não pertencem ao app.
+      - name: Reject known repository junk
+        shell: bash
+        run: |
+          forbidden_files=(
+            "login.asp"
+            "romfile"
+            "teste.txt"
+          )
+          found_files=()
+
+          for path in "${forbidden_files[@]}"; do
+            if [[ -e "$path" ]]; then
+              found_files+=("$path")
+            fi
+          done
+
+          if [[ ${#found_files[@]} -gt 0 ]]; then
+            echo "Known repository junk files are not allowed:"
+            printf '%s\n' "${found_files[@]}"
+            exit 1
+          fi
+
       - name: Setup Java
         uses: actions/setup-java@v5
         with:
