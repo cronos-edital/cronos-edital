@@ -28,6 +28,18 @@ jobs:
         with:
           fetch-depth: 0
 
+      # Testes pertencem a test/; lib/ deve conter somente código de produção.
+      - name: Reject tests inside lib
+        shell: bash
+        run: |
+          misplaced_tests=$(find lib -type f -name '*_test.dart' -print)
+
+          if [[ -n "$misplaced_tests" ]]; then
+            echo "Test files are not allowed inside lib/:"
+            echo "$misplaced_tests"
+            exit 1
+          fi
+
       - name: Setup Java
         uses: actions/setup-java@v5
         with:
