@@ -6,7 +6,7 @@ Data: 2026-09-08. Escopo: `lib/` (exclui builds/gerados).
 
 1. **Sync LAN sem TLS/auth** — `lib/servicos/sincronizacao_service.dart:108`. URL `http://$ip:27703/api/sync`, sem token. Dispositivo na mesma rede pode injetar dados. `usesCleartextTraffic="true"` global no manifest por causa disso.
 2. **Licença client-side contornável** — `lib/servicos/licenca_service.dart`. Verificação Ed25519 correta, mas gate roda 100% no device (`main.dart:59-79`). Risco aceito, não bug.
-3. **Lixo versionado na raiz** — `login.asp`, `romfile` (respostas HTTP 403 de outro serviço), `teste.txt`. Remover.
+3. ~~Lixo versionado na raiz~~ — **RESOLVIDO nesta correção**: `login.asp`, `romfile` e `teste.txt` foram removidos; o CI passou a bloquear a reintrodução desses nomes na raiz.
 4. ~~Artefato de build versionado~~ — **RESOLVIDO** em 2026-09-08: `android/build/reports/problems/problems-report.html` estava no git porque `android/.gitignore` não cobria `build/` (só a raiz cobria). Adicionado `/build/` em `android/.gitignore`, `git rm -r --cached android/build`, pasta apagada do disco. Teste de regressão: `test/build_artifacts_not_tracked_test.dart`.
 
 Positivo: `key.properties`, `.jks`, `local.properties` corretamente fora do git. Queries SQL parametrizadas, sem SQL injection.
@@ -32,4 +32,4 @@ Positivo: `key.properties`, `.jks`, `local.properties` corretamente fora do git.
 - Deduplicar helper `ler(String chave)` repetido em `tela_cronograma.dart`, `edital_controller.dart`, `concurso_cascade_service.dart`, `limpeza_duplicados_service.dart`.
 - Quebrar telas grandes.
 - Decidir sobre `flutter_secure_storage`.
-- Limpar `login.asp`, `romfile`, `teste.txt`, `tela_simulados.dar`, destrackear `android/build/...`.
+

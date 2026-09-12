@@ -35,7 +35,7 @@ class DatabaseHelper {
 
     return await openDatabase(
       path,
-      version: 6,
+      version: 7,
       onCreate: _createDB,
       onUpgrade: _upgradeDB,
     );
@@ -59,6 +59,11 @@ class DatabaseHelper {
       await db.execute('ALTER TABLE concursos ADD COLUMN logoBase64 TEXT');
       await db.execute('ALTER TABLE concursos ADD COLUMN logoEmoji TEXT');
     }
+    if (oldVersion < 7) {
+      await db.execute('ALTER TABLE concursos ADD COLUMN updatedAt TEXT');
+      await db.execute('ALTER TABLE materias ADD COLUMN updatedAt TEXT');
+      await db.execute('ALTER TABLE sessoes ADD COLUMN updatedAt TEXT');
+    }
   }
 
   Future _createDB(Database db, int version) async {
@@ -68,7 +73,8 @@ class DatabaseHelper {
         nome TEXT,
         banca TEXT,
         logoBase64 TEXT,
-        logoEmoji TEXT
+        logoEmoji TEXT,
+        updatedAt TEXT
       )
     ''');
 
@@ -76,7 +82,8 @@ class DatabaseHelper {
       CREATE TABLE materias (
         id TEXT PRIMARY KEY,
         concursoId TEXT,
-        nome TEXT
+        nome TEXT,
+        updatedAt TEXT
       )
     ''');
 
@@ -92,7 +99,8 @@ class DatabaseHelper {
         horaInicio TEXT,
         duracaoSegundos INTEGER,
         origem TEXT,
-        sincronizado INTEGER DEFAULT 0
+        sincronizado INTEGER DEFAULT 0,
+        updatedAt TEXT
       )
     ''');
     await _createDomainRecordsTable(db);
@@ -191,8 +199,10 @@ class DatabaseHelper {
       );
       final existentesPorId = {
         for (final row in existentes)
-          row['recordId'] as String:
-              (row['position'] as int, row['payload'] as String),
+          row['recordId'] as String: (
+            row['position'] as int,
+            row['payload'] as String,
+          ),
       };
 
       final idsNovos = <String>{};
@@ -367,20 +377,31 @@ class DatabaseHelper {
   Future<void> substituirSessoes(List<Map<String, dynamic>> sessoes) async {
     final db = await instance.database;
     await db.transaction((txn) async {
-      final sessoesNaoSincronizadas = await txn.query(
-        'sessoes',
-        where: 'sincronizado = ?',
-        whereArgs: [0],
-      );
-
-      await txn.delete('sessoes');
-
-      final batch = txn.batch();
-
+      // Payloads de sincronização são parciais: ausência não autoriza apagar.
+      // A transação garante rollback automático se qualquer upsert falhar.
       for (final sessao in sessoes) {
         final id = sessao['id']?.toString();
         if (id == null || id.isEmpty) continue;
-        batch.insert('sessoes', {
+        final existente = await txn.query(
+          'sessoes',
+          columns: ['updatedAt', 'sincronizado'],
+          where: 'id = ?',
+          whereArgs: [id],
+          limit: 1,
+        );
+        if (existente.isNotEmpty &&
+            (existente.first['sincronizado'] as int? ?? 1) == 0) {
+          // Mantém a fila local pendente até confirmação individual.
+          continue;
+        }
+        if (existente.isNotEmpty &&
+            !_aceitarAtualizacao(
+              sessao['updatedAt']?.toString(),
+              existente.first['updatedAt']?.toString(),
+            )) {
+          continue;
+        }
+        await txn.insert('sessoes', {
           'id': id,
           'concursoId': sessao['concursoId']?.toString(),
           'concursoNome': sessao['concursoNome']?.toString(),
@@ -392,18 +413,9 @@ class DatabaseHelper {
           'duracaoSegundos': sessao['duracaoSegundos'] as int? ?? 0,
           'origem': sessao['origem']?.toString(),
           'sincronizado': sessao['sincronizado'] as int? ?? 1,
+          'updatedAt': sessao['updatedAt']?.toString(),
         }, conflictAlgorithm: ConflictAlgorithm.replace);
       }
-
-      for (final sessaoLocal in sessoesNaoSincronizadas) {
-        batch.insert(
-          'sessoes',
-          Map<String, dynamic>.from(sessaoLocal),
-          conflictAlgorithm: ConflictAlgorithm.replace,
-        );
-      }
-
-      await batch.commit(noResult: true);
     });
   }
 
@@ -427,42 +439,83 @@ class DatabaseHelper {
   ) async {
     final db = await instance.database;
     await db.transaction((txn) async {
-      await txn.delete('concursos');
-      final batch = txn.batch();
-      for (var c in concursos) {
+      // Upsert incremental: registros ausentes no payload permanecem locais.
+      for (final c in concursos) {
         final id = c['id']?.toString();
         if (id == null || id.isEmpty) continue;
-        batch.insert('concursos', {
+        final existente = await txn.query(
+          'concursos',
+          columns: ['updatedAt'],
+          where: 'id = ?',
+          whereArgs: [id],
+          limit: 1,
+        );
+        if (existente.isNotEmpty &&
+            !_aceitarAtualizacao(
+              c['updatedAt']?.toString(),
+              existente.first['updatedAt']?.toString(),
+            )) {
+          continue;
+        }
+        await txn.insert('concursos', {
           'id': id,
           'nome': (c['nome'] ?? '').toString(),
           'banca': (c['banca'] ?? '').toString(),
           'logoBase64': c['logoBase64']?.toString(),
           'logoEmoji': c['logoEmoji']?.toString(),
+          'updatedAt': c['updatedAt']?.toString(),
         }, conflictAlgorithm: ConflictAlgorithm.replace);
       }
-      await batch.commit(noResult: true);
     });
   }
 
   Future<void> sincronizarMaterias(List<Map<String, dynamic>> materias) async {
     final db = await instance.database;
     await db.transaction((txn) async {
-      await txn.delete('materias');
-      final batch = txn.batch();
-      for (var m in materias) {
+      // Ausência não é deleção; a operação é incremental e transacional.
+      for (final m in materias) {
         final id = m['id']?.toString();
         if (id == null || id.isEmpty) continue;
         final concursoId =
             (m['concursoId'] ?? m['concurso_id'] ?? m['id_concurso'] ?? '')
                 .toString();
-        batch.insert('materias', {
+        final existente = await txn.query(
+          'materias',
+          columns: ['updatedAt'],
+          where: 'id = ?',
+          whereArgs: [id],
+          limit: 1,
+        );
+        if (existente.isNotEmpty &&
+            !_aceitarAtualizacao(
+              m['updatedAt']?.toString(),
+              existente.first['updatedAt']?.toString(),
+            )) {
+          continue;
+        }
+        await txn.insert('materias', {
           'id': id,
           'concursoId': concursoId,
           'nome': (m['nome'] ?? '').toString(),
+          'updatedAt': m['updatedAt']?.toString(),
         }, conflictAlgorithm: ConflictAlgorithm.replace);
       }
-      await batch.commit(noResult: true);
     });
+  }
+
+  /// Política explícita: vence o registro com updatedAt mais recente.
+  /// Payloads sem timestamp usam last-write-wins para compatibilidade legada.
+  bool _aceitarAtualizacao(String? incoming, String? existing) {
+    if (incoming == null ||
+        incoming.isEmpty ||
+        existing == null ||
+        existing.isEmpty) {
+      return true;
+    }
+    final incomingAt = DateTime.tryParse(incoming);
+    final existingAt = DateTime.tryParse(existing);
+    if (incomingAt == null || existingAt == null) return true;
+    return !incomingAt.isBefore(existingAt);
   }
 
   Future<List<Map<String, dynamic>>> getConcursos() async {

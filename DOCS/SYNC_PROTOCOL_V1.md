@@ -2,7 +2,7 @@
 
 ## Objetivo
 
-Definir o contrato formal dos payloads de sincronizacao antes de qualquer persistencia. A sincronizacao funcional permanece desabilitada ate a conclusao dos itens de seguranca relacionados.
+Definir o contrato formal dos payloads de sincronizacao antes de qualquer persistencia. A sincronizacao funcional permanece desabilitada ate a conclusao dos itens de seguranca relacionados. O desenho de pareamento, autenticacao, replay e revogacao esta em DOCS/SYNC_SECURITY_DESIGN.md.
 
 ## Envelope
 
@@ -34,6 +34,12 @@ Definir o contrato formal dos payloads de sincronizacao antes de qualquer persis
 - colecoes inesperadamente vazias sao rejeitadas para impedir exclusao acidental;
 - nenhum registro e persistido antes da validacao completa.
 
+- cada registro pode informar `updatedAt` em formato ISO-8601;
+- em conflito de ID, vence o registro com `updatedAt` mais recente; payloads legados sem timestamp usam last-write-wins;
+- a ausência de um ID no payload incremental nunca significa deleção local;
+- a confirmação de sessões deve ser individual; falhas mantêm o registro pendente para retry.
+
+
 ## Limites
 
 | Limite | Valor |
@@ -51,6 +57,9 @@ Definir o contrato formal dos payloads de sincronizacao antes de qualquer persis
 Obrigatorios:
 - `id`: string, max. 128;
 - `nome`: string, max. 500.
+
+Opcionais comuns:
+- `updatedAt`: string ISO-8601; usado para resolver conflitos por versão.
 
 Opcionais:
 - `banca`: string, max. 500;

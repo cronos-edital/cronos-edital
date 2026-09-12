@@ -1097,20 +1097,19 @@ O build também indicou que plugins ainda utilizam o Kotlin Gradle Plugin em uma
 
 ## 16. Documentação e higiene do repositório
 
-Foram identificados como lixo versionado:
+No estado analisado, foram identificados como lixo versionado:
 
 - `login.asp`;
 - `romfile`;
 - `teste.txt`.
 
-Os conteúdos analisados indicam respostas HTML de erro ou arquivos de teste sem relação com o aplicativo.
+Esses arquivos foram removidos nesta correção por não terem relação com o aplicativo. A busca no repositório não encontrou equivalentes adicionais, e o CI passou a bloquear a reintrodução desses nomes na raiz.
 
-### Recomendação
+### Medidas aplicadas
 
-- Remover os três arquivos do repositório;
-- Procurar arquivos similares;
-- Criar verificação para bloquear arquivos não pertencentes ao projeto;
-- Atualizar `ANALISE_PROJETO.md`, que ainda lista alguns itens como pendentes mesmo após terem sido resolvidos.
+- Regras específicas adicionadas ao `.gitignore`;
+- Check estrutural adicionado ao CI;
+- `ANALISE_PROJETO.md` atualizado para registrar a resolução.
 
 A documentação deve refletir:
 
