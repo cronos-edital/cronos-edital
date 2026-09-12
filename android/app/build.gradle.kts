@@ -1,3 +1,4 @@
+import java.io.File
 import java.io.FileInputStream
 import java.util.Properties
 
@@ -21,6 +22,10 @@ val releaseKeyAlias = signingValue("keyAlias", "ANDROID_KEY_ALIAS")
 val releaseKeyPassword = signingValue("keyPassword", "ANDROID_KEY_PASSWORD")
 val releaseStoreFile = signingValue("storeFile", "ANDROID_KEYSTORE_PATH")
 val releaseStorePassword = signingValue("storePassword", "ANDROID_KEYSTORE_PASSWORD")
+val releaseStorePath = releaseStoreFile?.let { configuredPath ->
+    val path = File(configuredPath)
+    if (path.isAbsolute) path else rootProject.file(configuredPath)
+}
 
 val releaseSigningValues = mapOf(
     "keyAlias" to releaseKeyAlias,
@@ -33,8 +38,7 @@ val missingReleaseSigningValues = releaseSigningValues
     .keys
 
 val releaseSigningConfigured = missingReleaseSigningValues.isEmpty() &&
-    releaseStoreFile != null &&
-    file(releaseStoreFile).exists()
+    releaseStorePath?.exists() == true
 
 gradle.taskGraph.whenReady {
     val releaseTaskPresent = allTasks.any { task ->
@@ -49,7 +53,7 @@ gradle.taskGraph.whenReady {
                 "ANDROID_KEY_PASSWORD, ANDROID_KEYSTORE_PATH e ANDROID_KEYSTORE_PASSWORD."
         }
 
-        check(releaseStoreFile != null && file(releaseStoreFile).exists()) {
+        check(releaseStorePath?.exists() == true) {
             "Keystore de release nao encontrado em: $releaseStoreFile"
         }
     }
@@ -78,7 +82,7 @@ android {
             create("release") {
                 keyAlias = releaseKeyAlias
                 keyPassword = releaseKeyPassword
-                storeFile = file(releaseStoreFile!!)
+                storeFile = releaseStorePath
                 storePassword = releaseStorePassword
             }
         }
