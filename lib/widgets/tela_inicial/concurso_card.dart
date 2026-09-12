@@ -1,6 +1,7 @@
 import 'dart:convert';
 import 'dart:typed_data';
 import 'package:flutter/material.dart';
+import '../../app_theme.dart';
 import '../../log_utils.dart';
 import '../../utils/tempo_utils.dart';
 
@@ -22,8 +23,11 @@ class ConcursoCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final tema = Theme.of(context);
+    final esquema = tema.colorScheme;
     final titulo = concurso['titulo'] ?? concurso['nome'] ?? 'Sem Título';
-    final banca = concurso['banca'] ?? concurso['instituicao'] ?? 'Banca indefinida';
+    final banca =
+        concurso['banca'] ?? concurso['instituicao'] ?? 'Banca indefinida';
     final cargo = concurso['cargo'] ?? 'Cargo indefinido';
     final logoBase64 = (concurso['logoBase64'] ?? '').toString();
 
@@ -31,10 +35,13 @@ class ConcursoCard extends StatelessWidget {
     var salario = salarioCru != null && salarioCru.toString().trim().isNotEmpty
         ? salarioCru.toString()
         : 'R\$ -';
-    if (!salario.contains('R\$') && salario != 'R\$ -') salario = 'R\$ $salario';
+    if (!salario.contains('R\$') && salario != 'R\$ -') {
+      salario = 'R\$ $salario';
+    }
 
-    var diasProva = '-';
-    final dataProvaString = concurso['data_prova'] ?? concurso['dataProva'] ?? '';
+    var diasProva = '—';
+    final dataProvaString =
+        concurso['data_prova'] ?? concurso['dataProva'] ?? '';
     if (dataProvaString.toString().isNotEmpty) {
       try {
         var dataProva = DateTime.parse(dataProvaString.toString());
@@ -57,26 +64,37 @@ class ConcursoCard extends StatelessWidget {
 
     final totalTopicos = concurso['total_topicos']?.toString() ?? '0';
     final topicosConcluidos = concurso['topicos_concluidos']?.toString() ?? '0';
-    final totalMaterias = concurso['total_materias']?.toString() ?? '0';
     final tTotal = int.tryParse(totalTopicos) ?? 0;
     final tConc = int.tryParse(topicosConcluidos) ?? 0;
     final progresso = tTotal > 0 ? tConc / tTotal : 0.0;
     final progressoPercentual = '${(progresso * 100).toInt()}%';
+    final isPreEdital = concurso['preEdital'] == true;
+    final tituloPrazo = isPreEdital ? 'PRÉ-EDITAL' : 'DIAS PARA A PROVA';
+    final corPrazo = isPreEdital ? esquema.secondary : esquema.primary;
 
     return Card(
       elevation: 0,
-      margin: const EdgeInsets.only(bottom: 16),
+      margin: const EdgeInsets.only(bottom: 20),
       shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(12),
-        side: BorderSide(color: Theme.of(context).dividerColor),
+        borderRadius: BorderRadius.circular(20),
+        side: BorderSide(color: esquema.outlineVariant),
       ),
-      color: Theme.of(context).cardColor,
-      child: Padding(
-        padding: const EdgeInsets.all(16),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Row(
+      clipBehavior: Clip.antiAlias,
+      color: tema.cardColor,
+      child: Column(
+        children: [
+          Container(
+            padding: const EdgeInsets.fromLTRB(16, 16, 12, 16),
+            decoration: BoxDecoration(
+              gradient: LinearGradient(
+                colors: tema.brightness == Brightness.dark
+                    ? [AppBrand.navy, const Color(0xFF172554)]
+                    : [const Color(0xFFEEF4FF), Colors.white],
+                begin: Alignment.topLeft,
+                end: Alignment.bottomRight,
+              ),
+            ),
+            child: Row(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 _LogoConcurso(base64Str: logoBase64),
@@ -85,113 +103,213 @@ class ConcursoCard extends StatelessWidget {
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      Text(titulo.toString(), style: const TextStyle(fontSize: 16, fontWeight: FontWeight.bold)),
-                      Text(banca.toString(), style: const TextStyle(fontSize: 11, color: Colors.grey)),
-                      const SizedBox(height: 2),
-                      Text(cargo.toString(), style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w600)),
-                      Text(salario, style: const TextStyle(fontSize: 11, color: Colors.grey)),
+                      Text(
+                        titulo.toString(),
+                        maxLines: 2,
+                        overflow: TextOverflow.ellipsis,
+                        style: tema.textTheme.titleMedium?.copyWith(
+                          fontWeight: FontWeight.w800,
+                        ),
+                      ),
                       const SizedBox(height: 6),
-                      const Row(
-                        children: [
-                          Icon(Icons.sports_martial_arts, size: 14, color: Colors.grey),
-                          SizedBox(width: 4),
-                          Text('FAIXA BRANCA', style: TextStyle(fontSize: 10, fontWeight: FontWeight.bold, color: Colors.grey)),
-                        ],
+                      Text(
+                        banca.toString(),
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: tema.textTheme.bodySmall?.copyWith(
+                          color: esquema.primary,
+                          fontWeight: FontWeight.w700,
+                        ),
+                      ),
+                      const SizedBox(height: 3),
+                      Text(
+                        cargo.toString(),
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: tema.textTheme.bodySmall,
                       ),
                     ],
                   ),
                 ),
-                Column(
-                  children: [
-                    Text(diasProva, style: const TextStyle(fontSize: 26, fontWeight: FontWeight.bold, color: Colors.redAccent)),
-                    const Text('DIAS P/\nPROVA', textAlign: TextAlign.center, style: TextStyle(fontSize: 9, color: Colors.grey, fontWeight: FontWeight.bold)),
-                  ],
-                ),
-              ],
-            ),
-            const SizedBox(height: 16),
-            Row(
-              children: [
-                Expanded(child: _MiniEstatistica(valor: horas, rotulo: 'HORAS')),
                 const SizedBox(width: 8),
-                Expanded(child: _MiniEstatistica(valor: questoes, rotulo: 'QUESTÕES')),
-                const SizedBox(width: 8),
-                Expanded(child: _MiniEstatistica(valor: acertos, rotulo: 'ACERTOS')),
-              ],
-            ),
-            const SizedBox(height: 16),
-            Row(
-              mainAxisAlignment: MainAxisAlignment.spaceBetween,
-              children: [
-                Text('Progresso $tConc / $tTotal ($progressoPercentual)', style: const TextStyle(fontSize: 11, fontWeight: FontWeight.bold)),
-                Text('Matérias $totalMaterias  Tópicos $tTotal', style: const TextStyle(fontSize: 10, color: Colors.grey, fontWeight: FontWeight.bold)),
-              ],
-            ),
-            const SizedBox(height: 8),
-            LinearProgressIndicator(
-              value: progresso,
-              backgroundColor: Theme.of(context).dividerColor,
-              color: Theme.of(context).colorScheme.primary,
-              minHeight: 6,
-              borderRadius: BorderRadius.circular(3),
-            ),
-            const SizedBox(height: 16),
-            Row(
-              mainAxisAlignment: MainAxisAlignment.spaceBetween,
-              children: [
-                const Text('Contar nas estatísticas gerais', style: TextStyle(fontSize: 12)),
-                SizedBox(
-                  height: 24,
-                  child: Switch(
-                    value: concurso['contarEstatisticas'] != false,
-                    onChanged: onAlternarEstatisticas,
-                    activeThumbColor: Colors.blueAccent,
+                Container(
+                  constraints: const BoxConstraints(minWidth: 72),
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 10,
+                    vertical: 8,
+                  ),
+                  decoration: BoxDecoration(
+                    color: corPrazo.withValues(alpha: 0.12),
+                    borderRadius: BorderRadius.circular(14),
+                  ),
+                  child: Column(
+                    children: [
+                      Text(
+                        isPreEdital ? '✦' : diasProva,
+                        style: tema.textTheme.titleLarge?.copyWith(
+                          color: corPrazo,
+                          fontWeight: FontWeight.w900,
+                        ),
+                      ),
+                      Text(
+                        tituloPrazo,
+                        textAlign: TextAlign.center,
+                        style: tema.textTheme.labelSmall?.copyWith(
+                          color: corPrazo,
+                          fontWeight: FontWeight.w800,
+                        ),
+                      ),
+                    ],
                   ),
                 ),
               ],
             ),
-            const Padding(padding: EdgeInsets.symmetric(vertical: 12), child: Divider(height: 1)),
-            Row(
-              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+          ),
+          Padding(
+            padding: const EdgeInsets.fromLTRB(16, 14, 16, 14),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                const Text('Último estudo: nenhum\nestudo', style: TextStyle(fontSize: 10, color: Colors.grey)),
                 Row(
                   children: [
-                    OutlinedButton(
-                      onPressed: onEditar,
-                      style: OutlinedButton.styleFrom(
-                        padding: const EdgeInsets.symmetric(horizontal: 12),
-                        minimumSize: const Size(0, 32),
-                        side: BorderSide(color: Theme.of(context).dividerColor),
-                        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(6)),
-                      ),
-                      child: const Text('Editar', style: TextStyle(fontSize: 11)),
-                    ),
+                    Icon(Icons.work_outline, size: 16, color: esquema.primary),
                     const SizedBox(width: 6),
-                    OutlinedButton(
+                    Expanded(
+                      child: Text(
+                        salario,
+                        style: tema.textTheme.bodySmall?.copyWith(
+                          fontWeight: FontWeight.w700,
+                        ),
+                        overflow: TextOverflow.ellipsis,
+                      ),
+                    ),
+                    _StatusChip(
+                      label: isPreEdital ? 'Em preparação' : 'Em andamento',
+                      color: isPreEdital ? esquema.secondary : esquema.tertiary,
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 14),
+                Row(
+                  children: [
+                    Expanded(
+                      child: _MiniEstatistica(valor: horas, rotulo: 'HORAS'),
+                    ),
+                    const SizedBox(width: 8),
+                    Expanded(
+                      child: _MiniEstatistica(
+                        valor: questoes,
+                        rotulo: 'QUESTÕES',
+                      ),
+                    ),
+                    const SizedBox(width: 8),
+                    Expanded(
+                      child: _MiniEstatistica(
+                        valor: acertos,
+                        rotulo: 'ACERTOS',
+                      ),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 18),
+                Row(
+                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                  children: [
+                    Text(
+                      'Progresso $progressoPercentual',
+                      style: tema.textTheme.labelLarge?.copyWith(
+                        fontWeight: FontWeight.w800,
+                      ),
+                    ),
+                    Text(
+                      '$tConc de $tTotal tópicos',
+                      style: tema.textTheme.labelSmall?.copyWith(
+                        color: esquema.onSurfaceVariant,
+                      ),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 8),
+                LinearProgressIndicator(
+                  value: progresso,
+                  backgroundColor: esquema.surfaceContainerHighest,
+                  color: esquema.primary,
+                  minHeight: 8,
+                  borderRadius: BorderRadius.circular(8),
+                ),
+                const SizedBox(height: 12),
+                Row(
+                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                  children: [
+                    Expanded(
+                      child: Text(
+                        'Incluir nas estatísticas gerais',
+                        style: tema.textTheme.bodySmall,
+                      ),
+                    ),
+                    SizedBox(
+                      height: 32,
+                      child: Switch(
+                        value: concurso['contarEstatisticas'] != false,
+                        onChanged: onAlternarEstatisticas,
+                      ),
+                    ),
+                  ],
+                ),
+                const Divider(height: 20),
+                Row(
+                  children: [
+                    Expanded(
+                      child: OutlinedButton.icon(
+                        onPressed: onEditar,
+                        icon: const Icon(Icons.edit_outlined, size: 16),
+                        label: const Text('Editar'),
+                      ),
+                    ),
+                    const SizedBox(width: 8),
+                    Expanded(
+                      child: FilledButton.icon(
+                        onPressed: onAbrir,
+                        icon: const Icon(Icons.arrow_forward, size: 16),
+                        label: const Text('Abrir edital'),
+                      ),
+                    ),
+                    const SizedBox(width: 4),
+                    IconButton(
                       onPressed: onExcluir,
-                      style: OutlinedButton.styleFrom(
-                        padding: const EdgeInsets.symmetric(horizontal: 12),
-                        minimumSize: const Size(0, 32),
-                        side: const BorderSide(color: Colors.redAccent),
-                        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(6)),
-                      ),
-                      child: const Text('Excluir', style: TextStyle(fontSize: 11, color: Colors.redAccent)),
-                    ),
-                    const SizedBox(width: 6),
-                    TextButton(
-                      onPressed: onAbrir,
-                      style: TextButton.styleFrom(
-                        padding: const EdgeInsets.symmetric(horizontal: 12),
-                        minimumSize: const Size(0, 32),
-                      ),
-                      child: const Text('Abrir →', style: TextStyle(fontSize: 12, fontWeight: FontWeight.bold, color: Colors.blueAccent)),
+                      tooltip: 'Excluir edital',
+                      icon: Icon(Icons.delete_outline, color: esquema.error),
                     ),
                   ],
                 ),
               ],
             ),
-          ],
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _StatusChip extends StatelessWidget {
+  final String label;
+  final Color color;
+
+  const _StatusChip({required this.label, required this.color});
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 5),
+      decoration: BoxDecoration(
+        color: color.withValues(alpha: 0.12),
+        borderRadius: BorderRadius.circular(20),
+      ),
+      child: Text(
+        label,
+        style: Theme.of(context).textTheme.labelSmall?.copyWith(
+          color: color,
+          fontWeight: FontWeight.w800,
         ),
       ),
     );
@@ -218,7 +336,10 @@ class _LogoConcurso extends StatelessWidget {
     return Container(
       width: 60,
       height: 60,
-      decoration: BoxDecoration(color: Colors.grey.shade100, borderRadius: BorderRadius.circular(8)),
+      decoration: BoxDecoration(
+        color: Colors.grey.shade100,
+        borderRadius: BorderRadius.circular(14),
+      ),
       child: const Icon(Icons.account_balance, color: Colors.grey, size: 30),
     );
   }
@@ -242,9 +363,19 @@ class _MiniEstatistica extends StatelessWidget {
       ),
       child: Column(
         children: [
-          Text(valor, style: const TextStyle(fontSize: 14, fontWeight: FontWeight.bold)),
+          Text(
+            valor,
+            style: const TextStyle(fontSize: 14, fontWeight: FontWeight.bold),
+          ),
           const SizedBox(height: 4),
-          Text(rotulo, style: const TextStyle(fontSize: 9, color: Colors.grey, fontWeight: FontWeight.bold)),
+          Text(
+            rotulo,
+            style: const TextStyle(
+              fontSize: 9,
+              color: Colors.grey,
+              fontWeight: FontWeight.bold,
+            ),
+          ),
         ],
       ),
     );
