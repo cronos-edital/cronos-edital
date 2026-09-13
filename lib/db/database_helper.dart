@@ -419,6 +419,78 @@ class DatabaseHelper {
     });
   }
 
+  Future<void> substituirConcursosLocais(
+    List<Map<String, dynamic>> concursos,
+  ) async {
+    final db = await instance.database;
+    await db.transaction((txn) async {
+      await txn.delete('concursos');
+      for (final concurso in concursos) {
+        final id = concurso['id']?.toString();
+        if (id == null || id.isEmpty) continue;
+        await txn.insert('concursos', {
+          'id': id,
+          'nome': (concurso['nome'] ?? '').toString(),
+          'banca': (concurso['banca'] ?? '').toString(),
+          'logoBase64': concurso['logoBase64']?.toString(),
+          'logoEmoji': concurso['logoEmoji']?.toString(),
+          'updatedAt': concurso['updatedAt']?.toString(),
+        }, conflictAlgorithm: ConflictAlgorithm.replace);
+      }
+    });
+  }
+
+  Future<void> substituirMateriasLocais(
+    List<Map<String, dynamic>> materias,
+  ) async {
+    final db = await instance.database;
+    await db.transaction((txn) async {
+      await txn.delete('materias');
+      for (final materia in materias) {
+        final id = materia['id']?.toString();
+        if (id == null || id.isEmpty) continue;
+        await txn.insert('materias', {
+          'id': id,
+          'concursoId':
+              (materia['concursoId'] ??
+                      materia['concurso_id'] ??
+                      materia['id_concurso'] ??
+                      '')
+                  .toString(),
+          'nome': (materia['nome'] ?? '').toString(),
+          'updatedAt': materia['updatedAt']?.toString(),
+        }, conflictAlgorithm: ConflictAlgorithm.replace);
+      }
+    });
+  }
+
+  Future<void> substituirSessoesLocais(
+    List<Map<String, dynamic>> sessoes,
+  ) async {
+    final db = await instance.database;
+    await db.transaction((txn) async {
+      await txn.delete('sessoes');
+      for (final sessao in sessoes) {
+        final id = sessao['id']?.toString();
+        if (id == null || id.isEmpty) continue;
+        await txn.insert('sessoes', {
+          'id': id,
+          'concursoId': sessao['concursoId']?.toString(),
+          'concursoNome': sessao['concursoNome']?.toString(),
+          'materiaId': sessao['materiaId']?.toString(),
+          'materiaNome': sessao['materiaNome']?.toString(),
+          'topicoId': sessao['topicoId']?.toString(),
+          'data': sessao['data']?.toString(),
+          'horaInicio': sessao['horaInicio']?.toString(),
+          'duracaoSegundos': sessao['duracaoSegundos'] as int? ?? 0,
+          'origem': sessao['origem']?.toString(),
+          'sincronizado': sessao['sincronizado'] as int? ?? 0,
+          'updatedAt': sessao['updatedAt']?.toString(),
+        }, conflictAlgorithm: ConflictAlgorithm.replace);
+      }
+    });
+  }
+
   Future<void> marcarSessoesComoSincronizadas(List<String> ids) async {
     if (ids.isEmpty) return;
     final db = await instance.database;

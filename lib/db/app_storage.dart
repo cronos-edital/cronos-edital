@@ -10,12 +10,23 @@ class AppStorage {
   AppStorage._(this._prefs);
 
   static AppStorage? _instance;
+  static Future<AppStorage>? _initialization;
   final SharedPreferences _prefs;
   final _cache = <String, String>{};
   Future<void> _writeQueue = Future<void>.value();
 
   static Future<AppStorage> getInstance() async {
     if (_instance != null) return _instance!;
+    if (_initialization != null) return _initialization!;
+    _initialization = _initialize();
+    try {
+      return await _initialization!;
+    } finally {
+      _initialization = null;
+    }
+  }
+
+  static Future<AppStorage> _initialize() async {
     final prefs = await SharedPreferences.getInstance();
 
     // Antes da migração para SQLite, quarentena qualquer valor legado que não
@@ -73,14 +84,18 @@ class AppStorage {
           .whereType<Map>()
           .map(Map<String, dynamic>.from)
           .toList();
-      if (key == 'ct_concursos') {
-        await DatabaseHelper.instance.sincronizarConcursos(registros);
-      } else if (key == 'ct_materias') {
-        await DatabaseHelper.instance.sincronizarMaterias(registros);
-      } else {
-        await DatabaseHelper.instance.substituirSessoes(registros);
-      }
-      _cache[key] = jsonEncode(decoded);
+      final operation = _writeQueue.then((_) async {
+        if (key == 'ct_concursos') {
+          await DatabaseHelper.instance.substituirConcursosLocais(registros);
+        } else if (key == 'ct_materias') {
+          await DatabaseHelper.instance.substituirMateriasLocais(registros);
+        } else {
+          await DatabaseHelper.instance.substituirSessoesLocais(registros);
+        }
+        _cache[key] = jsonEncode(decoded);
+      });
+      _writeQueue = operation.catchError((_) {});
+      await operation;
       return true;
     }
     if (_sqliteStrings.contains(key)) {
@@ -305,14 +320,18 @@ class AppStorage {
 
   Future<bool> remove(String key) async {
     if (_tabelasPrincipais.contains(key)) {
-      if (key == 'ct_concursos') {
-        await DatabaseHelper.instance.sincronizarConcursos(const []);
-      } else if (key == 'ct_materias') {
-        await DatabaseHelper.instance.sincronizarMaterias(const []);
-      } else {
-        await DatabaseHelper.instance.substituirSessoes(const []);
-      }
-      _cache.remove(key);
+      final operation = _writeQueue.then((_) async {
+        if (key == 'ct_concursos') {
+          await DatabaseHelper.instance.substituirConcursosLocais(const []);
+        } else if (key == 'ct_materias') {
+          await DatabaseHelper.instance.substituirMateriasLocais(const []);
+        } else {
+          await DatabaseHelper.instance.substituirSessoesLocais(const []);
+        }
+        _cache.remove(key);
+      });
+      _writeQueue = operation.catchError((_) {});
+      await operation;
       return true;
     }
     if (_sqliteStrings.contains(key)) {
