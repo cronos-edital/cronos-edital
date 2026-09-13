@@ -71,7 +71,59 @@ flutter build appbundle --release
 
 Sem uma configuração de assinatura válida, um build `release` deve falhar em vez de usar a chave de debug.
 
-## 5. Saída do CI
+## 5. Solução de problemas: keystore não encontrado
+
+### Sintoma
+
+O workflow conclui com sucesso as etapas **Prepare release keystore** e
+**Validate release certificate**, mas falha em **Build release APK** com:
+
+```text
+Keystore de release nao encontrado em: upload-keystore.jks
+```
+
+### Causa
+
+O workflow grava o arquivo em:
+
+```text
+android/app/upload-keystore.jks
+```
+
+Caminhos relativos de `storeFile` pertencem ao módulo Android
+`android/app`. Portanto, o Gradle deve resolvê-los com
+`project.file(configuredPath)`. Usar `rootProject.file(configuredPath)`
+faz a busca ocorrer em `android/upload-keystore.jks`, um diretório acima do
+arquivo criado pelo workflow.
+
+### Correção
+
+Em `android/app/build.gradle.kts`, mantenha:
+
+```kotlin
+val releaseStorePath = releaseStoreFile?.let { configuredPath ->
+    val path = File(configuredPath)
+    if (path.isAbsolute) path else project.file(configuredPath)
+}
+```
+
+Não mova o keystore para outro diretório e não altere os secrets para
+compensar um caminho resolvido incorretamente.
+
+### Verificação
+
+1. Confirme que `Prepare release keystore` terminou com sucesso.
+2. Confirme que `Validate release certificate` exibiu o fingerprint
+   esperado.
+3. Execute `flutter test test/android_release_signing_test.dart`.
+4. Execute `flutter build apk --release`.
+5. No GitHub Actions, execute novamente **Android Release** e confirme as
+   etapas APK, AAB, assinatura, checksums e upload dos artefatos.
+
+Se a falha acontecer antes do build, revise os cinco valores descritos nas
+seções 2 e 3. Nunca imprima senhas ou o conteúdo Base64 nos logs.
+
+## 6. Saída do CI
 
 O workflow gera e valida:
 
