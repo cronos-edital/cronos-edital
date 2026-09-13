@@ -24,7 +24,7 @@ val releaseStoreFile = signingValue("storeFile", "ANDROID_KEYSTORE_PATH")
 val releaseStorePassword = signingValue("storePassword", "ANDROID_KEYSTORE_PASSWORD")
 val releaseStorePath = releaseStoreFile?.let { configuredPath ->
     val path = File(configuredPath)
-    if (path.isAbsolute) path else rootProject.file(configuredPath)
+    if (path.isAbsolute) path else project.file(configuredPath)
 }
 
 val releaseSigningValues = mapOf(

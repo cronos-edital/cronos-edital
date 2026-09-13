@@ -10,6 +10,8 @@ void main() {
       final content = gradle.readAsStringSync();
       expect(content.contains('signingConfigs.getByName("release")'), isTrue);
       expect(content.contains('signingConfigs.getByName("debug")'), isFalse);
+      expect(content.contains('project.file(configuredPath)'), isTrue);
+      expect(content.contains('rootProject.file(configuredPath)'), isFalse);
     });
 
     test('workflow exige keystore e valida o certificado de release', () {
