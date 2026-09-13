@@ -158,8 +158,9 @@ class _TelaNovoFlashcardState extends State<TelaNovoFlashcard> {
     if (json == null || json.isEmpty) return [];
     try {
       final d = jsonDecode(json);
-      if (d is List)
+      if (d is List) {
         return d.map((e) => Map<String, dynamic>.from(e as Map)).toList();
+      }
     } catch (e) {
       // Coleção salva em formato antigo/corrompido: trata como vazia — o
       // novo card/baralho é criado do zero em vez de travar o salvamento.

@@ -15,7 +15,7 @@ class TelaCadastroEdital extends StatefulWidget {
   bool get _emEdicao => concursoExistente != null;
 
   @override
-  _TelaCadastroEditalState createState() => _TelaCadastroEditalState();
+  State<TelaCadastroEdital> createState() => _TelaCadastroEditalState();
 }
 
 // Estrutura temporária de matéria->tópico->subtópico enquanto o usuário

@@ -337,7 +337,7 @@ class _CronometroScreenState extends State<CronometroScreen> {
         final decisao = await _confirmarSaidaComTempoNaoSalvo();
         if (decisao == 'salvar') {
           await _pararESalvar();
-        } else if (decisao == 'descartar' && mounted) {
+        } else if (decisao == 'descartar' && context.mounted) {
           Navigator.pop(context);
         }
       },
