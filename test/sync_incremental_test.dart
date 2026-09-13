@@ -44,4 +44,22 @@ void main() {
       expect(porId[idA]?['nome'], 'Atualizado A');
     },
   );
+
+  test('substituição local remove registros ausentes do snapshot', () async {
+    final idA = 'local-a-${DateTime.now().microsecondsSinceEpoch}';
+    final idB = 'local-b-${DateTime.now().microsecondsSinceEpoch}';
+
+    await DatabaseHelper.instance.substituirConcursosLocais([
+      {'id': idA, 'nome': 'A'},
+      {'id': idB, 'nome': 'B'},
+    ]);
+    await DatabaseHelper.instance.substituirConcursosLocais([
+      {'id': idA, 'nome': 'A atualizado'},
+    ]);
+
+    final concursos = await DatabaseHelper.instance.getConcursos();
+    final ids = concursos.map((concurso) => concurso['id']).toSet();
+    expect(ids, {idA});
+    expect(concursos.single['nome'], 'A atualizado');
+  });
 }

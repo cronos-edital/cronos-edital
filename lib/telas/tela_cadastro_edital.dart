@@ -2,7 +2,6 @@ import 'dart:convert';
 import 'package:file_selector/file_selector.dart';
 import 'package:flutter/material.dart';
 import '../db/app_storage.dart';
-import '../db/database_helper.dart';
 import '../log_utils.dart';
 
 class TelaCadastroEdital extends StatefulWidget {
@@ -286,15 +285,6 @@ class _TelaCadastroEditalState extends State<TelaCadastroEdital> {
       );
       subtopicosAtuais.addAll(novosSubtopicos);
       await prefs.setString('ct_subtopicos', jsonEncode(subtopicosAtuais));
-    }
-
-    await DatabaseHelper.instance.inserirConcursoLocal({
-      'id': concursoId,
-      'nome': concursoAtualizado['nome'],
-      'banca': concursoAtualizado['banca'],
-    });
-    for (final m in novasMaterias) {
-      await DatabaseHelper.instance.inserirMateriaLocal(m);
     }
 
     setState(() => _salvando = false);
