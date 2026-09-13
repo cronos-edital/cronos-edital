@@ -30,7 +30,7 @@ class TelaFlashcardsMobile extends StatefulWidget {
   const TelaFlashcardsMobile({super.key, required this.concurso});
 
   @override
-  _TelaFlashcardsMobileState createState() => _TelaFlashcardsMobileState();
+  State<TelaFlashcardsMobile> createState() => _TelaFlashcardsMobileState();
 }
 
 class _TelaFlashcardsMobileState extends State<TelaFlashcardsMobile> {

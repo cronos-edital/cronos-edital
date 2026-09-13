@@ -344,18 +344,18 @@ class _TelaBibliotecaState extends State<TelaBiblioteca>
                         ? null
                         : descricaoController.text,
                   );
-                  if (mounted) {
-                    Navigator.pop(context);
-                    _carregarRecursos();
-                    ScaffoldMessenger.of(context).showSnackBar(
-                      const SnackBar(
-                        content: Text(
-                          '✅ Recurso adicionado e vinculado com sucesso!',
-                        ),
-                        backgroundColor: Colors.green,
+                  if (!context.mounted) return;
+                  final messenger = ScaffoldMessenger.of(context);
+                  Navigator.pop(context);
+                  _carregarRecursos();
+                  messenger.showSnackBar(
+                    const SnackBar(
+                      content: Text(
+                        '✅ Recurso adicionado e vinculado com sucesso!',
                       ),
-                    );
-                  }
+                      backgroundColor: Colors.green,
+                    ),
+                  );
                 },
                 child: const Text('Adicionar'),
               ),
@@ -475,18 +475,18 @@ class _TelaBibliotecaState extends State<TelaBiblioteca>
                           recurso['id'],
                           materiaId: materiaIdSelecionado,
                         );
-                        if (mounted) {
-                          Navigator.pop(context);
-                          _carregarDadosIniciais();
-                          ScaffoldMessenger.of(context).showSnackBar(
-                            const SnackBar(
-                              content: Text(
-                                '✅ Novo vínculo adicionado com sucesso!',
-                              ),
-                              backgroundColor: Colors.green,
+                        if (!context.mounted) return;
+                        final messenger = ScaffoldMessenger.of(context);
+                        Navigator.pop(context);
+                        _carregarDadosIniciais();
+                        messenger.showSnackBar(
+                          const SnackBar(
+                            content: Text(
+                              '✅ Novo vínculo adicionado com sucesso!',
                             ),
-                          );
-                        }
+                            backgroundColor: Colors.green,
+                          ),
+                        );
                       },
                 child: const Text('Vincular'),
               ),
@@ -717,18 +717,17 @@ class _TelaBibliotecaState extends State<TelaBiblioteca>
                                         recurso['id'],
                                       );
                                       _carregarRecursos();
-                                      if (mounted) {
-                                        ScaffoldMessenger.of(
-                                          context,
-                                        ).showSnackBar(
-                                          const SnackBar(
-                                            content: Text(
-                                              '❌ Removido da biblioteca',
-                                            ),
-                                            backgroundColor: Colors.red,
+                                      if (!context.mounted) return;
+                                      ScaffoldMessenger.of(
+                                        context,
+                                      ).showSnackBar(
+                                        const SnackBar(
+                                          content: Text(
+                                            '❌ Removido da biblioteca',
                                           ),
-                                        );
-                                      }
+                                          backgroundColor: Colors.red,
+                                        ),
+                                      );
                                     }
                                   },
                                 ),

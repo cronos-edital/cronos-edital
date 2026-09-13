@@ -289,7 +289,8 @@ class _TelaCronogramaState extends State<TelaCronograma> {
                   onPressed: () async {
                     await _salvarConfig();
                     _calcular();
-                    if (mounted) Navigator.pop(context);
+                    if (!context.mounted) return;
+                    Navigator.pop(context);
                   },
                   child: const Text('Salvar e recalcular'),
                 ),

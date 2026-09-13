@@ -401,6 +401,8 @@ class _TelaInicialMobileState extends State<TelaInicialMobile> {
     var unidade = atual.unidade;
     var quantidade = atual.quantidade;
 
+    if (!mounted) return;
+
     final salvou = await showModalBottomSheet<bool>(
       context: context,
       isScrollControlled: true,
