@@ -35,9 +35,12 @@ class DatabaseHelper {
 
     return await openDatabase(
       path,
-      version: 7,
+      version: 8,
       onCreate: _createDB,
       onUpgrade: _upgradeDB,
+      onConfigure: (db) async {
+        await db.execute('PRAGMA foreign_keys = ON');
+      },
     );
   }
 
@@ -64,6 +67,10 @@ class DatabaseHelper {
       await db.execute('ALTER TABLE materias ADD COLUMN updatedAt TEXT');
       await db.execute('ALTER TABLE sessoes ADD COLUMN updatedAt TEXT');
     }
+    if (oldVersion < 8) {
+      await _repararRegistrosOrfaos(db);
+      await _recriarTabelasComIntegridade(db);
+    }
   }
 
   Future _createDB(Database db, int version) async {
@@ -81,9 +88,10 @@ class DatabaseHelper {
     await db.execute('''
       CREATE TABLE materias (
         id TEXT PRIMARY KEY,
-        concursoId TEXT,
+        concursoId TEXT NOT NULL,
         nome TEXT,
-        updatedAt TEXT
+        updatedAt TEXT,
+        FOREIGN KEY (concursoId) REFERENCES concursos(id) ON DELETE CASCADE
       )
     ''');
 
@@ -100,7 +108,9 @@ class DatabaseHelper {
         duracaoSegundos INTEGER,
         origem TEXT,
         sincronizado INTEGER DEFAULT 0,
-        updatedAt TEXT
+        updatedAt TEXT,
+        FOREIGN KEY (concursoId) REFERENCES concursos(id) ON DELETE CASCADE,
+        FOREIGN KEY (materiaId) REFERENCES materias(id) ON DELETE CASCADE
       )
     ''');
     await _createDomainRecordsTable(db);
@@ -701,6 +711,100 @@ class DatabaseHelper {
         );
       }
     });
+  }
+
+  /// Retorna a quantidade de referências inválidas por relação.
+  /// Valores nulos em sessões são permitidos porque a sessão pode ser geral.
+  Future<Map<String, int>> diagnosticarRegistrosOrfaos() async {
+    final db = await instance.database;
+    return _contarRegistrosOrfaos(db);
+  }
+
+  /// Remove somente filhos que apontam para pais inexistentes.
+  /// A operação é transacional e retorna o total removido por relação.
+  Future<Map<String, int>> repararRegistrosOrfaos() async {
+    final db = await instance.database;
+    return db.transaction((txn) async {
+      final antes = await _contarRegistrosOrfaos(txn);
+      await _repararRegistrosOrfaos(txn);
+      return antes;
+    });
+  }
+
+  Future<Map<String, int>> _contarRegistrosOrfaos(DatabaseExecutor db) async {
+    final materias = await db.rawQuery('''
+      SELECT COUNT(*) AS total FROM materias m
+      LEFT JOIN concursos c ON c.id = m.concursoId
+      WHERE m.concursoId IS NULL OR m.concursoId = '' OR c.id IS NULL
+    ''');
+    final sessoesConcurso = await db.rawQuery('''
+      SELECT COUNT(*) AS total FROM sessoes s
+      LEFT JOIN concursos c ON c.id = s.concursoId
+      WHERE s.concursoId IS NOT NULL AND s.concursoId != '' AND c.id IS NULL
+    ''');
+    final sessoesMateria = await db.rawQuery('''
+      SELECT COUNT(*) AS total FROM sessoes s
+      LEFT JOIN materias m ON m.id = s.materiaId
+      WHERE s.materiaId IS NOT NULL AND s.materiaId != '' AND m.id IS NULL
+    ''');
+    int total(List<Map<String, Object?>> rows) =>
+        (rows.single['total'] as num?)?.toInt() ?? 0;
+    return {
+      'materias_sem_concurso': total(materias),
+      'sessoes_sem_concurso': total(sessoesConcurso),
+      'sessoes_sem_materia': total(sessoesMateria),
+    };
+  }
+
+  Future<void> _repararRegistrosOrfaos(DatabaseExecutor db) async {
+    await db.delete(
+      'sessoes',
+      where: '''
+      (concursoId IS NOT NULL AND concursoId != '' AND concursoId NOT IN (SELECT id FROM concursos))
+      OR (materiaId IS NOT NULL AND materiaId != '' AND materiaId NOT IN (SELECT id FROM materias))
+    ''',
+    );
+    await db.delete(
+      'materias',
+      where: '''
+      concursoId IS NULL OR concursoId = '' OR concursoId NOT IN (SELECT id FROM concursos)
+    ''',
+    );
+  }
+
+  Future<void> _recriarTabelasComIntegridade(DatabaseExecutor db) async {
+    await db.execute('''
+      CREATE TABLE concursos_integrity (
+        id TEXT PRIMARY KEY, nome TEXT, banca TEXT, logoBase64 TEXT,
+        logoEmoji TEXT, updatedAt TEXT
+      )
+    ''');
+    await db.execute('''
+      CREATE TABLE materias_integrity (
+        id TEXT PRIMARY KEY, concursoId TEXT NOT NULL, nome TEXT, updatedAt TEXT,
+        FOREIGN KEY (concursoId) REFERENCES concursos_integrity(id) ON DELETE CASCADE
+      )
+    ''');
+    await db.execute('''
+      CREATE TABLE sessoes_integrity (
+        id TEXT PRIMARY KEY, concursoId TEXT, concursoNome TEXT, materiaId TEXT,
+        materiaNome TEXT, topicoId TEXT, data TEXT, horaInicio TEXT,
+        duracaoSegundos INTEGER, origem TEXT, sincronizado INTEGER DEFAULT 0,
+        updatedAt TEXT,
+        FOREIGN KEY (concursoId) REFERENCES concursos_integrity(id) ON DELETE CASCADE,
+        FOREIGN KEY (materiaId) REFERENCES materias_integrity(id) ON DELETE CASCADE
+      )
+    ''');
+    await db.execute('INSERT INTO concursos_integrity SELECT * FROM concursos');
+    await db.execute('INSERT INTO materias_integrity SELECT * FROM materias');
+    await db.execute('INSERT INTO sessoes_integrity SELECT * FROM sessoes');
+    await db.execute('DROP TABLE sessoes');
+    await db.execute('DROP TABLE materias');
+    await db.execute('DROP TABLE concursos');
+    await db.execute('ALTER TABLE concursos_integrity RENAME TO concursos');
+    await db.execute('ALTER TABLE materias_integrity RENAME TO materias');
+    await db.execute('ALTER TABLE sessoes_integrity RENAME TO sessoes');
+    await _createSessionIndexes(db);
   }
 
   Future close() async {
