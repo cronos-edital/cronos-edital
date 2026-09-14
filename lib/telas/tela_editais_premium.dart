@@ -1,9 +1,11 @@
 import 'dart:convert';
+import 'dart:typed_data';
 import 'package:flutter/material.dart';
 import 'package:http/http.dart' as http;
 import '../db/app_storage.dart';
 import '../db/database_helper.dart';
 import '../servicos/limpeza_duplicados_service.dart';
+import '../servicos/catalogo_premium_security.dart';
 import '../log_utils.dart';
 
 const String _kCatalogUrl =
@@ -12,6 +14,7 @@ const String _kCatalogUrl =
 // Chaves usadas para cache local (offline-first)
 const String _kChaveCacheCatalogo = 'premium_catalogo_cache';
 const String _kPrefixoCacheEdital = 'premium_edital_';
+const String _kPrefixoMetadataEdital = 'premium_metadata_';
 
 String normalizarUrlPremium(String? valor, {String baseUrl = _kCatalogUrl}) {
   final raw = (valor ?? '').trim();
@@ -100,7 +103,11 @@ class _TelaEditaisPremiumState extends State<TelaEditaisPremium> {
     if (cacheJson != null && cacheJson.isNotEmpty) {
       try {
         final dadosCache = jsonDecode(cacheJson);
-        await _popularItens(dadosCache, prefs);
+        final catalogo = await CatalogoPremiumSecurity.validarCatalogo(
+          dadosCache,
+          tamanhoResposta: utf8.encode(cacheJson).length,
+        );
+        await _popularItens(catalogo, prefs);
         setState(() {
           _carregando = false;
           _offline =
@@ -128,9 +135,13 @@ class _TelaEditaisPremiumState extends State<TelaEditaisPremium> {
       }
       final corpo = utf8.decode(resposta.bodyBytes);
       final dados = jsonDecode(corpo);
+      final catalogo = await CatalogoPremiumSecurity.validarCatalogo(
+        dados,
+        tamanhoResposta: resposta.bodyBytes.length,
+      );
 
       await prefs.setString(_kChaveCacheCatalogo, corpo);
-      await _popularItens(dados, prefs);
+      await _popularItens(catalogo, prefs);
 
       setState(() {
         _carregando = false;
@@ -165,9 +176,14 @@ class _TelaEditaisPremiumState extends State<TelaEditaisPremium> {
     final lista = (dados is Map && dados['editais'] is List)
         ? dados['editais'] as List
         : [];
+    final versaoCatalogo = dados is Map ? dados['version'] : null;
     final itens = lista
         .whereType<Map>()
-        .map((item) => _normalizarItem(Map<String, dynamic>.from(item)))
+        .map((item) {
+          final normalizado = Map<String, dynamic>.from(item);
+          normalizado['catalogVersion'] = versaoCatalogo;
+          return _normalizarItem(normalizado);
+        })
         .where((i) => (i['fileUrl'] ?? '').toString().isNotEmpty)
         .toList();
 
@@ -227,6 +243,10 @@ class _TelaEditaisPremiumState extends State<TelaEditaisPremium> {
       'tags': tags,
       'imageUrl': _resolverUrl(item['imagem']?.toString()),
       'fileUrl': _resolverUrl(item['arquivo']?.toString()),
+      'sha256': (item['sha256'] ?? '').toString().toLowerCase(),
+      'tamanhoBytes': item['tamanhoBytes'],
+      'catalogVersion':
+          item['catalogVersion'] ?? CatalogoPremiumSecurity.versaoSchema,
     };
   }
 
@@ -288,6 +308,19 @@ class _TelaEditaisPremiumState extends State<TelaEditaisPremium> {
               .get(uriComTimestamp)
               .timeout(const Duration(seconds: 20));
           if (resposta.statusCode == 200) {
+            final tamanhoEsperado = item['tamanhoBytes'];
+            final hashEsperado = item['sha256']?.toString() ?? '';
+            if (tamanhoEsperado is! int ||
+                !RegExp(r'^[0-9a-f]{64}$').hasMatch(hashEsperado)) {
+              throw const FormatException(
+                'Metadados de integridade do edital ausentes.',
+              );
+            }
+            await CatalogoPremiumSecurity.validarArquivo(
+              resposta.bodyBytes,
+              sha256Esperado: hashEsperado,
+              tamanhoEsperado: tamanhoEsperado,
+            );
             conteudo = utf8.decode(resposta.bodyBytes);
             await prefs.setString(chaveCacheEdital, conteudo);
             baixouComSucesso = true;
@@ -311,6 +344,20 @@ class _TelaEditaisPremiumState extends State<TelaEditaisPremium> {
         }
       }
 
+      final tamanhoEsperado = item['tamanhoBytes'];
+      final hashEsperado = item['sha256']?.toString() ?? '';
+      if (tamanhoEsperado is! int ||
+          !RegExp(r'^[0-9a-f]{64}$').hasMatch(hashEsperado)) {
+        throw const FormatException(
+          'Metadados de integridade do edital ausentes.',
+        );
+      }
+      await CatalogoPremiumSecurity.validarArquivo(
+        Uint8List.fromList(utf8.encode(conteudo)),
+        sha256Esperado: hashEsperado,
+        tamanhoEsperado: tamanhoEsperado,
+      );
+
       final dados = jsonDecode(conteudo);
 
       const tiposAceitos = [
@@ -326,6 +373,14 @@ class _TelaEditaisPremiumState extends State<TelaEditaisPremium> {
       }
 
       await _importarConcursoCompleto(dados, idCatalogo: id);
+      await prefs.setString(
+        '$_kPrefixoMetadataEdital$id',
+        jsonEncode({
+          'catalogVersion': item['catalogVersion'],
+          'sha256': item['sha256'],
+          'tamanhoBytes': item['tamanhoBytes'],
+        }),
+      );
 
       if (mounted) {
         setState(() {
