@@ -37,4 +37,37 @@ void main() {
       throwsA(isA<FormatException>()),
     );
   });
+
+  test('aceita catálogo legado somente para listagem', () async {
+    final catalogo = await CatalogoPremiumSecurity.validarCatalogoParaListagem({
+      'atualizadoEm': '2026-09-14T20:26:19.662Z',
+      'editais': [
+        {
+          'id': 'edital-legado',
+          'titulo': 'Edital legado',
+          'arquivo': 'arquivos/edital.json',
+        },
+      ],
+    });
+
+    expect(catalogo['editais'], hasLength(1));
+    expect(
+      () => CatalogoPremiumSecurity.validarCatalogo(catalogo),
+      throwsA(isA<FormatException>()),
+    );
+  });
+
+  test('listagem legada rejeita origem externa', () async {
+    expect(
+      () => CatalogoPremiumSecurity.validarCatalogoParaListagem({
+        'editais': [
+          {
+            'id': 'edital-invalido',
+            'arquivo': 'https://example.com/edital.json',
+          },
+        ],
+      }),
+      throwsA(isA<FormatException>()),
+    );
+  });
 }

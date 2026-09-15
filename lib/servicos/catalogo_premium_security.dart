@@ -73,6 +73,59 @@ class CatalogoPremiumSecurity {
     return payload;
   }
 
+  /// Valida o catálogo para exibição, preservando a compatibilidade com o
+  /// publicador legado. O formato legado pode somente alimentar a lista;
+  /// nunca é considerado confiável para cache de catálogo assinado ou para
+  /// instalação de arquivos.
+  static Future<Map<String, dynamic>> validarCatalogoParaListagem(
+    dynamic catalogo, {
+    int? tamanhoResposta,
+  }) async {
+    try {
+      return await validarCatalogo(catalogo, tamanhoResposta: tamanhoResposta);
+    } on FormatException {
+      if (catalogo is! Map) rethrow;
+      final legado = Map<String, dynamic>.from(catalogo);
+      if (legado.containsKey('version') ||
+          legado.containsKey('payload') ||
+          legado.containsKey('signature')) {
+        rethrow;
+      }
+      final editais = legado['editais'];
+      if (editais is! List || editais.length > quantidadeMaximaEditais) {
+        rethrow;
+      }
+      for (final edital in editais) {
+        _validarEditalParaListagem(edital);
+      }
+      return legado;
+    }
+  }
+
+  static void _validarEditalParaListagem(dynamic valor) {
+    if (valor is! Map) {
+      throw const FormatException('Schema do edital premium inválido.');
+    }
+    final item = Map<String, dynamic>.from(valor);
+    final id = item['id'];
+    final arquivo = item['arquivo'];
+    if (id is! String ||
+        id.trim().isEmpty ||
+        arquivo is! String ||
+        arquivo.trim().isEmpty) {
+      throw const FormatException('Edital premium fora do schema esperado.');
+    }
+    final uri = Uri.tryParse(arquivo.trim());
+    final origemValida =
+        uri != null &&
+        ((uri.scheme.isEmpty && !arquivo.trim().startsWith('//')) ||
+            (uri.scheme == 'https' &&
+                hostsPermitidos.contains(uri.host.toLowerCase())));
+    if (!origemValida) {
+      throw const FormatException('Origem do arquivo premium não permitida.');
+    }
+  }
+
   static void _validarEdital(dynamic valor) {
     if (valor is! Map) {
       throw const FormatException('Schema do edital premium inválido.');

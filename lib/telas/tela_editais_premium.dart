@@ -103,10 +103,11 @@ class _TelaEditaisPremiumState extends State<TelaEditaisPremium> {
     if (cacheJson != null && cacheJson.isNotEmpty) {
       try {
         final dadosCache = jsonDecode(cacheJson);
-        final catalogo = await CatalogoPremiumSecurity.validarCatalogo(
-          dadosCache,
-          tamanhoResposta: utf8.encode(cacheJson).length,
-        );
+        final catalogo =
+            await CatalogoPremiumSecurity.validarCatalogoParaListagem(
+              dadosCache,
+              tamanhoResposta: utf8.encode(cacheJson).length,
+            );
         await _popularItens(catalogo, prefs);
         setState(() {
           _carregando = false;
@@ -135,10 +136,11 @@ class _TelaEditaisPremiumState extends State<TelaEditaisPremium> {
       }
       final corpo = utf8.decode(resposta.bodyBytes);
       final dados = jsonDecode(corpo);
-      final catalogo = await CatalogoPremiumSecurity.validarCatalogo(
-        dados,
-        tamanhoResposta: resposta.bodyBytes.length,
-      );
+      final catalogo =
+          await CatalogoPremiumSecurity.validarCatalogoParaListagem(
+            dados,
+            tamanhoResposta: resposta.bodyBytes.length,
+          );
 
       await prefs.setString(_kChaveCacheCatalogo, corpo);
       await _popularItens(catalogo, prefs);
