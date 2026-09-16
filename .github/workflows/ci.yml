@@ -24,7 +24,7 @@ jobs:
 
     steps:
       - name: Checkout
-        uses: actions/checkout@v5
+        uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
         with:
           fetch-depth: 0
 
@@ -64,13 +64,13 @@ jobs:
           fi
 
       - name: Setup Java
-        uses: actions/setup-java@v5
+        uses: actions/setup-java@b6effb05e454b25005698d916606bdc6ffcbf961 # v5
         with:
           distribution: temurin
           java-version: '17'
 
       - name: Setup Flutter
-        uses: subosito/flutter-action@v2
+        uses: subosito/flutter-action@1a449444c387b1966244ae4d4f8c696479add0b2 # v2
         with:
           flutter-version: '3.44.9'
           channel: stable
@@ -109,7 +109,23 @@ jobs:
           fi
 
       - name: Analyze
-        run: flutter analyze --no-fatal-warnings --no-fatal-infos
+        run: flutter analyze --fatal-warnings --fatal-infos
+
+      - name: Build debug APK for size check
+        run: flutter build apk --debug
+
+      - name: Check debug APK size
+        shell: bash
+        run: |
+          apk="build/app/outputs/flutter-apk/app-debug.apk"
+          actual_bytes=$(stat -c '%s' "$apk")
+          max_bytes=$(cat .github/size-baseline/debug-apk-max-bytes.txt)
+          echo "APK size: ${actual_bytes} bytes (limit: ${max_bytes} bytes)"
+
+          if (( actual_bytes > max_bytes )); then
+            echo "::error::Tamanho do APK excede o limite versionado."
+            exit 1
+          fi
 
       - name: Run tests
         run: flutter test --coverage
