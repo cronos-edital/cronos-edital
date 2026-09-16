@@ -44,7 +44,19 @@ class DatabaseHelper {
     );
   }
 
-  Future _upgradeDB(Database db, int oldVersion, int newVersion) async {
+  Future<void> upgradeDatabaseForTesting(
+    DatabaseExecutor db,
+    int oldVersion,
+    int newVersion,
+  ) {
+    return _upgradeDB(db, oldVersion, newVersion);
+  }
+
+  Future<void> _upgradeDB(
+    DatabaseExecutor db,
+    int oldVersion,
+    int newVersion,
+  ) async {
     if (oldVersion < 2) {
       await db.execute('ALTER TABLE sessoes ADD COLUMN concursoNome TEXT');
       await db.execute('ALTER TABLE sessoes ADD COLUMN materiaNome TEXT');
