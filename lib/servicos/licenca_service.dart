@@ -53,6 +53,8 @@ class LicencaService {
 
   static const String _kLicencaSalva = 'ct_licenca_codigo';
   static const String _kLicencaValidada = 'ct_licenca_validada';
+  static const String _kUltimoRelogioLicenca = 'ct_licenca_ultimo_relogio';
+  static const Duration _toleranciaRetrocessoRelogio = Duration(minutes: 5);
 
   static final _algoritmo = Ed25519();
 
@@ -147,6 +149,21 @@ class LicencaService {
     return _obterHashDispositivoBase();
   }
 
+  /// Retorna se o horário atual representa um retrocesso suspeito em relação
+  /// ao maior horário observado durante validações anteriores.
+  ///
+  /// A tolerância evita bloquear pequenos ajustes automáticos do relógio, mas
+  /// impede que uma licença expirada seja reativada apenas atrasando o relógio.
+  static bool retrocessoDeRelogioDetectado({
+    required DateTime agora,
+    required DateTime ultimoHorarioObservado,
+    Duration tolerancia = _toleranciaRetrocessoRelogio,
+  }) => agora.isBefore(ultimoHorarioObservado.subtract(tolerancia));
+
+  /// Retorna se a data de expiração já passou no instante informado.
+  static bool licencaExpirada(DateTime validoAte, {DateTime? agora}) =>
+      !(agora ?? DateTime.now()).isBefore(validoAte);
+
   /// Verifica se já existe uma licença válida salva localmente. Sempre
   /// RE-VALIDA a assinatura (não confia cegamente numa flag booleana salva),
   /// pra dificultar que alguém edite o SharedPreferences manualmente para
@@ -202,14 +219,33 @@ class LicencaService {
 
       // Confere validade, se a licença tiver expiração (licenças
       // vitalícias têm validoAte == null).
+      final agora = DateTime.now();
+      final ultimoHorario = (await AppStorage.getInstance()).getInt(
+        _kUltimoRelogioLicenca,
+      );
+      if (ultimoHorario != null &&
+          retrocessoDeRelogioDetectado(
+            agora: agora,
+            ultimoHorarioObservado: DateTime.fromMillisecondsSinceEpoch(
+              ultimoHorario,
+            ),
+          )) {
+        return false;
+      }
+
       final validoAte = payload['validoAte'] as String?;
       if (validoAte != null) {
         final data = DateTime.tryParse(validoAte);
-        if (data == null || DateTime.now().isAfter(data)) return false;
+        if (data == null || licencaExpirada(data, agora: agora)) return false;
+      }
+
+      final prefs = await AppStorage.getInstance();
+      final ultimoMilissegundo = agora.millisecondsSinceEpoch;
+      if (ultimoHorario == null || ultimoMilissegundo > ultimoHorario) {
+        await prefs.setInt(_kUltimoRelogioLicenca, ultimoMilissegundo);
       }
 
       if (salvarSeValida) {
-        final prefs = await AppStorage.getInstance();
         await prefs.setString(_kLicencaSalva, codigoLicenca.trim());
         await prefs.setBool(_kLicencaValidada, true);
       }
@@ -274,5 +310,6 @@ class LicencaService {
     final prefs = await AppStorage.getInstance();
     await prefs.remove(_kLicencaSalva);
     await prefs.remove(_kLicencaValidada);
+    await prefs.remove(_kUltimoRelogioLicenca);
   }
 }
