@@ -19,6 +19,8 @@ import '../widgets/tela_inicial/ranking_materias_card.dart';
 import '../widgets/tela_inicial/selo_licenca.dart';
 import '../widgets/tela_inicial/streak_card.dart';
 import '../widgets/tela_inicial/sugestao_card.dart';
+import '../widgets/tela_inicial/streak_heatmap_sheet.dart';
+import '../widgets/tela_inicial/sugestao_periodo_sheet.dart';
 import '../widgets/tela_inicial/todos_simulados_sheet.dart';
 
 class TelaInicialMobile extends StatefulWidget {
@@ -251,253 +253,17 @@ class _TelaInicialMobileState extends State<TelaInicialMobile> {
   Future<void> _abrirMiniCalendarioStreak() async {
     final dados = await StreakService.obterHeatmapGlobal(semanas: 12);
     if (!mounted) return;
-
-    final maxSegundos = dados.values.isEmpty
-        ? 0
-        : dados.values.reduce((a, b) => a > b ? a : b);
-    final hoje = DateTime.now();
-    final fimSemana = hoje.add(Duration(days: 7 - hoje.weekday));
-    final inicio = fimSemana.subtract(const Duration(days: 12 * 7 - 1));
-    final inicioSegunda = inicio.subtract(Duration(days: inicio.weekday - 1));
-
-    String key(DateTime d) =>
-        '${d.year.toString().padLeft(4, '0')}-${d.month.toString().padLeft(2, '0')}-${d.day.toString().padLeft(2, '0')}';
-
-    final semanas = <List<DateTime>>[];
-    for (var w = 0; w < 12; w++) {
-      semanas.add(
-        List.generate(7, (d) => inicioSegunda.add(Duration(days: w * 7 + d))),
-      );
-    }
-    const rotulosDias = ['S', 'T', 'Q', 'Q', 'S', 'S', 'D'];
-
-    await showModalBottomSheet(
-      context: context,
-      isScrollControlled: true,
-      builder: (context) => SafeArea(
-        top: false,
-        child: Padding(
-          padding: const EdgeInsets.all(20),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              const Text(
-                'Seu calendário de estudo',
-                style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold),
-              ),
-              const SizedBox(height: 4),
-              const Text(
-                'Últimas 12 semanas — toda matéria, todo edital.',
-                style: TextStyle(fontSize: 11, color: Colors.grey),
-              ),
-              const SizedBox(height: 16),
-              SingleChildScrollView(
-                scrollDirection: Axis.horizontal,
-                reverse: true,
-                child: Row(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Column(
-                      children: List.generate(
-                        7,
-                        (i) => SizedBox(
-                          height: 16,
-                          width: 16,
-                          child: Center(
-                            child: Text(
-                              rotulosDias[i],
-                              style: const TextStyle(
-                                fontSize: 8,
-                                color: Colors.grey,
-                              ),
-                            ),
-                          ),
-                        ),
-                      ),
-                    ),
-                    const SizedBox(width: 4),
-                    ...semanas.map((semana) {
-                      return Padding(
-                        padding: const EdgeInsets.only(right: 3),
-                        child: Column(
-                          children: semana.map((dia) {
-                            final dentroDoIntervalo = !dia.isAfter(hoje);
-                            final segundos = dados[key(dia)] ?? 0;
-                            final ratio = maxSegundos > 0
-                                ? segundos / maxSegundos
-                                : 0.0;
-                            Color cor;
-                            if (!dentroDoIntervalo) {
-                              cor = Colors.transparent;
-                            } else if (segundos <= 0) {
-                              cor =
-                                  Theme.of(context).brightness ==
-                                      Brightness.dark
-                                  ? Colors.white.withValues(alpha: 0.045)
-                                  : Colors.black.withValues(alpha: 0.045);
-                            } else if (ratio >= 0.72) {
-                              cor = Colors.deepOrange.shade700;
-                            } else if (ratio >= 0.4) {
-                              cor = Colors.deepOrange.shade400;
-                            } else {
-                              cor = Colors.deepOrange.shade100;
-                            }
-                            return Padding(
-                              padding: const EdgeInsets.only(bottom: 3),
-                              child: Container(
-                                width: 14,
-                                height: 14,
-                                decoration: BoxDecoration(
-                                  color: cor,
-                                  borderRadius: BorderRadius.circular(3),
-                                ),
-                              ),
-                            );
-                          }).toList(),
-                        ),
-                      );
-                    }),
-                  ],
-                ),
-              ),
-              const SizedBox(height: 16),
-              if (_streak != null)
-                Row(
-                  mainAxisAlignment: MainAxisAlignment.spaceAround,
-                  children: [
-                    _statMiniCalendario(
-                      '${_streak!.diasSeguidos}',
-                      'Sequência atual',
-                    ),
-                    _statMiniCalendario('${_streak!.recorde}', 'Recorde'),
-                    _statMiniCalendario(
-                      '${_streak!.congelamentosDisponiveis}',
-                      'Congelamentos',
-                    ),
-                  ],
-                ),
-            ],
-          ),
-        ),
-      ),
-    );
-  }
-
-  Widget _statMiniCalendario(String valor, String rotulo) {
-    return Column(
-      children: [
-        Text(
-          valor,
-          style: const TextStyle(fontSize: 18, fontWeight: FontWeight.bold),
-        ),
-        Text(rotulo, style: const TextStyle(fontSize: 10, color: Colors.grey)),
-      ],
+    await StreakHeatmapSheet.show(
+      context,
+      dados: dados,
+      diasSeguidos: _streak?.diasSeguidos,
+      recorde: _streak?.recorde,
+      congelamentosDisponiveis: _streak?.congelamentosDisponiveis,
     );
   }
 
   Future<void> _abrirConfiguracaoPeriodoSugestao() async {
-    final atual = await RecordesPessoaisService.obterPeriodoConfigurado();
-    var unidade = atual.unidade;
-    var quantidade = atual.quantidade;
-
-    if (!mounted) return;
-
-    final salvou = await showModalBottomSheet<bool>(
-      context: context,
-      isScrollControlled: true,
-      builder: (context) => SafeArea(
-        top: false,
-        child: StatefulBuilder(
-          builder: (context, setStateSheet) => Padding(
-            padding: EdgeInsets.only(
-              left: 20,
-              right: 20,
-              top: 20,
-              bottom: MediaQuery.of(context).viewInsets.bottom + 20,
-            ),
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                const Text(
-                  'Período do padrão',
-                  style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold),
-                ),
-                const SizedBox(height: 4),
-                const Text(
-                  'Em que ciclo o app deve procurar repetições de matéria? (Ex.: a cada 7 dias = mesma matéria no mesmo dia da semana.)',
-                  style: TextStyle(fontSize: 11, color: Colors.grey),
-                ),
-                const SizedBox(height: 16),
-                SegmentedButton<String>(
-                  segments: const [
-                    ButtonSegment(value: 'dias', label: Text('Dias')),
-                    ButtonSegment(value: 'semanas', label: Text('Semanas')),
-                  ],
-                  selected: {unidade},
-                  onSelectionChanged: (novo) =>
-                      setStateSheet(() => unidade = novo.first),
-                  showSelectedIcon: false,
-                ),
-                const SizedBox(height: 16),
-                Row(
-                  children: [
-                    const Text('A cada', style: TextStyle(fontSize: 13)),
-                    const SizedBox(width: 12),
-                    IconButton(
-                      icon: const Icon(Icons.remove_circle_outline),
-                      onPressed: quantidade > 1
-                          ? () => setStateSheet(() => quantidade--)
-                          : null,
-                    ),
-                    SizedBox(
-                      width: 32,
-                      child: Text(
-                        quantidade.toString(),
-                        textAlign: TextAlign.center,
-                        style: const TextStyle(
-                          fontSize: 16,
-                          fontWeight: FontWeight.bold,
-                        ),
-                      ),
-                    ),
-                    IconButton(
-                      icon: const Icon(Icons.add_circle_outline),
-                      onPressed: quantidade < 30
-                          ? () => setStateSheet(() => quantidade++)
-                          : null,
-                    ),
-                    const SizedBox(width: 4),
-                    Text(
-                      unidade == 'dias'
-                          ? (quantidade == 1 ? 'dia' : 'dias')
-                          : (quantidade == 1 ? 'semana' : 'semanas'),
-                      style: const TextStyle(fontSize: 13),
-                    ),
-                  ],
-                ),
-                const SizedBox(height: 20),
-                SizedBox(
-                  width: double.infinity,
-                  child: ElevatedButton(
-                    onPressed: () async {
-                      await RecordesPessoaisService.salvarPeriodoConfigurado(
-                        unidade: unidade,
-                        quantidade: quantidade,
-                      );
-                      if (context.mounted) Navigator.pop(context, true);
-                    },
-                    child: const Text('Salvar'),
-                  ),
-                ),
-              ],
-            ),
-          ),
-        ),
-      ),
-    );
-
+    final salvou = await SugestaoPeriodoSheet.show(context);
     if (salvou == true) await _carregarDadosLocais();
   }
 
