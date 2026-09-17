@@ -552,83 +552,105 @@ class _CronometroScreenState extends State<CronometroScreen> {
                         const SizedBox(height: 40),
 
                         // CONTROLES PRINCIPAIS
-                        Row(
-                          mainAxisAlignment: MainAxisAlignment.center,
+                        Wrap(
+                          alignment: WrapAlignment.center,
+                          spacing: 24,
+                          runSpacing: 16,
                           children: [
                             // Botão Parar / Salvar
-                            GestureDetector(
-                              onTap: _pararESalvar,
-                              child: Container(
-                                width: 56,
-                                height: 56,
-                                decoration: BoxDecoration(
-                                  color: cardColor,
-                                  shape: BoxShape.circle,
-                                  border: Border.all(
-                                    color: const Color(0xFF2A2E3D),
+                            Semantics(
+                              button: true,
+                              label: 'Parar e salvar cronômetro',
+                              hint: 'Salva o tempo estudado e fecha a tela',
+                              child: InkWell(
+                                onTap: _pararESalvar,
+                                borderRadius: BorderRadius.circular(40),
+                                child: Container(
+                                  width: 56,
+                                  height: 56,
+                                  decoration: BoxDecoration(
+                                    color: cardColor,
+                                    shape: BoxShape.circle,
+                                    border: Border.all(
+                                      color: const Color(0xFF2A2E3D),
+                                    ),
                                   ),
-                                ),
-                                child: const Center(
-                                  child: Icon(
-                                    Icons.stop,
-                                    color: Colors.white70,
-                                    size: 24,
+                                  child: const Center(
+                                    child: Icon(
+                                      Icons.stop,
+                                      color: Colors.white70,
+                                      size: 24,
+                                    ),
                                   ),
                                 ),
                               ),
                             ),
                             const SizedBox(width: 24),
                             // Botão Play / Pause
-                            GestureDetector(
-                              onTap: _pausarOuContinuar,
-                              child: Container(
-                                width: 80,
-                                height: 80,
-                                decoration: BoxDecoration(
-                                  color: primaryColor,
-                                  shape: BoxShape.circle,
-                                  boxShadow: [
-                                    BoxShadow(
-                                      color: primaryColor.withValues(
-                                        alpha: 0.4,
+                            Semantics(
+                              button: true,
+                              label: _isPaused
+                                  ? 'Continuar cronômetro'
+                                  : 'Pausar cronômetro',
+                              hint: 'Inicia ou pausa a contagem de tempo',
+                              child: InkWell(
+                                onTap: _pausarOuContinuar,
+                                borderRadius: BorderRadius.circular(40),
+                                child: Container(
+                                  width: 80,
+                                  height: 80,
+                                  decoration: BoxDecoration(
+                                    color: primaryColor,
+                                    shape: BoxShape.circle,
+                                    boxShadow: [
+                                      BoxShadow(
+                                        color: primaryColor.withValues(
+                                          alpha: 0.4,
+                                        ),
+                                        blurRadius: 20,
                                       ),
-                                      blurRadius: 20,
-                                    ),
-                                  ],
-                                ),
-                                child: Icon(
-                                  _isPaused ? Icons.play_arrow : Icons.pause,
-                                  color: Colors.white,
-                                  size: 40,
+                                    ],
+                                  ),
+                                  child: Icon(
+                                    _isPaused ? Icons.play_arrow : Icons.pause,
+                                    color: Colors.white,
+                                    size: 40,
+                                  ),
                                 ),
                               ),
                             ),
                             const SizedBox(width: 24),
                             // Botão Restart / Reset
-                            GestureDetector(
-                              onTap: () {
-                                if (_modoAtual == ModoCronometro.livre) return;
-                                _mudarModo(_modoAtual); // Reinicia o modo atual
-                              },
-                              child: Container(
-                                width: 56,
-                                height: 56,
-                                decoration: BoxDecoration(
-                                  color: cardColor,
-                                  shape: BoxShape.circle,
-                                  border: Border.all(
-                                    color: _modoAtual == ModoCronometro.livre
-                                        ? Colors.transparent
-                                        : const Color(0xFF2A2E3D),
+                            Semantics(
+                              button: true,
+                              enabled: _modoAtual != ModoCronometro.livre,
+                              label: 'Reiniciar cronômetro',
+                              hint: 'Reinicia o modo Pomodoro atual',
+                              child: InkWell(
+                                onTap: _modoAtual == ModoCronometro.livre
+                                    ? null
+                                    : () => _mudarModo(_modoAtual),
+                                borderRadius: BorderRadius.circular(40),
+                                child: Container(
+                                  width: 56,
+                                  height: 56,
+                                  decoration: BoxDecoration(
+                                    color: cardColor,
+                                    shape: BoxShape.circle,
+                                    border: Border.all(
+                                      color: _modoAtual == ModoCronometro.livre
+                                          ? Colors.transparent
+                                          : const Color(0xFF2A2E3D),
+                                    ),
                                   ),
-                                ),
-                                child: Center(
-                                  child: Icon(
-                                    Icons.refresh,
-                                    color: _modoAtual == ModoCronometro.livre
-                                        ? Colors.transparent
-                                        : Colors.white70,
-                                    size: 24,
+                                  child: Center(
+                                    child: Icon(
+                                      Icons.refresh,
+                                      color: _modoAtual == ModoCronometro.livre
+                                          ? Colors.transparent
+                                          : Colors.white70,
+                                      size: 24,
+                                    ),
                                   ),
                                 ),
                               ),
@@ -656,30 +678,37 @@ class _CronometroScreenState extends State<CronometroScreen> {
     VoidCallback onTap, {
     Color iconColor = Colors.white70,
   }) {
-    return GestureDetector(
-      onTap: onTap,
-      child: Container(
-        padding: const EdgeInsets.symmetric(vertical: 16),
-        decoration: BoxDecoration(
-          color: isActive
-              ? Colors.white.withValues(alpha: 0.05)
-              : Colors.transparent,
-          borderRadius: BorderRadius.circular(12),
-        ),
-        child: Row(
-          mainAxisAlignment: MainAxisAlignment.center,
-          children: [
-            Icon(icon, color: isActive ? iconColor : textMuted, size: 18),
-            const SizedBox(width: 8),
-            Text(
-              title,
-              style: TextStyle(
-                color: isActive ? textColor : textMuted,
-                fontWeight: isActive ? FontWeight.bold : FontWeight.normal,
-                fontSize: 14,
+    return Semantics(
+      button: true,
+      selected: isActive,
+      label: title,
+      hint: isActive ? 'Selecionado' : 'Toque para selecionar',
+      child: InkWell(
+        onTap: onTap,
+        borderRadius: BorderRadius.circular(12),
+        child: Container(
+          padding: const EdgeInsets.symmetric(vertical: 16),
+          decoration: BoxDecoration(
+            color: isActive
+                ? Colors.white.withValues(alpha: 0.05)
+                : Colors.transparent,
+            borderRadius: BorderRadius.circular(12),
+          ),
+          child: Row(
+            mainAxisAlignment: MainAxisAlignment.center,
+            children: [
+              Icon(icon, color: isActive ? iconColor : textMuted, size: 18),
+              const SizedBox(width: 8),
+              Text(
+                title,
+                style: TextStyle(
+                  color: isActive ? textColor : textMuted,
+                  fontWeight: isActive ? FontWeight.bold : FontWeight.normal,
+                  fontSize: 14,
+                ),
               ),
-            ),
-          ],
+            ],
+          ),
         ),
       ),
     );

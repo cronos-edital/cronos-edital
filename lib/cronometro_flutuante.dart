@@ -71,7 +71,7 @@ class CronometroFlutuante {
     });
 
     _overlayEntry = OverlayEntry(
-      builder: (context) => _CronometroWidgetUI(
+      builder: (context) => CronometroFlutuanteWidget(
         segundosNotifier: _segundosDisplay,
         isPausedNotifier: _isPaused,
         modoNotifier: _modoAtual,
@@ -268,7 +268,7 @@ class CronometroFlutuante {
 // UI FLUTUANTE (DESIGN BASEADO NA IMAGEM)
 // ============================================================================
 
-class _CronometroWidgetUI extends StatefulWidget {
+class CronometroFlutuanteWidget extends StatefulWidget {
   final ValueNotifier<int> segundosNotifier;
   final ValueNotifier<bool> isPausedNotifier;
   final ValueNotifier<ModoCronometro> modoNotifier;
@@ -279,7 +279,8 @@ class _CronometroWidgetUI extends StatefulWidget {
   final Function(BuildContext) onStopAndSave;
   final Function(BuildContext) onCloseDiscard;
 
-  const _CronometroWidgetUI({
+  const CronometroFlutuanteWidget({
+    super.key,
     required this.segundosNotifier,
     required this.isPausedNotifier,
     required this.modoNotifier,
@@ -292,10 +293,10 @@ class _CronometroWidgetUI extends StatefulWidget {
   });
 
   @override
-  State<_CronometroWidgetUI> createState() => _CronometroWidgetUIState();
+  State<CronometroFlutuanteWidget> createState() => _CronometroWidgetUIState();
 }
 
-class _CronometroWidgetUIState extends State<_CronometroWidgetUI> {
+class _CronometroWidgetUIState extends State<CronometroFlutuanteWidget> {
   double top = 100.0;
   double left = 40.0;
   bool _isMinimized = false;
@@ -393,7 +394,9 @@ class _CronometroWidgetUIState extends State<_CronometroWidgetUI> {
 
   Widget _buildMaximized() {
     return Container(
-      width: 320,
+      width: (MediaQuery.sizeOf(context).width - 16)
+          .clamp(140.0, 320.0)
+          .toDouble(),
       decoration: BoxDecoration(
         color: bgColor,
         borderRadius: BorderRadius.circular(16),
@@ -416,39 +419,47 @@ class _CronometroWidgetUIState extends State<_CronometroWidgetUI> {
               color: Colors.transparent,
               borderRadius: BorderRadius.vertical(top: Radius.circular(16)),
             ),
-            child: Row(
-              children: [
-                const Icon(
-                  Icons.timer_outlined,
-                  color: Colors.white70,
-                  size: 16,
-                ),
-                const SizedBox(width: 8),
-                const Text(
-                  'CRONÔMETRO',
-                  style: TextStyle(
+            child: FittedBox(
+              fit: BoxFit.scaleDown,
+              alignment: Alignment.centerLeft,
+              child: Row(
+                children: [
+                  const Icon(
+                    Icons.timer_outlined,
                     color: Colors.white70,
-                    fontSize: 12,
-                    fontWeight: FontWeight.bold,
-                    letterSpacing: 1,
+                    size: 16,
                   ),
-                ),
-                const Spacer(),
-                GestureDetector(
-                  onTap: () => setState(() => _isMinimized = true),
-                  child: const Padding(
-                    padding: EdgeInsets.symmetric(horizontal: 8),
-                    child: Icon(Icons.remove, color: Colors.white54, size: 20),
+                  const SizedBox(width: 8),
+                  const Text(
+                    'CRONÔMETRO',
+                    style: TextStyle(
+                      color: Colors.white70,
+                      fontSize: 12,
+                      fontWeight: FontWeight.bold,
+                      letterSpacing: 1,
+                    ),
                   ),
-                ),
-                GestureDetector(
-                  onTap: () => widget.onCloseDiscard(context),
-                  child: const Padding(
-                    padding: EdgeInsets.only(left: 8),
-                    child: Icon(Icons.close, color: Colors.white54, size: 20),
+                  const SizedBox(width: 4),
+                  GestureDetector(
+                    onTap: () => setState(() => _isMinimized = true),
+                    child: const Padding(
+                      padding: EdgeInsets.symmetric(horizontal: 8),
+                      child: Icon(
+                        Icons.remove,
+                        color: Colors.white54,
+                        size: 20,
+                      ),
+                    ),
                   ),
-                ),
-              ],
+                  GestureDetector(
+                    onTap: () => widget.onCloseDiscard(context),
+                    child: const Padding(
+                      padding: EdgeInsets.only(left: 8),
+                      child: Icon(Icons.close, color: Colors.white54, size: 20),
+                    ),
+                  ),
+                ],
+              ),
             ),
           ),
           const Divider(height: 1, color: Color(0xFF2A2E3D)),
@@ -583,27 +594,33 @@ class _CronometroWidgetUIState extends State<_CronometroWidgetUI> {
                         ValueListenableBuilder<bool>(
                           valueListenable: widget.isPausedNotifier,
                           builder: (context, isPaused, child) {
-                            return Row(
-                              mainAxisAlignment: MainAxisAlignment.center,
+                            return Wrap(
+                              alignment: WrapAlignment.center,
+                              spacing: 16,
+                              runSpacing: 12,
                               children: [
                                 // Botão Parar e Salvar (Quadrado)
-                                GestureDetector(
-                                  onTap: () => widget.onStopAndSave(context),
-                                  child: Container(
-                                    width: 44,
-                                    height: 44,
-                                    decoration: BoxDecoration(
-                                      color: cardColor,
-                                      shape: BoxShape.circle,
-                                      border: Border.all(
-                                        color: const Color(0xFF2A2E3D),
+                                Semantics(
+                                  button: true,
+                                  label: 'Parar e salvar cronômetro',
+                                  child: GestureDetector(
+                                    onTap: () => widget.onStopAndSave(context),
+                                    child: Container(
+                                      width: 44,
+                                      height: 44,
+                                      decoration: BoxDecoration(
+                                        color: cardColor,
+                                        shape: BoxShape.circle,
+                                        border: Border.all(
+                                          color: const Color(0xFF2A2E3D),
+                                        ),
                                       ),
-                                    ),
-                                    child: const Center(
-                                      child: Icon(
-                                        Icons.stop,
-                                        color: Colors.white,
-                                        size: 20,
+                                      child: const Center(
+                                        child: Icon(
+                                          Icons.stop,
+                                          color: Colors.white,
+                                          size: 20,
+                                        ),
                                       ),
                                     ),
                                   ),
@@ -690,20 +707,23 @@ class _CronometroWidgetUIState extends State<_CronometroWidgetUI> {
       child: Container(
         padding: const EdgeInsets.symmetric(vertical: 14),
         color: isActive ? cardColor : Colors.transparent,
-        child: Row(
-          mainAxisAlignment: MainAxisAlignment.center,
-          children: [
-            Icon(icon, color: isActive ? iconColor : textMuted, size: 16),
-            const SizedBox(width: 8),
-            Text(
-              title,
-              style: TextStyle(
-                color: isActive ? textColor : textMuted,
-                fontWeight: isActive ? FontWeight.bold : FontWeight.normal,
-                fontSize: 13,
+        child: FittedBox(
+          fit: BoxFit.scaleDown,
+          child: Row(
+            mainAxisAlignment: MainAxisAlignment.center,
+            children: [
+              Icon(icon, color: isActive ? iconColor : textMuted, size: 16),
+              const SizedBox(width: 8),
+              Text(
+                title,
+                style: TextStyle(
+                  color: isActive ? textColor : textMuted,
+                  fontWeight: isActive ? FontWeight.bold : FontWeight.normal,
+                  fontSize: 13,
+                ),
               ),
-            ),
-          ],
+            ],
+          ),
         ),
       ),
     );
