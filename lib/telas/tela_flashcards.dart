@@ -375,13 +375,9 @@ class _TelaFlashcardsMobileState extends State<TelaFlashcardsMobile> {
       // O file_selector Android carrega o arquivo inteiro em
       // FileResponse.bytes ao abrir o seletor. Para arquivos grandes isso
       // pode causar OOM antes da validação. O file_picker retorna o caminho
-      // sem carregar os bytes quando withData é false.
-      final selecao = await FilePicker.platform.pickFiles(
-        allowMultiple: false,
-        withData: false,
-      );
-      if (selecao == null) return;
-      final arquivoSelecionado = selecao.files.single;
+      // do arquivo para leitura controlada após a seleção.
+      final arquivoSelecionado = await FilePicker.pickFile();
+      if (arquivoSelecionado == null) return;
       final caminhoArquivo = arquivoSelecionado.path;
       if (caminhoArquivo == null || caminhoArquivo.isEmpty) {
         throw const FormatException(
