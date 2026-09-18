@@ -124,6 +124,13 @@ jobs:
       - name: Build release AAB
         run: flutter build appbundle --release --build-number=${{ github.run_number }}
 
+      - name: Inspect release artifacts
+        shell: bash
+        run: |
+          ./tool/verify_android_artifact.sh \
+            build/app/outputs/flutter-apk/app-release.apk \
+            "$(find build/app/outputs/bundle/release -type f -name '*.aab' -print -quit)"
+
       - name: Verify APK signature
         shell: bash
         run: |
