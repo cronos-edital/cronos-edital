@@ -146,3 +146,4 @@ windows/flutter/generated_plugins.cmake
 .claude/skills/flutter-setup-declarative-routing
 .claude/skills/flutter-setup-localization
 .claude/skills/flutter-use-http-package
+AGENTS.md
