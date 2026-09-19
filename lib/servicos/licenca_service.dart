@@ -1,7 +1,9 @@
 import 'dart:convert';
+import 'dart:math';
 import 'package:crypto/crypto.dart';
 import 'package:cryptography/cryptography.dart';
 import 'package:device_info_plus/device_info_plus.dart';
+import 'package:flutter/foundation.dart';
 import 'package:package_info_plus/package_info_plus.dart';
 import '../db/app_storage.dart';
 import '../log_utils.dart';
@@ -54,6 +56,7 @@ class LicencaService {
   static const String _kLicencaSalva = 'ct_licenca_codigo';
   static const String _kLicencaValidada = 'ct_licenca_validada';
   static const String _kUltimoRelogioLicenca = 'ct_licenca_ultimo_relogio';
+  static const String _kIdentificadorWeb = 'ct_licenca_identificador_web';
   static const Duration _toleranciaRetrocessoRelogio = Duration(minutes: 5);
 
   static final _algoritmo = Ed25519();
@@ -90,6 +93,26 @@ class LicencaService {
   }
 
   static Future<String> _obterHashDispositivoBase() async {
+    if (kIsWeb) {
+      final storage = await AppStorage.getInstance();
+      var identificador = storage.getString(_kIdentificadorWeb);
+      if (identificador == null || identificador.isEmpty) {
+        final aleatorio = Random.secure();
+        identificador = List.generate(
+          16,
+          (_) => aleatorio.nextInt(256).toRadixString(16).padLeft(2, '0'),
+        ).join();
+        await storage.setString(_kIdentificadorWeb, identificador);
+      }
+      return sha256
+          .convert(utf8.encode('web|$identificador'))
+          .toString()
+          .toUpperCase()
+          .substring(0, 24)
+          .replaceAllMapped(RegExp(r'.{4}'), (match) => '${match.group(0)}-')
+          .replaceFirst(RegExp(r'-$'), '');
+    }
+
     final deviceInfo = DeviceInfoPlugin();
     final partes = <String>[];
 
