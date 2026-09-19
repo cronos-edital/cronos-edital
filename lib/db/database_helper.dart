@@ -1,13 +1,26 @@
 import 'dart:convert';
+import 'package:flutter/foundation.dart';
 import 'package:sqflite/sqflite.dart';
+import 'package:sqflite_common_ffi_web/sqflite_ffi_web.dart';
 import 'package:path/path.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 class DatabaseHelper {
   static final DatabaseHelper instance = DatabaseHelper._init();
   static Database? _database;
+  static bool _factoryConfigured = false;
 
   DatabaseHelper._init();
+
+  static void _configureFactory() {
+    if (_factoryConfigured) return;
+    if (kIsWeb) {
+      // No navegador, o sqflite usa SQLite WASM persistido no IndexedDB.
+      // O banco continua sendo a fonte principal, como no Android.
+      databaseFactory = databaseFactoryFfiWeb;
+    }
+    _factoryConfigured = true;
+  }
 
   static Future<String> resolverNomeBancoParaCompatibilidade() async {
     final dbPath = await getDatabasesPath();
@@ -23,6 +36,7 @@ class DatabaseHelper {
   }
 
   Future<Database> get database async {
+    _configureFactory();
     if (_database != null) return _database!;
     final nomeBanco = await resolverNomeBancoParaCompatibilidade();
     _database = await _initDB(nomeBanco);

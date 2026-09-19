@@ -82,6 +82,9 @@ jobs:
       - name: Install dependencies
         run: flutter pub get
 
+      - name: Build Web release
+        run: flutter build web --release
+
       - name: Check formatting of changed Dart files
         shell: bash
         run: |
