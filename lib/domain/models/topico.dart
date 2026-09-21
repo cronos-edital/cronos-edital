@@ -26,11 +26,7 @@ class Topico {
     };
 
     return Topico(
-      id: DomainValueReader.requiredString(
-        json,
-        entity: 'Topico',
-        field: 'id',
-      ),
+      id: DomainValueReader.requiredString(json, entity: 'Topico', field: 'id'),
       materiaId: DomainValueReader.requiredString(
         json,
         entity: 'Topico',
