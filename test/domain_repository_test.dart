@@ -34,7 +34,12 @@ void main() {
         {'id': 't1', 'materiaId': 'm1', 'nome': 'Sintaxe', 'estudado': false},
       ]),
       'ct_subtopicos': jsonEncode([
-        {'id': 'st1', 'topicoId': 't1', 'nome': 'Concordância', 'estudado': false},
+        {
+          'id': 'st1',
+          'topicoId': 't1',
+          'nome': 'Concordância',
+          'estudado': false,
+        },
       ]),
       'ct_questoes': jsonEncode([
         {
@@ -87,7 +92,10 @@ void main() {
       valor: false,
     );
     expect(concursoAtualizado?.contarEstatisticas, isFalse);
-    expect((await repository.listarConcursos()).single.contarEstatisticas, isFalse);
+    expect(
+      (await repository.listarConcursos()).single.contarEstatisticas,
+      isFalse,
+    );
 
     final simuladoAtualizado = simulados.single.copyWith(notaGeral: 92);
     await repository.salvarSimulados([simuladoAtualizado]);
