@@ -27,7 +27,8 @@ class ConcursoCard extends StatelessWidget {
     final tema = Theme.of(context);
     final esquema = tema.colorScheme;
     final dados = concurso.concurso;
-    final banca = dados.banca ??
+    final banca =
+        dados.banca ??
         dados.extras['instituicao']?.toString() ??
         'Banca indefinida';
     final cargo = dados.extras['cargo']?.toString() ?? 'Cargo indefinido';
@@ -190,7 +191,9 @@ class ConcursoCard extends StatelessWidget {
                 const SizedBox(height: 14),
                 Row(
                   children: [
-                    Expanded(child: _MiniEstatistica(valor: horas, rotulo: 'HORAS')),
+                    Expanded(
+                      child: _MiniEstatistica(valor: horas, rotulo: 'HORAS'),
+                    ),
                     const SizedBox(width: 8),
                     Expanded(
                       child: _MiniEstatistica(
