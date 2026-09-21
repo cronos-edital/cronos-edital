@@ -49,11 +49,7 @@ class Sessao {
     };
 
     return Sessao(
-      id: DomainValueReader.requiredString(
-        json,
-        entity: 'Sessao',
-        field: 'id',
-      ),
+      id: DomainValueReader.requiredString(json, entity: 'Sessao', field: 'id'),
       concursoId: DomainValueReader.requiredString(
         json,
         entity: 'Sessao',
