@@ -191,10 +191,7 @@ class DomainRepository {
     );
   }
 
-  Future<List<T>> _lerColecao<T>(
-    String key,
-    DomainFactory<T> factory,
-  ) async {
+  Future<List<T>> _lerColecao<T>(String key, DomainFactory<T> factory) async {
     final records = await _storage.lerListaJsonProtegida(
       key,
       origem: 'DomainRepository.$key',
