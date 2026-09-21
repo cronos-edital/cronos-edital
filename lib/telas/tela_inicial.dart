@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import '../db/app_storage.dart';
+import '../domain/models/concurso_resumo.dart';
 import '../servicos/streak_service.dart';
 import '../servicos/recordes_pessoais_service.dart';
 import '../servicos/ranking_materias_service.dart';
@@ -32,7 +33,7 @@ class TelaInicialMobile extends StatefulWidget {
 
 class _TelaInicialMobileState extends State<TelaInicialMobile> {
   bool _carregando = true;
-  List<dynamic> _concursos = [];
+  List<ConcursoResumo> _concursos = [];
   int _totalConcursos = 0;
   int _totalSegundosGerais = 0;
   int _totalQuestoesGerais = 0;
@@ -107,25 +108,22 @@ class _TelaInicialMobileState extends State<TelaInicialMobile> {
   }
 
   Future<void> _alternarContarEstatisticas(
-    Map<String, dynamic> concurso,
+    ConcursoResumo concurso,
     bool valor,
   ) async {
-    setState(() => concurso['contarEstatisticas'] = valor);
-    await TelaInicialController.alterarContarEstatisticas(
-      concurso['id'].toString(),
-      valor,
-    );
+    await TelaInicialController.alterarContarEstatisticas(concurso.id, valor);
     await _carregarDadosLocais();
   }
 
   Future<void> _abrirEdital(
     BuildContext context,
-    Map<String, dynamic> concurso,
+    ConcursoResumo concurso,
   ) async {
     await Navigator.push(
       context,
       MaterialPageRoute(
-        builder: (context) => edital_tela.TelaEdital(concurso: concurso),
+        builder: (context) =>
+            edital_tela.TelaEdital(concurso: concurso.concurso),
       ),
     );
     await _carregarDadosLocais();
@@ -147,13 +145,14 @@ class _TelaInicialMobileState extends State<TelaInicialMobile> {
 
   Future<void> _editarConcurso(
     BuildContext context,
-    Map<String, dynamic> concurso,
+    ConcursoResumo concurso,
   ) async {
     final resultado = await Navigator.push(
       context,
       MaterialPageRoute(
-        builder: (context) =>
-            cadastro_tela.TelaCadastroEdital(concursoExistente: concurso),
+        builder: (context) => cadastro_tela.TelaCadastroEdital(
+          concursoExistente: concurso.concurso.toJson(),
+        ),
       ),
     );
     if (resultado == true) await _carregarDadosLocais();
@@ -161,9 +160,9 @@ class _TelaInicialMobileState extends State<TelaInicialMobile> {
 
   Future<void> _confirmarEExcluirConcurso(
     BuildContext context,
-    Map<String, dynamic> concurso,
+    ConcursoResumo concurso,
   ) async {
-    final nome = concurso['nome'] ?? concurso['titulo'] ?? 'este concurso';
+    final nome = concurso.nome;
     final confirmar = await showDialog<bool>(
       context: context,
       builder: (context) => AlertDialog(
@@ -188,7 +187,7 @@ class _TelaInicialMobileState extends State<TelaInicialMobile> {
     if (confirmar != true) return;
 
     final storage = await AppStorage.getInstance();
-    await storage.apagarConcursoCompleto(concurso['id'].toString());
+    await storage.apagarConcursoCompleto(concurso.id);
     await _carregarDadosLocais();
 
     if (context.mounted) {
@@ -602,8 +601,6 @@ class _TelaInicialMobileState extends State<TelaInicialMobile> {
 
     return Column(
       children: _concursos
-          .whereType<Map>()
-          .map((item) => Map<String, dynamic>.from(item))
           .map(
             (concurso) => ConcursoCard(
               concurso: concurso,

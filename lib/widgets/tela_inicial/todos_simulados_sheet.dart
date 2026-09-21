@@ -47,14 +47,8 @@ class TodosSimuladosSheet extends StatelessWidget {
               )
             else
               ...dados.concursoIdsOrdenados.map((concursoId) {
-                final nomeEdital =
-                    (dados.concursosPorId[concursoId]?['titulo'] ??
-                            dados.concursosPorId[concursoId]?['nome'] ??
-                            'Edital')
-                        .toString();
-                final simuladosDoEdital =
-                    dados.simuladosPorConcurso[concursoId] ??
-                    const <Map<String, dynamic>>[];
+                final nomeEdital = dados.concursosPorId[concursoId]?.nome ?? 'Edital';
+                final simuladosDoEdital = dados.simuladosPorConcurso[concursoId] ?? const [];
 
                 return Container(
                   width: double.infinity,
@@ -74,10 +68,7 @@ class TodosSimuladosSheet extends StatelessWidget {
                       ),
                       const SizedBox(height: 8),
                       ...simuladosDoEdital.map((simulado) {
-                        final nome = (simulado['nome'] ?? 'Simulado').toString();
-                        final nota = num.tryParse(simulado['pct']?.toString() ?? '0') ?? 0;
-                        final data = (simulado['criadoEm'] ?? '').toString();
-
+                        final nota = simulado.notaGeral;
                         return Padding(
                           padding: const EdgeInsets.only(bottom: 8),
                           child: Row(
@@ -114,12 +105,12 @@ class TodosSimuladosSheet extends StatelessWidget {
                                   crossAxisAlignment: CrossAxisAlignment.start,
                                   children: [
                                     Text(
-                                      nome,
+                                      simulado.nome,
                                       style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w600),
                                     ),
                                     const SizedBox(height: 2),
                                     Text(
-                                      _formatarData(data),
+                                      _formatarData(simulado.criadoEm),
                                       style: const TextStyle(fontSize: 10, color: Colors.grey),
                                     ),
                                   ],
@@ -139,9 +130,6 @@ class TodosSimuladosSheet extends StatelessWidget {
     );
   }
 
-  String _formatarData(String data) {
-    return data.length >= 10
-        ? '${data.substring(8, 10)}/${data.substring(5, 7)}/${data.substring(0, 4)}'
-        : data;
-  }
+  String _formatarData(DateTime data) =>
+      '${data.day.toString().padLeft(2, '0')}/${data.month.toString().padLeft(2, '0')}/${data.year}';
 }
