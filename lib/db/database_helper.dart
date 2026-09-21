@@ -49,7 +49,7 @@ class DatabaseHelper {
 
     return await openDatabase(
       path,
-      version: 8,
+      version: 9,
       onCreate: _createDB,
       onUpgrade: _upgradeDB,
       onConfigure: (db) async {
@@ -97,6 +97,9 @@ class DatabaseHelper {
       await _repararRegistrosOrfaos(db);
       await _recriarTabelasComIntegridade(db);
     }
+    if (oldVersion < 9 && newVersion >= 9) {
+      await db.execute('ALTER TABLE concursos ADD COLUMN payload TEXT');
+    }
   }
 
   Future _createDB(Database db, int version) async {
@@ -107,7 +110,8 @@ class DatabaseHelper {
         banca TEXT,
         logoBase64 TEXT,
         logoEmoji TEXT,
-        updatedAt TEXT
+        updatedAt TEXT,
+        payload TEXT
       )
     ''');
 
@@ -176,6 +180,44 @@ class DatabaseHelper {
     await db.execute(
       'CREATE INDEX IF NOT EXISTS idx_sessoes_concurso ON sessoes (concursoId)',
     );
+  }
+
+  Map<String, Object?> _concursoParaPersistencia(
+    Map<String, dynamic> concurso,
+  ) {
+    final id = concurso['id']?.toString();
+    if (id == null || id.isEmpty) {
+      throw ArgumentError('Concurso sem identificador.');
+    }
+
+    return <String, Object?>{
+      'id': id,
+      'nome': (concurso['nome'] ?? concurso['titulo'] ?? '').toString(),
+      'banca': (concurso['banca'] ?? '').toString(),
+      'logoBase64': concurso['logoBase64']?.toString(),
+      'logoEmoji': concurso['logoEmoji']?.toString(),
+      'updatedAt': concurso['updatedAt']?.toString(),
+      'payload': jsonEncode(concurso),
+    };
+  }
+
+  Map<String, dynamic> _concursoDoBanco(Map<String, Object?> row) {
+    final colunas = Map<String, dynamic>.from(row);
+    final rawPayload = colunas.remove('payload');
+    final resultado = <String, dynamic>{};
+
+    if (rawPayload is String && rawPayload.isNotEmpty) {
+      final decoded = jsonDecode(rawPayload);
+      if (decoded is! Map) {
+        throw FormatException('Payload de concurso deve conter um objeto JSON');
+      }
+      resultado.addAll(Map<String, dynamic>.from(decoded));
+    }
+
+    // As colunas canônicas vencem o payload porque são usadas para relações,
+    // consultas e sincronização. O payload preserva os demais campos de domínio.
+    resultado.addAll(colunas);
+    return resultado;
   }
 
   Future<String?> lerConfiguracao(String key) async {
@@ -464,14 +506,11 @@ class DatabaseHelper {
       for (final concurso in concursos) {
         final id = concurso['id']?.toString();
         if (id == null || id.isEmpty) continue;
-        await txn.insert('concursos', {
-          'id': id,
-          'nome': (concurso['nome'] ?? '').toString(),
-          'banca': (concurso['banca'] ?? '').toString(),
-          'logoBase64': concurso['logoBase64']?.toString(),
-          'logoEmoji': concurso['logoEmoji']?.toString(),
-          'updatedAt': concurso['updatedAt']?.toString(),
-        }, conflictAlgorithm: ConflictAlgorithm.replace);
+        await txn.insert(
+          'concursos',
+          _concursoParaPersistencia(concurso),
+          conflictAlgorithm: ConflictAlgorithm.replace,
+        );
       }
     });
   }
@@ -565,14 +604,11 @@ class DatabaseHelper {
             )) {
           continue;
         }
-        await txn.insert('concursos', {
-          'id': id,
-          'nome': (c['nome'] ?? '').toString(),
-          'banca': (c['banca'] ?? '').toString(),
-          'logoBase64': c['logoBase64']?.toString(),
-          'logoEmoji': c['logoEmoji']?.toString(),
-          'updatedAt': c['updatedAt']?.toString(),
-        }, conflictAlgorithm: ConflictAlgorithm.replace);
+        await txn.insert(
+          'concursos',
+          _concursoParaPersistencia(c),
+          conflictAlgorithm: ConflictAlgorithm.replace,
+        );
       }
     });
   }
@@ -629,7 +665,7 @@ class DatabaseHelper {
   Future<List<Map<String, dynamic>>> getConcursos() async {
     final db = await instance.database;
     final result = await db.query('concursos');
-    return result.map((e) => Map<String, dynamic>.from(e)).toList();
+    return result.map(_concursoDoBanco).toList();
   }
 
   Future<List<Map<String, dynamic>>> getMateriasPorConcurso(
@@ -648,7 +684,7 @@ class DatabaseHelper {
     final db = await instance.database;
     await db.insert(
       'concursos',
-      concurso,
+      _concursoParaPersistencia(concurso),
       conflictAlgorithm: ConflictAlgorithm.replace,
     );
   }
@@ -683,13 +719,11 @@ class DatabaseHelper {
       if (existente.isNotEmpty) {
         throw StateError('O concurso $concursoId já está instalado.');
       }
-      await txn.insert('concursos', {
-        'id': concursoId,
-        'nome': (concurso['nome'] ?? '').toString(),
-        'banca': (concurso['banca'] ?? '').toString(),
-        'logoBase64': concurso['logoBase64']?.toString(),
-        'logoEmoji': concurso['logoEmoji']?.toString(),
-      }, conflictAlgorithm: ConflictAlgorithm.replace);
+      await txn.insert(
+        'concursos',
+        _concursoParaPersistencia(concurso),
+        conflictAlgorithm: ConflictAlgorithm.replace,
+      );
       await txn.delete(
         'materias',
         where: 'concursoId = ?',
