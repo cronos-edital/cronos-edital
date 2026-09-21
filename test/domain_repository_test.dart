@@ -1,4 +1,5 @@
 import 'dart:convert';
+import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -8,9 +9,14 @@ import 'package:tracker_editais/domain/repositories/domain_repository.dart';
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
 
-  setUpAll(() {
+  setUpAll(() async {
     sqfliteFfiInit();
     databaseFactory = databaseFactoryFfi;
+
+    final databaseDirectory = Directory.systemTemp.createTempSync(
+      'tracker_editais_domain_repository_',
+    );
+    await databaseFactory.setDatabasesPath(databaseDirectory.path);
   });
 
   test('DomainRepository lê, valida e persiste entidades tipadas', () async {
