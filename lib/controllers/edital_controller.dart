@@ -1,20 +1,24 @@
+import '../domain/models/concurso.dart';
+import '../domain/models/materia_resumo.dart';
 import '../domain/models/questao.dart';
 import '../domain/models/sessao.dart';
+import '../domain/models/subtopico.dart';
+import '../domain/models/topico.dart';
 import '../domain/repositories/domain_repository.dart';
 
 class EditalProcessadoData {
-  final List<Map<String, dynamic>> materiasDesteConcurso;
+  final List<MateriaResumo> materiasDesteConcurso;
   final int totalSegundosConcurso;
   final int totalResolvidasConcurso;
   final int totalAcertosConcurso;
   final int totalTopicosConcurso;
   final int totalTopicosConcluidosConcurso;
   final int segundosNaoAtribuidos;
-  final List<dynamic> todosTopicos;
-  final List<dynamic> todosSubtopicos;
-  final List<dynamic> todasQuestoes;
+  final List<Topico> todosTopicos;
+  final List<Subtopico> todosSubtopicos;
+  final List<Questao> todasQuestoes;
 
-  EditalProcessadoData({
+  const EditalProcessadoData({
     required this.materiasDesteConcurso,
     required this.totalSegundosConcurso,
     required this.totalResolvidasConcurso,
@@ -29,24 +33,17 @@ class EditalProcessadoData {
 }
 
 class EditalController {
-  static Future<void> atualizarConfiguracoesData({
-    required Map<String, dynamic> concurso,
+  static Future<Concurso?> atualizarConfiguracoesData({
+    required Concurso concurso,
     required bool preEdital,
     required DateTime? dataProva,
   }) async {
-    final concursoId = (concurso['id'] ?? '').toString();
-    if (concursoId.isEmpty) return;
-
     final repository = await DomainRepository.create();
-    final atualizado = await repository.atualizarConfiguracoesConcurso(
-      concursoId: concursoId,
+    return repository.atualizarConfiguracoesConcurso(
+      concursoId: concurso.id,
       preEdital: preEdital,
       dataProva: dataProva,
     );
-    if (atualizado == null) return;
-
-    concurso['preEdital'] = atualizado.preEdital;
-    concurso['data_prova'] = atualizado.dataProva?.toIso8601String();
   }
 
   static Future<EditalProcessadoData> processarEdital(String concursoId) async {
@@ -73,12 +70,10 @@ class EditalController {
     final sessoesAindaNaoAtribuidas = todasSessoes
         .where((sessao) => sessao.concursoId == concursoId)
         .toList();
-
     final questoesAindaNaoAtribuidas = todasQuestoes
         .where((questao) => questao.concursoId == concursoId)
         .toList();
-
-    final materiasParaUi = <Map<String, dynamic>>[];
+    final materiasComResumo = <MateriaResumo>[];
 
     for (final materia in materiasDoConcurso) {
       final topicosDaMateria = todosTopicos
@@ -128,13 +123,16 @@ class EditalController {
           .where((topico) => topico.estudado == true)
           .length;
 
-      final materiaUi = materia.toJson();
-      materiaUi['_segundos'] = segundos;
-      materiaUi['_resolvidas'] = resolvidas;
-      materiaUi['_acertos'] = acertos;
-      materiaUi['_topicosTotal'] = topicosDaMateria.length;
-      materiaUi['_topicosConcluidos'] = topicosConcluidos;
-      materiasParaUi.add(materiaUi);
+      materiasComResumo.add(
+        MateriaResumo(
+          materia: materia,
+          segundos: segundos,
+          resolvidas: resolvidas,
+          acertos: acertos,
+          topicosTotal: topicosDaMateria.length,
+          topicosConcluidos: topicosConcluidos,
+        ),
+      );
 
       totalSegundosConcurso += segundos;
       totalResolvidasConcurso += resolvidas;
@@ -155,18 +153,16 @@ class EditalController {
     }
 
     return EditalProcessadoData(
-      materiasDesteConcurso: materiasParaUi,
+      materiasDesteConcurso: List<MateriaResumo>.unmodifiable(materiasComResumo),
       totalSegundosConcurso: totalSegundosConcurso,
       totalResolvidasConcurso: totalResolvidasConcurso,
       totalAcertosConcurso: totalAcertosConcurso,
       totalTopicosConcurso: totalTopicosConcurso,
       totalTopicosConcluidosConcurso: totalTopicosConcluidosConcurso,
       segundosNaoAtribuidos: segundosNaoAtribuidos,
-      todosTopicos: todosTopicos.map((topico) => topico.toJson()).toList(),
-      todosSubtopicos: todosSubtopicos
-          .map((subtopico) => subtopico.toJson())
-          .toList(),
-      todasQuestoes: todasQuestoes.map((questao) => questao.toJson()).toList(),
+      todosTopicos: todosTopicos,
+      todosSubtopicos: todosSubtopicos,
+      todasQuestoes: todasQuestoes,
     );
   }
 }

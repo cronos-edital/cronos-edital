@@ -7,17 +7,21 @@ import 'tela_historico.dart';
 import 'tela_simulados.dart';
 import 'tela_dashboard_simulados.dart';
 import 'tela_cronograma.dart';
+import '../domain/models/concurso.dart';
+import '../domain/models/materia_resumo.dart';
+import '../domain/models/questao.dart';
+import '../domain/models/subtopico.dart';
+import '../domain/models/topico.dart';
 import '../servicos/vinculo_materias_service.dart';
 import '../controllers/edital_controller.dart';
 import '../utils/tempo_utils.dart';
-import '../log_utils.dart';
 import '../widgets/edital/configurar_data_dialog.dart';
 import '../widgets/edital/edital_estatistica_card.dart';
 import '../widgets/edital/materia_card.dart';
 import '../widgets/edital/vincular_materia_sheet.dart';
 
 class TelaEdital extends StatefulWidget {
-  final Map<String, dynamic> concurso;
+  final Concurso concurso;
 
   const TelaEdital({super.key, required this.concurso});
 
@@ -27,10 +31,11 @@ class TelaEdital extends StatefulWidget {
 
 class _TelaEditalState extends State<TelaEdital> {
   bool _carregando = true;
-  List<Map<String, dynamic>> _materiasDesteConcurso = [];
-  List<dynamic> _todosTopicos = [];
-  List<dynamic> _todosSubtopicos = [];
-  List<dynamic> _todasQuestoes = [];
+  late Concurso _concurso;
+  List<MateriaResumo> _materiasDesteConcurso = [];
+  List<Topico> _todosTopicos = [];
+  List<Subtopico> _todosSubtopicos = [];
+  List<Questao> _todasQuestoes = [];
 
   int _totalSegundosConcurso = 0;
   int _totalResolvidasConcurso = 0;
@@ -42,15 +47,14 @@ class _TelaEditalState extends State<TelaEdital> {
   @override
   void initState() {
     super.initState();
+    _concurso = widget.concurso;
     _carregarEdital();
   }
 
   Future<void> _carregarEdital() async {
     setState(() => _carregando = true);
 
-    final resultado = await EditalController.processarEdital(
-      widget.concurso['id'].toString(),
-    );
+    final resultado = await EditalController.processarEdital(_concurso.id);
 
     if (!mounted) return;
     setState(() {
@@ -70,45 +74,37 @@ class _TelaEditalState extends State<TelaEdital> {
   }
 
   String _calcularDiasProva() {
-    final dataProvaString =
-        widget.concurso['data_prova'] ?? widget.concurso['dataProva'] ?? '';
-    if (dataProvaString.toString().isEmpty) return 'Data não definida';
+    final dataOriginal = _concurso.dataProva;
+    if (dataOriginal == null) return 'Data não definida';
 
-    try {
-      var dataProva = DateTime.parse(dataProvaString.toString());
-      var hoje = DateTime.now();
-      hoje = DateTime(hoje.year, hoje.month, hoje.day);
-      dataProva = DateTime(dataProva.year, dataProva.month, dataProva.day);
-      final diferenca = dataProva.difference(hoje).inDays;
-      return diferenca < 0
-          ? '0 dias para a prova'
-          : '$diferenca dias para a prova';
-    } catch (e) {
-      logErroTratado('TelaEdital._calcularDiasProva', e);
-      return 'Data não definida';
-    }
+    var dataProva = dataOriginal;
+    var hoje = DateTime.now();
+    hoje = DateTime(hoje.year, hoje.month, hoje.day);
+    dataProva = DateTime(dataProva.year, dataProva.month, dataProva.day);
+    final diferenca = dataProva.difference(hoje).inDays;
+    return diferenca < 0
+        ? '0 dias para a prova'
+        : '$diferenca dias para a prova';
   }
 
   Future<void> _alterarConfiguracoesData() async {
-    final dataAtualStr =
-        widget.concurso['data_prova'] ?? widget.concurso['dataProva'] ?? '';
     final configuracao = await ConfigurarDataDialog.show(
       context,
-      preEditalInicial: widget.concurso['preEdital'] == true,
-      dataProvaInicial: dataAtualStr.toString().isEmpty
-          ? null
-          : DateTime.tryParse(dataAtualStr.toString()),
+      preEditalInicial: _concurso.preEdital == true,
+      dataProvaInicial: _concurso.dataProva,
     );
 
     if (configuracao == null) return;
 
-    await EditalController.atualizarConfiguracoesData(
-      concurso: widget.concurso,
+    final atualizado = await EditalController.atualizarConfiguracoesData(
+      concurso: _concurso,
       preEdital: configuracao.preEdital,
       dataProva: configuracao.dataProva,
     );
 
-    if (mounted) setState(() {});
+    if (mounted && atualizado != null) {
+      setState(() => _concurso = atualizado);
+    }
   }
 
   Future<void> _abrirCronometro({String? materiaId, String? topicoId}) async {
@@ -116,7 +112,7 @@ class _TelaEditalState extends State<TelaEdital> {
       context,
       MaterialPageRoute(
         builder: (context) => CronometroScreen(
-          concursoIdInicial: widget.concurso['id'].toString(),
+          concursoIdInicial: _concurso.id,
           materiaIdInicial: materiaId,
           topicoIdInicial: topicoId,
         ),
@@ -125,27 +121,27 @@ class _TelaEditalState extends State<TelaEdital> {
     if (resultado == true) await _carregarEdital();
   }
 
-  Future<void> _abrirMateria(Map<String, dynamic> materia) async {
-    final materiaId = materia['id'].toString();
+  Future<void> _abrirMateria(MateriaResumo materia) async {
     final topicosDaMateria = _todosTopicos
-        .whereType<Map>()
-        .where((t) => (t['materiaId'] ?? '').toString() == materiaId)
-        .map((t) => Map<String, dynamic>.from(t))
+        .where((topico) => topico.materiaId == materia.id)
+        .map((topico) => topico.toJson())
         .toList();
 
     final resultado = await Navigator.push(
       context,
       MaterialPageRoute(
         builder: (context) => TelaMateriaDetalhes(
-          nomeMateria: materia['nome'] ?? materia['titulo'] ?? 'Matéria',
-          concursoId: widget.concurso['id'].toString(),
-          materiaId: materiaId,
+          nomeMateria: materia.nome,
+          concursoId: _concurso.id,
+          materiaId: materia.id,
           topicos: topicosDaMateria,
-          subtopicos: _todosSubtopicos,
-          questoes: _todasQuestoes,
-          totalSegundos: materia['_segundos'] ?? 0,
-          totalResolvidas: materia['_resolvidas'] ?? 0,
-          totalAcertos: materia['_acertos'] ?? 0,
+          subtopicos: _todosSubtopicos
+              .map((subtopico) => subtopico.toJson())
+              .toList(),
+          questoes: _todasQuestoes.map((questao) => questao.toJson()).toList(),
+          totalSegundos: materia.segundos,
+          totalResolvidas: materia.resolvidas,
+          totalAcertos: materia.acertos,
         ),
       ),
     );
@@ -153,7 +149,7 @@ class _TelaEditalState extends State<TelaEdital> {
   }
 
   Future<void> _abrirVincularMateria() async {
-    final idConcurso = widget.concurso['id'].toString();
+    final idConcurso = _concurso.id;
     final candidatas = await VinculoMateriasService.listarMateriasDisponiveis(
       idConcurso,
     );
@@ -211,8 +207,6 @@ class _TelaEditalState extends State<TelaEdital> {
 
   @override
   Widget build(BuildContext context) {
-    final titulo =
-        widget.concurso['titulo'] ?? widget.concurso['nome'] ?? 'Edital';
     final diasProva = _calcularDiasProva();
     final horasEstudadas = TempoUtils.formatarDuracao(_totalSegundosConcurso);
     final questoesResolvidas = _totalResolvidasConcurso.toString();
@@ -228,7 +222,7 @@ class _TelaEditalState extends State<TelaEdital> {
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             Text(
-              titulo.toString(),
+              _concurso.nome,
               style: const TextStyle(fontSize: 18, fontWeight: FontWeight.bold),
               overflow: TextOverflow.ellipsis,
             ),
@@ -259,7 +253,8 @@ class _TelaEditalState extends State<TelaEdital> {
             onPressed: () => Navigator.push(
               context,
               MaterialPageRoute(
-                builder: (context) => TelaHistorico(concurso: widget.concurso),
+                builder: (context) =>
+                    TelaHistorico(concurso: _concurso.toJson()),
               ),
             ),
           ),
@@ -278,12 +273,14 @@ class _TelaEditalState extends State<TelaEdital> {
               onRefresh: _carregarEdital,
               child: CustomScrollView(
                 slivers: [
-                  SliverToBoxAdapter(child: _gradeEstatisticas(
-                    horasEstudadas: horasEstudadas,
-                    questoesResolvidas: questoesResolvidas,
-                    taxaAcertos: taxaAcertos,
-                    topicosConcluidos: topicosConcluidosStr,
-                  )),
+                  SliverToBoxAdapter(
+                    child: _gradeEstatisticas(
+                      horasEstudadas: horasEstudadas,
+                      questoesResolvidas: questoesResolvidas,
+                      taxaAcertos: taxaAcertos,
+                      topicosConcluidos: topicosConcluidosStr,
+                    ),
+                  ),
                   if (_segundosNaoAtribuidos > 0)
                     SliverToBoxAdapter(child: _avisoTempoNaoAtribuido()),
                   SliverToBoxAdapter(child: _cabecalhoMaterias()),
@@ -297,9 +294,8 @@ class _TelaEditalState extends State<TelaEdital> {
                           return MateriaCard(
                             materia: materia,
                             onAbrir: () => _abrirMateria(materia),
-                            onEstudar: () => _abrirCronometro(
-                              materiaId: materia['id'].toString(),
-                            ),
+                            onEstudar: () =>
+                                _abrirCronometro(materiaId: materia.id),
                           );
                         },
                         childCount: _materiasDesteConcurso.length,
@@ -319,15 +315,15 @@ class _TelaEditalState extends State<TelaEdital> {
       onSelected: (value) {
         Widget? destino;
         if (value == 'cronograma') {
-          destino = TelaCronograma(concurso: widget.concurso);
+          destino = TelaCronograma(concurso: _concurso.toJson());
         } else if (value == 'simulados') {
-          destino = TelaSimulados(concurso: widget.concurso);
+          destino = TelaSimulados(concurso: _concurso);
         } else if (value == 'progresso') {
-          destino = TelaDashboardSimulados(concurso: widget.concurso);
+          destino = TelaDashboardSimulados(concurso: _concurso.toJson());
         } else if (value == 'revisoes') {
-          destino = TelaRevisoes(concurso: widget.concurso);
+          destino = TelaRevisoes(concurso: _concurso.toJson());
         } else if (value == 'flashcards') {
-          destino = TelaFlashcardsMobile(concurso: widget.concurso);
+          destino = TelaFlashcardsMobile(concurso: _concurso.toJson());
         }
         if (destino != null) {
           Navigator.push(context, MaterialPageRoute(builder: (_) => destino!));
@@ -478,8 +474,14 @@ class _TelaEditalState extends State<TelaEdital> {
           const Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Text('Matérias', style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold)),
-              Text('Toque para ver os tópicos', style: TextStyle(fontSize: 12, color: Colors.grey)),
+              Text(
+                'Matérias',
+                style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold),
+              ),
+              Text(
+                'Toque para ver os tópicos',
+                style: TextStyle(fontSize: 12, color: Colors.grey),
+              ),
             ],
           ),
           Row(
@@ -499,7 +501,10 @@ class _TelaEditalState extends State<TelaEdital> {
                 ),
                 child: Text(
                   '${_materiasDesteConcurso.length} matérias',
-                  style: const TextStyle(fontSize: 10, fontWeight: FontWeight.bold),
+                  style: const TextStyle(
+                    fontSize: 10,
+                    fontWeight: FontWeight.bold,
+                  ),
                 ),
               ),
             ],

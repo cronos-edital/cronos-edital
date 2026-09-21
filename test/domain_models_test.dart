@@ -4,6 +4,7 @@ import 'package:tracker_editais/domain/models/domain_parse_exception.dart';
 import 'package:tracker_editais/domain/models/materia.dart';
 import 'package:tracker_editais/domain/models/questao.dart';
 import 'package:tracker_editais/domain/models/sessao.dart';
+import 'package:tracker_editais/domain/models/simulado.dart';
 import 'package:tracker_editais/domain/models/subtopico.dart';
 import 'package:tracker_editais/domain/models/topico.dart';
 
@@ -110,6 +111,53 @@ void main() {
           'concursoId': 'c1',
           'data': '2026-09-21',
           'duracaoSegundos': '1800',
+        }),
+        throwsA(isA<DomainParseException>()),
+      );
+    });
+
+    test('Simulado normaliza aliases, notas por matéria e round-trip', () {
+      final simulado = Simulado.fromJson(<String, dynamic>{
+        'id': 'sim-1',
+        'concurso_id': 'c1',
+        'titulo': 'Simulado inicial',
+        'data': '2026-09-20',
+        'notaGeral': '82,5',
+        'observacoes': 'bom desempenho',
+        'notasPorMateria': {'m1': 90, 'm2': '75.5'},
+        'campoLegado': true,
+      });
+
+      expect(simulado.concursoId, 'c1');
+      expect(simulado.nome, 'Simulado inicial');
+      expect(simulado.notaGeral, 82.5);
+      expect(simulado.notasPorMateria['m2'], 75.5);
+      expect(simulado.toJson()['campoLegado'], isTrue);
+
+      final roundTrip = Simulado.fromJson(simulado.toJson());
+      expect(roundTrip.id, simulado.id);
+      expect(roundTrip.notaGeral, simulado.notaGeral);
+      expect(roundTrip.notasPorMateria, simulado.notasPorMateria);
+    });
+
+    test('Simulado rejeita data ausente e nota fora do intervalo', () {
+      expect(
+        () => Simulado.fromJson(<String, dynamic>{
+          'id': 'sim-sem-data',
+          'concursoId': 'c1',
+          'nome': 'Inválido',
+          'pct': 70,
+        }),
+        throwsA(isA<DomainParseException>()),
+      );
+
+      expect(
+        () => Simulado.fromJson(<String, dynamic>{
+          'id': 'sim-nota',
+          'concursoId': 'c1',
+          'nome': 'Inválido',
+          'criadoEm': '2026-09-20',
+          'pct': 101,
         }),
         throwsA(isA<DomainParseException>()),
       );
