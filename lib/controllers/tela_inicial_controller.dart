@@ -1,6 +1,6 @@
 import 'dart:convert';
 import '../db/app_storage.dart';
-import '../db/database_helper.dart';
+import '../domain/repositories/domain_repository.dart';
 import '../log_utils.dart';
 import 'package:tracker_editais/servicos/streak_service.dart';
 import 'package:tracker_editais/servicos/recordes_pessoais_service.dart';
@@ -45,92 +45,63 @@ class SimuladosAgrupadosData {
 
 class TelaInicialController {
   static Future<TelaInicialData> carregarDadosCompletos() async {
-    final prefs = await AppStorage.getInstance();
+    final repository = await DomainRepository.create();
+    final concursos = await repository.listarConcursos();
+    final materias = await repository.listarMaterias();
+    final sessoes = await repository.listarSessoes();
+    final questoes = await repository.listarQuestoes();
+    final topicos = await repository.listarTopicos();
 
-    final concursosDecodificados = await DatabaseHelper.instance.getConcursos();
-    final db = await DatabaseHelper.instance.database;
-    final materiasRaw = await db.query('materias');
-    final materiasDecodificadas = materiasRaw
-        .map((e) => Map<String, dynamic>.from(e))
-        .toList();
-    final sessoesDecodificadas = await DatabaseHelper.instance.getSessoes();
-
-    final questoesJson = prefs.getString('ct_questoes');
-    final List<dynamic> questoesDecodificadas = questoesJson != null
-        ? jsonDecode(questoesJson)
-        : [];
-
-    final topicosJson = prefs.getString('ct_topicos');
-    final List<dynamic> topicosDecodificados = topicosJson != null
-        ? jsonDecode(topicosJson)
-        : [];
+    final concursosParaUi = concursos.map((concurso) => concurso.toJson()).toList();
 
     var totalSegundosGerais = 0;
     var totalQuestoesGerais = 0;
     var totalAcertosGerais = 0;
 
-    if (concursosDecodificados.isNotEmpty) {
-      for (final s in sessoesDecodificadas) {
-        totalSegundosGerais +=
-            int.tryParse(s['duracaoSegundos']?.toString() ?? '0') ?? 0;
-      }
+    for (final sessao in sessoes) {
+      totalSegundosGerais += sessao.duracaoSegundos;
+    }
 
-      for (final q in questoesDecodificadas) {
-        totalQuestoesGerais +=
-            int.tryParse(q['resolvidas']?.toString() ?? '0') ?? 0;
-        totalAcertosGerais +=
-            int.tryParse(q['acertos']?.toString() ?? '0') ?? 0;
-      }
+    for (final questao in questoes) {
+      totalQuestoesGerais += questao.resolvidas;
+      totalAcertosGerais += questao.acertos;
+    }
 
-      for (final c in concursosDecodificados) {
-        final cId = c['id'].toString();
+    for (var index = 0; index < concursos.length; index++) {
+      final concurso = concursos[index];
+      final concursoUi = concursosParaUi[index];
+      final materiasDoConcurso = materias
+          .where((materia) => materia.concursoId == concurso.id)
+          .toList();
 
-        final matsConcurso = materiasDecodificadas
-            .where(
-              (m) =>
-                  (m['concursoId'] ??
-                          m['concurso_id'] ??
-                          m['id_concurso'] ??
-                          '')
-                      .toString() ==
-                  cId,
-            )
-            .toList();
-        c['total_materias'] = matsConcurso.length;
+      concursoUi['total_materias'] = materiasDoConcurso.length;
 
-        var topicosTotal = 0;
-        var topicosConc = 0;
-        final matsIds = matsConcurso.map((m) => m['id'].toString()).toSet();
+      final materiaIds = materiasDoConcurso.map((materia) => materia.id).toSet();
+      final topicosDoConcurso = topicos
+          .where((topico) => materiaIds.contains(topico.materiaId))
+          .toList();
 
-        for (final t in topicosDecodificados) {
-          if (t is Map && matsIds.contains((t['materiaId'] ?? '').toString())) {
-            topicosTotal++;
-            if (t['estudado'] == true) topicosConc++;
-          }
-        }
-        c['total_topicos'] = topicosTotal;
-        c['topicos_concluidos'] = topicosConc;
+      concursoUi['total_topicos'] = topicosDoConcurso.length;
+      concursoUi['topicos_concluidos'] = topicosDoConcurso
+          .where((topico) => topico.estudado == true)
+          .length;
 
-        var cSegundos = 0;
-        for (final s in sessoesDecodificadas) {
-          if ((s['concursoId'] ?? '').toString() == cId) {
-            cSegundos +=
-                int.tryParse(s['duracaoSegundos']?.toString() ?? '0') ?? 0;
-          }
-        }
-        c['_segundosCalculados'] = cSegundos;
+      final segundosDoConcurso = sessoes
+          .where((sessao) => sessao.concursoId == concurso.id)
+          .fold<int>(0, (total, sessao) => total + sessao.duracaoSegundos);
+      concursoUi['_segundosCalculados'] = segundosDoConcurso;
 
-        var cRes = 0;
-        var cAcertos = 0;
-        for (final q in questoesDecodificadas) {
-          if ((q['concursoId'] ?? '').toString() == cId) {
-            cRes += int.tryParse(q['resolvidas']?.toString() ?? '0') ?? 0;
-            cAcertos += int.tryParse(q['acertos']?.toString() ?? '0') ?? 0;
-          }
-        }
-        c['_questoesCalculadas'] = cRes;
-        c['_acertosCalculados'] = cAcertos;
-      }
+      final questoesDoConcurso = questoes.where(
+        (questao) => questao.concursoId == concurso.id,
+      );
+      concursoUi['_questoesCalculadas'] = questoesDoConcurso.fold<int>(
+        0,
+        (total, questao) => total + questao.resolvidas,
+      );
+      concursoUi['_acertosCalculados'] = questoesDoConcurso.fold<int>(
+        0,
+        (total, questao) => total + questao.acertos,
+      );
     }
 
     final streak = await StreakService.obterEAtualizar();
@@ -140,7 +111,7 @@ class TelaInicialController {
     final infoLicenca = await LicencaService.obterInfoLicenca();
 
     return TelaInicialData(
-      concursos: concursosDecodificados,
+      concursos: concursosParaUi,
       totalSegundosGerais: totalSegundosGerais,
       totalQuestoesGerais: totalQuestoesGerais,
       totalAcertosGerais: totalAcertosGerais,
