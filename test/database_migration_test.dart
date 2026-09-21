@@ -30,10 +30,7 @@ void main() {
       final colunasConcursos = await db.rawQuery(
         'PRAGMA table_info(concursos)',
       );
-      expect(
-        colunasConcursos.any((row) => row['name'] == 'payload'),
-        isTrue,
-      );
+      expect(colunasConcursos.any((row) => row['name'] == 'payload'), isTrue);
 
       final tabelas = await db.rawQuery(
         "SELECT name FROM sqlite_master WHERE type = 'table'",
