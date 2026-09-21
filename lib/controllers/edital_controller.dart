@@ -54,10 +54,11 @@ class EditalController {
     final todasSessoes = await repository.listarSessoes();
     final todasQuestoes = await repository.listarQuestoes();
 
-    final materiasDoConcurso = todasMaterias
-        .where((materia) => materia.concursoId == concursoId)
-        .toList()
-      ..sort((a, b) => (a.ordem ?? 0).compareTo(b.ordem ?? 0));
+    final materiasDoConcurso =
+        todasMaterias
+            .where((materia) => materia.concursoId == concursoId)
+            .toList()
+          ..sort((a, b) => (a.ordem ?? 0).compareTo(b.ordem ?? 0));
 
     var totalSegundosConcurso = 0;
     var totalResolvidasConcurso = 0;
@@ -153,7 +154,9 @@ class EditalController {
     }
 
     return EditalProcessadoData(
-      materiasDesteConcurso: List<MateriaResumo>.unmodifiable(materiasComResumo),
+      materiasDesteConcurso: List<MateriaResumo>.unmodifiable(
+        materiasComResumo,
+      ),
       totalSegundosConcurso: totalSegundosConcurso,
       totalResolvidasConcurso: totalResolvidasConcurso,
       totalAcertosConcurso: totalAcertosConcurso,
