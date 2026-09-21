@@ -2,11 +2,12 @@ import 'dart:convert';
 import 'dart:typed_data';
 import 'package:flutter/material.dart';
 import '../../app_theme.dart';
+import '../../domain/models/concurso_resumo.dart';
 import '../../log_utils.dart';
 import '../../utils/tempo_utils.dart';
 
 class ConcursoCard extends StatelessWidget {
-  final Map<String, dynamic> concurso;
+  final ConcursoResumo concurso;
   final ValueChanged<bool> onAlternarEstatisticas;
   final VoidCallback onEditar;
   final VoidCallback onExcluir;
@@ -25,13 +26,15 @@ class ConcursoCard extends StatelessWidget {
   Widget build(BuildContext context) {
     final tema = Theme.of(context);
     final esquema = tema.colorScheme;
-    final titulo = concurso['titulo'] ?? concurso['nome'] ?? 'Sem Título';
+    final dados = concurso.concurso;
     final banca =
-        concurso['banca'] ?? concurso['instituicao'] ?? 'Banca indefinida';
-    final cargo = concurso['cargo'] ?? 'Cargo indefinido';
-    final logoBase64 = (concurso['logoBase64'] ?? '').toString();
+        dados.banca ??
+        dados.extras['instituicao']?.toString() ??
+        'Banca indefinida';
+    final cargo = dados.extras['cargo']?.toString() ?? 'Cargo indefinido';
+    final logoBase64 = dados.logoBase64 ?? '';
 
-    final salarioCru = concurso['salario'];
+    final salarioCru = dados.extras['salario'];
     var salario = salarioCru != null && salarioCru.toString().trim().isNotEmpty
         ? salarioCru.toString()
         : 'R\$ -';
@@ -40,11 +43,9 @@ class ConcursoCard extends StatelessWidget {
     }
 
     var diasProva = '—';
-    final dataProvaString =
-        concurso['data_prova'] ?? concurso['dataProva'] ?? '';
-    if (dataProvaString.toString().isNotEmpty) {
+    if (dados.dataProva != null) {
       try {
-        var dataProva = DateTime.parse(dataProvaString.toString());
+        var dataProva = dados.dataProva!;
         var hoje = DateTime.now();
         hoje = DateTime(hoje.year, hoje.month, hoje.day);
         dataProva = DateTime(dataProva.year, dataProva.month, dataProva.day);
@@ -55,20 +56,18 @@ class ConcursoCard extends StatelessWidget {
       }
     }
 
-    final segundos = concurso['_segundosCalculados'] ?? 0;
-    final horas = segundos > 0 ? TempoUtils.formatarDuracao(segundos) : '-';
-    final questoesNum = concurso['_questoesCalculadas'] ?? 0;
-    final questoes = questoesNum > 0 ? questoesNum.toString() : '-';
-    final acertosNum = concurso['_acertosCalculados'] ?? 0;
-    final acertos = questoesNum > 0 ? '$acertosNum' : '-';
-
-    final totalTopicos = concurso['total_topicos']?.toString() ?? '0';
-    final topicosConcluidos = concurso['topicos_concluidos']?.toString() ?? '0';
-    final tTotal = int.tryParse(totalTopicos) ?? 0;
-    final tConc = int.tryParse(topicosConcluidos) ?? 0;
-    final progresso = tTotal > 0 ? tConc / tTotal : 0.0;
+    final horas = concurso.segundosCalculados > 0
+        ? TempoUtils.formatarDuracao(concurso.segundosCalculados)
+        : '-';
+    final questoes = concurso.questoesCalculadas > 0
+        ? concurso.questoesCalculadas.toString()
+        : '-';
+    final acertos = concurso.questoesCalculadas > 0
+        ? concurso.acertosCalculados.toString()
+        : '-';
+    final progresso = concurso.progressoTopicos;
     final progressoPercentual = '${(progresso * 100).toInt()}%';
-    final isPreEdital = concurso['preEdital'] == true;
+    final isPreEdital = dados.preEdital == true;
     final tituloPrazo = isPreEdital ? 'PRÉ-EDITAL' : 'DIAS PARA A PROVA';
     final corPrazo = isPreEdital ? esquema.secondary : esquema.primary;
 
@@ -104,7 +103,7 @@ class ConcursoCard extends StatelessWidget {
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
                       Text(
-                        titulo.toString(),
+                        dados.nome,
                         maxLines: 2,
                         overflow: TextOverflow.ellipsis,
                         style: tema.textTheme.titleMedium?.copyWith(
@@ -113,7 +112,7 @@ class ConcursoCard extends StatelessWidget {
                       ),
                       const SizedBox(height: 6),
                       Text(
-                        banca.toString(),
+                        banca,
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
                         style: tema.textTheme.bodySmall?.copyWith(
@@ -123,7 +122,7 @@ class ConcursoCard extends StatelessWidget {
                       ),
                       const SizedBox(height: 3),
                       Text(
-                        cargo.toString(),
+                        cargo,
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
                         style: tema.textTheme.bodySmall,
@@ -222,7 +221,7 @@ class ConcursoCard extends StatelessWidget {
                       ),
                     ),
                     Text(
-                      '$tConc de $tTotal tópicos',
+                      '${concurso.topicosConcluidos} de ${concurso.totalTopicos} tópicos',
                       style: tema.textTheme.labelSmall?.copyWith(
                         color: esquema.onSurfaceVariant,
                       ),
@@ -250,7 +249,7 @@ class ConcursoCard extends StatelessWidget {
                     SizedBox(
                       height: 32,
                       child: Switch(
-                        value: concurso['contarEstatisticas'] != false,
+                        value: dados.contarEstatisticas != false,
                         onChanged: onAlternarEstatisticas,
                       ),
                     ),

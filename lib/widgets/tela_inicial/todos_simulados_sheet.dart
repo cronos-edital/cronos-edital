@@ -48,13 +48,9 @@ class TodosSimuladosSheet extends StatelessWidget {
             else
               ...dados.concursoIdsOrdenados.map((concursoId) {
                 final nomeEdital =
-                    (dados.concursosPorId[concursoId]?['titulo'] ??
-                            dados.concursosPorId[concursoId]?['nome'] ??
-                            'Edital')
-                        .toString();
+                    dados.concursosPorId[concursoId]?.nome ?? 'Edital';
                 final simuladosDoEdital =
-                    dados.simuladosPorConcurso[concursoId] ??
-                    const <Map<String, dynamic>>[];
+                    dados.simuladosPorConcurso[concursoId] ?? const [];
 
                 return Container(
                   width: double.infinity,
@@ -70,14 +66,14 @@ class TodosSimuladosSheet extends StatelessWidget {
                     children: [
                       Text(
                         nomeEdital,
-                        style: const TextStyle(fontSize: 13, fontWeight: FontWeight.bold),
+                        style: const TextStyle(
+                          fontSize: 13,
+                          fontWeight: FontWeight.bold,
+                        ),
                       ),
                       const SizedBox(height: 8),
                       ...simuladosDoEdital.map((simulado) {
-                        final nome = (simulado['nome'] ?? 'Simulado').toString();
-                        final nota = num.tryParse(simulado['pct']?.toString() ?? '0') ?? 0;
-                        final data = (simulado['criadoEm'] ?? '').toString();
-
+                        final nota = simulado.notaGeral;
                         return Padding(
                           padding: const EdgeInsets.only(bottom: 8),
                           child: Row(
@@ -89,8 +85,8 @@ class TodosSimuladosSheet extends StatelessWidget {
                                   color: nota >= 70
                                       ? Colors.green.withValues(alpha: 0.15)
                                       : nota >= 50
-                                          ? Colors.orange.withValues(alpha: 0.15)
-                                          : Colors.red.withValues(alpha: 0.15),
+                                      ? Colors.orange.withValues(alpha: 0.15)
+                                      : Colors.red.withValues(alpha: 0.15),
                                   borderRadius: BorderRadius.circular(8),
                                 ),
                                 child: Center(
@@ -102,8 +98,8 @@ class TodosSimuladosSheet extends StatelessWidget {
                                       color: nota >= 70
                                           ? Colors.green
                                           : nota >= 50
-                                              ? Colors.orange
-                                              : Colors.red,
+                                          ? Colors.orange
+                                          : Colors.red,
                                     ),
                                   ),
                                 ),
@@ -114,13 +110,19 @@ class TodosSimuladosSheet extends StatelessWidget {
                                   crossAxisAlignment: CrossAxisAlignment.start,
                                   children: [
                                     Text(
-                                      nome,
-                                      style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w600),
+                                      simulado.nome,
+                                      style: const TextStyle(
+                                        fontSize: 12,
+                                        fontWeight: FontWeight.w600,
+                                      ),
                                     ),
                                     const SizedBox(height: 2),
                                     Text(
-                                      _formatarData(data),
-                                      style: const TextStyle(fontSize: 10, color: Colors.grey),
+                                      _formatarData(simulado.criadoEm),
+                                      style: const TextStyle(
+                                        fontSize: 10,
+                                        color: Colors.grey,
+                                      ),
                                     ),
                                   ],
                                 ),
@@ -139,9 +141,6 @@ class TodosSimuladosSheet extends StatelessWidget {
     );
   }
 
-  String _formatarData(String data) {
-    return data.length >= 10
-        ? '${data.substring(8, 10)}/${data.substring(5, 7)}/${data.substring(0, 4)}'
-        : data;
-  }
+  String _formatarData(DateTime data) =>
+      '${data.day.toString().padLeft(2, '0')}/${data.month.toString().padLeft(2, '0')}/${data.year}';
 }

@@ -1,8 +1,9 @@
 import 'package:flutter/material.dart';
+import '../../domain/models/materia_resumo.dart';
 import '../../utils/tempo_utils.dart';
 
 class MateriaCard extends StatelessWidget {
-  final Map<String, dynamic> materia;
+  final MateriaResumo materia;
   final VoidCallback onAbrir;
   final VoidCallback onEstudar;
 
@@ -15,22 +16,10 @@ class MateriaCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final nomeMateria =
-        materia['nome'] ?? materia['titulo'] ?? 'Matéria sem nome';
-    final vinculada = materia['origemMateriaId'] != null;
-    final segundos = materia['_segundos'] ?? 0;
-    final resolvidas = materia['_resolvidas'] ?? 0;
-    final acertos = materia['_acertos'] ?? 0;
-    final topicosConcluidos = materia['_topicosConcluidos'] ?? 0;
-    final topicosTotal = materia['_topicosTotal'] ?? 0;
-
-    final tempo = TempoUtils.formatarDuracao(segundos);
-    final acertosStr = resolvidas > 0
-        ? '${((acertos / resolvidas) * 100).toStringAsFixed(0)}%'
+    final tempo = TempoUtils.formatarDuracao(materia.segundos);
+    final acertosStr = materia.resolvidas > 0
+        ? '${((materia.acertos / materia.resolvidas) * 100).toStringAsFixed(0)}%'
         : '—';
-    final progresso = topicosTotal > 0
-        ? topicosConcluidos / topicosTotal
-        : 0.0;
 
     return Card(
       margin: const EdgeInsets.symmetric(horizontal: 16, vertical: 6),
@@ -55,12 +44,15 @@ class MateriaCard extends StatelessWidget {
                       children: [
                         Flexible(
                           child: Text(
-                            nomeMateria.toString(),
+                            materia.nome,
                             overflow: TextOverflow.ellipsis,
-                            style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 13),
+                            style: const TextStyle(
+                              fontWeight: FontWeight.bold,
+                              fontSize: 13,
+                            ),
                           ),
                         ),
-                        if (vinculada) ...[
+                        if (materia.vinculada) ...[
                           const SizedBox(width: 6),
                           Tooltip(
                             message: 'Matéria vinculada de outro edital',
@@ -80,7 +72,9 @@ class MateriaCard extends StatelessWidget {
                         const SizedBox(width: 16),
                         _MiniDado(
                           label: 'QUESTÕES',
-                          valor: resolvidas > 0 ? resolvidas.toString() : '—',
+                          valor: materia.resolvidas > 0
+                              ? materia.resolvidas.toString()
+                              : '—',
                         ),
                         const SizedBox(width: 16),
                         _MiniDado(label: 'ACERTOS', valor: acertosStr),
@@ -93,7 +87,11 @@ class MateriaCard extends StatelessWidget {
                 crossAxisAlignment: CrossAxisAlignment.end,
                 children: [
                   IconButton(
-                    icon: const Icon(Icons.play_circle_fill, color: Color(0xFF27ae60), size: 26),
+                    icon: const Icon(
+                      Icons.play_circle_fill,
+                      color: Color(0xFF27ae60),
+                      size: 26,
+                    ),
                     padding: EdgeInsets.zero,
                     constraints: const BoxConstraints(),
                     tooltip: 'Iniciar estudo desta matéria',
@@ -101,14 +99,17 @@ class MateriaCard extends StatelessWidget {
                   ),
                   const SizedBox(height: 6),
                   Text(
-                    '$topicosConcluidos/$topicosTotal',
-                    style: const TextStyle(fontSize: 10, fontWeight: FontWeight.bold),
+                    '${materia.topicosConcluidos}/${materia.topicosTotal}',
+                    style: const TextStyle(
+                      fontSize: 10,
+                      fontWeight: FontWeight.bold,
+                    ),
                   ),
                   const SizedBox(height: 4),
                   SizedBox(
                     width: 60,
                     child: LinearProgressIndicator(
-                      value: progresso,
+                      value: materia.progressoTopicos,
                       backgroundColor: Theme.of(context).dividerColor,
                       color: Colors.blue,
                       minHeight: 4,
@@ -138,10 +139,17 @@ class _MiniDado extends StatelessWidget {
       children: [
         Text(
           label,
-          style: const TextStyle(fontSize: 8, color: Colors.grey, fontWeight: FontWeight.bold),
+          style: const TextStyle(
+            fontSize: 8,
+            color: Colors.grey,
+            fontWeight: FontWeight.bold,
+          ),
         ),
         const SizedBox(height: 2),
-        Text(valor, style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w600)),
+        Text(
+          valor,
+          style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w600),
+        ),
       ],
     );
   }
