@@ -70,7 +70,9 @@ class TelaInicialController {
       final materiasDoConcurso = materias
           .where((materia) => materia.concursoId == concurso.id)
           .toList();
-      final materiaIds = materiasDoConcurso.map((materia) => materia.id).toSet();
+      final materiaIds = materiasDoConcurso
+          .map((materia) => materia.id)
+          .toSet();
       final topicosDoConcurso = topicos
           .where((topico) => materiaIds.contains(topico.materiaId))
           .toList();
