@@ -56,13 +56,15 @@ class Questao {
         field: 'materiaNome',
         aliases: const ['materia_nome'],
       ),
-      resolvidas: DomainValueReader.optionalInt(
+      resolvidas:
+          DomainValueReader.optionalInt(
             json,
             entity: 'Questao',
             field: 'resolvidas',
           ) ??
           0,
-      acertos: DomainValueReader.optionalInt(
+      acertos:
+          DomainValueReader.optionalInt(
             json,
             entity: 'Questao',
             field: 'acertos',
