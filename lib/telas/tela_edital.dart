@@ -288,18 +288,15 @@ class _TelaEditalState extends State<TelaEdital> {
                     SliverToBoxAdapter(child: _estadoVazioMaterias())
                   else
                     SliverList(
-                      delegate: SliverChildBuilderDelegate(
-                        (context, index) {
-                          final materia = _materiasDesteConcurso[index];
-                          return MateriaCard(
-                            materia: materia,
-                            onAbrir: () => _abrirMateria(materia),
-                            onEstudar: () =>
-                                _abrirCronometro(materiaId: materia.id),
-                          );
-                        },
-                        childCount: _materiasDesteConcurso.length,
-                      ),
+                      delegate: SliverChildBuilderDelegate((context, index) {
+                        final materia = _materiasDesteConcurso[index];
+                        return MateriaCard(
+                          materia: materia,
+                          onAbrir: () => _abrirMateria(materia),
+                          onEstudar: () =>
+                              _abrirCronometro(materiaId: materia.id),
+                        );
+                      }, childCount: _materiasDesteConcurso.length),
                     ),
                   const SliverToBoxAdapter(child: SizedBox(height: 32)),
                 ],
@@ -492,7 +489,10 @@ class _TelaEditalState extends State<TelaEdital> {
                 onPressed: _abrirVincularMateria,
               ),
               Container(
-                padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 10,
+                  vertical: 4,
+                ),
                 decoration: BoxDecoration(
                   color: Theme.of(context).brightness == Brightness.dark
                       ? Colors.white12
