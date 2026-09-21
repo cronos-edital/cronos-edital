@@ -3,7 +3,7 @@ import 'domain_value_reader.dart';
 class Sessao {
   final String id;
   final String concursoId;
-  final String materiaId;
+  final String? materiaId;
   final String data;
   final int duracaoSegundos;
   final String? topicoId;
@@ -17,7 +17,7 @@ class Sessao {
   const Sessao({
     required this.id,
     required this.concursoId,
-    required this.materiaId,
+    this.materiaId,
     required this.data,
     required this.duracaoSegundos,
     this.topicoId,
@@ -60,7 +60,7 @@ class Sessao {
         field: 'concursoId',
         aliases: const ['concurso_id'],
       ),
-      materiaId: DomainValueReader.requiredString(
+      materiaId: DomainValueReader.optionalString(
         json,
         entity: 'Sessao',
         field: 'materiaId',
@@ -116,7 +116,7 @@ class Sessao {
     ...extras,
     'id': id,
     'concursoId': concursoId,
-    'materiaId': materiaId,
+    if (materiaId != null) 'materiaId': materiaId,
     'data': data,
     'duracaoSegundos': duracaoSegundos,
     if (topicoId != null) 'topicoId': topicoId,

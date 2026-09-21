@@ -91,16 +91,16 @@ void main() {
       expect(questao.acertos, 8);
     });
 
-    test('Sessao exige campos estruturais e duração inteira', () {
+    test('Sessao aceita estudo não atribuído e exige duração inteira', () {
       final sessao = Sessao.fromJson(<String, dynamic>{
         'id': 's1',
         'concursoId': 'c1',
-        'materiaId': 'm1',
         'data': '2026-09-21',
         'duracaoSegundos': 1800,
         'sincronizado': 0,
       });
 
+      expect(sessao.materiaId, isNull);
       expect(sessao.duracaoSegundos, 1800);
       expect(sessao.toJson()['concursoId'], 'c1');
 
@@ -108,7 +108,6 @@ void main() {
         () => Sessao.fromJson(<String, dynamic>{
           'id': 's2',
           'concursoId': 'c1',
-          'materiaId': 'm1',
           'data': '2026-09-21',
           'duracaoSegundos': '1800',
         }),
