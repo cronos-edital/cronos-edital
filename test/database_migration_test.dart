@@ -8,8 +8,8 @@ void main() {
     databaseFactory = databaseFactoryFfi;
   });
 
-  for (var version = 1; version <= 7; version++) {
-    test('migra banco v$version sequencialmente até v8', () async {
+  for (var version = 1; version <= 8; version++) {
+    test('migra banco v$version sequencialmente até v9', () async {
       final db = await databaseFactory.openDatabase(
         inMemoryDatabasePath,
         options: OpenDatabaseOptions(
@@ -18,7 +18,7 @@ void main() {
         ),
       );
 
-      await DatabaseHelper.instance.upgradeDatabaseForTesting(db, version, 8);
+      await DatabaseHelper.instance.upgradeDatabaseForTesting(db, version, 9);
 
       final concursos = await db.query('concursos');
       final materias = await db.query('materias');
@@ -26,6 +26,14 @@ void main() {
       expect(concursos.single['id'], 'concurso-fixture');
       expect(materias.single['concursoId'], 'concurso-fixture');
       expect(sessoes.single['id'], 'sessao-fixture');
+
+      final colunasConcursos = await db.rawQuery(
+        'PRAGMA table_info(concursos)',
+      );
+      expect(
+        colunasConcursos.any((row) => row['name'] == 'payload'),
+        isTrue,
+      );
 
       final tabelas = await db.rawQuery(
         "SELECT name FROM sqlite_master WHERE type = 'table'",
@@ -60,7 +68,7 @@ void main() {
 
     await expectLater(
       db.transaction((txn) async {
-        await DatabaseHelper.instance.upgradeDatabaseForTesting(txn, 1, 8);
+        await DatabaseHelper.instance.upgradeDatabaseForTesting(txn, 1, 9);
         throw StateError('falha simulada durante a migração');
       }),
       throwsA(isA<StateError>()),
@@ -68,6 +76,7 @@ void main() {
 
     final colunas = await db.rawQuery('PRAGMA table_info(concursos)');
     expect(colunas.any((row) => row['name'] == 'logoBase64'), isFalse);
+    expect(colunas.any((row) => row['name'] == 'payload'), isFalse);
     final integridade = await db.rawQuery(
       "SELECT name FROM sqlite_master WHERE name = 'concursos_integrity'",
     );
