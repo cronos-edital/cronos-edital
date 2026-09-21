@@ -1,7 +1,10 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 
 import 'app_theme.dart';
 import 'db/app_storage.dart';
+import 'servicos/ad_service.dart';
 import 'servicos/licenca_service.dart';
 import 'telas/tela_inicial.dart';
 import 'telas/tela_licenca.dart';
@@ -10,6 +13,7 @@ import 'theme_controller.dart';
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
   await _inicializarAplicacao();
+  unawaited(AdService.instance.initialize());
   runApp(const CronosEditalApp());
 }
 

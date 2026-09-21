@@ -48,7 +48,7 @@ class LicencaService {
     'com.example.trackereditais',
     'com.trackconcursos.app',
     'com.editaispro.app',
-    'com.trackereditais.app',
+    'com.cronosedital.app',
     'tracker_editais',
     'editaispro',
   ];
