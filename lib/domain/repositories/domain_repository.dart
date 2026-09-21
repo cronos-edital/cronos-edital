@@ -1,3 +1,5 @@
+import 'dart:convert';
+
 import '../../db/app_storage.dart';
 import '../../db/database_helper.dart';
 import '../models/concurso.dart';
@@ -25,20 +27,20 @@ class DomainRepository {
 
   Future<List<Concurso>> listarConcursos() async {
     final rows = await _database.getConcursos();
-    return List.unmodifiable(rows.map(Concurso.fromJson));
+    return List<Concurso>.unmodifiable(rows.map(Concurso.fromJson));
   }
 
   Future<List<Materia>> listarMaterias() async {
     final db = await _database.database;
     final rows = await db.query('materias');
-    return List.unmodifiable(
+    return List<Materia>.unmodifiable(
       rows.map((row) => Materia.fromJson(Map<String, dynamic>.from(row))),
     );
   }
 
   Future<List<Sessao>> listarSessoes() async {
     final rows = await _database.getSessoes();
-    return List.unmodifiable(rows.map(Sessao.fromJson));
+    return List<Sessao>.unmodifiable(rows.map(Sessao.fromJson));
   }
 
   Future<List<Topico>> listarTopicos() {
@@ -51,6 +53,36 @@ class DomainRepository {
 
   Future<List<Questao>> listarQuestoes() {
     return _lerColecao('ct_questoes', Questao.fromJson);
+  }
+
+  Future<Concurso?> atualizarConfiguracoesConcurso({
+    required String concursoId,
+    required bool preEdital,
+    required DateTime? dataProva,
+  }) async {
+    final concursos = (await listarConcursos()).toList();
+    final index = concursos.indexWhere((concurso) => concurso.id == concursoId);
+    if (index < 0) return null;
+
+    final atual = concursos[index];
+    final atualizado = Concurso(
+      id: atual.id,
+      nome: atual.nome,
+      banca: atual.banca,
+      logoBase64: atual.logoBase64,
+      logoEmoji: atual.logoEmoji,
+      contarEstatisticas: atual.contarEstatisticas,
+      preEdital: preEdital,
+      dataProva: preEdital ? null : dataProva,
+      extras: atual.extras,
+    );
+    concursos[index] = atualizado;
+
+    await _storage.setString(
+      'ct_concursos',
+      jsonEncode(concursos.map((concurso) => concurso.toJson()).toList()),
+    );
+    return atualizado;
   }
 
   Future<List<T>> _lerColecao<T>(
@@ -75,6 +107,6 @@ class DomainRepository {
       result.add(factory(Map<String, dynamic>.from(record)));
     }
 
-    return List.unmodifiable(result);
+    return List<T>.unmodifiable(result);
   }
 }
