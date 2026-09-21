@@ -17,6 +17,10 @@ fun signingValue(propertyName: String, environmentName: String): String? =
     keystoreProperties.getProperty(propertyName)?.takeIf { it.isNotBlank() }
         ?: System.getenv(environmentName)?.takeIf { it.isNotBlank() }
 
+fun projectOrEnvironmentValue(propertyName: String): String? =
+    providers.gradleProperty(propertyName).orNull?.takeIf { it.isNotBlank() }
+        ?: System.getenv(propertyName)?.takeIf { it.isNotBlank() }
+
 val releaseKeyAlias = signingValue("keyAlias", "ANDROID_KEY_ALIAS")
 val releaseKeyPassword = signingValue("keyPassword", "ANDROID_KEY_PASSWORD")
 val releaseStoreFile = signingValue("storeFile", "ANDROID_KEYSTORE_PATH")
@@ -39,6 +43,9 @@ val missingReleaseSigningValues = releaseSigningValues
 val releaseSigningConfigured = missingReleaseSigningValues.isEmpty() &&
     releaseStorePath?.exists() == true
 
+val debugAdMobAppId = "ca-app-pub-3940256099942544~3347511713"
+val releaseAdMobAppId = projectOrEnvironmentValue("ADMOB_APP_ID")
+
 gradle.taskGraph.whenReady {
     val releaseTaskPresent = allTasks.any { task ->
         task.name.contains("Release", ignoreCase = true)
@@ -55,11 +62,17 @@ gradle.taskGraph.whenReady {
         check(releaseStorePath?.exists() == true) {
             "Keystore de release nao encontrado em: $releaseStoreFile"
         }
+
+        check(!releaseAdMobAppId.isNullOrBlank()) {
+            "ADMOB_APP_ID nao configurado para build release. " +
+                "Use o App ID Android obtido no AdMob e configure a propriedade Gradle " +
+                "-PADMOB_APP_ID ou a variavel de ambiente ADMOB_APP_ID."
+        }
     }
 }
 
 android {
-    namespace = "com.trackereditais.app"
+    namespace = "com.cronosedital.app"
     compileSdk = flutter.compileSdkVersion
     ndkVersion = flutter.ndkVersion
 
@@ -69,11 +82,12 @@ android {
     }
 
     defaultConfig {
-        applicationId = "com.trackereditais.app"
+        applicationId = "com.cronosedital.app"
         minSdk = flutter.minSdkVersion
         targetSdk = flutter.targetSdkVersion
         versionCode = flutter.versionCode
         versionName = flutter.versionName
+        manifestPlaceholders["ADMOB_APP_ID"] = debugAdMobAppId
     }
 
     signingConfigs {
@@ -88,9 +102,14 @@ android {
     }
 
     buildTypes {
+        getByName("debug") {
+            manifestPlaceholders["ADMOB_APP_ID"] = debugAdMobAppId
+        }
+
         release {
             isMinifyEnabled = true
             isShrinkResources = true
+            manifestPlaceholders["ADMOB_APP_ID"] = releaseAdMobAppId ?: debugAdMobAppId
             proguardFiles(
                 getDefaultProguardFile("proguard-android-optimize.txt"),
                 "proguard-rules.pro",

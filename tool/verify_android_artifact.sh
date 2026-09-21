@@ -44,7 +44,7 @@ if grep -Fq 'android:usesCleartextTraffic="true"' <<<"$manifest"; then
 fi
 
 application_id=$($apkanalyzer manifest application-id "$apk")
-if [[ "$application_id" != "com.trackereditais.app" ]]; then
+if [[ "$application_id" != "com.cronosedital.app" ]]; then
   echo "::error::Application ID inesperado: $application_id"
   exit 1
 fi

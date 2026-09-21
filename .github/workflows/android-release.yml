@@ -22,6 +22,7 @@ jobs:
       ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
       ANDROID_KEYSTORE_PATH: upload-keystore.jks
       ANDROID_RELEASE_CERT_SHA256: ${{ vars.ANDROID_RELEASE_CERT_SHA256 || secrets.ANDROID_RELEASE_CERT_SHA256 }}
+      ADMOB_APP_ID: ${{ vars.ADMOB_APP_ID || secrets.ADMOB_APP_ID }}
 
     steps:
       - name: Checkout
@@ -40,7 +41,7 @@ jobs:
           channel: stable
           cache: true
 
-      - name: Validate release signing configuration
+      - name: Validate release signing and AdMob configuration
         shell: bash
         run: |
           missing=0
@@ -49,7 +50,8 @@ jobs:
             ANDROID_KEYSTORE_PASSWORD \
             ANDROID_KEY_ALIAS \
             ANDROID_KEY_PASSWORD \
-            ANDROID_RELEASE_CERT_SHA256
+            ANDROID_RELEASE_CERT_SHA256 \
+            ADMOB_APP_ID
           do
             if [[ -z "${!variable}" ]]; then
               echo "::error::Configuracao obrigatoria ausente: $variable"

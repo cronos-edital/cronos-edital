@@ -71,6 +71,8 @@ flutter build apk --release
 
 O APK será gerado na pasta padrão de saída do Flutter em `build/app/outputs/flutter-apk/`.
 
+Builds Android de release com monetização exigem a configuração de `ADMOB_APP_ID`. Consulte [`DOCS/ADMOB_SETUP.md`](DOCS/ADMOB_SETUP.md) antes de gerar ou publicar uma versão.
+
 ## Direção atual do projeto
 
 O Cronos Edital está em processo de evolução arquitetural. O foco atual é reduzir o acoplamento entre interface, estado e persistência, quebrar telas grandes em componentes menores e consolidar regras de negócio em controllers e services reutilizáveis.

@@ -193,7 +193,7 @@ Adicionou:
 
 Atualizou o nome visual no `Info.plist` para `Cronos Edital`.
 
-O Bundle Identifier continuou como `com.trackereditais.app`. Isso pode ser correto se o package ID antigo estiver sendo preservado intencionalmente para manter identidade de instalação, licenças e dados.
+Naquele momento, o Bundle Identifier ainda permanecia no identificador legado. A migração posterior consolidou `com.cronosedital.app` como identificador oficial; o impacto em identidade de instalação e dados está documentado em `DOCS/APP_ID_MIGRATION.md`.
 
 ### `cd77bb8` — `chore: atualiza manifesto web`
 
