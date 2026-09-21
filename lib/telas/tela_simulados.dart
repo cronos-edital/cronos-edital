@@ -29,10 +29,11 @@ class _TelaSimuladosState extends State<TelaSimulados> {
     final todos = await repository.listarSimulados();
     final todasMaterias = await repository.listarMaterias();
 
-    final simulados = todos
-        .where((simulado) => simulado.concursoId == widget.concurso.id)
-        .toList()
-      ..sort((a, b) => b.criadoEm.compareTo(a.criadoEm));
+    final simulados =
+        todos
+            .where((simulado) => simulado.concursoId == widget.concurso.id)
+            .toList()
+          ..sort((a, b) => b.criadoEm.compareTo(a.criadoEm));
     final materias = todasMaterias
         .where((materia) => materia.concursoId == widget.concurso.id)
         .toList();
@@ -126,7 +127,9 @@ class _TelaSimuladosState extends State<TelaSimulados> {
               children: [
                 TextField(
                   controller: nomeController,
-                  decoration: const InputDecoration(labelText: 'Nome do simulado'),
+                  decoration: const InputDecoration(
+                    labelText: 'Nome do simulado',
+                  ),
                 ),
                 const SizedBox(height: 10),
                 OutlinedButton.icon(
@@ -147,7 +150,9 @@ class _TelaSimuladosState extends State<TelaSimulados> {
                 const SizedBox(height: 10),
                 TextField(
                   controller: notaController,
-                  keyboardType: const TextInputType.numberWithOptions(decimal: true),
+                  keyboardType: const TextInputType.numberWithOptions(
+                    decimal: true,
+                  ),
                   decoration: const InputDecoration(
                     labelText: 'Nota geral (0 a 100) *',
                     suffixText: '%',
@@ -177,7 +182,9 @@ class _TelaSimuladosState extends State<TelaSimulados> {
                       padding: const EdgeInsets.only(bottom: 8),
                       child: TextField(
                         controller: controllersPorMateria[materia.id],
-                        keyboardType: const TextInputType.numberWithOptions(decimal: true),
+                        keyboardType: const TextInputType.numberWithOptions(
+                          decimal: true,
+                        ),
                         decoration: InputDecoration(
                           labelText: materia.nome,
                           suffixText: '%',
@@ -324,7 +331,9 @@ class _TelaSimuladosState extends State<TelaSimulados> {
               ),
               const SizedBox(height: 8),
               ...simulado.notasPorMateria.entries.map((entry) {
-                final materia = _materias.where((item) => item.id == entry.key).firstOrNull;
+                final materia = _materias
+                    .where((item) => item.id == entry.key)
+                    .firstOrNull;
                 final nomeMateria = materia?.nome ?? 'Matéria';
                 return Padding(
                   padding: const EdgeInsets.only(bottom: 8),
@@ -332,7 +341,10 @@ class _TelaSimuladosState extends State<TelaSimulados> {
                     mainAxisAlignment: MainAxisAlignment.spaceBetween,
                     children: [
                       Expanded(
-                        child: Text(nomeMateria, overflow: TextOverflow.ellipsis),
+                        child: Text(
+                          nomeMateria,
+                          overflow: TextOverflow.ellipsis,
+                        ),
                       ),
                       Text(
                         '${_fmtNota(entry.value)}%',
@@ -470,7 +482,9 @@ class _TelaSimuladosState extends State<TelaSimulados> {
                         child: ListTile(
                           onTap: () => _verDetalhes(simulado),
                           leading: CircleAvatar(
-                            backgroundColor: _corNota(pct).withValues(alpha: 0.15),
+                            backgroundColor: _corNota(
+                              pct,
+                            ).withValues(alpha: 0.15),
                             child: Text(
                               _fmtNota(pct),
                               style: TextStyle(
