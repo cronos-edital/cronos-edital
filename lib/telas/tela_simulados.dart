@@ -1,10 +1,11 @@
-import 'dart:convert';
 import 'package:flutter/material.dart';
-import '../db/app_storage.dart';
-import '../log_utils.dart';
+import '../domain/models/concurso.dart';
+import '../domain/models/materia.dart';
+import '../domain/models/simulado.dart';
+import '../domain/repositories/domain_repository.dart';
 
 class TelaSimulados extends StatefulWidget {
-  final Map<String, dynamic> concurso;
+  final Concurso concurso;
   const TelaSimulados({super.key, required this.concurso});
 
   @override
@@ -13,8 +14,8 @@ class TelaSimulados extends StatefulWidget {
 
 class _TelaSimuladosState extends State<TelaSimulados> {
   bool _carregando = true;
-  List<Map<String, dynamic>> _simulados = [];
-  List<Map<String, dynamic>> _materias = [];
+  List<Simulado> _simulados = [];
+  List<Materia> _materias = [];
 
   @override
   void initState() {
@@ -22,52 +23,22 @@ class _TelaSimuladosState extends State<TelaSimulados> {
     _carregar();
   }
 
-  Future<List<Map<String, dynamic>>> _lerLista(
-    AppStorage prefs,
-    String chave,
-  ) async {
-    final json = prefs.getString(chave);
-    if (json == null || json.isEmpty) return [];
-    try {
-      final d = jsonDecode(json);
-      if (d is List) {
-        return d
-            .whereType<Map>()
-            .map((e) => Map<String, dynamic>.from(e))
-            .toList();
-      }
-    } catch (e) {
-      // Coleção salva em formato antigo/corrompido: trata como vazia — a
-      // tela de simulados simplesmente fica sem essa fonte de dados.
-      logErroTratado('TelaSimulados._lerLista', e);
-    }
-    return [];
-  }
-
   Future<void> _carregar() async {
     setState(() => _carregando = true);
-    final prefs = await AppStorage.getInstance();
-    final idConcurso = widget.concurso['id'].toString();
-
-    final todos = await _lerLista(prefs, 'ct_simulados');
-    final todasMaterias = await _lerLista(prefs, 'ct_materias');
+    final repository = await DomainRepository.create();
+    final todos = await repository.listarSimulados();
+    final todasMaterias = await repository.listarMaterias();
 
     final simulados =
         todos
-            .where((s) => (s['concursoId'] ?? '').toString() == idConcurso)
+            .where((simulado) => simulado.concursoId == widget.concurso.id)
             .toList()
-          ..sort(
-            (a, b) => (b['criadoEm'] ?? '').toString().compareTo(
-              (a['criadoEm'] ?? '').toString(),
-            ),
-          );
-    final materias = todasMaterias.where((m) {
-      final cid =
-          (m['concursoId'] ?? m['concurso_id'] ?? m['id_concurso'] ?? '')
-              .toString();
-      return cid == idConcurso;
-    }).toList();
+          ..sort((a, b) => b.criadoEm.compareTo(a.criadoEm));
+    final materias = todasMaterias
+        .where((materia) => materia.concursoId == widget.concurso.id)
+        .toList();
 
+    if (!mounted) return;
     setState(() {
       _simulados = simulados;
       _materias = materias;
@@ -76,16 +47,12 @@ class _TelaSimuladosState extends State<TelaSimulados> {
   }
 
   Future<void> _salvarTodos() async {
-    final prefs = await AppStorage.getInstance();
-    final todos = await _lerLista(prefs, 'ct_simulados');
-    final idConcurso = widget.concurso['id'].toString();
+    final repository = await DomainRepository.create();
+    final todos = await repository.listarSimulados();
     final outrosConcursos = todos
-        .where((s) => (s['concursoId'] ?? '').toString() != idConcurso)
+        .where((simulado) => simulado.concursoId != widget.concurso.id)
         .toList();
-    await prefs.setString(
-      'ct_simulados',
-      jsonEncode([...outrosConcursos, ..._simulados]),
-    );
+    await repository.salvarSimulados([...outrosConcursos, ..._simulados]);
   }
 
   Color _corNota(num pct) {
@@ -94,28 +61,25 @@ class _TelaSimuladosState extends State<TelaSimulados> {
     return Colors.red;
   }
 
-  String _fmtData(String iso) {
-    if (iso.length < 10) return iso;
-    final p = iso.substring(0, 10).split('-');
-    return '${p[2]}/${p[1]}/${p[0]}';
-  }
+  String _fmtData(DateTime data) =>
+      '${data.day.toString().padLeft(2, '0')}/${data.month.toString().padLeft(2, '0')}/${data.year}';
 
   double? get _mediaGeral {
     if (_simulados.isEmpty) return null;
     final soma = _simulados.fold<double>(
       0,
-      (acc, s) => acc + (num.tryParse(s['pct']?.toString() ?? '0') ?? 0),
+      (acc, simulado) => acc + simulado.notaGeral,
     );
     return soma / _simulados.length;
   }
 
-  Future<void> _excluir(Map<String, dynamic> sim) async {
+  Future<void> _excluir(Simulado simulado) async {
     final confirmar = await showDialog<bool>(
       context: context,
       builder: (context) => AlertDialog(
         title: const Text('Excluir simulado?'),
         content: Text(
-          '"${sim['nome']}" será removido. Essa ação não pode ser desfeita.',
+          '"${simulado.nome}" será removido. Essa ação não pode ser desfeita.',
         ),
         actions: [
           TextButton(
@@ -131,31 +95,23 @@ class _TelaSimuladosState extends State<TelaSimulados> {
       ),
     );
     if (confirmar != true) return;
-    setState(() => _simulados.removeWhere((s) => s['id'] == sim['id']));
+    setState(() => _simulados.removeWhere((item) => item.id == simulado.id));
     await _salvarTodos();
   }
 
-  Future<void> _abrirFormulario({Map<String, dynamic>? existente}) async {
-    final nomeController = TextEditingController(
-      text: existente?['nome'] ?? '',
-    );
+  Future<void> _abrirFormulario({Simulado? existente}) async {
+    final nomeController = TextEditingController(text: existente?.nome ?? '');
     final notaController = TextEditingController(
-      text: existente?['pct']?.toString() ?? '',
+      text: existente == null ? '' : _fmtNota(existente.notaGeral),
     );
-    final obsController = TextEditingController(text: existente?['obs'] ?? '');
-    DateTime data =
-        existente != null &&
-            (existente['criadoEm']?.toString().length ?? 0) >= 10
-        ? DateTime.tryParse(existente['criadoEm'].toString()) ?? DateTime.now()
-        : DateTime.now();
-
-    final notasMateriasExistentes = (existente?['notasMaterias'] is Map)
-        ? Map<String, dynamic>.from(existente!['notasMaterias'])
-        : <String, dynamic>{};
+    final obsController = TextEditingController(
+      text: existente?.observacoes ?? '',
+    );
+    var data = existente?.criadoEm ?? DateTime.now();
     final controllersPorMateria = {
-      for (final m in _materias)
-        m['id'].toString(): TextEditingController(
-          text: notasMateriasExistentes[m['id'].toString()]?.toString() ?? '',
+      for (final materia in _materias)
+        materia.id: TextEditingController(
+          text: existente?.notasPorMateria[materia.id]?.toString() ?? '',
         ),
     };
 
@@ -222,15 +178,15 @@ class _TelaSimuladosState extends State<TelaSimulados> {
                   ),
                   const SizedBox(height: 8),
                   ..._materias.map(
-                    (m) => Padding(
+                    (materia) => Padding(
                       padding: const EdgeInsets.only(bottom: 8),
                       child: TextField(
-                        controller: controllersPorMateria[m['id'].toString()],
+                        controller: controllersPorMateria[materia.id],
                         keyboardType: const TextInputType.numberWithOptions(
                           decimal: true,
                         ),
                         decoration: InputDecoration(
-                          labelText: m['nome'] ?? 'Matéria',
+                          labelText: materia.nome,
                           suffixText: '%',
                           isDense: true,
                         ),
@@ -273,7 +229,24 @@ class _TelaSimuladosState extends State<TelaSimulados> {
       ),
     );
 
-    // [CORREÇÃO] Dispose aplicado em todos os controllers para evitar vazamento de memória
+    String? nomeSalvo;
+    String? obsSalva;
+    double? notaSalva;
+    Map<String, double>? notasMateriasSalvas;
+    if (salvou == true) {
+      nomeSalvo = nomeController.text.trim();
+      obsSalva = obsController.text.trim();
+      notaSalva = double.parse(notaController.text.replaceAll(',', '.'));
+      final notasMaterias = <String, double>{};
+      for (final entry in controllersPorMateria.entries) {
+        final valor = double.tryParse(entry.value.text.replaceAll(',', '.'));
+        if (valor != null && valor >= 0 && valor <= 100) {
+          notasMaterias[entry.key] = valor;
+        }
+      }
+      notasMateriasSalvas = notasMaterias;
+    }
+
     nomeController.dispose();
     notaController.dispose();
     obsController.dispose();
@@ -281,46 +254,32 @@ class _TelaSimuladosState extends State<TelaSimulados> {
       controller.dispose();
     }
 
-    if (salvou != true) return;
+    if (salvou != true || nomeSalvo == null || notaSalva == null) return;
 
-    final notasMaterias = <String, double>{};
-    controllersPorMateria.forEach((materiaId, controller) {
-      final val = double.tryParse(controller.text.replaceAll(',', '.'));
-      if (val != null) notasMaterias[materiaId] = val;
-    });
-
-    final dataKey =
-        '${data.year.toString().padLeft(4, '0')}-${data.month.toString().padLeft(2, '0')}-${data.day.toString().padLeft(2, '0')}';
-    final novoSim = {
-      'id': existente?['id'] ?? 'sim_${DateTime.now().microsecondsSinceEpoch}',
-      'concursoId': widget.concurso['id'].toString(),
-      'nome': nomeController.text.trim(),
-      'criadoEm': dataKey,
-      'pct': double.parse(notaController.text.replaceAll(',', '.')),
-      'obs': obsController.text.trim(),
-      'notasMaterias': notasMaterias.isEmpty ? null : notasMaterias,
-    };
+    final novoSimulado = Simulado(
+      id: existente?.id ?? 'sim_${DateTime.now().microsecondsSinceEpoch}',
+      concursoId: widget.concurso.id,
+      nome: nomeSalvo,
+      criadoEm: data,
+      notaGeral: notaSalva,
+      observacoes: obsSalva == null || obsSalva.isEmpty ? null : obsSalva,
+      notasPorMateria: notasMateriasSalvas ?? const {},
+      extras: existente?.extras ?? const {},
+    );
 
     setState(() {
       if (existente != null) {
-        final idx = _simulados.indexWhere((s) => s['id'] == existente['id']);
-        if (idx >= 0) _simulados[idx] = novoSim;
+        final index = _simulados.indexWhere((item) => item.id == existente.id);
+        if (index >= 0) _simulados[index] = novoSimulado;
       } else {
-        _simulados.insert(0, novoSim);
+        _simulados.insert(0, novoSimulado);
       }
-      _simulados.sort(
-        (a, b) => (b['criadoEm'] ?? '').toString().compareTo(
-          (a['criadoEm'] ?? '').toString(),
-        ),
-      );
+      _simulados.sort((a, b) => b.criadoEm.compareTo(a.criadoEm));
     });
     await _salvarTodos();
   }
 
-  void _verDetalhes(Map<String, dynamic> sim) {
-    final notasMaterias = (sim['notasMaterias'] is Map)
-        ? Map<String, dynamic>.from(sim['notasMaterias'])
-        : <String, dynamic>{};
+  void _verDetalhes(Simulado simulado) {
     showModalBottomSheet(
       context: context,
       isScrollControlled: true,
@@ -335,7 +294,7 @@ class _TelaSimuladosState extends State<TelaSimulados> {
               children: [
                 Expanded(
                   child: Text(
-                    sim['nome'] ?? '',
+                    simulado.nome,
                     style: const TextStyle(
                       fontSize: 18,
                       fontWeight: FontWeight.bold,
@@ -343,24 +302,24 @@ class _TelaSimuladosState extends State<TelaSimulados> {
                   ),
                 ),
                 Text(
-                  '${_fmtNota(sim['pct'])}%',
+                  '${_fmtNota(simulado.notaGeral)}%',
                   style: TextStyle(
                     fontSize: 22,
                     fontWeight: FontWeight.bold,
-                    color: _corNota(num.tryParse(sim['pct'].toString()) ?? 0),
+                    color: _corNota(simulado.notaGeral),
                   ),
                 ),
               ],
             ),
             Text(
-              _fmtData(sim['criadoEm']?.toString() ?? ''),
+              _fmtData(simulado.criadoEm),
               style: const TextStyle(color: Colors.grey, fontSize: 12),
             ),
-            if ((sim['obs'] ?? '').toString().isNotEmpty) ...[
+            if ((simulado.observacoes ?? '').isNotEmpty) ...[
               const SizedBox(height: 12),
-              Text(sim['obs'], style: const TextStyle(fontSize: 13)),
+              Text(simulado.observacoes!, style: const TextStyle(fontSize: 13)),
             ],
-            if (notasMaterias.isNotEmpty) ...[
+            if (simulado.notasPorMateria.isNotEmpty) ...[
               const SizedBox(height: 16),
               const Text(
                 'POR MATÉRIA',
@@ -371,14 +330,11 @@ class _TelaSimuladosState extends State<TelaSimulados> {
                 ),
               ),
               const SizedBox(height: 8),
-              ...notasMaterias.entries.map((e) {
-                final nomeMateria =
-                    _materias.firstWhere(
-                      (m) => m['id'].toString() == e.key,
-                      orElse: () => {},
-                    )['nome'] ??
-                    'Matéria';
-                final valor = num.tryParse(e.value.toString()) ?? 0;
+              ...simulado.notasPorMateria.entries.map((entry) {
+                final materia = _materias
+                    .where((item) => item.id == entry.key)
+                    .firstOrNull;
+                final nomeMateria = materia?.nome ?? 'Matéria';
                 return Padding(
                   padding: const EdgeInsets.only(bottom: 8),
                   child: Row(
@@ -391,10 +347,10 @@ class _TelaSimuladosState extends State<TelaSimulados> {
                         ),
                       ),
                       Text(
-                        '${_fmtNota(valor)}%',
+                        '${_fmtNota(entry.value)}%',
                         style: TextStyle(
                           fontWeight: FontWeight.bold,
-                          color: _corNota(valor),
+                          color: _corNota(entry.value),
                         ),
                       ),
                     ],
@@ -409,7 +365,7 @@ class _TelaSimuladosState extends State<TelaSimulados> {
                   child: OutlinedButton.icon(
                     onPressed: () {
                       Navigator.pop(context);
-                      _abrirFormulario(existente: sim);
+                      _abrirFormulario(existente: simulado);
                     },
                     icon: const Icon(Icons.edit_outlined, size: 16),
                     label: const Text('Editar'),
@@ -420,7 +376,7 @@ class _TelaSimuladosState extends State<TelaSimulados> {
                   child: OutlinedButton.icon(
                     onPressed: () {
                       Navigator.pop(context);
-                      _excluir(sim);
+                      _excluir(simulado);
                     },
                     style: OutlinedButton.styleFrom(
                       foregroundColor: Colors.red,
@@ -439,9 +395,11 @@ class _TelaSimuladosState extends State<TelaSimulados> {
     );
   }
 
-  String _fmtNota(dynamic valor) {
-    final n = num.tryParse(valor?.toString() ?? '0') ?? 0;
-    return n == n.roundToDouble() ? n.toStringAsFixed(0) : n.toStringAsFixed(1);
+  String _fmtNota(num? valor) {
+    final nota = valor ?? 0;
+    return nota == nota.roundToDouble()
+        ? nota.toStringAsFixed(0)
+        : nota.toStringAsFixed(1);
   }
 
   @override
@@ -517,13 +475,12 @@ class _TelaSimuladosState extends State<TelaSimulados> {
                       ),
                     )
                   else
-                    ..._simulados.map((sim) {
-                      final pct =
-                          num.tryParse(sim['pct']?.toString() ?? '0') ?? 0;
+                    ..._simulados.map((simulado) {
+                      final pct = simulado.notaGeral;
                       return Card(
                         margin: const EdgeInsets.only(bottom: 10),
                         child: ListTile(
-                          onTap: () => _verDetalhes(sim),
+                          onTap: () => _verDetalhes(simulado),
                           leading: CircleAvatar(
                             backgroundColor: _corNota(
                               pct,
@@ -538,7 +495,7 @@ class _TelaSimuladosState extends State<TelaSimulados> {
                             ),
                           ),
                           title: Text(
-                            sim['nome'] ?? '',
+                            simulado.nome,
                             maxLines: 1,
                             overflow: TextOverflow.ellipsis,
                             style: const TextStyle(
@@ -547,7 +504,7 @@ class _TelaSimuladosState extends State<TelaSimulados> {
                             ),
                           ),
                           subtitle: Text(
-                            _fmtData(sim['criadoEm']?.toString() ?? ''),
+                            _fmtData(simulado.criadoEm),
                             style: const TextStyle(fontSize: 11),
                           ),
                           trailing: const Icon(Icons.chevron_right),

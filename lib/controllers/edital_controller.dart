@@ -1,21 +1,24 @@
-import 'dart:convert';
-import '../db/app_storage.dart';
-import '../db/database_helper.dart';
-import '../log_utils.dart';
+import '../domain/models/concurso.dart';
+import '../domain/models/materia_resumo.dart';
+import '../domain/models/questao.dart';
+import '../domain/models/sessao.dart';
+import '../domain/models/subtopico.dart';
+import '../domain/models/topico.dart';
+import '../domain/repositories/domain_repository.dart';
 
 class EditalProcessadoData {
-  final List<Map<String, dynamic>> materiasDesteConcurso;
+  final List<MateriaResumo> materiasDesteConcurso;
   final int totalSegundosConcurso;
   final int totalResolvidasConcurso;
   final int totalAcertosConcurso;
   final int totalTopicosConcurso;
   final int totalTopicosConcluidosConcurso;
   final int segundosNaoAtribuidos;
-  final List<dynamic> todosTopicos;
-  final List<dynamic> todosSubtopicos;
-  final List<dynamic> todasQuestoes;
+  final List<Topico> todosTopicos;
+  final List<Subtopico> todosSubtopicos;
+  final List<Questao> todasQuestoes;
 
-  EditalProcessadoData({
+  const EditalProcessadoData({
     required this.materiasDesteConcurso,
     required this.totalSegundosConcurso,
     required this.totalResolvidasConcurso,
@@ -30,74 +33,32 @@ class EditalProcessadoData {
 }
 
 class EditalController {
-  static Future<List<dynamic>> _lerLista(AppStorage prefs, String chave) async {
-    final json = prefs.getString(chave);
-    if (json == null || json.isEmpty) return [];
-    try {
-      final decoded = jsonDecode(json);
-      return decoded is List ? decoded : [];
-    } catch (e) {
-      logErroTratado('EditalController._lerLista', e);
-      return [];
-    }
-  }
-
-  static String _idConcursoDaMateria(Map materia) {
-    return (materia['concursoId'] ??
-            materia['concurso_id'] ??
-            materia['id_concurso'] ??
-            '')
-        .toString();
-  }
-
-  static Future<void> atualizarConfiguracoesData({
-    required Map<String, dynamic> concurso,
+  static Future<Concurso?> atualizarConfiguracoesData({
+    required Concurso concurso,
     required bool preEdital,
     required DateTime? dataProva,
   }) async {
-    concurso['preEdital'] = preEdital;
-    concurso['data_prova'] = preEdital ? null : dataProva?.toIso8601String();
-
-    final prefs = await AppStorage.getInstance();
-    final jsonConcursos = prefs.getString('ct_concursos');
-    if (jsonConcursos == null || jsonConcursos.isEmpty) return;
-
-    final decoded = jsonDecode(jsonConcursos);
-    if (decoded is! List) return;
-
-    for (var i = 0; i < decoded.length; i++) {
-      if (decoded[i] is Map &&
-          decoded[i]['id'].toString() == concurso['id'].toString()) {
-        decoded[i]['preEdital'] = preEdital;
-        decoded[i]['data_prova'] = concurso['data_prova'];
-      }
-    }
-
-    await prefs.setString('ct_concursos', jsonEncode(decoded));
+    final repository = await DomainRepository.create();
+    return repository.atualizarConfiguracoesConcurso(
+      concursoId: concurso.id,
+      preEdital: preEdital,
+      dataProva: dataProva,
+    );
   }
 
   static Future<EditalProcessadoData> processarEdital(String concursoId) async {
-    final prefs = await AppStorage.getInstance();
+    final repository = await DomainRepository.create();
+    final todasMaterias = await repository.listarMaterias();
+    final todosTopicos = await repository.listarTopicos();
+    final todosSubtopicos = await repository.listarSubtopicos();
+    final todasSessoes = await repository.listarSessoes();
+    final todasQuestoes = await repository.listarQuestoes();
 
-    final todasMaterias = await DatabaseHelper.instance.getMateriasPorConcurso(
-      concursoId,
-    );
-    final todosTopicos = await _lerLista(prefs, 'ct_topicos');
-    final todosSubtopicos = await _lerLista(prefs, 'ct_subtopicos');
-    final todasSessoes = await DatabaseHelper.instance.getSessoes();
-    final todasQuestoes = await _lerLista(prefs, 'ct_questoes');
-
-    final materiasDoConcurso = todasMaterias
-        .whereType<Map>()
-        .where((m) => _idConcursoDaMateria(m) == concursoId)
-        .map((m) => Map<String, dynamic>.from(m))
-        .toList();
-
-    materiasDoConcurso.sort((a, b) {
-      final ordemA = int.tryParse(a['ordem']?.toString() ?? '0') ?? 0;
-      final ordemB = int.tryParse(b['ordem']?.toString() ?? '0') ?? 0;
-      return ordemA.compareTo(ordemB);
-    });
+    final materiasDoConcurso =
+        todasMaterias
+            .where((materia) => materia.concursoId == concursoId)
+            .toList()
+          ..sort((a, b) => (a.ordem ?? 0).compareTo(b.ordem ?? 0));
 
     var totalSegundosConcurso = 0;
     var totalResolvidasConcurso = 0;
@@ -105,77 +66,74 @@ class EditalController {
     var totalTopicosConcurso = 0;
     var totalTopicosConcluidosConcurso = 0;
 
-    String normalizar(String s) => s.trim().toLowerCase();
+    String normalizar(String value) => value.trim().toLowerCase();
 
-    final sessoesDoConcursoAindaNaoAtribuidas = todasSessoes
-        .whereType<Map>()
-        .where((s) => (s['concursoId'] ?? '').toString() == concursoId)
+    final sessoesAindaNaoAtribuidas = todasSessoes
+        .where((sessao) => sessao.concursoId == concursoId)
         .toList();
-
-    final questoesDoConcursoAindaNaoAtribuidas = todasQuestoes
-        .whereType<Map>()
-        .where((q) => (q['concursoId'] ?? '').toString() == concursoId)
+    final questoesAindaNaoAtribuidas = todasQuestoes
+        .where((questao) => questao.concursoId == concursoId)
         .toList();
+    final materiasComResumo = <MateriaResumo>[];
 
     for (final materia in materiasDoConcurso) {
-      final materiaId = materia['id'].toString();
-      final nomeMateria = normalizar(
-        (materia['nome'] ?? materia['titulo'] ?? '').toString(),
-      );
-
       final topicosDaMateria = todosTopicos
-          .whereType<Map>()
-          .where((t) => (t['materiaId'] ?? '').toString() == materiaId)
+          .where((topico) => topico.materiaId == materia.id)
           .toList();
+      final nomeMateria = normalizar(materia.nome);
 
-      bool sessaoDestaMateria(Map s) {
-        if ((s['materiaId'] ?? '').toString() == materiaId) return true;
-        final nomeSessao = s['materiaNome'];
+      bool sessaoDestaMateria(Sessao sessao) {
+        if (sessao.materiaId == materia.id) return true;
+        final nomeSessao = sessao.materiaNome;
         return nomeSessao != null &&
             nomeMateria.isNotEmpty &&
-            normalizar(nomeSessao.toString()) == nomeMateria;
+            normalizar(nomeSessao) == nomeMateria;
       }
 
-      bool questaoDestaMateria(Map q) {
-        if ((q['materiaId'] ?? '').toString() == materiaId) return true;
-        final nomeQuestao = q['materiaNome'];
+      bool questaoDestaMateria(Questao questao) {
+        if (questao.materiaId == materia.id) return true;
+        final nomeQuestao = questao.materiaNome;
         return nomeQuestao != null &&
             nomeMateria.isNotEmpty &&
-            normalizar(nomeQuestao.toString()) == nomeMateria;
+            normalizar(nomeQuestao) == nomeMateria;
       }
 
-      final sessoesDaMateria = sessoesDoConcursoAindaNaoAtribuidas
+      final sessoesDaMateria = sessoesAindaNaoAtribuidas
           .where(sessaoDestaMateria)
           .toList();
-
       final segundos = sessoesDaMateria.fold<int>(
         0,
-        (acc, s) =>
-            acc + (int.tryParse(s['duracaoSegundos']?.toString() ?? '0') ?? 0),
+        (total, sessao) => total + sessao.duracaoSegundos,
       );
-      sessoesDoConcursoAindaNaoAtribuidas.removeWhere(sessaoDestaMateria);
+      sessoesAindaNaoAtribuidas.removeWhere(sessaoDestaMateria);
 
-      final questoesDaMateria = questoesDoConcursoAindaNaoAtribuidas
+      final questoesDaMateria = questoesAindaNaoAtribuidas
           .where(questaoDestaMateria)
           .toList();
-
-      var resolvidas = 0;
-      var acertos = 0;
-      for (final q in questoesDaMateria) {
-        resolvidas += int.tryParse(q['resolvidas']?.toString() ?? '0') ?? 0;
-        acertos += int.tryParse(q['acertos']?.toString() ?? '0') ?? 0;
-      }
-      questoesDoConcursoAindaNaoAtribuidas.removeWhere(questaoDestaMateria);
+      final resolvidas = questoesDaMateria.fold<int>(
+        0,
+        (total, questao) => total + questao.resolvidas,
+      );
+      final acertos = questoesDaMateria.fold<int>(
+        0,
+        (total, questao) => total + questao.acertos,
+      );
+      questoesAindaNaoAtribuidas.removeWhere(questaoDestaMateria);
 
       final topicosConcluidos = topicosDaMateria
-          .where((t) => t['estudado'] == true)
+          .where((topico) => topico.estudado == true)
           .length;
 
-      materia['_segundos'] = segundos;
-      materia['_resolvidas'] = resolvidas;
-      materia['_acertos'] = acertos;
-      materia['_topicosTotal'] = topicosDaMateria.length;
-      materia['_topicosConcluidos'] = topicosConcluidos;
+      materiasComResumo.add(
+        MateriaResumo(
+          materia: materia,
+          segundos: segundos,
+          resolvidas: resolvidas,
+          acertos: acertos,
+          topicosTotal: topicosDaMateria.length,
+          topicosConcluidos: topicosConcluidos,
+        ),
+      );
 
       totalSegundosConcurso += segundos;
       totalResolvidasConcurso += resolvidas;
@@ -184,22 +142,21 @@ class EditalController {
       totalTopicosConcluidosConcurso += topicosConcluidos;
     }
 
-    final segundosNaoAtribuidos = sessoesDoConcursoAindaNaoAtribuidas.fold<int>(
+    final segundosNaoAtribuidos = sessoesAindaNaoAtribuidas.fold<int>(
       0,
-      (acc, s) =>
-          acc + (int.tryParse(s['duracaoSegundos']?.toString() ?? '0') ?? 0),
+      (total, sessao) => total + sessao.duracaoSegundos,
     );
     totalSegundosConcurso += segundosNaoAtribuidos;
 
-    for (final q in questoesDoConcursoAindaNaoAtribuidas) {
-      totalResolvidasConcurso +=
-          int.tryParse(q['resolvidas']?.toString() ?? '0') ?? 0;
-      totalAcertosConcurso +=
-          int.tryParse(q['acertos']?.toString() ?? '0') ?? 0;
+    for (final questao in questoesAindaNaoAtribuidas) {
+      totalResolvidasConcurso += questao.resolvidas;
+      totalAcertosConcurso += questao.acertos;
     }
 
     return EditalProcessadoData(
-      materiasDesteConcurso: materiasDoConcurso,
+      materiasDesteConcurso: List<MateriaResumo>.unmodifiable(
+        materiasComResumo,
+      ),
       totalSegundosConcurso: totalSegundosConcurso,
       totalResolvidasConcurso: totalResolvidasConcurso,
       totalAcertosConcurso: totalAcertosConcurso,
