@@ -1,4 +1,0 @@
-User-agent: *
-Allow: /
-
-Sitemap: https://henriquecof.github.io/app_concursos/sitemap.xml
