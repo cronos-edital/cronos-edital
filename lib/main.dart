@@ -6,9 +6,11 @@ import 'app_theme.dart';
 import 'db/app_storage.dart';
 import 'servicos/ad_service.dart';
 import 'servicos/licenca_service.dart';
+import 'servicos/premium_gate.dart';
 import 'telas/tela_inicial.dart';
 import 'telas/tela_licenca.dart';
 import 'theme_controller.dart';
+import 'widgets/banner_ad_host.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
@@ -20,6 +22,7 @@ Future<void> main() async {
 Future<void> _inicializarAplicacao() async {
   await AppStorage.getInstance();
   await ThemeController.instance.carregar();
+  await PremiumGate.instance.initialize();
 }
 
 class CronosEditalApp extends StatelessWidget {
@@ -36,6 +39,8 @@ class CronosEditalApp extends StatelessWidget {
           themeMode: themeMode,
           theme: AppTheme.light,
           darkTheme: AppTheme.dark,
+          builder: (context, child) =>
+              BannerAdHost(child: child ?? const SizedBox.shrink()),
           home: const _PortaoDeLicenca(),
         );
       },

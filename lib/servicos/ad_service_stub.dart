@@ -7,5 +7,7 @@ class AdService {
 
   bool get isInitialized => false;
 
+  bool get canRequestAds => false;
+
   Future<void> initialize() async {}
 }

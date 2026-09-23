@@ -1,6 +1,6 @@
 # Google AdMob no Cronos Edital
 
-Este documento cobre a infraestrutura base implementada pela issue #75.
+Este documento cobre a infraestrutura base implementada pela issue #75 e a configuração de IDs usada pelos placements de anúncios.
 
 ## Escopo atual
 
@@ -34,7 +34,8 @@ No AdMob:
 2. registrar o aplicativo Android;
 3. usar o package name `com.cronosedital.app`;
 4. copiar o **App ID** no formato `ca-app-pub-XXXXXXXXXXXXXXXX~YYYYYYYYYY`;
-5. criar os blocos de anúncio necessários nas issues de formato, como banner e interstitial.
+5. criar o bloco de banner e copiar o **Ad Unit ID** no formato `ca-app-pub-XXXXXXXXXXXXXXXX/ZZZZZZZZZZ`;
+6. criar os demais blocos necessários, como interstitial, conforme as respectivas issues.
 
 Nunca confundir **App ID** (`~`) com **Ad Unit ID** (`/`).
 
@@ -46,7 +47,7 @@ Builds debug usam exclusivamente o App ID oficial de teste do Google:
 ca-app-pub-3940256099942544~3347511713
 ```
 
-IDs oficiais úteis para as próximas issues:
+IDs oficiais úteis:
 
 ```text
 Banner Android:       ca-app-pub-3940256099942544/6300978111
@@ -59,7 +60,7 @@ Não use blocos de anúncio reais durante desenvolvimento. Tráfego inválido po
 
 ## Release Android
 
-O `AndroidManifest.xml` não contém um ID fixo. Ele usa:
+O `AndroidManifest.xml` não contém um App ID fixo. Ele usa:
 
 ```xml
 <meta-data
@@ -67,16 +68,23 @@ O `AndroidManifest.xml` não contém um ID fixo. Ele usa:
     android:value="${ADMOB_APP_ID}" />
 ```
 
-Para release, `android/app/build.gradle.kts` exige um App ID real. A forma recomendada localmente é informar a variável de ambiente ao executar o build:
+Para release são necessárias duas configurações distintas:
+
+- `ADMOB_APP_ID`: identifica o aplicativo no SDK e alimenta o placeholder do Manifest;
+- `ADMOB_BANNER_AD_UNIT_ID`: identifica o bloco de banner usado pela issue #80.
+
+Exemplo local:
 
 ```bash
 ADMOB_APP_ID='ca-app-pub-XXXXXXXXXXXXXXXX~YYYYYYYYYY' \
-  flutter build apk --release
+ADMOB_BANNER_AD_UNIT_ID='ca-app-pub-XXXXXXXXXXXXXXXX/ZZZZZZZZZZ' \
+  flutter build apk --release \
+  --dart-define=ADMOB_BANNER_AD_UNIT_ID="$ADMOB_BANNER_AD_UNIT_ID"
 ```
 
-Também é possível fornecer a propriedade Gradle `ADMOB_APP_ID` em um build Gradle direto.
+Também é possível fornecer a propriedade Gradle `ADMOB_APP_ID` em um build Gradle direto. O Ad Unit ID do banner é compilado pelo Flutter por `--dart-define` e não deve cair silenciosamente para o ID de teste em release.
 
-O build release falha explicitamente quando `ADMOB_APP_ID` está ausente. Isso evita publicar uma versão usando o App ID de teste.
+Os workflows de release falham quando `ADMOB_APP_ID` ou `ADMOB_BANNER_AD_UNIT_ID` estão ausentes. Isso evita publicar uma versão sem placement de produção configurado ou usando configuração de teste.
 
 ## GitHub Actions
 
@@ -84,11 +92,12 @@ Configure no repositório ou no environment de produção:
 
 ```text
 ADMOB_APP_ID
+ADMOB_BANNER_AD_UNIT_ID
 ```
 
-O valor pode ser armazenado como GitHub Actions **Variable** ou **Secret**. Os workflows procuram primeiro `vars.ADMOB_APP_ID` e depois `secrets.ADMOB_APP_ID`.
+Os valores podem ser armazenados como GitHub Actions **Variables** ou **Secrets**. Os workflows procuram primeiro `vars.<NOME>` e depois `secrets.<NOME>`.
 
-O App ID não é uma chave privada, mas mantê-lo fora do código separa debug e produção e reduz o risco de publicar um build apontando para o aplicativo AdMob errado.
+App ID e Ad Unit ID não são chaves privadas, mas mantê-los fora do código separa debug e produção e reduz o risco de publicar um build apontando para o aplicativo ou placement AdMob errado.
 
 ## Inicialização
 
@@ -97,6 +106,7 @@ O App ID não é uma chave privada, mas mantê-lo fora do código separa debug e
 O serviço:
 
 - é idempotente;
+- executa o fluxo UMP antes de liberar solicitações de anúncios;
 - inicializa `MobileAds.instance.initialize()` apenas no Android;
 - não executa o SDK no Web/desktop/iOS enquanto essas plataformas não estiverem configuradas;
 - registra falha de inicialização sem impedir o usuário de abrir o app.
@@ -116,10 +126,10 @@ flutter build apk --debug
 
 A validação automatizada garante configuração e compilação, mas não consegue garantir entrega de inventário de anúncios porque isso depende de rede, dispositivo e configuração da conta AdMob.
 
-A validação manual deve ser feita em emulador/dispositivo Android usando os IDs de teste. As issues #80 e #81 adicionam os primeiros pontos reais de carregamento de banner e interstitial.
+A validação manual deve ser feita em emulador/dispositivo Android usando os IDs de teste. A issue #80 adiciona o banner e a #81 adicionará o interstitial.
 
 ## Privacidade e consentimento
 
-Antes de solicitar anúncios de produção, deve existir uma decisão explícita sobre consentimento e requisitos regulatórios aplicáveis, incluindo a User Messaging Platform (UMP) quando necessária.
+A issue #84 implementa a User Messaging Platform (UMP) antes das solicitações de anúncios. O estado usado para liberar placements vem de `ConsentInformation.canRequestAds()` e não de uma flag local criada pelo app.
 
-Inicializar o SDK não equivale a autorizar solicitações de anúncios personalizados antes do fluxo de consentimento adequado.
+Consulte `DOCS/ADS_PRIVACY_CONSENT.md` para configuração, teste de geografia, opções de privacidade e checklist de produção.
