@@ -8,6 +8,26 @@ O formato segue [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/) e o 
 
 Alterações ainda não publicadas.
 
+## [1.0.2] - 2026-09-23
+
+### Adicionado
+
+- Integração base com Google Mobile Ads/AdMob.
+- Banner global para usuários Free, respeitando o estado Premium.
+- Consentimento UMP antes de solicitações de anúncios e opção de revisão de privacidade.
+- `PremiumGate` centralizado para estado Free/Premium e limite gratuito de editais.
+
+### Corrigido
+
+- Compatibilidade da toolchain Android com Flutter 3.44.9 usando AGP 8.11.1, Gradle 8.13 e Kotlin 2.2.20.
+- Validações de CI para tooling Android, formatação, análise, build e testes.
+
+### Segurança e entrega
+
+- Variáveis de produção do AdMob exigidas nos builds de release.
+- Remoção automática de branches após merge em `main`.
+- Publicação do APK Android assinado no GitHub Releases com checksum SHA-256 e metadados de proveniência.
+
 ## [1.0.1] - 2026-09-16
 
 ### Adicionado
@@ -28,5 +48,6 @@ Alterações ainda não publicadas.
 - Checksums SHA-256 dos artefatos Android.
 - Gates de análise, testes, formatação e limite de tamanho do APK no CI.
 
-[Unreleased]: https://github.com/henriquecof/app_concursos/compare/v1.0.1...HEAD
+[Unreleased]: https://github.com/henriquecof/app_concursos/compare/v1.0.2...HEAD
+[1.0.2]: https://github.com/henriquecof/app_concursos/releases/tag/v1.0.2
 [1.0.1]: https://github.com/henriquecof/app_concursos/releases/tag/v1.0.1
