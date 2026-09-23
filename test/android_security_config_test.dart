@@ -41,4 +41,25 @@ void main() {
     expect(content, contains('isShrinkResources = true'));
     expect(content, contains('proguard-rules.pro'));
   });
+
+  test('R8 ignora apenas referências opcionais do Play Core do Flutter', () {
+    final proguard = File('android/app/proguard-rules.pro');
+
+    expect(proguard.existsSync(), isTrue);
+
+    final content = proguard.readAsStringSync();
+    expect(
+      content,
+      contains('-dontwarn com.google.android.play.core.splitcompat.**'),
+    );
+    expect(
+      content,
+      contains('-dontwarn com.google.android.play.core.splitinstall.**'),
+    );
+    expect(
+      content,
+      contains('-dontwarn com.google.android.play.core.tasks.**'),
+    );
+    expect(content, isNot(contains('-dontwarn com.google.android.play.core.**')));
+  });
 }
