@@ -1,0 +1,45 @@
+name: Cleanup merged branches
+
+on:
+  pull_request:
+    branches:
+      - main
+    types:
+      - closed
+
+permissions:
+  contents: write
+
+concurrency:
+  group: cleanup-merged-branch-${{ github.event.pull_request.number }}
+  cancel-in-progress: false
+
+jobs:
+  delete-merged-branch:
+    name: Delete merged branch
+    if: >-
+      github.event.pull_request.merged == true &&
+      github.event.pull_request.head.repo.full_name == github.repository &&
+      github.event.pull_request.head.ref != github.event.repository.default_branch
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+
+    steps:
+      - name: Delete remote head branch
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          BRANCH: ${{ github.event.pull_request.head.ref }}
+        shell: bash
+        run: |
+          set -euo pipefail
+
+          ref_endpoint="repos/${GITHUB_REPOSITORY}/git/ref/heads/${BRANCH}"
+          delete_endpoint="repos/${GITHUB_REPOSITORY}/git/refs/heads/${BRANCH}"
+
+          if ! gh api "$ref_endpoint" >/dev/null 2>&1; then
+            echo "::notice::Branch '${BRANCH}' is already absent; nothing to delete."
+            exit 0
+          fi
+
+          gh api --method DELETE "$delete_endpoint"
+          echo "::notice::Deleted merged branch '${BRANCH}'."
