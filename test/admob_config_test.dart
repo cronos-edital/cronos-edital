@@ -49,7 +49,7 @@ void main() {
     );
   });
 
-  test('workflows de release recebem ADMOB_APP_ID de vars ou secrets', () {
+  test('workflows de release recebem IDs AdMob de vars ou secrets', () {
     for (final path in <String>[
       '.github/workflows/release.yml',
       '.github/workflows/android-release.yml',
@@ -60,7 +60,18 @@ void main() {
         contains(r'vars.ADMOB_APP_ID || secrets.ADMOB_APP_ID'),
         reason: path,
       );
-      expect(workflow, contains('ADMOB_APP_ID'), reason: path);
+      expect(
+        workflow,
+        contains(
+          r'vars.ADMOB_BANNER_AD_UNIT_ID || secrets.ADMOB_BANNER_AD_UNIT_ID',
+        ),
+        reason: path,
+      );
+      expect(
+        workflow,
+        contains('--dart-define=ADMOB_BANNER_AD_UNIT_ID='),
+        reason: path,
+      );
     }
   });
 }
