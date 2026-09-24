@@ -1,0 +1,152 @@
+name: Auto Android Release
+
+on:
+  workflow_run:
+    workflows:
+      - Flutter CI
+    types:
+      - completed
+  workflow_dispatch:
+
+permissions:
+  contents: write
+  actions: write
+
+concurrency:
+  group: auto-android-release
+  cancel-in-progress: false
+
+jobs:
+  release:
+    name: Create tag and dispatch Android release
+    if: >-
+      github.event_name == 'workflow_dispatch' ||
+      (
+        github.event.workflow_run.conclusion == 'success' &&
+        github.event.workflow_run.event == 'push' &&
+        github.event.workflow_run.head_branch == 'main'
+      )
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+
+    steps:
+      - name: Checkout main
+        uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+        with:
+          ref: main
+          fetch-depth: 0
+
+      - name: Resolve validated main commit
+        id: head
+        shell: bash
+        env:
+          WORKFLOW_HEAD_SHA: ${{ github.event.workflow_run.head_sha }}
+        run: |
+          set -euo pipefail
+          git fetch --force --tags origin main
+          current_main=$(git rev-parse origin/main)
+          validated_sha="${WORKFLOW_HEAD_SHA:-$current_main}"
+
+          if [[ "$validated_sha" != "$current_main" ]]; then
+            echo "::notice::CI validou $validated_sha, mas main ja avancou para $current_main. O proximo CI tratara a versao mais recente."
+            echo "skip=true" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+
+          echo "skip=false" >> "$GITHUB_OUTPUT"
+          echo "sha=$validated_sha" >> "$GITHUB_OUTPUT"
+
+      - name: Resolve release action
+        if: steps.head.outputs.skip != 'true'
+        id: release
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+          HEAD_SHA: ${{ steps.head.outputs.sha }}
+        run: |
+          set -euo pipefail
+
+          latest_tag=$(git tag --list 'v[0-9]*.[0-9]*.[0-9]*' --sort=-v:refname | head -n 1 || true)
+
+          if [[ -n "$latest_tag" ]]; then
+            echo "Ultima tag semver: $latest_tag"
+
+            if ! gh release view "$latest_tag" --json assets --jq '.assets[].name' 2>/dev/null | grep -Fxq 'app-release.apk'; then
+              echo "::notice::$latest_tag existe sem app-release.apk. A publicacao sera reparada."
+              gh workflow run release.yml --ref main -f tag="$latest_tag"
+            fi
+          fi
+
+          existing_tag=$(git tag --points-at "$HEAD_SHA" --list 'v[0-9]*.[0-9]*.[0-9]*' --sort=-v:refname | head -n 1 || true)
+          if [[ -n "$existing_tag" ]]; then
+            echo "::notice::O commit validado ja possui a tag $existing_tag; nenhuma nova tag sera criada."
+            echo "created=false" >> "$GITHUB_OUTPUT"
+            echo "tag=$existing_tag" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+
+          runtime_change=true
+          if [[ -n "$latest_tag" ]]; then
+            latest_commit=$(git rev-list -n 1 "$latest_tag")
+            changed_files=$(git diff --name-only "$latest_commit" "$HEAD_SHA")
+
+            echo "Arquivos desde $latest_tag:"
+            printf '%s\n' "$changed_files"
+
+            if ! grep -Eq '^(lib/|android/|assets/|pubspec\.yaml$|pubspec\.lock$)' <<<"$changed_files"; then
+              runtime_change=false
+            fi
+          fi
+
+          if [[ "$runtime_change" != "true" ]]; then
+            echo "::notice::Nao houve mudanca distribuivel do aplicativo desde $latest_tag. Nenhuma release sera criada."
+            echo "created=false" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+
+          if [[ -z "$latest_tag" ]]; then
+            next_tag="v1.0.0"
+          else
+            version="${latest_tag#v}"
+            IFS='.' read -r major minor patch <<<"$version"
+            next_tag="v${major}.${minor}.$((patch + 1))"
+          fi
+
+          if git rev-parse "$next_tag" >/dev/null 2>&1; then
+            echo "::error::A tag calculada $next_tag ja existe."
+            exit 1
+          fi
+
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git tag -a "$next_tag" "$HEAD_SHA" -m "Cronos Edital $next_tag"
+          git push origin "refs/tags/$next_tag"
+
+          # Pushes feitos com GITHUB_TOKEN nao devem ser usados como unico gatilho
+          # de outro workflow. O dispatch explicito garante a publicacao.
+          gh workflow run release.yml --ref main -f tag="$next_tag"
+
+          echo "created=true" >> "$GITHUB_OUTPUT"
+          echo "tag=$next_tag" >> "$GITHUB_OUTPUT"
+          echo "Tag $next_tag criada em $HEAD_SHA e Publish Android Release disparado."
+
+      - name: Summary
+        if: always() && steps.head.outputs.skip != 'true'
+        shell: bash
+        env:
+          CREATED: ${{ steps.release.outputs.created }}
+          RELEASE_TAG: ${{ steps.release.outputs.tag }}
+        run: |
+          {
+            echo "## Auto Android Release"
+            echo
+            if [[ "$CREATED" == "true" ]]; then
+              echo "- Nova tag criada: \`$RELEASE_TAG\`"
+              echo "- \`Publish Android Release\` foi disparado automaticamente."
+            elif [[ -n "$RELEASE_TAG" ]]; then
+              echo "- Commit ja estava associado a \`$RELEASE_TAG\`."
+              echo "- Nenhuma tag duplicada foi criada."
+            else
+              echo "- Nenhuma mudanca distribuivel detectada; release nao necessaria."
+            fi
+          } >> "$GITHUB_STEP_SUMMARY"
