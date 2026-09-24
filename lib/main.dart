@@ -7,6 +7,7 @@ import 'db/app_storage.dart';
 import 'servicos/ad_service.dart';
 import 'servicos/legacy_license_cleanup.dart';
 import 'servicos/premium_gate.dart';
+import 'servicos/subscription_service.dart';
 import 'telas/tela_inicial.dart';
 import 'theme_controller.dart';
 import 'widgets/banner_ad_host.dart';
@@ -14,6 +15,7 @@ import 'widgets/banner_ad_host.dart';
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
   await _inicializarAplicacao();
+  unawaited(SubscriptionService.instance.initialize());
   unawaited(AdService.instance.initialize());
   runApp(const CronosEditalApp());
 }
