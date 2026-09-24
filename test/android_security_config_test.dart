@@ -60,6 +60,9 @@ void main() {
       content,
       contains('-dontwarn com.google.android.play.core.tasks.**'),
     );
-    expect(content, isNot(contains('-dontwarn com.google.android.play.core.**')));
+    expect(
+      content,
+      isNot(contains('-dontwarn com.google.android.play.core.**')),
+    );
   });
 }
