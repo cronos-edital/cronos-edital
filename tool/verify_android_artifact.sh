@@ -15,7 +15,16 @@ if [[ -z "$android_sdk" ]]; then
   exit 1
 fi
 
-apkanalyzer=$(find "$android_sdk/cmdline-tools" "$android_sdk/tools" -type f -name apkanalyzer 2>/dev/null | sort -V | tail -n 1)
+search_roots=()
+[[ -d "$android_sdk/cmdline-tools" ]] && search_roots+=("$android_sdk/cmdline-tools")
+[[ -d "$android_sdk/tools" ]] && search_roots+=("$android_sdk/tools")
+
+if (( ${#search_roots[@]} == 0 )); then
+  echo "::error::Nenhum diretorio de ferramentas do Android SDK encontrado."
+  exit 1
+fi
+
+apkanalyzer=$(find "${search_roots[@]}" -type f -name apkanalyzer 2>/dev/null | sort -V | tail -n 1 || true)
 if [[ -z "$apkanalyzer" ]]; then
   echo "::error::apkanalyzer nao encontrado no Android SDK."
   exit 1
