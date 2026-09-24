@@ -17,7 +17,7 @@ concurrency:
 
 jobs:
   retry-release:
-    name: Retry signed Android release v1.0.3 (manifest inspection)
+    name: Retry signed Android release v1.0.3 (publish assets)
     runs-on: ubuntu-latest
     timeout-minutes: 5
 
@@ -43,11 +43,11 @@ jobs:
           fi
           echo "Tag ${RELEASE_TAG} validada em ${tagged_commit}."
 
-      - name: Dispatch corrected release workflow
+      - name: Dispatch idempotent release workflow
         env:
           GH_TOKEN: ${{ github.token }}
         shell: bash
         run: |
           set -euo pipefail
           gh workflow run release.yml --ref main -f tag="$RELEASE_TAG"
-          echo "Workflow release.yml disparado novamente para ${RELEASE_TAG} com a inspeção binária corrigida."
+          echo "Workflow release.yml disparado para ${RELEASE_TAG}; release existente sera atualizada com os assets."
