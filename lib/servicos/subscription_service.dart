@@ -133,9 +133,7 @@ class SubscriptionService {
     }
   }
 
-  Future<void> _handlePurchaseUpdates(
-    List<PurchaseDetails> purchases,
-  ) async {
+  Future<void> _handlePurchaseUpdates(List<PurchaseDetails> purchases) async {
     for (final purchase in purchases) {
       try {
         await _handlePurchase(purchase);
@@ -159,7 +157,8 @@ class SubscriptionService {
           await PremiumGate.instance.setPremium(true);
           errorNotifier.value = null;
         } else {
-          errorNotifier.value = 'A compra não pôde ser validada no dispositivo.';
+          errorNotifier.value =
+              'A compra não pôde ser validada no dispositivo.';
         }
         break;
       case PurchaseStatus.error:
