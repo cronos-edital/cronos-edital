@@ -79,7 +79,9 @@ class SubscriptionService {
       }
 
       final products = List<ProductDetails>.unmodifiable(
-        response.productDetails.where((product) => productIds.contains(product.id)),
+        response.productDetails.where(
+          (product) => productIds.contains(product.id),
+        ),
       );
       productsNotifier.value = products;
       return products;
