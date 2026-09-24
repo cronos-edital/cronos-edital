@@ -45,17 +45,13 @@ if ! grep -Eq 'allowBackup[^>\n]*(false|0x0)' <<<"$manifest"; then
   exit 1
 fi
 
+# Em builds release com shrinking/otimizacao, o caminho fisico de um recurso
+# pode ser reescrito. Por isso, a validacao deve garantir que os atributos do
+# manifesto apontam para uma referencia compilada valida, sem exigir o nome
+# literal do arquivo dentro do ZIP do APK.
 for attribute in dataExtractionRules fullBackupContent; do
-  if ! grep -Fq "$attribute" <<<"$manifest"; then
-    echo "::error::Manifesto compilado nao contem o atributo $attribute."
-    exit 1
-  fi
-done
-
-files=$($apkanalyzer files list "$apk")
-for required_file in res/xml/data_extraction_rules.xml res/xml/backup_rules.xml; do
-  if ! grep -Eq "(^|/)${required_file//./\\.}$" <<<"$files"; then
-    echo "::error::APK nao contem o recurso de backup esperado: $required_file"
+  if ! grep -Eq "${attribute}=\"(@ref/0x[[:xdigit:]]+|@xml/[A-Za-z0-9_./-]+)\"" <<<"$manifest"; then
+    echo "::error::Manifesto compilado nao contem referencia valida para $attribute."
     exit 1
   fi
 done
