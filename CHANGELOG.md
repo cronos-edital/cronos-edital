@@ -8,6 +8,18 @@ O formato segue [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/) e o 
 
 Alterações ainda não publicadas.
 
+## [1.0.3] - 2026-09-23
+
+### Corrigido
+
+- Build Android release com R8 passa a ignorar apenas referências opcionais do Play Core usadas pelo suporte de deferred components do Flutter, recurso não utilizado pelo Cronos Edital.
+- Mantidos `minifyEnabled` e `shrinkResources` no build de produção.
+- Adicionado teste de regressão para as regras R8 do Play Core opcional.
+
+### Entrega
+
+- Esta versão substitui a tentativa `v1.0.2`, cuja tag foi criada, mas cujo build falhou antes da criação de qualquer GitHub Release ou artefato distribuível.
+
 ## [1.0.2] - 2026-09-23
 
 ### Adicionado
@@ -48,6 +60,7 @@ Alterações ainda não publicadas.
 - Checksums SHA-256 dos artefatos Android.
 - Gates de análise, testes, formatação e limite de tamanho do APK no CI.
 
-[Unreleased]: https://github.com/henriquecof/app_concursos/compare/v1.0.2...HEAD
+[Unreleased]: https://github.com/henriquecof/app_concursos/compare/v1.0.3...HEAD
+[1.0.3]: https://github.com/henriquecof/app_concursos/releases/tag/v1.0.3
 [1.0.2]: https://github.com/henriquecof/app_concursos/releases/tag/v1.0.2
 [1.0.1]: https://github.com/henriquecof/app_concursos/releases/tag/v1.0.1
