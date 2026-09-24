@@ -90,16 +90,11 @@ class _PaywallSheetState extends State<PaywallSheet> {
       products,
       SubscriptionService.monthlyProductId,
     );
-    final yearly = _productById(
-      products,
-      SubscriptionService.yearlyProductId,
-    );
-    final selected = _productById(products, _selectedProductId);
+    final yearly = _productById(products, SubscriptionService.yearlyProductId);
+    final selected =
+        _productById(products, _selectedProductId) ?? yearly ?? monthly;
+    final selectedProductId = selected?.id;
     final busy = loadingProducts || _purchaseStarting;
-
-    if (yearly == null && monthly != null) {
-      _selectedProductId = SubscriptionService.monthlyProductId;
-    }
 
     return SingleChildScrollView(
       child: Column(
@@ -132,7 +127,8 @@ class _PaywallSheetState extends State<PaywallSheet> {
                   title: 'Mensal',
                   price: monthly?.price,
                   selected:
-                      _selectedProductId == SubscriptionService.monthlyProductId,
+                      selectedProductId ==
+                      SubscriptionService.monthlyProductId,
                   enabled: !busy && monthly != null,
                   onTap: () => setState(
                     () => _selectedProductId =
@@ -146,7 +142,7 @@ class _PaywallSheetState extends State<PaywallSheet> {
                   title: 'Anual',
                   price: yearly?.price,
                   selected:
-                      _selectedProductId == SubscriptionService.yearlyProductId,
+                      selectedProductId == SubscriptionService.yearlyProductId,
                   enabled: !busy && yearly != null,
                   badge: 'Melhor valor',
                   onTap: () => setState(
@@ -204,6 +200,13 @@ class _PaywallSheetState extends State<PaywallSheet> {
           const SnackBar(content: Text('Não foi possível iniciar a compra.')),
         );
       }
+    } catch (error, stackTrace) {
+      debugPrint('PaywallSheet._purchase: $error\n$stackTrace');
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('Não foi possível iniciar a compra.')),
+        );
+      }
     } finally {
       if (mounted) setState(() => _purchaseStarting = false);
     }
@@ -213,6 +216,8 @@ class _PaywallSheetState extends State<PaywallSheet> {
     setState(() => _purchaseStarting = true);
     try {
       await _subscriptions.restorePurchases();
+    } catch (error, stackTrace) {
+      debugPrint('PaywallSheet._restorePurchases: $error\n$stackTrace');
     } finally {
       if (mounted) setState(() => _purchaseStarting = false);
     }
@@ -251,7 +256,9 @@ class _PlanCard extends StatelessWidget {
     final colors = Theme.of(context).colorScheme;
 
     return Material(
-      color: selected ? colors.primaryContainer : colors.surfaceContainerHighest,
+      color: selected
+          ? colors.primaryContainer
+          : colors.surfaceContainerHighest,
       borderRadius: BorderRadius.circular(16),
       child: InkWell(
         onTap: enabled ? onTap : null,
@@ -262,7 +269,10 @@ class _PlanCard extends StatelessWidget {
             children: [
               if (badge != null) ...[
                 Container(
-                  padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 8,
+                    vertical: 4,
+                  ),
                   decoration: BoxDecoration(
                     color: colors.primary,
                     borderRadius: BorderRadius.circular(20),
