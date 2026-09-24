@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 import 'app_theme.dart';
 import 'db/app_storage.dart';
 import 'servicos/ad_service.dart';
+import 'servicos/legacy_license_cleanup.dart';
 import 'servicos/premium_gate.dart';
 import 'telas/tela_inicial.dart';
 import 'theme_controller.dart';
@@ -18,6 +19,7 @@ Future<void> main() async {
 }
 
 Future<void> _inicializarAplicacao() async {
+  await LegacyLicenseCleanup.run();
   await AppStorage.getInstance();
   await ThemeController.instance.carregar();
   await PremiumGate.instance.initialize();

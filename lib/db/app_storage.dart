@@ -49,25 +49,12 @@ class AppStorage {
     storage._cache['ct_sessoes'] = jsonEncode(
       await DatabaseHelper.instance.getSessoes(),
     );
-    for (final key in _sqliteStrings) {
-      var value = await DatabaseHelper.instance.lerConfiguracao(key);
-      if (value == null) {
-        value = prefs.getString(key);
-        if (value != null && value.isNotEmpty) {
-          await DatabaseHelper.instance.salvarConfiguracao(key, value);
-          await prefs.remove(key);
-        }
-      }
-      if (value != null) storage._cache[key] = value;
-    }
     _instance = storage;
     return storage;
   }
 
   String? getString(String key) =>
-      _colecoes.contains(key) ||
-          _sqliteStrings.contains(key) ||
-          _tabelasPrincipais.contains(key)
+      _colecoes.contains(key) || _tabelasPrincipais.contains(key)
       ? _cache[key]
       : _prefs.getString(key);
   bool? getBool(String key) => _prefs.getBool(key);
@@ -96,11 +83,6 @@ class AppStorage {
       });
       _writeQueue = operation.catchError((_) {});
       await operation;
-      return true;
-    }
-    if (_sqliteStrings.contains(key)) {
-      await DatabaseHelper.instance.salvarConfiguracao(key, value);
-      _cache[key] = value;
       return true;
     }
     if (!_colecoes.contains(key)) return _prefs.setString(key, value);
@@ -334,11 +316,6 @@ class AppStorage {
       await operation;
       return true;
     }
-    if (_sqliteStrings.contains(key)) {
-      await DatabaseHelper.instance.removerConfiguracao(key);
-      _cache.remove(key);
-      return true;
-    }
     if (!_colecoes.contains(key)) return _prefs.remove(key);
     final operation = _writeQueue.then((_) async {
       await DatabaseHelper.instance.substituirColecaoDominios(key, const []);
@@ -425,7 +402,6 @@ class AppStorage {
     'ct_revisoes',
   };
 
-  static const _sqliteStrings = <String>{'ct_licenca_codigo'};
   static const _tabelasPrincipais = <String>{
     'ct_concursos',
     'ct_materias',

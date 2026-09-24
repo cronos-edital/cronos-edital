@@ -44,7 +44,6 @@ void main() {
       'android/app/build.gradle.kts',
       'android/app/proguard-rules.pro',
       'tool/verify_android_artifact.sh',
-      'lib/servicos/licenca_service.dart',
       'DOCS/ADMOB_SETUP.md',
     ];
 

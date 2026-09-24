@@ -35,13 +35,4 @@ void main() {
     expect(source, contains('if (kIsWeb)'));
     expect(source, contains('databaseFactoryFfiWeb'));
   });
-
-  test('o licenciamento Web não usa fingerprint vazio compartilhado', () {
-    final source = File(
-      '$root/lib/servicos/licenca_service.dart',
-    ).readAsStringSync();
-    expect(source, contains('if (kIsWeb)'));
-    expect(source, contains('ct_licenca_identificador_web'));
-    expect(source, contains('Random.secure()'));
-  });
 }
