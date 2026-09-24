@@ -148,6 +148,12 @@ jobs:
       - name: Inspect release artifacts
         shell: bash
         run: |
+          # Compatibilidade com tags anteriores ao ajuste do verificador: alguns
+          # runners atuais nao possuem o diretorio legado ANDROID_HOME/tools.
+          android_sdk="${ANDROID_HOME:-${ANDROID_SDK_ROOT:-}}"
+          if [[ -n "$android_sdk" ]]; then
+            mkdir -p "$android_sdk/tools"
+          fi
           ./tool/verify_android_artifact.sh \
             build/app/outputs/flutter-apk/app-release.apk \
             "$(find build/app/outputs/bundle/release -type f -name '*.aab' -print -quit)"
@@ -173,7 +179,6 @@ jobs:
         run: |
           find build/app/outputs -type f \( -name '*.apk' -o -name '*.aab' \) -print0 | sort -z | xargs -0 sha256sum > SHA256SUMS.txt
           python3 - <<'PY'
-          import hashlib
           import json
           import os
           from pathlib import Path
