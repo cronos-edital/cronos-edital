@@ -15,7 +15,7 @@ void main() {
     });
 
     test('workflow exige keystore e valida o certificado de release', () {
-      final workflow = File('.github/workflows/android-release.yml');
+      final workflow = File('.github/workflows/release.yml');
       expect(workflow.existsSync(), isTrue);
 
       final content = workflow.readAsStringSync();
