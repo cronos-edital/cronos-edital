@@ -21,9 +21,7 @@ void main() {
   });
 
   test('retry da v1.0.3 dispara o workflow de publicacao apos merge', () {
-    final retryWorkflow = File(
-      '.github/workflows/retry-release-v1.0.3.yml',
-    );
+    final retryWorkflow = File('.github/workflows/retry-release-v1.0.3.yml');
 
     expect(retryWorkflow.existsSync(), isTrue);
 
