@@ -30,24 +30,43 @@ if [[ -z "$apkanalyzer" ]]; then
   exit 1
 fi
 
-manifest=$($apkanalyzer manifest print "$apk")
+# Le o XML binario efetivamente empacotado. Algumas versoes do apkanalyzer
+# representam referencias de recursos compilados de forma diferente do XML-fonte.
+manifest=$($apkanalyzer resources xml --file /AndroidManifest.xml "$apk" 2>/dev/null || true)
+if [[ -z "$manifest" ]]; then
+  manifest=$($apkanalyzer manifest print "$apk")
+fi
 
-for required in \
-  'android:allowBackup="false"' \
-  'android:dataExtractionRules="@xml/data_extraction_rules"' \
-  'android:fullBackupContent="@xml/backup_rules"'; do
-  if ! grep -Fq "$required" <<<"$manifest"; then
-    echo "::error::Manifesto do APK nao contem: $required"
+# Mantem no log apenas os atributos relevantes para diagnostico de release.
+printf '%s\n' "$manifest" | grep -E 'allowBackup|dataExtractionRules|fullBackupContent|debuggable|usesCleartextTraffic' || true
+
+if ! grep -Eq 'allowBackup[^>\n]*(false|0x0)' <<<"$manifest"; then
+  echo "::error::Manifesto compilado nao confirma android:allowBackup=false."
+  exit 1
+fi
+
+for attribute in dataExtractionRules fullBackupContent; do
+  if ! grep -Fq "$attribute" <<<"$manifest"; then
+    echo "::error::Manifesto compilado nao contem o atributo $attribute."
     exit 1
   fi
 done
 
-if grep -Fq 'android:debuggable="true"' <<<"$manifest"; then
-  echo "::error::APK release esta debuggable."
+files=$($apkanalyzer files list "$apk")
+for required_file in res/xml/data_extraction_rules.xml res/xml/backup_rules.xml; do
+  if ! grep -Eq "(^|/)${required_file//./\\.}$" <<<"$files"; then
+    echo "::error::APK nao contem o recurso de backup esperado: $required_file"
+    exit 1
+  fi
+done
+
+debuggable=$($apkanalyzer manifest debuggable "$apk" | tr '[:upper:]' '[:lower:]' | tr -d '[:space:]')
+if [[ "$debuggable" != "false" ]]; then
+  echo "::error::APK release esta debuggable: $debuggable"
   exit 1
 fi
 
-if grep -Fq 'android:usesCleartextTraffic="true"' <<<"$manifest"; then
+if grep -Eq 'usesCleartextTraffic[^>\n]*(true|0xffffffff)' <<<"$manifest"; then
   echo "::error::APK release permite trafego cleartext."
   exit 1
 fi

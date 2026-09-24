@@ -148,13 +148,12 @@ jobs:
       - name: Inspect release artifacts
         shell: bash
         run: |
-          # Compatibilidade com tags anteriores ao ajuste do verificador: alguns
-          # runners atuais nao possuem o diretorio legado ANDROID_HOME/tools.
-          android_sdk="${ANDROID_HOME:-${ANDROID_SDK_ROOT:-}}"
-          if [[ -n "$android_sdk" ]]; then
-            mkdir -p "$android_sdk/tools"
-          fi
-          ./tool/verify_android_artifact.sh \
+          # O aplicativo permanece exatamente no commit da tag, mas o verificador
+          # de infraestrutura vem da main para permitir correcoes do pipeline sem
+          # reescrever tags de release ja criadas.
+          git show origin/main:tool/verify_android_artifact.sh > /tmp/verify_android_artifact.sh
+          chmod +x /tmp/verify_android_artifact.sh
+          /tmp/verify_android_artifact.sh \
             build/app/outputs/flutter-apk/app-release.apk \
             "$(find build/app/outputs/bundle/release -type f -name '*.aab' -print -quit)"
 

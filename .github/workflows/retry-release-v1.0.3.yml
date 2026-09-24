@@ -17,7 +17,7 @@ concurrency:
 
 jobs:
   retry-release:
-    name: Retry signed Android release v1.0.3
+    name: Retry signed Android release v1.0.3 (manifest inspection)
     runs-on: ubuntu-latest
     timeout-minutes: 5
 
@@ -50,4 +50,4 @@ jobs:
         run: |
           set -euo pipefail
           gh workflow run release.yml --ref main -f tag="$RELEASE_TAG"
-          echo "Workflow release.yml disparado novamente para ${RELEASE_TAG}."
+          echo "Workflow release.yml disparado novamente para ${RELEASE_TAG} com a inspeção binária corrigida."
