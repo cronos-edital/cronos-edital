@@ -7,7 +7,7 @@ on:
   workflow_dispatch:
     inputs:
       tag:
-        description: 'Tag semver a publicar, por exemplo v1.0.1'
+        description: 'Tag semver a publicar, por exemplo v1.0.5'
         required: true
         type: string
 
@@ -49,6 +49,7 @@ jobs:
           INPUT_TAG: ${{ inputs.tag }}
           REF_NAME: ${{ github.ref_name }}
         run: |
+          set -euo pipefail
           tag="${INPUT_TAG:-$REF_NAME}"
           if [[ ! "$tag" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
             echo "::error::A release exige uma tag semver no formato vMAJOR.MINOR.PATCH."
@@ -61,31 +62,29 @@ jobs:
         env:
           RELEASE_TAG: ${{ steps.release.outputs.tag }}
         run: |
+          set -euo pipefail
           git fetch --tags --force origin
           git checkout --detach "$RELEASE_TAG"
 
-      - name: Validate changelog entry and package version
+      - name: Validate release metadata
+        shell: bash
         env:
           RELEASE_VERSION: ${{ steps.release.outputs.version }}
         run: |
-          python3 - <<'PY'
-          import os
-          import re
-          from pathlib import Path
+          set -euo pipefail
+          pubspec_version=$(sed -n 's/^version:[[:space:]]*\([^+[:space:]]*\).*/\1/p' pubspec.yaml | head -n 1)
+          if [[ -z "$pubspec_version" ]]; then
+            echo "::error::Nao foi possivel ler a versao base do pubspec.yaml."
+            exit 1
+          fi
 
-          version = os.environ['RELEASE_VERSION']
-          changelog = Path('CHANGELOG.md').read_text(encoding='utf-8')
-          if not re.search(rf'^## \[{re.escape(version)}\](?:\s|$)', changelog, re.MULTILINE):
-              raise SystemExit(f'CHANGELOG.md nao possui a secao [{version}]')
+          if [[ "$pubspec_version" != "$RELEASE_VERSION" ]]; then
+            echo "::warning::A tag define a versao de distribuicao ($RELEASE_VERSION); o pubspec.yaml registra $pubspec_version. O build usara a versao da tag."
+          fi
 
-          pubspec = Path('pubspec.yaml').read_text(encoding='utf-8')
-          match = re.search(r'^version:\s*([^+\s]+)', pubspec, re.MULTILINE)
-          if not match or match.group(1) != version:
-              atual = match.group(1) if match else 'ausente'
-              raise SystemExit(
-                  f'Versao da tag ({version}) difere da versao do pubspec ({atual})'
-              )
-          PY
+          if ! grep -Eq "^## \[${RELEASE_VERSION//./\\.}\]([[:space:]]|$)" CHANGELOG.md; then
+            echo "::notice::CHANGELOG.md nao possui secao [$RELEASE_VERSION]. As notas serao obtidas da release existente ou geradas pelo GitHub."
+          fi
 
       - name: Setup Java
         uses: actions/setup-java@b6effb05e454b25005698d916606bdc6ffcbf961 # v5
@@ -103,6 +102,7 @@ jobs:
       - name: Validate signing and AdMob configuration
         shell: bash
         run: |
+          set -euo pipefail
           missing=0
           for variable in ANDROID_KEYSTORE_BASE64 ANDROID_KEYSTORE_PASSWORD ANDROID_KEY_ALIAS ANDROID_KEY_PASSWORD ANDROID_RELEASE_CERT_SHA256 ADMOB_APP_ID ADMOB_BANNER_AD_UNIT_ID; do
             if [[ -z "${!variable}" ]]; then
@@ -115,6 +115,7 @@ jobs:
       - name: Prepare release keystore
         shell: bash
         run: |
+          set -euo pipefail
           printf '%s' "$ANDROID_KEYSTORE_BASE64" | tr -d '[:space:]' | base64 --decode > android/app/upload-keystore.jks
           test -s android/app/upload-keystore.jks
           chmod 600 android/app/upload-keystore.jks
@@ -122,6 +123,7 @@ jobs:
       - name: Validate release certificate
         shell: bash
         run: |
+          set -euo pipefail
           expected=$(printf '%s' "$ANDROID_RELEASE_CERT_SHA256" | tr -d ':[:space:]' | tr '[:lower:]' '[:upper:]')
           actual=$(keytool -list -v -keystore android/app/upload-keystore.jks -alias "$ANDROID_KEY_ALIAS" -storepass "$ANDROID_KEYSTORE_PASSWORD" | sed -n 's/.*SHA256: //p' | head -n 1 | tr -d ':[:space:]' | tr '[:lower:]' '[:upper:]')
           if [[ -z "$actual" || "$actual" != "$expected" ]]; then
@@ -148,9 +150,7 @@ jobs:
       - name: Inspect release artifacts
         shell: bash
         run: |
-          # O aplicativo permanece exatamente no commit da tag, mas o verificador
-          # de infraestrutura vem da main para permitir correcoes do pipeline sem
-          # reescrever tags de release ja criadas.
+          set -euo pipefail
           git show origin/main:tool/verify_android_artifact.sh > /tmp/verify_android_artifact.sh
           chmod +x /tmp/verify_android_artifact.sh
           /tmp/verify_android_artifact.sh \
@@ -160,6 +160,7 @@ jobs:
       - name: Verify APK signature
         shell: bash
         run: |
+          set -euo pipefail
           android_sdk="${ANDROID_HOME:-${ANDROID_SDK_ROOT:-}}"
           apksigner=$(find "$android_sdk/build-tools" -type f -name apksigner | sort -V | tail -n 1)
           "$apksigner" verify --verbose --print-certs build/app/outputs/flutter-apk/app-release.apk | tee /tmp/apksigner.txt
@@ -176,6 +177,7 @@ jobs:
           RELEASE_VERSION: ${{ steps.release.outputs.version }}
           BUILD_NUMBER: ${{ github.run_number }}
         run: |
+          set -euo pipefail
           find build/app/outputs -type f \( -name '*.apk' -o -name '*.aab' \) -print0 | sort -z | xargs -0 sha256sum > SHA256SUMS.txt
           python3 - <<'PY'
           import json
@@ -201,10 +203,15 @@ jobs:
           cat SHA256SUMS.txt
           cat provenance.json
 
-      - name: Extract release notes
+      - name: Prepare release notes
+        shell: bash
         env:
+          GH_TOKEN: ${{ github.token }}
+          RELEASE_TAG: ${{ steps.release.outputs.tag }}
           RELEASE_VERSION: ${{ steps.release.outputs.version }}
         run: |
+          set -euo pipefail
+
           python3 - <<'PY'
           import os
           import re
@@ -212,18 +219,44 @@ jobs:
 
           version = os.environ['RELEASE_VERSION']
           text = Path('CHANGELOG.md').read_text(encoding='utf-8')
-          match = re.search(rf'^## \[{re.escape(version)}\].*?\n(.*?)(?=^## |\Z)', text, re.MULTILINE | re.DOTALL)
-          if not match or not match.group(1).strip():
-              raise SystemExit('A secao do changelog esta vazia')
-          Path('RELEASE_NOTES.md').write_text(match.group(1).strip() + '\n', encoding='utf-8')
+          match = re.search(
+              rf'^## \[{re.escape(version)}\].*?\n(.*?)(?=^## |\Z)',
+              text,
+              re.MULTILINE | re.DOTALL,
+          )
+          if match and match.group(1).strip():
+              Path('RELEASE_NOTES.md').write_text(
+                  match.group(1).strip() + '\n',
+                  encoding='utf-8',
+              )
           PY
+
+          if [[ -s RELEASE_NOTES.md ]]; then
+            echo "Notas obtidas do CHANGELOG.md."
+            exit 0
+          fi
+
+          if gh release view "$RELEASE_TAG" --json body --jq '.body' > /tmp/existing-release-notes.txt 2>/dev/null \
+            && [[ -n "$(tr -d '[:space:]' < /tmp/existing-release-notes.txt)" ]]; then
+            cp /tmp/existing-release-notes.txt RELEASE_NOTES.md
+            echo "Notas preservadas da release existente."
+            exit 0
+          fi
+
+          gh api --method POST "repos/${GITHUB_REPOSITORY}/releases/generate-notes" \
+            -f tag_name="$RELEASE_TAG" \
+            --jq '.body' > RELEASE_NOTES.md
+
+          if [[ ! -s RELEASE_NOTES.md ]]; then
+            printf 'Release %s\n' "$RELEASE_TAG" > RELEASE_NOTES.md
+          fi
+          echo "Notas geradas automaticamente pelo GitHub."
 
       - name: Publish GitHub Release
         shell: bash
         env:
           GH_TOKEN: ${{ github.token }}
           RELEASE_TAG: ${{ steps.release.outputs.tag }}
-          RELEASE_VERSION: ${{ steps.release.outputs.version }}
         run: |
           set -euo pipefail
 

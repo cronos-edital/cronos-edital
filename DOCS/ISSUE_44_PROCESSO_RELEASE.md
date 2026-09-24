@@ -2,71 +2,82 @@
 
 ## Objetivo
 
-Formalizar a entrega de versões Android do Cronos Edital sem transformar um push comum em publicação de produção. A distribuição deve ser reproduzível, rastreável e reversível.
+Formalizar a entrega Android do Cronos Edital com geração automática de tags e GitHub Releases após um CI verde na `main`, mantendo assinatura, rastreabilidade e possibilidade de rollback.
 
 ## Fluxo implementado
 
-1. Desenvolver e validar a mudança em uma branch de trabalho.
-2. Atualizar `CHANGELOG.md` com uma seção `## [MAJOR.MINOR.PATCH]` antes de publicar.
-3. Atualizar a versão base em `pubspec.yaml` sem alterar o sufixo de build por conta própria.
-4. Mesclar a mudança em `main` após a revisão e os gates de CI.
-5. Criar e publicar uma tag anotada no formato `vMAJOR.MINOR.PATCH` apontando para o commit aprovado:
+1. Desenvolver a mudança em uma branch e abrir pull request.
+2. O `Flutter CI` valida análise, testes e build antes do merge.
+3. Após o merge, quando o `Flutter CI` da `main` termina com sucesso, `.github/workflows/auto-release.yml` verifica se houve mudança distribuível no aplicativo.
+4. São consideradas distribuíveis alterações em `lib/`, `android/`, `assets/`, `pubspec.yaml` ou `pubspec.lock`.
+5. Se não houver mudança distribuível, nenhuma nova versão é criada.
+6. Se o commit validado já possuir uma tag SemVer, nenhuma tag duplicada é criada.
+7. Caso exista uma tag/release recente sem `app-release.apk`, o fluxo dispara novamente a publicação dessa tag para reparar os assets.
+8. Para uma nova entrega, o workflow calcula automaticamente o próximo patch SemVer, cria uma tag anotada e dispara `Publish Android Release`.
+9. `Publish Android Release` usa a tag como versão efetiva do binário por meio de `--build-name`.
+10. O workflow executa análise, testes, build assinado de APK/AAB, inspeção do artefato e validação do certificado.
+11. São gerados `SHA256SUMS.txt` e `provenance.json`.
+12. A GitHub Release é criada ou atualizada de forma idempotente e recebe APK, AAB, checksums e proveniência.
 
-   ```bash
-   git switch main
-   git pull --ff-only origin main
-   git tag -a v1.0.1 -m "Release v1.0.1"
-   git push origin v1.0.1
-   ```
+## Versionamento
 
-6. O workflow `Publish Android Release` valida a tag contra `pubspec.yaml` e contra o changelog.
-7. O job usa o environment `production`, permitindo aprovação manual quando essa proteção estiver configurada no GitHub.
-8. O workflow executa análise, testes, build assinado de APK/AAB e validação do certificado esperado.
-9. O workflow gera `SHA256SUMS.txt` e `provenance.json`, contendo commit, tag, versão, execução e hashes/tamanhos dos artefatos.
-10. A publicação ocorre somente ao final, em um GitHub Release vinculado à tag.
+A tag `vMAJOR.MINOR.PATCH` é a fonte da versão distribuída.
 
-> O exemplo de tag acima representa a versão atualmente registrada no projeto. Para uma nova entrega, substitua a versão somente depois de atualizar `pubspec.yaml` e `CHANGELOG.md` no mesmo commit.
+O fluxo automático incrementa apenas o patch. Mudanças que precisem de incremento de `MAJOR` ou `MINOR` devem ser tratadas explicitamente antes da publicação automática.
+
+`pubspec.yaml` continua registrando uma versão base do projeto, mas uma divergência entre essa versão e a tag gera aviso, não bloqueio. O APK/AAB usa a versão da tag.
+
+O `CHANGELOG.md` é preferencial para notas de release, mas sua ausência para uma versão não bloqueia a publicação. A prioridade das notas é:
+
+1. seção correspondente no `CHANGELOG.md`;
+2. texto já existente na GitHub Release;
+3. notas geradas automaticamente pelo GitHub.
 
 ## Separação dos workflows
 
-- `.github/workflows/ci.yml`: qualidade em pull requests e pushes para `main`.
-- `.github/workflows/android-release.yml`: build Android manual, sem publicação automática.
-- `.github/workflows/release.yml`: publicação de produção acionada por tag semver ou manualmente com uma tag informada.
+- `.github/workflows/ci.yml`: valida pull requests e pushes para `main`.
+- `.github/workflows/auto-release.yml`: decide se deve reparar ou criar uma nova versão após CI verde da `main`.
+- `.github/workflows/release.yml`: gera e publica APK/AAB de produção para uma tag.
+- `.github/workflows/android-release.yml`: build Android manual de diagnóstico, sem GitHub Release.
 
-Assim, CI não distribui automaticamente e um push normal em `main` não cria uma versão pública.
+Os antigos workflows específicos da `v1.0.3` foram removidos. Release automation não deve depender de arquivos temporários vinculados a uma versão específica.
 
 ## Pré-requisitos do GitHub
 
-Configure no repositório:
+O repositório deve manter:
 
-- environment `production`, com reviewers obrigatórios se a aprovação manual for desejada;
+- environment `production`, com reviewers se aprovação manual for desejada;
 - secrets `ANDROID_KEYSTORE_BASE64`, `ANDROID_KEYSTORE_PASSWORD`, `ANDROID_KEY_ALIAS` e `ANDROID_KEY_PASSWORD`;
-- variável `ANDROID_RELEASE_CERT_SHA256` (ou secret compatível) com o fingerprint autorizado.
+- variável `ANDROID_RELEASE_CERT_SHA256` ou secret equivalente;
+- `ADMOB_APP_ID` e `ADMOB_BANNER_AD_UNIT_ID` configurados.
 
-O keystore é reconstruído apenas durante o job e removido ao final. Nunca versionar keystore, senha, Base64 ou chave privada.
+O keystore é reconstruído apenas durante o job e removido ao final.
+
+## Reparo de release incompleta
+
+Se uma tag já existir mas a release estiver sem APK, `Auto Android Release` detecta a ausência do asset e dispara novamente `release.yml` para a mesma tag. `Publish Android Release` é idempotente: uma release existente é atualizada e os assets são enviados com `--clobber`.
+
+Não mover nem recriar tags já publicadas.
 
 ## Rollback operacional
 
-Rollback de distribuição não reescreve histórico e não remove a tag publicada:
-
-1. Identifique no GitHub Release a versão problemática, o commit e o `provenance.json`.
-2. Se a versão ainda não foi liberada amplamente, use a opção de despublicar/remover o release conforme a política operacional; preserve os registros para auditoria.
-3. Publique a correção em uma nova versão SemVer, com novo changelog e nova tag. Não reutilize a tag anterior.
-4. Se a urgência exigir interromper a entrega, pause o environment `production` e suspenda a criação de tags até a correção.
-5. Registre no issue/release a causa, o impacto, a versão afetada e a versão de correção.
-
-A reversão do código deve ser feita por um novo commit (`git revert`) quando necessária; não force-push em `main` nem mova tags de release.
+1. Identifique a versão, commit e `provenance.json` da release problemática.
+2. Não force-push em `main` e não mova a tag.
+3. Corrija o código por novo commit ou `git revert`.
+4. Após CI verde da correção na `main`, o fluxo automático cria a próxima versão patch.
+5. Se necessário, suspenda temporariamente o environment `production`.
 
 ## Checks de aceite
 
-- Uma tag fora de `vMAJOR.MINOR.PATCH` falha antes do build.
-- Uma tag cuja versão diverge do `pubspec.yaml` falha antes do build.
-- Um changelog sem a seção da versão falha antes do build.
-- Ausência de configuração de assinatura falha sem usar a chave de debug.
-- APK com certificado diferente do fingerprint autorizado não é publicado.
-- Falha em análise, testes, build ou checksum impede a criação do GitHub Release.
-- A saída publicada contém APK, AAB, `SHA256SUMS.txt` e `provenance.json`.
+- tag fora do padrão `vMAJOR.MINOR.PATCH` falha antes do build;
+- CI da `main` precisa concluir com sucesso antes da criação automática de nova tag;
+- mudanças apenas de workflow, documentação ou testes não criam versão Android;
+- ausência de assinatura ou AdMob de produção impede publicação;
+- APK com certificado inesperado não é publicado;
+- falha em análise, testes, build, inspeção ou checksum impede atualização da Release;
+- release existente sem APK pode ser reparada sem mover a tag;
+- saída publicada contém `app-release.apk`, `app-release.aab`, `SHA256SUMS.txt` e `provenance.json`.
 
 ## Limitações conhecidas
 
-A publicação via tag depende das proteções e permissões configuradas no GitHub. O workflow não configura reviewers, secrets ou regras de branch automaticamente. A validação de integridade comprova a origem do artefato publicado, mas não substitui atestação do dispositivo ou controles de distribuição da loja.
+O incremento automático é de patch. Versões minor/major exigem decisão explícita de versionamento. As permissões do `GITHUB_TOKEN`, o environment `production` e os secrets continuam sob administração do repositório.

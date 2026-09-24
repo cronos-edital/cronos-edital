@@ -20,15 +20,17 @@ void main() {
     expect(content, contains('provenance.json'));
   });
 
-  test('retry da v1.0.3 dispara o workflow de publicacao apos merge', () {
-    final retryWorkflow = File('.github/workflows/retry-release-v1.0.3.yml');
+  test('auto release repara tag existente sem APK e dispara publicacao', () {
+    final autoReleaseWorkflow = File('.github/workflows/auto-release.yml');
 
-    expect(retryWorkflow.existsSync(), isTrue);
+    expect(autoReleaseWorkflow.existsSync(), isTrue);
 
-    final content = retryWorkflow.readAsStringSync();
-    expect(content, contains('branches:'));
-    expect(content, contains('- main'));
+    final content = autoReleaseWorkflow.readAsStringSync();
+    expect(content, contains('workflow_run:'));
+    expect(content, contains('- Flutter CI'));
+    expect(content, contains("head_branch == 'main'"));
+    expect(content, contains("grep -Fxq 'app-release.apk'"));
     expect(content, contains('gh workflow run release.yml'));
-    expect(content, contains(r'-f tag="$RELEASE_TAG"'));
+    expect(content, contains(r'-f tag="$latest_tag"'));
   });
 }
