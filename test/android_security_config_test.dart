@@ -65,4 +65,21 @@ void main() {
       isNot(contains('-dontwarn com.google.android.play.core.**')),
     );
   });
+
+  test(
+    'verificador de release aceita referências compiladas sem depender do caminho físico',
+    () {
+      final verifier = File('tool/verify_android_artifact.sh');
+
+      expect(verifier.existsSync(), isTrue);
+
+      final content = verifier.readAsStringSync();
+      expect(content, contains('dataExtractionRules'));
+      expect(content, contains('fullBackupContent'));
+      expect(content, contains('@ref/0x'));
+      expect(content, isNot(contains('files list')));
+      expect(content, isNot(contains('res/xml/data_extraction_rules.xml')));
+      expect(content, isNot(contains('res/xml/backup_rules.xml')));
+    },
+  );
 }
