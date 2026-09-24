@@ -6,6 +6,7 @@ on:
       - main
     paths:
       - '.github/workflows/retry-release-v1.0.3.yml'
+  workflow_dispatch:
 
 permissions:
   contents: read
