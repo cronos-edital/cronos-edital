@@ -87,11 +87,7 @@ jobs:
             exit 0
           fi
 
-          dart format $files
-          if ! git diff --exit-code -- $files; then
-            echo "::error::Os arquivos acima precisam ser formatados."
-            exit 1
-          fi
+          dart format --output=none --set-exit-if-changed $files
 
       - name: Analyze
         run: flutter analyze --fatal-warnings --fatal-infos
