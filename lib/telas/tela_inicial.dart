@@ -4,7 +4,6 @@ import '../domain/models/concurso_resumo.dart';
 import '../servicos/streak_service.dart';
 import '../servicos/recordes_pessoais_service.dart';
 import '../servicos/ranking_materias_service.dart';
-import '../servicos/licenca_service.dart';
 import 'tela_edital.dart' as edital_tela;
 import 'tela_cadastro_edital.dart' as cadastro_tela;
 import 'tela_materias_agrupadas.dart';
@@ -17,7 +16,7 @@ import '../widgets/tela_inicial/concurso_card.dart';
 import '../widgets/tela_inicial/destaques_card.dart';
 import '../widgets/tela_inicial/estatisticas_gerais_card.dart';
 import '../widgets/tela_inicial/ranking_materias_card.dart';
-import '../widgets/tela_inicial/selo_licenca.dart';
+import '../widgets/tela_inicial/selo_plano.dart';
 import '../widgets/tela_inicial/streak_card.dart';
 import '../widgets/tela_inicial/sugestao_card.dart';
 import '../widgets/tela_inicial/streak_heatmap_sheet.dart';
@@ -42,7 +41,6 @@ class _TelaInicialMobileState extends State<TelaInicialMobile> {
   List<RecordePessoal> _destaques = [];
   SugestaoPreditiva? _sugestao;
   List<RankingMateria> _rankingMaterias = [];
-  InfoLicenca? _infoLicenca;
 
   @override
   void initState() {
@@ -65,7 +63,6 @@ class _TelaInicialMobileState extends State<TelaInicialMobile> {
       _destaques = dados.destaques;
       _sugestao = dados.sugestao;
       _rankingMaterias = dados.rankingMaterias;
-      _infoLicenca = dados.infoLicenca;
       _carregando = false;
     });
 
@@ -298,7 +295,7 @@ class _TelaInicialMobileState extends State<TelaInicialMobile> {
             ],
           ),
         ),
-        actions: [SeloLicenca(info: _infoLicenca)],
+        actions: const [SeloPlano()],
       ),
       floatingActionButton: FloatingActionButton.extended(
         onPressed: () => _abrirCronometro(context),
