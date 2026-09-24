@@ -1,0 +1,53 @@
+name: Retry Release v1.0.3
+
+on:
+  push:
+    branches:
+      - main
+    paths:
+      - '.github/workflows/retry-release-v1.0.3.yml'
+
+permissions:
+  contents: read
+  actions: write
+
+concurrency:
+  group: retry-release-v1.0.3
+  cancel-in-progress: false
+
+jobs:
+  retry-release:
+    name: Retry signed Android release v1.0.3
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+
+    env:
+      RELEASE_TAG: v1.0.3
+      EXPECTED_TAG_COMMIT: 4e5840c96dae69ddf83303c90d807a92a8810ba7
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+        with:
+          fetch-depth: 0
+
+      - name: Validate immutable release tag
+        shell: bash
+        run: |
+          set -euo pipefail
+          git fetch --tags --force origin
+          tagged_commit=$(git rev-parse "refs/tags/${RELEASE_TAG}^{commit}")
+          if [[ "$tagged_commit" != "$EXPECTED_TAG_COMMIT" ]]; then
+            echo "::error::A tag ${RELEASE_TAG} aponta para ${tagged_commit}, esperado ${EXPECTED_TAG_COMMIT}."
+            exit 1
+          fi
+          echo "Tag ${RELEASE_TAG} validada em ${tagged_commit}."
+
+      - name: Dispatch corrected release workflow
+        env:
+          GH_TOKEN: ${{ github.token }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          gh workflow run release.yml --ref main -f tag="$RELEASE_TAG"
+          echo "Workflow release.yml disparado novamente para ${RELEASE_TAG}."
