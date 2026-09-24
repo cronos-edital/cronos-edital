@@ -14,12 +14,21 @@ void main() {
       ).readAsStringSync();
     });
 
-    test('oferece planos mensal e anual usando produtos do SubscriptionService', () {
-      expect(paywallSource, contains('SubscriptionService.monthlyProductId'));
-      expect(paywallSource, contains('SubscriptionService.yearlyProductId'));
-      expect(paywallSource, contains("badge: 'Melhor valor'"));
-      expect(paywallSource, contains('selected.price'));
-    });
+    test(
+      'oferece planos mensal e anual usando produtos do SubscriptionService',
+      () {
+        expect(
+          paywallSource,
+          contains('SubscriptionService.monthlyProductId'),
+        );
+        expect(
+          paywallSource,
+          contains('SubscriptionService.yearlyProductId'),
+        );
+        expect(paywallSource, contains("badge: 'Melhor valor'"));
+        expect(paywallSource, contains('selected.price'));
+      },
+    );
 
     test('explica os benefícios Premium', () {
       expect(paywallSource, contains("text: 'Editais ilimitados'"));
