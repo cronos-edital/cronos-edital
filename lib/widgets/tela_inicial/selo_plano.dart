@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../../servicos/premium_gate.dart';
+import '../paywall_sheet.dart';
 
 /// Indicador reativo do plano atual.
 class SeloPlano extends StatelessWidget {
@@ -26,10 +27,15 @@ class SeloPlano extends StatelessWidget {
             child: Material(
               color: Colors.transparent,
               child: InkWell(
-                onTap: isPremium ? null : onTap,
+                onTap: isPremium
+                    ? null
+                    : onTap ?? () => PaywallSheet.show(context),
                 borderRadius: BorderRadius.circular(12),
                 child: Container(
-                  padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 8,
+                    vertical: 4,
+                  ),
                   decoration: BoxDecoration(
                     color: color.withValues(alpha: 0.12),
                     borderRadius: BorderRadius.circular(12),
