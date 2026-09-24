@@ -1,18 +1,19 @@
-name: Publish Android Release
+name: Android Release
 
 on:
-  push:
-    tags:
-      - 'v*.*.*'
+  workflow_run:
+    workflows:
+      - Flutter CI
+    types:
+      - completed
   workflow_dispatch:
-    inputs:
-      tag:
-        description: 'Tag semver a publicar, por exemplo v1.0.5'
-        required: true
-        type: string
 
 permissions:
   contents: write
+
+concurrency:
+  group: android-release
+  cancel-in-progress: false
 
 env:
   FLUTTER_VERSION: '3.44.9'
@@ -26,159 +27,230 @@ env:
   ADMOB_APP_ID: ${{ vars.ADMOB_APP_ID || secrets.ADMOB_APP_ID }}
   ADMOB_BANNER_AD_UNIT_ID: ${{ vars.ADMOB_BANNER_AD_UNIT_ID || secrets.ADMOB_BANNER_AD_UNIT_ID }}
 
-concurrency:
-  group: android-publish-${{ github.ref }}
-  cancel-in-progress: false
-
 jobs:
-  publish:
-    name: Publish Android Release
+  release:
+    name: Build and publish Android release
+    if: >-
+      github.event_name == 'workflow_dispatch' ||
+      (
+        github.event.workflow_run.conclusion == 'success' &&
+        github.event.workflow_run.event == 'push' &&
+        github.event.workflow_run.head_branch == 'main'
+      )
     runs-on: ubuntu-latest
-    timeout-minutes: 40
+    timeout-minutes: 35
     environment: production
+
     steps:
-      - name: Checkout
+      - name: Checkout repository
         uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
         with:
+          ref: main
           fetch-depth: 0
 
-      - name: Resolve release tag
-        id: release
+      - name: Resolve validated source commit
+        id: source
         shell: bash
         env:
-          INPUT_TAG: ${{ inputs.tag }}
-          REF_NAME: ${{ github.ref_name }}
+          VALIDATED_SHA: ${{ github.event.workflow_run.head_sha }}
         run: |
           set -euo pipefail
-          tag="${INPUT_TAG:-$REF_NAME}"
-          if [[ ! "$tag" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
-            echo "::error::A release exige uma tag semver no formato vMAJOR.MINOR.PATCH."
-            exit 1
+          git fetch --force --tags origin main
+          current_main=$(git rev-parse origin/main)
+          source_sha="${VALIDATED_SHA:-$current_main}"
+
+          if [[ "$source_sha" != "$current_main" ]]; then
+            echo "::notice::A main avancou depois do CI validado; a release mais nova sera tratada pelo CI atual."
+            echo "skip=true" >> "$GITHUB_OUTPUT"
+            exit 0
           fi
-          echo "tag=$tag" >> "$GITHUB_OUTPUT"
-          echo "version=${tag#v}" >> "$GITHUB_OUTPUT"
 
-      - name: Checkout exact release tag
-        env:
-          RELEASE_TAG: ${{ steps.release.outputs.tag }}
-        run: |
-          set -euo pipefail
-          git fetch --tags --force origin
-          git checkout --detach "$RELEASE_TAG"
+          git checkout --detach "$source_sha"
+          echo "skip=false" >> "$GITHUB_OUTPUT"
+          echo "sha=$source_sha" >> "$GITHUB_OUTPUT"
 
-      - name: Validate release metadata
+      - name: Resolve release version
+        if: steps.source.outputs.skip != 'true'
+        id: version
         shell: bash
         env:
-          RELEASE_VERSION: ${{ steps.release.outputs.version }}
+          SOURCE_SHA: ${{ steps.source.outputs.sha }}
         run: |
           set -euo pipefail
-          pubspec_version=$(sed -n 's/^version:[[:space:]]*\([^+[:space:]]*\).*/\1/p' pubspec.yaml | head -n 1)
-          if [[ -z "$pubspec_version" ]]; then
-            echo "::error::Nao foi possivel ler a versao base do pubspec.yaml."
-            exit 1
+
+          existing_tag=$(git tag --points-at "$SOURCE_SHA" --list 'v[0-9]*.[0-9]*.[0-9]*' --sort=-v:refname | head -n 1 || true)
+          if [[ -n "$existing_tag" ]]; then
+            echo "tag=$existing_tag" >> "$GITHUB_OUTPUT"
+            echo "version=${existing_tag#v}" >> "$GITHUB_OUTPUT"
+            echo "publish=true" >> "$GITHUB_OUTPUT"
+            exit 0
           fi
 
-          if [[ "$pubspec_version" != "$RELEASE_VERSION" ]]; then
-            echo "::warning::A tag define a versao de distribuicao ($RELEASE_VERSION); o pubspec.yaml registra $pubspec_version. O build usara a versao da tag."
+          latest_tag=$(git tag --list 'v[0-9]*.[0-9]*.[0-9]*' --sort=-v:refname | head -n 1 || true)
+
+          if [[ -n "$latest_tag" ]]; then
+            latest_commit=$(git rev-list -n 1 "$latest_tag")
+            changed_files=$(git diff --name-only "$latest_commit" "$SOURCE_SHA")
+
+            if ! grep -Eq '^(lib/|android/|assets/|pubspec\.yaml$|pubspec\.lock$)' <<<"$changed_files"; then
+              echo "::notice::Nao houve mudanca distribuivel desde $latest_tag."
+              echo "publish=false" >> "$GITHUB_OUTPUT"
+              exit 0
+            fi
+
+            version="${latest_tag#v}"
+            IFS='.' read -r major minor patch <<<"$version"
+            next_tag="v${major}.${minor}.$((patch + 1))"
+          else
+            next_tag="v1.0.0"
           fi
 
-          if ! grep -Eq "^## \[${RELEASE_VERSION//./\\.}\]([[:space:]]|$)" CHANGELOG.md; then
-            echo "::notice::CHANGELOG.md nao possui secao [$RELEASE_VERSION]. As notas serao obtidas da release existente ou geradas pelo GitHub."
-          fi
+          echo "tag=$next_tag" >> "$GITHUB_OUTPUT"
+          echo "version=${next_tag#v}" >> "$GITHUB_OUTPUT"
+          echo "publish=true" >> "$GITHUB_OUTPUT"
 
       - name: Setup Java
+        if: steps.version.outputs.publish == 'true'
         uses: actions/setup-java@b6effb05e454b25005698d916606bdc6ffcbf961 # v5
         with:
           distribution: temurin
           java-version: ${{ env.JAVA_VERSION }}
 
       - name: Setup Flutter
+        if: steps.version.outputs.publish == 'true'
         uses: subosito/flutter-action@1a449444c387b1966244ae4d4f8c696479add0b2 # v2
         with:
           flutter-version: ${{ env.FLUTTER_VERSION }}
           channel: stable
           cache: true
 
-      - name: Validate signing and AdMob configuration
+      - name: Validate production configuration
+        if: steps.version.outputs.publish == 'true'
         shell: bash
         run: |
           set -euo pipefail
-          missing=0
-          for variable in ANDROID_KEYSTORE_BASE64 ANDROID_KEYSTORE_PASSWORD ANDROID_KEY_ALIAS ANDROID_KEY_PASSWORD ANDROID_RELEASE_CERT_SHA256 ADMOB_APP_ID ADMOB_BANNER_AD_UNIT_ID; do
+          for variable in \
+            ANDROID_KEYSTORE_BASE64 \
+            ANDROID_KEYSTORE_PASSWORD \
+            ANDROID_KEY_ALIAS \
+            ANDROID_KEY_PASSWORD \
+            ANDROID_RELEASE_CERT_SHA256 \
+            ADMOB_APP_ID \
+            ADMOB_BANNER_AD_UNIT_ID
+          do
             if [[ -z "${!variable}" ]]; then
               echo "::error::Configuracao obrigatoria ausente: $variable"
-              missing=1
+              exit 1
             fi
           done
-          (( missing == 0 ))
 
-      - name: Prepare release keystore
+      - name: Prepare and validate release keystore
+        if: steps.version.outputs.publish == 'true'
         shell: bash
         run: |
           set -euo pipefail
-          printf '%s' "$ANDROID_KEYSTORE_BASE64" | tr -d '[:space:]' | base64 --decode > android/app/upload-keystore.jks
+          normalized=$(printf '%s' "$ANDROID_KEYSTORE_BASE64" | tr -d '[:space:]')
+          printf '%s' "$normalized" | base64 --decode > android/app/upload-keystore.jks
           test -s android/app/upload-keystore.jks
           chmod 600 android/app/upload-keystore.jks
 
-      - name: Validate release certificate
-        shell: bash
-        run: |
-          set -euo pipefail
           expected=$(printf '%s' "$ANDROID_RELEASE_CERT_SHA256" | tr -d ':[:space:]' | tr '[:lower:]' '[:upper:]')
-          actual=$(keytool -list -v -keystore android/app/upload-keystore.jks -alias "$ANDROID_KEY_ALIAS" -storepass "$ANDROID_KEYSTORE_PASSWORD" | sed -n 's/.*SHA256: //p' | head -n 1 | tr -d ':[:space:]' | tr '[:lower:]' '[:upper:]')
+          actual=$(keytool -list -v \
+            -keystore android/app/upload-keystore.jks \
+            -alias "$ANDROID_KEY_ALIAS" \
+            -storepass "$ANDROID_KEYSTORE_PASSWORD" \
+            | sed -n 's/.*SHA256: //p' \
+            | head -n 1 \
+            | tr -d ':[:space:]' \
+            | tr '[:lower:]' '[:upper:]')
+
           if [[ -z "$actual" || "$actual" != "$expected" ]]; then
             echo "::error::O certificado do keystore nao corresponde ao certificado esperado."
             exit 1
           fi
 
       - name: Install dependencies
+        if: steps.version.outputs.publish == 'true'
         run: flutter pub get
 
-      - name: Quality gate
-        run: |
-          flutter analyze --fatal-warnings --fatal-infos
-          flutter test
-
       - name: Build signed APK and AAB
+        if: steps.version.outputs.publish == 'true'
+        shell: bash
         env:
-          RELEASE_VERSION: ${{ steps.release.outputs.version }}
+          RELEASE_VERSION: ${{ steps.version.outputs.version }}
           BUILD_NUMBER: ${{ github.run_number }}
         run: |
-          flutter build apk --release --build-name="$RELEASE_VERSION" --build-number="$BUILD_NUMBER" --dart-define=ADMOB_BANNER_AD_UNIT_ID="$ADMOB_BANNER_AD_UNIT_ID"
-          flutter build appbundle --release --build-name="$RELEASE_VERSION" --build-number="$BUILD_NUMBER" --dart-define=ADMOB_BANNER_AD_UNIT_ID="$ADMOB_BANNER_AD_UNIT_ID"
+          set -euo pipefail
 
-      - name: Inspect release artifacts
+          run_with_heartbeat() {
+            "$@" &
+            pid=$!
+            while kill -0 "$pid" 2>/dev/null; do
+              sleep 60
+              if kill -0 "$pid" 2>/dev/null; then
+                echo "Build Android ainda em execucao: $(date -u +'%Y-%m-%dT%H:%M:%SZ')"
+              fi
+            done
+            wait "$pid"
+          }
+
+          run_with_heartbeat flutter build apk --release \
+            --build-name="$RELEASE_VERSION" \
+            --build-number="$BUILD_NUMBER" \
+            --dart-define=ADMOB_BANNER_AD_UNIT_ID="$ADMOB_BANNER_AD_UNIT_ID"
+
+          run_with_heartbeat flutter build appbundle --release \
+            --build-name="$RELEASE_VERSION" \
+            --build-number="$BUILD_NUMBER" \
+            --dart-define=ADMOB_BANNER_AD_UNIT_ID="$ADMOB_BANNER_AD_UNIT_ID"
+
+      - name: Inspect Android artifacts
+        if: steps.version.outputs.publish == 'true'
         shell: bash
         run: |
           set -euo pipefail
-          git show origin/main:tool/verify_android_artifact.sh > /tmp/verify_android_artifact.sh
-          chmod +x /tmp/verify_android_artifact.sh
-          /tmp/verify_android_artifact.sh \
+          ./tool/verify_android_artifact.sh \
             build/app/outputs/flutter-apk/app-release.apk \
             "$(find build/app/outputs/bundle/release -type f -name '*.aab' -print -quit)"
 
       - name: Verify APK signature
+        if: steps.version.outputs.publish == 'true'
         shell: bash
         run: |
           set -euo pipefail
           android_sdk="${ANDROID_HOME:-${ANDROID_SDK_ROOT:-}}"
           apksigner=$(find "$android_sdk/build-tools" -type f -name apksigner | sort -V | tail -n 1)
-          "$apksigner" verify --verbose --print-certs build/app/outputs/flutter-apk/app-release.apk | tee /tmp/apksigner.txt
+          test -n "$apksigner"
+
+          "$apksigner" verify --verbose --print-certs \
+            build/app/outputs/flutter-apk/app-release.apk \
+            | tee /tmp/apksigner.txt
+
           expected=$(printf '%s' "$ANDROID_RELEASE_CERT_SHA256" | tr -d ':[:space:]' | tr '[:lower:]' '[:upper:]')
-          actual=$(sed -n 's/.*certificate SHA-256 digest: //p' /tmp/apksigner.txt | head -n 1 | tr -d ':[:space:]' | tr '[:lower:]' '[:upper:]')
+          actual=$(sed -n 's/.*certificate SHA-256 digest: //p' /tmp/apksigner.txt \
+            | head -n 1 \
+            | tr -d ':[:space:]' \
+            | tr '[:lower:]' '[:upper:]')
+
           if [[ -z "$actual" || "$actual" != "$expected" ]]; then
             echo "::error::APK nao foi assinado com o certificado esperado."
             exit 1
           fi
 
-      - name: Generate checksums and provenance
+      - name: Generate release metadata
+        if: steps.version.outputs.publish == 'true'
+        shell: bash
         env:
-          RELEASE_TAG: ${{ steps.release.outputs.tag }}
-          RELEASE_VERSION: ${{ steps.release.outputs.version }}
+          RELEASE_TAG: ${{ steps.version.outputs.tag }}
+          RELEASE_VERSION: ${{ steps.version.outputs.version }}
+          SOURCE_SHA: ${{ steps.source.outputs.sha }}
           BUILD_NUMBER: ${{ github.run_number }}
         run: |
           set -euo pipefail
-          find build/app/outputs -type f \( -name '*.apk' -o -name '*.aab' \) -print0 | sort -z | xargs -0 sha256sum > SHA256SUMS.txt
+          find build/app/outputs -type f \( -name '*.apk' -o -name '*.aab' \) -print0 \
+            | sort -z \
+            | xargs -0 sha256sum > SHA256SUMS.txt
+
           python3 - <<'PY'
           import json
           import os
@@ -189,74 +261,26 @@ jobs:
               digest, name = line.split('  ', 1)
               path = Path(name)
               files[name] = {'sha256': digest, 'bytes': path.stat().st_size}
-          provenance = {
+
+          data = {
               'repository': os.environ['GITHUB_REPOSITORY'],
-              'commit': os.popen('git rev-parse HEAD').read().strip(),
+              'commit': os.environ['SOURCE_SHA'],
               'tag': os.environ['RELEASE_TAG'],
               'version': os.environ['RELEASE_VERSION'],
               'build_number': int(os.environ['BUILD_NUMBER']),
               'workflow_run': os.environ['GITHUB_RUN_ID'],
               'artifacts': files,
           }
-          Path('provenance.json').write_text(json.dumps(provenance, indent=2) + '\n')
+          Path('provenance.json').write_text(json.dumps(data, indent=2) + '\n')
           PY
-          cat SHA256SUMS.txt
-          cat provenance.json
-
-      - name: Prepare release notes
-        shell: bash
-        env:
-          GH_TOKEN: ${{ github.token }}
-          RELEASE_TAG: ${{ steps.release.outputs.tag }}
-          RELEASE_VERSION: ${{ steps.release.outputs.version }}
-        run: |
-          set -euo pipefail
-
-          python3 - <<'PY'
-          import os
-          import re
-          from pathlib import Path
-
-          version = os.environ['RELEASE_VERSION']
-          text = Path('CHANGELOG.md').read_text(encoding='utf-8')
-          match = re.search(
-              rf'^## \[{re.escape(version)}\].*?\n(.*?)(?=^## |\Z)',
-              text,
-              re.MULTILINE | re.DOTALL,
-          )
-          if match and match.group(1).strip():
-              Path('RELEASE_NOTES.md').write_text(
-                  match.group(1).strip() + '\n',
-                  encoding='utf-8',
-              )
-          PY
-
-          if [[ -s RELEASE_NOTES.md ]]; then
-            echo "Notas obtidas do CHANGELOG.md."
-            exit 0
-          fi
-
-          if gh release view "$RELEASE_TAG" --json body --jq '.body' > /tmp/existing-release-notes.txt 2>/dev/null \
-            && [[ -n "$(tr -d '[:space:]' < /tmp/existing-release-notes.txt)" ]]; then
-            cp /tmp/existing-release-notes.txt RELEASE_NOTES.md
-            echo "Notas preservadas da release existente."
-            exit 0
-          fi
-
-          gh api --method POST "repos/${GITHUB_REPOSITORY}/releases/generate-notes" \
-            -f tag_name="$RELEASE_TAG" \
-            --jq '.body' > RELEASE_NOTES.md
-
-          if [[ ! -s RELEASE_NOTES.md ]]; then
-            printf 'Release %s\n' "$RELEASE_TAG" > RELEASE_NOTES.md
-          fi
-          echo "Notas geradas automaticamente pelo GitHub."
 
       - name: Publish GitHub Release
+        if: steps.version.outputs.publish == 'true'
         shell: bash
         env:
           GH_TOKEN: ${{ github.token }}
-          RELEASE_TAG: ${{ steps.release.outputs.tag }}
+          RELEASE_TAG: ${{ steps.version.outputs.tag }}
+          SOURCE_SHA: ${{ steps.source.outputs.sha }}
         run: |
           set -euo pipefail
 
@@ -269,26 +293,21 @@ jobs:
 
           for asset in "${assets[@]}"; do
             if [[ ! -s "$asset" ]]; then
-              echo "::error::Artefato de release ausente ou vazio: $asset"
+              echo "::error::Artefato ausente ou vazio: $asset"
               exit 1
             fi
           done
 
           if gh release view "$RELEASE_TAG" >/dev/null 2>&1; then
-            echo "Release $RELEASE_TAG ja existe; atualizando metadados e assets."
-            gh release edit "$RELEASE_TAG" \
-              --title "Cronos Edital $RELEASE_TAG" \
-              --notes-file RELEASE_NOTES.md
             gh release upload "$RELEASE_TAG" "${assets[@]}" --clobber
           else
             gh release create "$RELEASE_TAG" \
-              --verify-tag \
+              --target "$SOURCE_SHA" \
               --title "Cronos Edital $RELEASE_TAG" \
-              --notes-file RELEASE_NOTES.md \
+              --generate-notes \
               "${assets[@]}"
           fi
 
-          echo "Release publicada com os seguintes assets:"
           gh release view "$RELEASE_TAG" --json url,assets --jq '.url, (.assets[] | .name)'
 
       - name: Remove release keystore

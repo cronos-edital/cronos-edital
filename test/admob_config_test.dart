@@ -49,29 +49,26 @@ void main() {
     );
   });
 
-  test('workflows de release recebem IDs AdMob de vars ou secrets', () {
-    for (final path in <String>[
-      '.github/workflows/release.yml',
-      '.github/workflows/android-release.yml',
-    ]) {
-      final workflow = File(path).readAsStringSync();
-      expect(
-        workflow,
-        contains(r'vars.ADMOB_APP_ID || secrets.ADMOB_APP_ID'),
-        reason: path,
-      );
-      expect(
-        workflow,
-        contains(
-          r'vars.ADMOB_BANNER_AD_UNIT_ID || secrets.ADMOB_BANNER_AD_UNIT_ID',
-        ),
-        reason: path,
-      );
-      expect(
-        workflow,
-        contains('--dart-define=ADMOB_BANNER_AD_UNIT_ID='),
-        reason: path,
-      );
-    }
+  test('pipeline de release recebe IDs AdMob de vars ou secrets', () {
+    const path = '.github/workflows/release.yml';
+    final workflow = File(path).readAsStringSync();
+
+    expect(
+      workflow,
+      contains(r'vars.ADMOB_APP_ID || secrets.ADMOB_APP_ID'),
+      reason: path,
+    );
+    expect(
+      workflow,
+      contains(
+        r'vars.ADMOB_BANNER_AD_UNIT_ID || secrets.ADMOB_BANNER_AD_UNIT_ID',
+      ),
+      reason: path,
+    );
+    expect(
+      workflow,
+      contains('--dart-define=ADMOB_BANNER_AD_UNIT_ID='),
+      reason: path,
+    );
   });
 }

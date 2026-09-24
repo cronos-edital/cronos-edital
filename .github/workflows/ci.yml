@@ -13,14 +13,18 @@ permissions:
   contents: read
 
 concurrency:
-  group: ci-${{ github.workflow }}-${{ github.ref }}
+  group: flutter-ci-${{ github.ref }}
   cancel-in-progress: true
+
+env:
+  FLUTTER_VERSION: '3.44.9'
+  JAVA_VERSION: '17'
 
 jobs:
   quality:
     name: Flutter Quality
     runs-on: ubuntu-latest
-    timeout-minutes: 20
+    timeout-minutes: 25
 
     steps:
       - name: Checkout
@@ -28,107 +32,95 @@ jobs:
         with:
           fetch-depth: 0
 
-      # Testes pertencem a test/; lib/ deve conter somente código de produção.
-      - name: Reject tests inside lib
+      - name: Reject invalid repository files
         shell: bash
         run: |
-          misplaced_tests=$(find lib -type f -name '*_test.dart' -print)
+          set -euo pipefail
 
+          misplaced_tests=$(find lib -type f -name '*_test.dart' -print)
           if [[ -n "$misplaced_tests" ]]; then
-            echo "Test files are not allowed inside lib/:"
+            echo "::error::Testes devem permanecer em test/."
             echo "$misplaced_tests"
             exit 1
           fi
 
-      # Arquivos temporários/artefatos de outro serviço não pertencem ao app.
-      - name: Reject known repository junk
-        shell: bash
-        run: |
-          forbidden_files=(
-            "login.asp"
-            "romfile"
-            "teste.txt"
-          )
-          found_files=()
-
-          for path in "${forbidden_files[@]}"; do
+          for path in login.asp romfile teste.txt; do
             if [[ -e "$path" ]]; then
-              found_files+=("$path")
+              echo "::error::Arquivo indevido encontrado: $path"
+              exit 1
             fi
           done
-
-          if [[ ${#found_files[@]} -gt 0 ]]; then
-            echo "Known repository junk files are not allowed:"
-            printf '%s\n' "${found_files[@]}"
-            exit 1
-          fi
 
       - name: Setup Java
         uses: actions/setup-java@b6effb05e454b25005698d916606bdc6ffcbf961 # v5
         with:
           distribution: temurin
-          java-version: '17'
+          java-version: ${{ env.JAVA_VERSION }}
+          cache: gradle
 
       - name: Setup Flutter
         uses: subosito/flutter-action@1a449444c387b1966244ae4d4f8c696479add0b2 # v2
         with:
-          flutter-version: '3.44.9'
+          flutter-version: ${{ env.FLUTTER_VERSION }}
           channel: stable
           cache: true
-
-      - name: Flutter version
-        run: flutter --version
 
       - name: Install dependencies
         run: flutter pub get
 
-      - name: Build Web release
-        run: flutter build web --release
-
-      - name: Check formatting of changed Dart files
+      - name: Check changed Dart formatting
         shell: bash
         run: |
+          set -euo pipefail
+
           if [[ "${{ github.event_name }}" == "pull_request" ]]; then
-            BASE_REF="origin/${{ github.base_ref }}"
-            DART_FILES=$(git diff --name-only --diff-filter=ACMR "$BASE_REF...HEAD" -- '*.dart')
+            base="origin/${{ github.base_ref }}"
+            files=$(git diff --name-only --diff-filter=ACMR "$base...HEAD" -- '*.dart')
           elif [[ "${{ github.event_name }}" == "push" && "${{ github.event.before }}" != "0000000000000000000000000000000000000000" ]]; then
-            DART_FILES=$(git diff --name-only --diff-filter=ACMR "${{ github.event.before }}" "${{ github.sha }}" -- '*.dart')
+            files=$(git diff --name-only --diff-filter=ACMR "${{ github.event.before }}" "${{ github.sha }}" -- '*.dart')
           else
-            DART_FILES=$(git diff --name-only --diff-filter=ACMR HEAD^ HEAD -- '*.dart' || true)
+            files=$(git diff --name-only --diff-filter=ACMR HEAD^ HEAD -- '*.dart' || true)
           fi
 
-          if [[ -z "$DART_FILES" ]]; then
-            echo "No changed Dart files to validate."
+          if [[ -z "$files" ]]; then
+            echo "Nenhum arquivo Dart alterado."
             exit 0
           fi
 
-          echo "Checking formatting for:"
-          echo "$DART_FILES"
-          echo "$DART_FILES" | xargs dart format
-
-          if ! git diff --exit-code -- $DART_FILES; then
-            echo "Dart formatting changes are required in the files above."
-            exit 1
-          fi
+          dart format --output=none --set-exit-if-changed $files
 
       - name: Analyze
         run: flutter analyze --fatal-warnings --fatal-infos
 
-      - name: Build debug APK for size check
-        run: flutter build apk --debug
+      - name: Run tests
+        run: flutter test --coverage
+
+      - name: Build Web release
+        run: flutter build web --release
+
+      - name: Build Android debug
+        shell: bash
+        run: |
+          set -euo pipefail
+          flutter build apk --debug &
+          pid=$!
+          while kill -0 "$pid" 2>/dev/null; do
+            sleep 60
+            if kill -0 "$pid" 2>/dev/null; then
+              echo "Build Android debug ainda em execucao: $(date -u +'%Y-%m-%dT%H:%M:%SZ')"
+            fi
+          done
+          wait "$pid"
 
       - name: Check debug APK size
         shell: bash
         run: |
+          set -euo pipefail
           apk="build/app/outputs/flutter-apk/app-debug.apk"
           actual_bytes=$(stat -c '%s' "$apk")
           max_bytes=$(cat .github/size-baseline/debug-apk-max-bytes.txt)
           echo "APK size: ${actual_bytes} bytes (limit: ${max_bytes} bytes)"
-
           if (( actual_bytes > max_bytes )); then
             echo "::error::Tamanho do APK excede o limite versionado."
             exit 1
           fi
-
-      - name: Run tests
-        run: flutter test --coverage

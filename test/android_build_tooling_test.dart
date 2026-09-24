@@ -18,8 +18,14 @@ void main() {
       settings,
       contains('id("org.jetbrains.kotlin.android") version "2.2.20"'),
     );
-    expect(wrapper, contains('gradle-8.13-all.zip'));
+    expect(wrapper, contains('gradle-8.14.5-all.zip'));
     expect(appBuild, contains('id("org.jetbrains.kotlin.android")'));
+  });
+
+  test('watcher VFS do Gradle permanece desabilitado', () {
+    final properties = File('android/gradle.properties').readAsStringSync();
+
+    expect(properties, contains('org.gradle.vfs.watch=false'));
   });
 
   test(

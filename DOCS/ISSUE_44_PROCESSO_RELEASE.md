@@ -2,82 +2,82 @@
 
 ## Objetivo
 
-Formalizar a entrega Android do Cronos Edital com geração automática de tags e GitHub Releases após um CI verde na `main`, mantendo assinatura, rastreabilidade e possibilidade de rollback.
+Formalizar a entrega Android do Cronos Edital com um fluxo único, previsível e recuperável após CI verde na `main`.
 
 ## Fluxo implementado
 
-1. Desenvolver a mudança em uma branch e abrir pull request.
-2. O `Flutter CI` valida análise, testes e build antes do merge.
-3. Após o merge, quando o `Flutter CI` da `main` termina com sucesso, `.github/workflows/auto-release.yml` verifica se houve mudança distribuível no aplicativo.
-4. São consideradas distribuíveis alterações em `lib/`, `android/`, `assets/`, `pubspec.yaml` ou `pubspec.lock`.
-5. Se não houver mudança distribuível, nenhuma nova versão é criada.
-6. Se o commit validado já possuir uma tag SemVer, nenhuma tag duplicada é criada.
-7. Caso exista uma tag/release recente sem `app-release.apk`, o fluxo dispara novamente a publicação dessa tag para reparar os assets.
-8. Para uma nova entrega, o workflow calcula automaticamente o próximo patch SemVer, cria uma tag anotada e dispara `Publish Android Release`.
-9. `Publish Android Release` usa a tag como versão efetiva do binário por meio de `--build-name`.
-10. O workflow executa análise, testes, build assinado de APK/AAB, inspeção do artefato e validação do certificado.
+1. A mudança é desenvolvida em branch e validada por pull request.
+2. `.github/workflows/ci.yml` executa validações de repositório, formatação dos arquivos Dart alterados, `flutter analyze`, testes, build Web release, build Android debug e limite de tamanho do APK.
+3. Depois do merge, o mesmo CI roda na `main`.
+4. `.github/workflows/release.yml` é acionado somente quando esse CI da `main` conclui com sucesso, ou manualmente por `workflow_dispatch`.
+5. O workflow de release usa exatamente o SHA validado. Se a `main` já tiver avançado, a execução antiga é ignorada.
+6. Alterações em `lib/`, `android/`, `assets/`, `pubspec.yaml` ou `pubspec.lock` são consideradas distribuíveis.
+7. Para uma mudança distribuível, é calculada a próxima versão patch SemVer.
+8. O release valida secrets, keystore e certificado antes do build.
+9. APK e AAB são compilados com a versão calculada. O build emite heartbeat periódico para evitar longos períodos sem saída.
+10. Os artefatos são inspecionados e a assinatura do APK é validada.
 11. São gerados `SHA256SUMS.txt` e `provenance.json`.
-12. A GitHub Release é criada ou atualizada de forma idempotente e recebe APK, AAB, checksums e proveniência.
+12. Somente depois de todo o build e validação concluírem a GitHub Release é criada com a tag correspondente e os assets.
+13. Se a mesma versão já existir por uma publicação parcial, os assets são reenviados com `--clobber` sem mover a tag.
 
 ## Versionamento
 
-A tag `vMAJOR.MINOR.PATCH` é a fonte da versão distribuída.
+O fluxo automático incrementa apenas o patch da maior tag SemVer existente. Mudanças que precisem de incremento de `MAJOR` ou `MINOR` devem ser tratadas explicitamente antes da publicação automática.
 
-O fluxo automático incrementa apenas o patch. Mudanças que precisem de incremento de `MAJOR` ou `MINOR` devem ser tratadas explicitamente antes da publicação automática.
+A versão calculada é usada no APK/AAB por `--build-name`. O `build-number` usa o número da execução do GitHub Actions.
 
-`pubspec.yaml` continua registrando uma versão base do projeto, mas uma divergência entre essa versão e a tag gera aviso, não bloqueio. O APK/AAB usa a versão da tag.
-
-O `CHANGELOG.md` é preferencial para notas de release, mas sua ausência para uma versão não bloqueia a publicação. A prioridade das notas é:
-
-1. seção correspondente no `CHANGELOG.md`;
-2. texto já existente na GitHub Release;
-3. notas geradas automaticamente pelo GitHub.
-
-## Separação dos workflows
+## Workflows ativos
 
 - `.github/workflows/ci.yml`: valida pull requests e pushes para `main`.
-- `.github/workflows/auto-release.yml`: decide se deve reparar ou criar uma nova versão após CI verde da `main`.
-- `.github/workflows/release.yml`: gera e publica APK/AAB de produção para uma tag.
-- `.github/workflows/android-release.yml`: build Android manual de diagnóstico, sem GitHub Release.
+- `.github/workflows/release.yml`: único fluxo de build e publicação Android.
+- `.github/workflows/dependency-review.yml`: auditoria independente de dependências em pull requests.
+- `.github/workflows/cleanup-merged-branches.yml`: manutenção independente de branches já mescladas.
 
-Os antigos workflows específicos da `v1.0.3` foram removidos. Release automation não deve depender de arquivos temporários vinculados a uma versão específica.
+Os antigos `.github/workflows/auto-release.yml` e `.github/workflows/android-release.yml` foram removidos. Não existe mais workflow de release disparando outro workflow nem dois gatilhos concorrentes para a mesma versão.
+
+## Toolchain Android
+
+- Flutter: `3.44.9`;
+- Java: `17`;
+- Android Gradle Plugin: `8.11.1`;
+- Gradle Wrapper: `8.14.5`;
+- Kotlin Android: `2.2.20`;
+- `org.gradle.vfs.watch=false` para evitar o watcher que causou `Already watching path` nos builds de release.
 
 ## Pré-requisitos do GitHub
 
 O repositório deve manter:
 
-- environment `production`, com reviewers se aprovação manual for desejada;
+- environment `production`;
 - secrets `ANDROID_KEYSTORE_BASE64`, `ANDROID_KEYSTORE_PASSWORD`, `ANDROID_KEY_ALIAS` e `ANDROID_KEY_PASSWORD`;
 - variável `ANDROID_RELEASE_CERT_SHA256` ou secret equivalente;
 - `ADMOB_APP_ID` e `ADMOB_BANNER_AD_UNIT_ID` configurados.
 
 O keystore é reconstruído apenas durante o job e removido ao final.
 
-## Reparo de release incompleta
+## Recuperação de falha
 
-Se uma tag já existir mas a release estiver sem APK, `Auto Android Release` detecta a ausência do asset e dispara novamente `release.yml` para a mesma tag. `Publish Android Release` é idempotente: uma release existente é atualizada e os assets são enviados com `--clobber`.
+Falha antes da etapa `Publish GitHub Release` não cria uma nova tag. A execução pode ser repetida sem consumir versão.
 
-Não mover nem recriar tags já publicadas.
+Se a publicação final tiver criado a release/tag mas algum asset estiver incompleto, uma nova execução no mesmo commit detecta a tag existente e reenvia os assets com `--clobber`.
+
+Nunca mover nem recriar tags publicadas.
 
 ## Rollback operacional
 
 1. Identifique a versão, commit e `provenance.json` da release problemática.
 2. Não force-push em `main` e não mova a tag.
-3. Corrija o código por novo commit ou `git revert`.
-4. Após CI verde da correção na `main`, o fluxo automático cria a próxima versão patch.
+3. Corrija por novo commit ou `git revert`.
+4. Após CI verde da correção na `main`, o pipeline cria a próxima versão patch.
 5. Se necessário, suspenda temporariamente o environment `production`.
 
 ## Checks de aceite
 
-- tag fora do padrão `vMAJOR.MINOR.PATCH` falha antes do build;
-- CI da `main` precisa concluir com sucesso antes da criação automática de nova tag;
-- mudanças apenas de workflow, documentação ou testes não criam versão Android;
-- ausência de assinatura ou AdMob de produção impede publicação;
+- CI da `main` precisa concluir com sucesso antes da release automática;
+- mudança não distribuível não cria versão Android;
+- ausência de assinatura ou AdMob de produção bloqueia publicação;
 - APK com certificado inesperado não é publicado;
-- falha em análise, testes, build, inspeção ou checksum impede atualização da Release;
-- release existente sem APK pode ser reparada sem mover a tag;
-- saída publicada contém `app-release.apk`, `app-release.aab`, `SHA256SUMS.txt` e `provenance.json`.
-
-## Limitações conhecidas
-
-O incremento automático é de patch. Versões minor/major exigem decisão explícita de versionamento. As permissões do `GITHUB_TOKEN`, o environment `production` e os secrets continuam sob administração do repositório.
+- falha de build ou inspeção não cria nova tag;
+- não existem workflows Android concorrentes;
+- release contém `app-release.apk`, `app-release.aab`, `SHA256SUMS.txt` e `provenance.json`;
+- publicação parcial pode ser repetida de forma idempotente.

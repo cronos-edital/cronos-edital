@@ -3,34 +3,33 @@ import 'dart:io';
 import 'package:flutter_test/flutter_test.dart';
 
 void main() {
-  test('workflow publica assets mesmo quando a GitHub Release ja existe', () {
+  test('workflow publica APK AAB checksums e provenance', () {
     final workflow = File('.github/workflows/release.yml');
 
     expect(workflow.existsSync(), isTrue);
 
     final content = workflow.readAsStringSync();
-    expect(content, contains(r'gh release view "$RELEASE_TAG"'));
-    expect(content, contains(r'gh release edit "$RELEASE_TAG"'));
-    expect(content, contains(r'gh release upload "$RELEASE_TAG"'));
-    expect(content, contains('--clobber'));
-    expect(content, contains(r'gh release create "$RELEASE_TAG"'));
     expect(content, contains('app-release.apk'));
     expect(content, contains('app-release.aab'));
     expect(content, contains('SHA256SUMS.txt'));
     expect(content, contains('provenance.json'));
+    expect(content, contains('gh release create'));
+    expect(content, contains('gh release upload'));
+    expect(content, contains('--clobber'));
   });
 
-  test('auto release repara tag existente sem APK e dispara publicacao', () {
-    final autoReleaseWorkflow = File('.github/workflows/auto-release.yml');
+  test('tag so e criada na etapa final de publicacao', () {
+    final content = File('.github/workflows/release.yml').readAsStringSync();
 
-    expect(autoReleaseWorkflow.existsSync(), isTrue);
+    expect(content, isNot(contains('git tag -a')));
+    expect(content, contains(r'--target "$SOURCE_SHA"'));
+    expect(content, contains('--generate-notes'));
+  });
 
-    final content = autoReleaseWorkflow.readAsStringSync();
-    expect(content, contains('workflow_run:'));
-    expect(content, contains('- Flutter CI'));
-    expect(content, contains("head_branch == 'main'"));
-    expect(content, contains("grep -Fxq 'app-release.apk'"));
-    expect(content, contains('gh workflow run release.yml'));
-    expect(content, contains(r'-f tag="$latest_tag"'));
+  test('build longo emite heartbeat durante APK e AAB', () {
+    final content = File('.github/workflows/release.yml').readAsStringSync();
+
+    expect(content, contains('run_with_heartbeat'));
+    expect(content, contains('Build Android ainda em execucao'));
   });
 }
