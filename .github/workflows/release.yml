@@ -219,19 +219,44 @@ jobs:
           PY
 
       - name: Publish GitHub Release
+        shell: bash
         env:
           GH_TOKEN: ${{ github.token }}
           RELEASE_TAG: ${{ steps.release.outputs.tag }}
           RELEASE_VERSION: ${{ steps.release.outputs.version }}
         run: |
-          gh release create "$RELEASE_TAG" \
-            --verify-tag \
-            --title "Cronos Edital $RELEASE_TAG" \
-            --notes-file RELEASE_NOTES.md \
-            build/app/outputs/flutter-apk/app-release.apk \
-            build/app/outputs/bundle/release/*.aab \
-            SHA256SUMS.txt \
+          set -euo pipefail
+
+          assets=(
+            build/app/outputs/flutter-apk/app-release.apk
+            build/app/outputs/bundle/release/app-release.aab
+            SHA256SUMS.txt
             provenance.json
+          )
+
+          for asset in "${assets[@]}"; do
+            if [[ ! -s "$asset" ]]; then
+              echo "::error::Artefato de release ausente ou vazio: $asset"
+              exit 1
+            fi
+          done
+
+          if gh release view "$RELEASE_TAG" >/dev/null 2>&1; then
+            echo "Release $RELEASE_TAG ja existe; atualizando metadados e assets."
+            gh release edit "$RELEASE_TAG" \
+              --title "Cronos Edital $RELEASE_TAG" \
+              --notes-file RELEASE_NOTES.md
+            gh release upload "$RELEASE_TAG" "${assets[@]}" --clobber
+          else
+            gh release create "$RELEASE_TAG" \
+              --verify-tag \
+              --title "Cronos Edital $RELEASE_TAG" \
+              --notes-file RELEASE_NOTES.md \
+              "${assets[@]}"
+          fi
+
+          echo "Release publicada com os seguintes assets:"
+          gh release view "$RELEASE_TAG" --json url,assets --jq '.url, (.assets[] | .name)'
 
       - name: Remove release keystore
         if: always()
