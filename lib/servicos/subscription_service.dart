@@ -40,7 +40,7 @@ class SubscriptionService {
   Future<void> initialize() async {
     if (_initialized) return;
 
-    _purchaseSubscription = _store.purchaseStream.listen(
+    _purchaseSubscription ??= _store.purchaseStream.listen(
       _handlePurchaseUpdates,
       onError: (Object error, StackTrace stackTrace) {
         errorNotifier.value = 'Falha ao receber atualizações de compra.';
@@ -52,7 +52,6 @@ class SubscriptionService {
       _storeAvailable = await _store.isAvailable();
       if (!_storeAvailable) {
         errorNotifier.value = 'Google Play indisponível para compras.';
-        _initialized = true;
         return;
       }
 
@@ -62,7 +61,6 @@ class SubscriptionService {
     } catch (error, stackTrace) {
       errorNotifier.value = 'Não foi possível inicializar as assinaturas.';
       debugPrint('SubscriptionService.initialize: $error\n$stackTrace');
-      rethrow;
     }
   }
 
@@ -114,6 +112,8 @@ class SubscriptionService {
   Future<void> restorePurchases() async {
     if (!_storeAvailable) return;
 
+    final previousPremium = PremiumGate.instance.currentValue;
+
     // O restore do Google Play devolve os entitlements atualmente possuídos.
     // Zeramos o cache antes para que uma assinatura já expirada não permaneça
     // Premium apenas por ter sido persistida em uma execução anterior.
@@ -123,6 +123,8 @@ class SubscriptionService {
     try {
       await _store.restorePurchases();
     } catch (error, stackTrace) {
+      // Falha de rede/loja não deve revogar um entitlement previamente conhecido.
+      await PremiumGate.instance.setPremium(previousPremium);
       errorNotifier.value = 'Não foi possível restaurar suas assinaturas.';
       debugPrint('SubscriptionService.restorePurchases: $error\n$stackTrace');
       rethrow;
@@ -137,21 +139,21 @@ class SubscriptionService {
         await _handlePurchase(purchase);
       } catch (error, stackTrace) {
         errorNotifier.value = 'Não foi possível processar uma compra.';
-        debugPrint('SubscriptionService purchase ${purchase.productID}: '
-            '$error\n$stackTrace');
+        debugPrint(
+          'SubscriptionService purchase ${purchase.productID}: '
+          '$error\n$stackTrace',
+        );
       }
     }
   }
 
   Future<void> _handlePurchase(PurchaseDetails purchase) async {
-    if (!productIds.contains(purchase.productID)) {
-      return;
-    }
+    if (!productIds.contains(purchase.productID)) return;
 
     switch (purchase.status) {
       case PurchaseStatus.purchased:
       case PurchaseStatus.restored:
-        if (_hasLocalPurchaseEvidence(purchase)) {
+        if (hasLocalPurchaseEvidence(purchase)) {
           await PremiumGate.instance.setPremium(true);
           errorNotifier.value = null;
         } else {
@@ -173,15 +175,16 @@ class SubscriptionService {
     }
   }
 
-  bool _hasLocalPurchaseEvidence(PurchaseDetails purchase) {
-    final verification = purchase.verificationData;
-    return verification.serverVerificationData.isNotEmpty ||
-        verification.localVerificationData.isNotEmpty;
-  }
-
   @visibleForTesting
   static bool isSubscriptionProductId(String productId) {
     return productIds.contains(productId);
+  }
+
+  @visibleForTesting
+  static bool hasLocalPurchaseEvidence(PurchaseDetails purchase) {
+    final verification = purchase.verificationData;
+    return verification.serverVerificationData.isNotEmpty ||
+        verification.localVerificationData.isNotEmpty;
   }
 
   @visibleForTesting
