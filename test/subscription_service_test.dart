@@ -59,19 +59,10 @@ void main() {
         'lib/servicos/subscription_service.dart',
       ).readAsStringSync();
 
-      expect(
-        mainSource,
-        contains('SubscriptionService.instance.initialize()'),
-      );
+      expect(mainSource, contains('SubscriptionService.instance.initialize()'));
       expect(serviceSource, contains('restorePurchases()'));
-      expect(
-        serviceSource,
-        contains('PremiumGate.instance.setPremium(true)'),
-      );
-      expect(
-        serviceSource,
-        contains('PremiumGate.instance.setPremium(false)'),
-      );
+      expect(serviceSource, contains('PremiumGate.instance.setPremium(true)'));
+      expect(serviceSource, contains('PremiumGate.instance.setPremium(false)'));
       expect(mainSource, isNot(contains('LicencaService')));
     });
   });
