@@ -9,11 +9,11 @@ void main() {
     expect(workflow.existsSync(), isTrue);
 
     final content = workflow.readAsStringSync();
-    expect(content, contains('gh release view "$RELEASE_TAG"'));
-    expect(content, contains('gh release edit "$RELEASE_TAG"'));
-    expect(content, contains('gh release upload "$RELEASE_TAG"'));
+    expect(content, contains(r'gh release view "$RELEASE_TAG"'));
+    expect(content, contains(r'gh release edit "$RELEASE_TAG"'));
+    expect(content, contains(r'gh release upload "$RELEASE_TAG"'));
     expect(content, contains('--clobber'));
-    expect(content, contains('gh release create "$RELEASE_TAG"'));
+    expect(content, contains(r'gh release create "$RELEASE_TAG"'));
     expect(content, contains('app-release.apk'));
     expect(content, contains('app-release.aab'));
     expect(content, contains('SHA256SUMS.txt'));
@@ -29,6 +29,6 @@ void main() {
     expect(content, contains('branches:'));
     expect(content, contains('- main'));
     expect(content, contains('gh workflow run release.yml'));
-    expect(content, contains('-f tag="$RELEASE_TAG"'));
+    expect(content, contains(r'-f tag="$RELEASE_TAG"'));
   });
 }
