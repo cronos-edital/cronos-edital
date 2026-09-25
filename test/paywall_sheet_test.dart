@@ -17,14 +17,8 @@ void main() {
     test(
       'oferece planos mensal e anual usando produtos do SubscriptionService',
       () {
-        expect(
-          paywallSource,
-          contains('SubscriptionService.monthlyProductId'),
-        );
-        expect(
-          paywallSource,
-          contains('SubscriptionService.yearlyProductId'),
-        );
+        expect(paywallSource, contains('SubscriptionService.monthlyProductId'));
+        expect(paywallSource, contains('SubscriptionService.yearlyProductId'));
         expect(paywallSource, contains("badge: 'Melhor valor'"));
         expect(paywallSource, contains('selected.price'));
       },
