@@ -2,6 +2,7 @@ import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:tracker_editais/servicos/ad_service.dart';
+import 'package:tracker_editais/servicos/admob_ad_unit_ids.dart';
 import 'package:tracker_editais/servicos/admob_test_ids.dart';
 
 void main() {
@@ -15,6 +16,10 @@ void main() {
       AdMobTestIds.androidInterstitialAdUnitId,
       'ca-app-pub-3940256099942544/1033173712',
     );
+    expect(
+      AdMobAdUnitIds.androidInterstitialAdUnitId,
+      AdMobTestIds.androidInterstitialAdUnitId,
+    );
   });
 
   test('AdService ignora plataformas sem suporte sem lançar erro', () async {
@@ -22,6 +27,8 @@ void main() {
 
     expect(AdService.instance.isSupportedPlatform, isFalse);
     await AdService.instance.initialize();
+    await AdService.instance.loadInterstitial();
+    await AdService.instance.showInterstitialIfEligible();
     expect(AdService.instance.isInitialized, isFalse);
   });
 
@@ -67,7 +74,19 @@ void main() {
     );
     expect(
       workflow,
+      contains(
+        r'vars.ADMOB_INTERSTITIAL_AD_UNIT_ID || secrets.ADMOB_INTERSTITIAL_AD_UNIT_ID',
+      ),
+      reason: path,
+    );
+    expect(
+      workflow,
       contains('--dart-define=ADMOB_BANNER_AD_UNIT_ID='),
+      reason: path,
+    );
+    expect(
+      workflow,
+      contains('--dart-define=ADMOB_INTERSTITIAL_AD_UNIT_ID='),
       reason: path,
     );
   });
