@@ -162,8 +162,12 @@ void main() {
     );
     expect(workflowContent, contains('find release-metadata -type f'));
 
-    final buildStep = workflowContent.indexOf('- name: Build signed APK and AAB');
-    final reportStep = workflowContent.indexOf('- name: Generate dependency reports');
+    final buildStep = workflowContent.indexOf(
+      '- name: Build signed APK and AAB',
+    );
+    final reportStep = workflowContent.indexOf(
+      '- name: Generate dependency reports',
+    );
     expect(buildStep, greaterThanOrEqualTo(0));
     expect(reportStep, greaterThan(buildStep));
   });
