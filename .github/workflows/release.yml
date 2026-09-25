@@ -175,6 +175,11 @@ jobs:
         if: steps.version.outputs.publish == 'true'
         run: flutter pub get
 
+      - name: Generate dependency reports
+        if: steps.version.outputs.publish == 'true'
+        shell: bash
+        run: bash ./tool/generate_dependency_reports.sh
+
       - name: Build signed APK and AAB
         if: steps.version.outputs.publish == 'true'
         shell: bash
@@ -213,6 +218,7 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
+          test -s build/app/outputs/mapping/release/mapping.txt
           ./tool/verify_android_artifact.sh \
             build/app/outputs/flutter-apk/app-release.apk \
             "$(find build/app/outputs/bundle/release -type f -name '*.aab' -print -quit)"
@@ -251,9 +257,10 @@ jobs:
           BUILD_NUMBER: ${{ github.run_number }}
         run: |
           set -euo pipefail
-          find build/app/outputs -type f \( -name '*.apk' -o -name '*.aab' \) -print0 \
-            | sort -z \
-            | xargs -0 sha256sum > SHA256SUMS.txt
+          {
+            find build/app/outputs -type f \( -name '*.apk' -o -name '*.aab' \) -print0
+            find release-metadata -type f \( -name '*.json' -o -name '*.txt' \) -print0
+          } | sort -z | xargs -0 sha256sum > SHA256SUMS.txt
 
           python3 - <<'PY'
           import json
@@ -291,6 +298,8 @@ jobs:
           assets=(
             build/app/outputs/flutter-apk/app-release.apk
             build/app/outputs/bundle/release/app-release.aab
+            release-metadata/flutter-dependencies.json
+            release-metadata/android-release-runtime-dependencies.txt
             SHA256SUMS.txt
             provenance.json
           )
