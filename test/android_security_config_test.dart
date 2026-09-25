@@ -25,8 +25,43 @@ void main() {
       contains('android:dataExtractionRules="@xml/data_extraction_rules"'),
     );
 
-    expect(legacyRules.readAsStringSync(), contains('domain="sharedpref"'));
-    expect(extractionRules.readAsStringSync(), contains('<device-transfer>'));
+    final legacyContent = legacyRules.readAsStringSync();
+    for (final domain in <String>[
+      'root',
+      'file',
+      'database',
+      'sharedpref',
+      'external',
+      'device_file',
+      'device_database',
+      'device_sharedpref',
+    ]) {
+      expect(
+        legacyContent,
+        contains('<exclude domain="$domain" path="." />'),
+        reason: 'backup_rules.xml deve excluir todo o domínio $domain',
+      );
+    }
+
+    final extractionContent = extractionRules.readAsStringSync();
+    expect(extractionContent, contains('<cloud-backup'));
+    expect(extractionContent, contains('<device-transfer>'));
+    for (final domain in <String>[
+      'root',
+      'file',
+      'database',
+      'sharedpref',
+      'external',
+    ]) {
+      expect(
+        RegExp(
+          '<exclude domain="$domain" path="\\." />',
+        ).allMatches(extractionContent).length,
+        2,
+        reason:
+            'data_extraction_rules.xml deve excluir $domain no cloud backup e na transferência entre dispositivos',
+      );
+    }
   });
 
   test('release Android mantém R8 e shrinking habilitados', () {
@@ -82,4 +117,43 @@ void main() {
       expect(content, isNot(contains('res/xml/backup_rules.xml')));
     },
   );
+
+  test('release gera e publica relatórios transitivos de dependências', () {
+    final generator = File('tool/generate_dependency_reports.sh');
+    final workflow = File('.github/workflows/release.yml');
+
+    expect(generator.existsSync(), isTrue);
+    expect(workflow.existsSync(), isTrue);
+
+    final generatorContent = generator.readAsStringSync();
+    expect(generatorContent, contains('flutter pub deps --json'));
+    expect(
+      generatorContent,
+      contains('--configuration releaseRuntimeClasspath'),
+    );
+    expect(
+      generatorContent,
+      contains('android-release-runtime-dependencies.txt'),
+    );
+
+    final workflowContent = workflow.readAsStringSync();
+    expect(workflowContent, contains('Generate dependency reports'));
+    expect(
+      workflowContent,
+      contains('bash ./tool/generate_dependency_reports.sh'),
+    );
+    expect(
+      workflowContent,
+      contains('test -s build/app/outputs/mapping/release/mapping.txt'),
+    );
+    expect(
+      workflowContent,
+      contains('release-metadata/flutter-dependencies.json'),
+    );
+    expect(
+      workflowContent,
+      contains('release-metadata/android-release-runtime-dependencies.txt'),
+    );
+    expect(workflowContent, contains('find release-metadata -type f'));
+  });
 }
