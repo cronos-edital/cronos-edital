@@ -13,9 +13,12 @@ class AdService {
 
   static final AdService instance = AdService._();
 
+  static const Duration _interstitialResumeGuard = Duration(seconds: 2);
+
   Future<void>? _initializationFuture;
   Future<void>? _interstitialLoadFuture;
   InterstitialAd? _interstitialAd;
+  DateTime? _lastInterstitialClosedAt;
   bool _initialized = false;
   bool _interstitialShowing = false;
   bool _eligibilityListenersRegistered = false;
@@ -29,6 +32,12 @@ class AdService {
 
   bool get _canUseInterstitial =>
       canRequestAds && !PremiumGate.instance.currentValue;
+
+  bool get _isInsideResumeGuard {
+    final closedAt = _lastInterstitialClosedAt;
+    return closedAt != null &&
+        DateTime.now().difference(closedAt) < _interstitialResumeGuard;
+  }
 
   Future<void> initialize() {
     if (!isSupportedPlatform || _initialized) return Future<void>.value();
@@ -129,11 +138,15 @@ class AdService {
   Future<void> showInterstitialIfEligible() async {
     await initialize();
 
-    if (!_canUseInterstitial || _interstitialShowing) return;
+    if (!_canUseInterstitial || _interstitialShowing || _isInsideResumeGuard) {
+      return;
+    }
 
     await _ensureInterstitialLoaded();
 
-    if (!_canUseInterstitial || _interstitialShowing) return;
+    if (!_canUseInterstitial || _interstitialShowing || _isInsideResumeGuard) {
+      return;
+    }
 
     final ad = _interstitialAd;
     if (ad == null) return;
@@ -162,6 +175,7 @@ class AdService {
 
   void _onInterstitialClosed(InterstitialAd ad) {
     ad.dispose();
+    _lastInterstitialClosedAt = DateTime.now();
     _interstitialShowing = false;
     if (_canUseInterstitial) {
       unawaited(_ensureInterstitialLoaded());
