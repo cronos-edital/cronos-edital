@@ -127,8 +127,7 @@ class _PaywallSheetState extends State<PaywallSheet> {
                   title: 'Mensal',
                   price: monthly?.price,
                   selected:
-                      selectedProductId ==
-                      SubscriptionService.monthlyProductId,
+                      selectedProductId == SubscriptionService.monthlyProductId,
                   enabled: !busy && monthly != null,
                   onTap: () => setState(
                     () => _selectedProductId =
