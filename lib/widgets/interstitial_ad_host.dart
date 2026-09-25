@@ -58,9 +58,10 @@ class _InterstitialAdHostState extends State<InterstitialAdHost>
       try {
         await AdService.instance.showInterstitialIfEligible();
       } finally {
-        if (!mounted) return;
-        _presentationInProgress = false;
-        if (initial) _initialPresentationCompleted = true;
+        if (mounted) {
+          _presentationInProgress = false;
+          if (initial) _initialPresentationCompleted = true;
+        }
       }
     });
   }
