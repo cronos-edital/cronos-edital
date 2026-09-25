@@ -11,6 +11,7 @@ import 'servicos/subscription_service.dart';
 import 'telas/tela_inicial.dart';
 import 'theme_controller.dart';
 import 'widgets/banner_ad_host.dart';
+import 'widgets/interstitial_ad_host.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
@@ -41,8 +42,9 @@ class CronosEditalApp extends StatelessWidget {
           themeMode: themeMode,
           theme: AppTheme.light,
           darkTheme: AppTheme.dark,
-          builder: (context, child) =>
-              BannerAdHost(child: child ?? const SizedBox.shrink()),
+          builder: (context, child) => InterstitialAdHost(
+            child: BannerAdHost(child: child ?? const SizedBox.shrink()),
+          ),
           home: const TelaInicialMobile(),
         );
       },
