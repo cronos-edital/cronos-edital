@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Dados locais incluem licença, preferências e banco SQLite; não devem ser restaurados automaticamente. -->
+<!-- Banco SQLite, preferências, estado Premium e arquivos locais não devem ser restaurados automaticamente. -->
 <full-backup-content>
     <exclude domain="root" path="." />
     <exclude domain="file" path="." />
