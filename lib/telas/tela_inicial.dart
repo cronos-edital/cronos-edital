@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import '../db/app_storage.dart';
 import '../domain/models/concurso_resumo.dart';
+import '../servicos/premium_gate.dart';
 import '../servicos/streak_service.dart';
 import '../servicos/recordes_pessoais_service.dart';
 import '../servicos/ranking_materias_service.dart';
@@ -12,6 +13,7 @@ import '../cronometro_screen.dart';
 import '../theme_controller.dart';
 import 'tela_editais_premium.dart';
 import '../controllers/tela_inicial_controller.dart';
+import '../widgets/paywall_sheet.dart';
 import '../widgets/tela_inicial/concurso_card.dart';
 import '../widgets/tela_inicial/destaques_card.dart';
 import '../widgets/tela_inicial/estatisticas_gerais_card.dart';
@@ -237,6 +239,13 @@ class _TelaInicialMobileState extends State<TelaInicialMobile> {
   }
 
   Future<void> _abrirCadastroEdital(BuildContext context) async {
+    if (_carregando) return;
+
+    if (!PremiumGate.instance.canAddEdital(_totalConcursos)) {
+      await PaywallSheet.show(context);
+      return;
+    }
+
     final resultado = await Navigator.push(
       context,
       MaterialPageRoute(
@@ -330,10 +339,13 @@ class _TelaInicialMobileState extends State<TelaInicialMobile> {
             const SizedBox(height: 32),
             _cabecalhoConcursos(tema, onSurface),
             const SizedBox(height: 12),
+            _contadorEditaisFree(tema),
             SizedBox(
               width: double.infinity,
               child: ElevatedButton.icon(
-                onPressed: () => _abrirCadastroEdital(context),
+                onPressed: _carregando
+                    ? null
+                    : () => _abrirCadastroEdital(context),
                 icon: const Icon(Icons.add, size: 16),
                 label: const Text('Cadastrar Novo Concurso'),
                 style: ElevatedButton.styleFrom(
@@ -353,6 +365,23 @@ class _TelaInicialMobileState extends State<TelaInicialMobile> {
           ],
         ),
       ),
+    );
+  }
+
+  Widget _contadorEditaisFree(ThemeData tema) {
+    return ValueListenableBuilder<bool>(
+      valueListenable: PremiumGate.instance.premiumNotifier,
+      builder: (context, isPremium, _) {
+        if (_carregando || isPremium) return const SizedBox.shrink();
+
+        return Padding(
+          padding: const EdgeInsets.only(bottom: 8),
+          child: Text(
+            '$_totalConcursos/${PremiumGate.freeEditalLimit} editais usados',
+            style: tema.textTheme.bodySmall?.copyWith(color: Colors.grey),
+          ),
+        );
+      },
     );
   }
 
@@ -621,7 +650,7 @@ class _TelaInicialMobileState extends State<TelaInicialMobile> {
         borderRadius: BorderRadius.all(Radius.circular(12)),
       ),
       child: OutlinedButton(
-        onPressed: () => _abrirCadastroEdital(context),
+        onPressed: _carregando ? null : () => _abrirCadastroEdital(context),
         style: OutlinedButton.styleFrom(
           padding: const EdgeInsets.symmetric(vertical: 24),
           side: BorderSide(color: tema.dividerColor),
