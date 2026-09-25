@@ -129,6 +129,12 @@ void main() {
     expect(generatorContent, contains('flutter pub deps --json'));
     expect(
       generatorContent,
+      contains('android/gradle/wrapper/gradle-wrapper.properties'),
+    );
+    expect(generatorContent, contains('GRADLE_USER_HOME'));
+    expect(generatorContent, contains('wrapper/dists'));
+    expect(
+      generatorContent,
       contains('--configuration releaseRuntimeClasspath'),
     );
     expect(
@@ -155,5 +161,14 @@ void main() {
       contains('release-metadata/android-release-runtime-dependencies.txt'),
     );
     expect(workflowContent, contains('find release-metadata -type f'));
+
+    final buildStep = workflowContent.indexOf(
+      '- name: Build signed APK and AAB',
+    );
+    final reportStep = workflowContent.indexOf(
+      '- name: Generate dependency reports',
+    );
+    expect(buildStep, greaterThanOrEqualTo(0));
+    expect(reportStep, greaterThan(buildStep));
   });
 }
