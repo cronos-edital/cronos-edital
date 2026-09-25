@@ -34,10 +34,10 @@ No AdMob:
 2. registrar o aplicativo Android;
 3. usar o package name `com.cronosedital.app`;
 4. copiar o **App ID** no formato `ca-app-pub-XXXXXXXXXXXXXXXX~YYYYYYYYYY`;
-5. criar o bloco de banner e copiar o **Ad Unit ID** no formato `ca-app-pub-XXXXXXXXXXXXXXXX/ZZZZZZZZZZ`;
-6. criar os demais blocos necessários, como interstitial, conforme as respectivas issues.
+5. criar o bloco de banner e copiar o respectivo **Ad Unit ID**;
+6. criar um bloco **Interstitial** e copiar o respectivo **Ad Unit ID**.
 
-Nunca confundir **App ID** (`~`) com **Ad Unit ID** (`/`).
+Nunca confundir **App ID** (`~`) com **Ad Unit ID** (`/`). Banner e interstitial também precisam de Ad Unit IDs distintos.
 
 ## Debug
 
@@ -68,23 +68,26 @@ O `AndroidManifest.xml` não contém um App ID fixo. Ele usa:
     android:value="${ADMOB_APP_ID}" />
 ```
 
-Para release são necessárias duas configurações distintas:
+Para release são necessárias três configurações distintas:
 
 - `ADMOB_APP_ID`: identifica o aplicativo no SDK e alimenta o placeholder do Manifest;
-- `ADMOB_BANNER_AD_UNIT_ID`: identifica o bloco de banner usado pela issue #80.
+- `ADMOB_BANNER_AD_UNIT_ID`: identifica o bloco de banner usado pela issue #80;
+- `ADMOB_INTERSTITIAL_AD_UNIT_ID`: identifica o bloco interstitial usado pela issue #81.
 
 Exemplo local:
 
 ```bash
 ADMOB_APP_ID='ca-app-pub-XXXXXXXXXXXXXXXX~YYYYYYYYYY' \
-ADMOB_BANNER_AD_UNIT_ID='ca-app-pub-XXXXXXXXXXXXXXXX/ZZZZZZZZZZ' \
+ADMOB_BANNER_AD_UNIT_ID='ca-app-pub-XXXXXXXXXXXXXXXX/BBBBBBBBBB' \
+ADMOB_INTERSTITIAL_AD_UNIT_ID='ca-app-pub-XXXXXXXXXXXXXXXX/IIIIIIIIII' \
   flutter build apk --release \
-  --dart-define=ADMOB_BANNER_AD_UNIT_ID="$ADMOB_BANNER_AD_UNIT_ID"
+  --dart-define=ADMOB_BANNER_AD_UNIT_ID="$ADMOB_BANNER_AD_UNIT_ID" \
+  --dart-define=ADMOB_INTERSTITIAL_AD_UNIT_ID="$ADMOB_INTERSTITIAL_AD_UNIT_ID"
 ```
 
-Também é possível fornecer a propriedade Gradle `ADMOB_APP_ID` em um build Gradle direto. O Ad Unit ID do banner é compilado pelo Flutter por `--dart-define` e não deve cair silenciosamente para o ID de teste em release.
+Também é possível fornecer a propriedade Gradle `ADMOB_APP_ID` em um build Gradle direto. Os Ad Unit IDs são compilados pelo Flutter por `--dart-define` e não devem cair silenciosamente para IDs de teste em release.
 
-Os workflows de release falham quando `ADMOB_APP_ID` ou `ADMOB_BANNER_AD_UNIT_ID` estão ausentes. Isso evita publicar uma versão sem placement de produção configurado ou usando configuração de teste.
+Os workflows de release falham quando `ADMOB_APP_ID`, `ADMOB_BANNER_AD_UNIT_ID` ou `ADMOB_INTERSTITIAL_AD_UNIT_ID` estão ausentes. Isso evita publicar uma versão com placements de produção incompletos ou usando configuração de teste.
 
 ## GitHub Actions
 
@@ -93,11 +96,12 @@ Configure no repositório ou no environment de produção:
 ```text
 ADMOB_APP_ID
 ADMOB_BANNER_AD_UNIT_ID
+ADMOB_INTERSTITIAL_AD_UNIT_ID
 ```
 
 Os valores podem ser armazenados como GitHub Actions **Variables** ou **Secrets**. Os workflows procuram primeiro `vars.<NOME>` e depois `secrets.<NOME>`.
 
-App ID e Ad Unit ID não são chaves privadas, mas mantê-los fora do código separa debug e produção e reduz o risco de publicar um build apontando para o aplicativo ou placement AdMob errado.
+App ID e Ad Unit IDs não são chaves privadas, mas mantê-los fora do código separa debug e produção e reduz o risco de publicar um build apontando para o aplicativo ou placement AdMob errado.
 
 ## Inicialização
 
@@ -108,10 +112,15 @@ O serviço:
 - é idempotente;
 - executa o fluxo UMP antes de liberar solicitações de anúncios;
 - inicializa `MobileAds.instance.initialize()` apenas no Android;
+- pré-carrega o interstitial somente quando há consentimento para solicitar anúncios e o usuário é Free;
+- descarta o interstitial carregado quando o usuário se torna Premium ou o consentimento deixa de permitir anúncios;
+- recarrega o próximo interstitial após fechamento ou falha de exibição;
 - não executa o SDK no Web/desktop/iOS enquanto essas plataformas não estiverem configuradas;
 - registra falha de inicialização sem impedir o usuário de abrir o app.
 
-As features de banner/interstitial devem depender desse serviço e nunca inicializar o SDK novamente.
+O `InterstitialAdHost`, ligado globalmente ao `MaterialApp`, aguarda 800 ms antes da tentativa inicial e repete a tentativa quando o app entra em `AppLifecycleState.resumed`. O `AdService` aplica uma guarda curta após o fechamento para impedir que o próprio anúncio provoque um ciclo de `resume` e uma nova exibição imediata.
+
+Banner e interstitial dependem do mesmo serviço e nunca inicializam o SDK novamente.
 
 ## Validação
 
@@ -126,7 +135,7 @@ flutter build apk --debug
 
 A validação automatizada garante configuração e compilação, mas não consegue garantir entrega de inventário de anúncios porque isso depende de rede, dispositivo e configuração da conta AdMob.
 
-A validação manual deve ser feita em emulador/dispositivo Android usando os IDs de teste. A issue #80 adiciona o banner e a #81 adicionará o interstitial.
+A validação manual deve ser feita em emulador/dispositivo Android usando os IDs de teste. Para produção, valide separadamente banner e interstitial com os respectivos Ad Unit IDs cadastrados no AdMob.
 
 ## Privacidade e consentimento
 
