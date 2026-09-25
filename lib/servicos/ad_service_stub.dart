@@ -10,4 +10,8 @@ class AdService {
   bool get canRequestAds => false;
 
   Future<void> initialize() async {}
+
+  Future<void> loadInterstitial() async {}
+
+  Future<void> showInterstitialIfEligible() async {}
 }
