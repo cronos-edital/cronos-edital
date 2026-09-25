@@ -165,7 +165,7 @@ class AdService {
     );
 
     try {
-      ad.show();
+      await ad.show();
     } catch (error, stackTrace) {
       debugPrint('[AdService] Erro ao exibir interstitial: $error');
       debugPrintStack(stackTrace: stackTrace);
