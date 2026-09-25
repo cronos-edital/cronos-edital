@@ -25,10 +25,7 @@ void main() {
         adServiceSource,
         contains('AdsConsentService.instance.canRequestAds'),
       );
-      expect(
-        adServiceSource,
-        contains('!PremiumGate.instance.currentValue'),
-      );
+      expect(adServiceSource, contains('!PremiumGate.instance.currentValue'));
       expect(adServiceSource, contains('InterstitialAd.load('));
     });
 
@@ -41,10 +38,7 @@ void main() {
         adServiceSource,
         contains('onAdDismissedFullScreenContent: _onInterstitialClosed'),
       );
-      expect(
-        adServiceSource,
-        contains('onAdFailedToShowFullScreenContent:'),
-      );
+      expect(adServiceSource, contains('onAdFailedToShowFullScreenContent:'));
       expect(
         adServiceSource,
         contains('unawaited(_ensureInterstitialLoaded())'),
@@ -65,9 +59,7 @@ void main() {
     testWidgets('host preserva o conteudo da aplicacao', (tester) async {
       await tester.pumpWidget(
         const MaterialApp(
-          home: InterstitialAdHost(
-            child: Scaffold(body: Text('conteudo')),
-          ),
+          home: InterstitialAdHost(child: Scaffold(body: Text('conteudo'))),
         ),
       );
 
