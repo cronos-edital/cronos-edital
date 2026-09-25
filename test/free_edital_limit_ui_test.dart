@@ -7,7 +7,9 @@ void main() {
     late String telaInicialSource;
 
     setUpAll(() {
-      telaInicialSource = File('lib/telas/tela_inicial.dart').readAsStringSync();
+      telaInicialSource = File(
+        'lib/telas/tela_inicial.dart',
+      ).readAsStringSync();
     });
 
     test('bloqueia cadastro no limite e abre o paywall', () {
@@ -21,7 +23,9 @@ void main() {
     test('exibe contador do plano Free', () {
       expect(
         telaInicialSource,
-        contains("'\$_totalConcursos/\${PremiumGate.freeEditalLimit} editais usados'"),
+        contains(
+          "'\$_totalConcursos/\${PremiumGate.freeEditalLimit} editais usados'",
+        ),
       );
       expect(
         telaInicialSource,
