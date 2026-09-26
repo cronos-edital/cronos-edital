@@ -1,0 +1,42 @@
+include:
+  - local: ".gitlab/ci/quality.yml"
+  - local: ".gitlab/ci/dependency-review.yml"
+  - local: ".gitlab/ci/release.yml"
+
+workflow:
+  rules:
+    - if: '$CI_PIPELINE_SOURCE == "merge_request_event"'
+    - if: '$CI_COMMIT_BRANCH == $CI_DEFAULT_BRANCH'
+    - if: '$CI_PIPELINE_SOURCE == "web"'
+    - when: never
+
+stages:
+  - validate
+  - test
+  - build
+  - security
+  - prepare_release
+  - release
+
+variables:
+  CI_FLUTTER_IMAGE: "henrique/flutter-android-ci:3.44.9"
+  PUB_CACHE: "$CI_PROJECT_DIR/.pub-cache"
+  GRADLE_USER_HOME: "$CI_PROJECT_DIR/.gradle"
+  GIT_DEPTH: "0"
+
+  # O GitLab está na mesma rede Docker do Runner.
+  # Usado somente pelas chamadas API executadas dentro dos jobs.
+  GITLAB_INTERNAL_API_URL: "http://gitlab/api/v4"
+
+default:
+  image: "$CI_FLUTTER_IMAGE"
+  interruptible: true
+
+cache:
+  key:
+    files:
+      - pubspec.lock
+  paths:
+    - .pub-cache/
+    - .gradle/caches/
+    - .gradle/wrapper/

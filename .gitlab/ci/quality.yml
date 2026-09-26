@@ -1,0 +1,143 @@
+validate-repository:
+  stage: validate
+  timeout: 5m
+  script:
+    - |
+      set -euo pipefail
+
+      misplaced_tests="$(find lib -type f -name '*_test.dart' -print)"
+
+      if [[ -n "$misplaced_tests" ]]; then
+        echo "ERRO: testes devem permanecer em test/."
+        echo "$misplaced_tests"
+        exit 1
+      fi
+
+      for path in login.asp romfile teste.txt; do
+        if [[ -e "$path" ]]; then
+          echo "ERRO: arquivo indevido encontrado: $path"
+          exit 1
+        fi
+      done
+
+quality:
+  stage: test
+  timeout: 25m
+  before_script:
+    - flutter --version
+    - java -version
+    - flutter pub get
+  script:
+    - |
+      set -euo pipefail
+
+      files=""
+
+      if [[ "$CI_PIPELINE_SOURCE" == "merge_request_event" ]]; then
+        git fetch --force origin "$CI_MERGE_REQUEST_TARGET_BRANCH_NAME"
+        base="origin/${CI_MERGE_REQUEST_TARGET_BRANCH_NAME}"
+        files="$(
+          git diff \
+            --name-only \
+            --diff-filter=ACMR \
+            "${base}...HEAD" \
+            -- '*.dart'
+        )"
+      elif [[ -n "${CI_COMMIT_BEFORE_SHA:-}" ]] \
+        && [[ "$CI_COMMIT_BEFORE_SHA" != "0000000000000000000000000000000000000000" ]]; then
+        files="$(
+          git diff \
+            --name-only \
+            --diff-filter=ACMR \
+            "$CI_COMMIT_BEFORE_SHA" \
+            "$CI_COMMIT_SHA" \
+            -- '*.dart'
+        )"
+      elif git rev-parse HEAD^ >/dev/null 2>&1; then
+        files="$(
+          git diff \
+            --name-only \
+            --diff-filter=ACMR \
+            HEAD^ HEAD \
+            -- '*.dart' || true
+        )"
+      fi
+
+      if [[ -z "$files" ]]; then
+        echo "Nenhum arquivo Dart alterado."
+      else
+        # shellcheck disable=SC2086
+        dart format $files
+
+        # shellcheck disable=SC2086
+        if ! git diff --exit-code -- $files; then
+          echo "ERRO: os arquivos acima precisam ser formatados."
+          exit 1
+        fi
+      fi
+    - flutter analyze --fatal-warnings --fatal-infos
+    - flutter test --coverage
+  artifacts:
+    when: always
+    paths:
+      - coverage/
+    expire_in: 7 days
+
+build-web:
+  stage: build
+  timeout: 25m
+  needs:
+    - job: quality
+      artifacts: false
+  before_script:
+    - flutter pub get
+  script:
+    - flutter build web --release
+  artifacts:
+    paths:
+      - build/web/
+    expire_in: 7 days
+
+build-android-debug:
+  stage: build
+  timeout: 35m
+  needs:
+    - job: quality
+      artifacts: false
+  before_script:
+    - flutter pub get
+  script:
+    - |
+      set -euo pipefail
+
+      flutter build apk --debug &
+      pid=$!
+
+      while kill -0 "$pid" 2>/dev/null; do
+        sleep 60
+
+        if kill -0 "$pid" 2>/dev/null; then
+          echo "Build Android debug ainda em execução: $(date -u +'%Y-%m-%dT%H:%M:%SZ')"
+        fi
+      done
+
+      wait "$pid"
+    - |
+      set -euo pipefail
+
+      apk="build/app/outputs/flutter-apk/app-debug.apk"
+      test -s "$apk"
+
+      actual_bytes="$(stat -c '%s' "$apk")"
+      max_bytes="$(cat .github/size-baseline/debug-apk-max-bytes.txt)"
+
+      echo "APK size: ${actual_bytes} bytes (limite: ${max_bytes} bytes)"
+
+      if (( actual_bytes > max_bytes )); then
+        echo "ERRO: tamanho do APK excede o limite versionado."
+        exit 1
+      fi
+  artifacts:
+    paths:
+      - build/app/outputs/flutter-apk/app-debug.apk
+    expire_in: 7 days

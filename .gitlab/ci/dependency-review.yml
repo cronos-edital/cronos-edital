@@ -1,0 +1,20 @@
+dependency-review:
+  stage: security
+  timeout: 10m
+  needs:
+    - job: quality
+      artifacts: false
+  before_script:
+    - flutter pub get
+  script:
+    # O workflow antigo dependia do GitHub Dependency Review e era
+    # condicional para repositório privado. No GitLab CE mantemos uma
+    # verificação determinística do grafo/lockfile sem fingir que a Action
+    # do GitHub existe aqui.
+    - dart pub deps --style=compact > dependency-tree.txt
+    - dart pub outdated --no-dependency-overrides || true
+  artifacts:
+    when: always
+    paths:
+      - dependency-tree.txt
+    expire_in: 7 days
