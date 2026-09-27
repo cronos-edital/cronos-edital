@@ -1,6 +1,7 @@
 validate-repository:
   stage: validate
   timeout: 5m
+
   script:
     - |
       set -euo pipefail
@@ -20,13 +21,16 @@ validate-repository:
         fi
       done
 
+
 quality:
   stage: test
   timeout: 25m
+
   before_script:
     - flutter --version
     - java -version
     - flutter pub get
+
   script:
     - |
       set -euo pipefail
@@ -35,7 +39,9 @@ quality:
 
       if [[ "$CI_PIPELINE_SOURCE" == "merge_request_event" ]]; then
         git fetch --force origin "$CI_MERGE_REQUEST_TARGET_BRANCH_NAME"
+
         base="origin/${CI_MERGE_REQUEST_TARGET_BRANCH_NAME}"
+
         files="$(
           git diff \
             --name-only \
@@ -43,8 +49,10 @@ quality:
             "${base}...HEAD" \
             -- '*.dart'
         )"
+
       elif [[ -n "${CI_COMMIT_BEFORE_SHA:-}" ]] \
         && [[ "$CI_COMMIT_BEFORE_SHA" != "0000000000000000000000000000000000000000" ]]; then
+
         files="$(
           git diff \
             --name-only \
@@ -53,7 +61,9 @@ quality:
             "$CI_COMMIT_SHA" \
             -- '*.dart'
         )"
+
       elif git rev-parse HEAD^ >/dev/null 2>&1; then
+
         files="$(
           git diff \
             --name-only \
@@ -61,11 +71,13 @@ quality:
             HEAD^ HEAD \
             -- '*.dart' || true
         )"
+
       fi
 
       if [[ -z "$files" ]]; then
         echo "Nenhum arquivo Dart alterado."
       else
+
         # shellcheck disable=SC2086
         dart format $files
 
@@ -74,38 +86,55 @@ quality:
           echo "ERRO: os arquivos acima precisam ser formatados."
           exit 1
         fi
+
       fi
+
     - flutter analyze --fatal-warnings --fatal-infos
     - flutter test --coverage
+
   artifacts:
     when: always
+
     paths:
       - coverage/
+
     expire_in: 7 days
+
 
 build-web:
   stage: build
   timeout: 25m
+
   needs:
     - job: quality
       artifacts: false
+
   before_script:
     - flutter pub get
+
   script:
     - flutter build web --release
+
   artifacts:
+    name: "web-${CI_COMMIT_REF_SLUG}-${CI_COMMIT_SHORT_SHA}"
+
     paths:
       - build/web/
+
     expire_in: 7 days
+
 
 build-android-debug:
   stage: build
   timeout: 35m
+
   needs:
     - job: quality
       artifacts: false
+
   before_script:
     - flutter pub get
+
   script:
     - |
       set -euo pipefail
@@ -122,10 +151,12 @@ build-android-debug:
       done
 
       wait "$pid"
+
     - |
       set -euo pipefail
 
       apk="build/app/outputs/flutter-apk/app-debug.apk"
+
       test -s "$apk"
 
       actual_bytes="$(stat -c '%s' "$apk")"
@@ -137,7 +168,36 @@ build-android-debug:
         echo "ERRO: tamanho do APK excede o limite versionado."
         exit 1
       fi
+
+    - |
+      set -euo pipefail
+
+      mkdir -p artifacts
+
+      cp \
+        build/app/outputs/flutter-apk/app-debug.apk \
+        artifacts/app-concursos-debug.apk
+
+      sha256sum \
+        artifacts/app-concursos-debug.apk \
+        > artifacts/app-concursos-debug.sha256
+
+      echo "=========================================="
+      echo "APK GERADO COM SUCESSO"
+      echo "=========================================="
+
+      ls -lh artifacts/app-concursos-debug.apk
+
+      echo
+      echo "SHA256:"
+      cat artifacts/app-concursos-debug.sha256
+
   artifacts:
+    name: "app-concursos-debug-${CI_COMMIT_REF_SLUG}-${CI_COMMIT_SHORT_SHA}"
+
+    expose_as: "APK Debug"
+
     paths:
-      - build/app/outputs/flutter-apk/app-debug.apk
-    expire_in: 7 days
+      - artifacts/app-concursos-debug.apk
+
+    expire_in: 30 days
