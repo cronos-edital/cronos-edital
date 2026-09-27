@@ -32,6 +32,10 @@ default:
   image: "$CI_FLUTTER_IMAGE"
   interruptible: true
 
+  tags:
+   - flutter
+
+
 cache:
   key:
     files:
