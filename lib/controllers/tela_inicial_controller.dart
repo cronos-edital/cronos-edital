@@ -49,57 +49,84 @@ class TelaInicialController {
     final questoes = await repository.listarQuestoes();
     final topicos = await repository.listarTopicos();
 
-    final resumos = <ConcursoResumo>[];
+    final materiasPorConcurso = <String, int>{};
+    final concursoPorMateria = <String, String>{};
+    final topicosPorConcurso = <String, int>{};
+    final topicosConcluidosPorConcurso = <String, int>{};
+    final segundosPorConcurso = <String, int>{};
+    final questoesPorConcurso = <String, int>{};
+    final acertosPorConcurso = <String, int>{};
     var totalSegundosGerais = 0;
     var totalQuestoesGerais = 0;
     var totalAcertosGerais = 0;
 
+    for (final materia in materias) {
+      materiasPorConcurso.update(
+        materia.concursoId,
+        (total) => total + 1,
+        ifAbsent: () => 1,
+      );
+      concursoPorMateria[materia.id] = materia.concursoId;
+    }
+
+    for (final topico in topicos) {
+      final concursoId = concursoPorMateria[topico.materiaId];
+      if (concursoId == null) continue;
+      topicosPorConcurso.update(
+        concursoId,
+        (total) => total + 1,
+        ifAbsent: () => 1,
+      );
+      if (topico.estudado == true) {
+        topicosConcluidosPorConcurso.update(
+          concursoId,
+          (total) => total + 1,
+          ifAbsent: () => 1,
+        );
+      }
+    }
+
     for (final sessao in sessoes) {
       totalSegundosGerais += sessao.duracaoSegundos;
+      final concursoId = sessao.concursoId;
+      segundosPorConcurso.update(
+        concursoId,
+        (total) => total + sessao.duracaoSegundos,
+        ifAbsent: () => sessao.duracaoSegundos,
+      );
     }
 
     for (final questao in questoes) {
       totalQuestoesGerais += questao.resolvidas;
       totalAcertosGerais += questao.acertos;
-    }
-
-    for (final concurso in concursos) {
-      final materiasDoConcurso = materias
-          .where((materia) => materia.concursoId == concurso.id)
-          .toList();
-      final materiaIds = materiasDoConcurso
-          .map((materia) => materia.id)
-          .toSet();
-      final topicosDoConcurso = topicos
-          .where((topico) => materiaIds.contains(topico.materiaId))
-          .toList();
-      final segundosDoConcurso = sessoes
-          .where((sessao) => sessao.concursoId == concurso.id)
-          .fold<int>(0, (total, sessao) => total + sessao.duracaoSegundos);
-      final questoesDoConcurso = questoes
-          .where((questao) => questao.concursoId == concurso.id)
-          .toList();
-
-      resumos.add(
-        ConcursoResumo(
-          concurso: concurso,
-          totalMaterias: materiasDoConcurso.length,
-          totalTopicos: topicosDoConcurso.length,
-          topicosConcluidos: topicosDoConcurso
-              .where((topico) => topico.estudado == true)
-              .length,
-          segundosCalculados: segundosDoConcurso,
-          questoesCalculadas: questoesDoConcurso.fold<int>(
-            0,
-            (total, questao) => total + questao.resolvidas,
-          ),
-          acertosCalculados: questoesDoConcurso.fold<int>(
-            0,
-            (total, questao) => total + questao.acertos,
-          ),
-        ),
+      final concursoId = questao.concursoId;
+      if (concursoId == null) continue;
+      questoesPorConcurso.update(
+        concursoId,
+        (total) => total + questao.resolvidas,
+        ifAbsent: () => questao.resolvidas,
+      );
+      acertosPorConcurso.update(
+        concursoId,
+        (total) => total + questao.acertos,
+        ifAbsent: () => questao.acertos,
       );
     }
+
+    final resumos = List<ConcursoResumo>.unmodifiable(
+      concursos.map(
+        (concurso) =>
+        ConcursoResumo(
+          concurso: concurso,
+          totalMaterias: materiasPorConcurso[concurso.id] ?? 0,
+          totalTopicos: topicosPorConcurso[concurso.id] ?? 0,
+          topicosConcluidos: topicosConcluidosPorConcurso[concurso.id] ?? 0,
+          segundosCalculados: segundosPorConcurso[concurso.id] ?? 0,
+          questoesCalculadas: questoesPorConcurso[concurso.id] ?? 0,
+          acertosCalculados: acertosPorConcurso[concurso.id] ?? 0,
+        ),
+      ),
+    );
 
     final streak = await StreakService.obterEAtualizar();
     final destaques = await RecordesPessoaisService.obterDestaques();
@@ -107,7 +134,7 @@ class TelaInicialController {
     final ranking = await RankingMateriasService.obterTop(limite: 5);
 
     return TelaInicialData(
-      concursos: List<ConcursoResumo>.unmodifiable(resumos),
+      concursos: resumos,
       totalSegundosGerais: totalSegundosGerais,
       totalQuestoesGerais: totalQuestoesGerais,
       totalAcertosGerais: totalAcertosGerais,
