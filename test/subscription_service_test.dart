@@ -75,10 +75,7 @@ void main() {
 
       expect(mainSource, contains('SubscriptionService.instance.initialize()'));
       expect(serviceSource, contains('restorePurchases()'));
-      expect(
-        serviceSource,
-        isNot(contains('PremiumGate.instance.setPremium')),
-      );
+      expect(serviceSource, isNot(contains('PremiumGate.instance.setPremium')));
       expect(
         mainSource,
         contains('OfflineLicenseService.instance.initialize()'),
