@@ -1,0 +1,105 @@
+import 'dart:convert';
+
+import 'package:cryptography/cryptography.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:shared_preferences/shared_preferences.dart';
+import 'package:tracker_editais/servicos/offline_license.dart';
+import 'package:tracker_editais/servicos/premium_gate.dart';
+
+void main() {
+  final algorithm = Ed25519();
+
+  Future<String> signedLicense({
+    required SimpleKeyPair keyPair,
+    required String deviceCode,
+    required DateTime expiresAt,
+  }) async {
+    final payload = utf8.encode(
+      jsonEncode(<String, Object>{
+        'deviceCode': deviceCode,
+        'expiresAt': expiresAt.toUtc().toIso8601String(),
+        'products': <String>['premium_monthly'],
+      }),
+    );
+    final signature = await algorithm.sign(payload, keyPair: keyPair);
+
+    return '${base64UrlEncode(payload).replaceAll('=', '')}.'
+        '${base64UrlEncode(signature.bytes).replaceAll('=', '')}';
+  }
+
+  test('aceita licença assinada vinculada ao código do dispositivo', () async {
+    final keyPair = await algorithm.newKeyPair();
+    final publicKey = await keyPair.extractPublicKey();
+    final token = await signedLicense(
+      keyPair: keyPair,
+      deviceCode: 'CRONOS-DEVICE-1',
+      expiresAt: DateTime.utc(2030),
+    );
+    final verifier = OfflineLicenseVerifier(
+      publicKey: publicKey,
+      clock: () => DateTime.utc(2029),
+    );
+
+    final license = await verifier.verify(
+      token: token,
+      deviceCode: 'CRONOS-DEVICE-1',
+    );
+
+    expect(license, isNotNull);
+    expect(license!.products, contains('premium_monthly'));
+  });
+
+  test('mantém código de ativação estável por instalação', () async {
+    SharedPreferences.setMockInitialValues(<String, Object>{});
+    final service = OfflineLicenseService();
+
+    final firstCode = await service.deviceCode();
+    final secondCode = await service.deviceCode();
+
+    expect(firstCode, startsWith('CRONOS-'));
+    expect(secondCode, firstCode);
+  });
+
+  test('ativa Premium somente com licença válida do dispositivo', () async {
+    SharedPreferences.setMockInitialValues(<String, Object>{});
+    final keyPair = await algorithm.newKeyPair();
+    final publicKey = await keyPair.extractPublicKey();
+    final service = OfflineLicenseService(
+      verifier: OfflineLicenseVerifier(
+        publicKey: publicKey,
+        clock: () => DateTime.utc(2029),
+      ),
+    );
+    final deviceCode = await service.deviceCode();
+    final token = await signedLicense(
+      keyPair: keyPair,
+      deviceCode: deviceCode,
+      expiresAt: DateTime.utc(2030),
+    );
+
+    expect(await service.activate(token), isTrue);
+  });
+
+  test('restaura licença válida ao iniciar o aplicativo', () async {
+    SharedPreferences.setMockInitialValues(<String, Object>{});
+    final keyPair = await algorithm.newKeyPair();
+    final publicKey = await keyPair.extractPublicKey();
+    final verifier = OfflineLicenseVerifier(
+      publicKey: publicKey,
+      clock: () => DateTime.utc(2029),
+    );
+    final service = OfflineLicenseService(verifier: verifier);
+    final token = await signedLicense(
+      keyPair: keyPair,
+      deviceCode: await service.deviceCode(),
+      expiresAt: DateTime.utc(2030),
+    );
+    await service.activate(token);
+    PremiumGate.instance.resetForTests();
+
+    expect(
+      await OfflineLicenseService(verifier: verifier).initialize(),
+      isTrue,
+    );
+  });
+}

@@ -6,6 +6,7 @@ import 'app_theme.dart';
 import 'db/app_storage.dart';
 import 'servicos/ad_service.dart';
 import 'servicos/legacy_license_cleanup.dart';
+import 'servicos/offline_license.dart';
 import 'servicos/premium_gate.dart';
 import 'servicos/subscription_service.dart';
 import 'telas/tela_inicial.dart';
@@ -26,6 +27,7 @@ Future<void> _inicializarAplicacao() async {
   await AppStorage.getInstance();
   await ThemeController.instance.carregar();
   await PremiumGate.instance.initialize();
+  await OfflineLicenseService.instance.initialize();
 }
 
 class CronosEditalApp extends StatelessWidget {
