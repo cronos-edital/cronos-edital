@@ -451,11 +451,8 @@ release-android:
   artifacts:
     when: on_success
     paths:
-      - release-assets/
       - SHA256SUMS.txt
       - provenance.json
       - release-metadata/
-      - build/app/outputs/flutter-apk/app-release.apk
-      - build/app/outputs/bundle/release/
       - build/app/outputs/mapping/release/mapping.txt
     expire_in: 30 days

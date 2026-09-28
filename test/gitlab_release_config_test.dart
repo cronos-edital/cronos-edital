@@ -36,9 +36,26 @@ void main() {
     expect(pipeline, isNot(contains('keytool -importkeystore')));
     expect(pipeline, isNot(contains('"\$ANDROID_KEY_PASSWORD"')));
     expect(validator, contains('requiredEnvironment("ANDROID_KEY_PASSWORD")'));
+  });
+
+  test('release não duplica APK e AAB nos artefatos do job', () {
+    final pipeline = File('.gitlab/ci/release.yml').readAsStringSync();
+    final artifactSection = pipeline.substring(
+      pipeline.lastIndexOf('  artifacts:'),
+    );
+
+    expect(artifactSection, contains('when: on_success'));
+    expect(artifactSection, contains('- SHA256SUMS.txt'));
+    expect(artifactSection, contains('- provenance.json'));
+    expect(artifactSection, contains('- release-metadata/'));
+    expect(artifactSection, isNot(contains('- release-assets/')));
     expect(
-      pipeline,
-      contains('when: on_success\n    paths:\n      - release-assets/'),
+      artifactSection,
+      isNot(contains('- build/app/outputs/flutter-apk/app-release.apk')),
+    );
+    expect(
+      artifactSection,
+      isNot(contains('- build/app/outputs/bundle/release/')),
     );
   });
 }
