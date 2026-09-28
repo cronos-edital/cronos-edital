@@ -143,11 +143,18 @@ release-android:
           | tr -d '[:space:]'
       )"
 
-      printf '%s' "$normalized" \
+      if ! printf '%s' "$normalized" \
         | base64 --decode \
-        > android/app/upload-keystore.jks
+        > android/app/upload-keystore.jks; then
+        echo "ERRO: ANDROID_KEYSTORE_BASE64 não contém um keystore Base64 válido."
+        exit 1
+      fi
 
-      test -s android/app/upload-keystore.jks
+      if ! test -s android/app/upload-keystore.jks; then
+        echo "ERRO: keystore decodificado está vazio."
+        exit 1
+      fi
+
       chmod 600 android/app/upload-keystore.jks
 
       expected="$(
@@ -156,16 +163,20 @@ release-android:
           | tr '[:lower:]' '[:upper:]'
       )"
 
-      actual="$(
+      echo "Validando certificado e alias do keystore."
+
+      if ! actual="$(
         keytool -list -v \
           -keystore android/app/upload-keystore.jks \
           -alias "$ANDROID_KEY_ALIAS" \
           -storepass "$ANDROID_KEYSTORE_PASSWORD" \
           | sed -n 's/.*SHA256: //p' \
-          | head -n 1 \
           | tr -d ':[:space:]' \
           | tr '[:lower:]' '[:upper:]'
-      )"
+      )"; then
+        echo "ERRO: não foi possível abrir o keystore com ANDROID_KEYSTORE_PASSWORD e ANDROID_KEY_ALIAS."
+        exit 1
+      fi
 
       if [[ -z "$actual" || "$actual" != "$expected" ]]; then
         echo "ERRO: certificado do keystore não corresponde ao certificado esperado."
@@ -174,11 +185,10 @@ release-android:
 
       # O keytool ignora -srckeypass para keystores PKCS12. A API Java lê a
       # chave com a senha configurada, igual ao Android Gradle Plugin.
+      echo "Validando senha da chave privada."
+
       if ! java tool/VerifyAndroidKeystoreKey.java \
-        android/app/upload-keystore.jks \
-        "$ANDROID_KEYSTORE_PASSWORD" \
-        "$ANDROID_KEY_ALIAS" \
-        "$ANDROID_KEY_PASSWORD"; then
+        android/app/upload-keystore.jks; then
         echo "ERRO: ANDROID_KEY_PASSWORD não consegue decriptar a chave privada do alias configurado."
         exit 1
       fi
