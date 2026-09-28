@@ -28,6 +28,15 @@ void main() {
     expect(properties, contains('org.gradle.vfs.watch=false'));
   });
 
+  test('Gradle limita memoria para caber no runner de CI', () {
+    final properties = File('android/gradle.properties').readAsStringSync();
+
+    expect(properties, contains('-Xmx4G'));
+    expect(properties, contains('MaxMetaspaceSize=1G'));
+    expect(properties, contains('ReservedCodeCacheSize=256m'));
+    expect(properties, isNot(contains('-Xmx8G')));
+  });
+
   test(
     'flags de migracao do Flutter, quando presentes, ficam desabilitadas',
     () {
