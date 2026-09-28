@@ -28,11 +28,11 @@ void main() {
     expect(notificacoes, 1);
   });
 
-  test('premium persistido e restaurado do cache', () async {
+  test('Premium não é restaurado de estado local', () async {
     await PremiumGate.instance.setPremium(true);
     PremiumGate.instance.resetForTests();
 
-    expect(await PremiumGate.instance.isPremium(), isTrue);
+    expect(await PremiumGate.instance.isPremium(), isFalse);
   });
 
   test('usuario free respeita limite de tres editais', () async {
