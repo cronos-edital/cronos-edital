@@ -5,8 +5,6 @@ import 'package:in_app_purchase/in_app_purchase.dart';
 import 'package:in_app_purchase_android/billing_client_wrappers.dart';
 import 'package:in_app_purchase_android/in_app_purchase_android.dart';
 
-import 'premium_gate.dart';
-
 class SubscriptionService {
   SubscriptionService._();
 
@@ -116,9 +114,8 @@ class SubscriptionService {
   Future<void> restorePurchases() async {
     if (!_storeAvailable) return;
 
-    // Sem backend, Google Play Billing é a única fonte de entitlement aceita.
-    // Falha de rede ou da loja mantém o app Free em vez de restaurar estado local.
-    await PremiumGate.instance.setPremium(false);
+    // Entitlement Premium offline é validado por OfflineLicenseService.
+    // Google Play permanece disponível somente para iniciar ou restaurar compras.
     errorNotifier.value = null;
 
     try {
@@ -151,8 +148,8 @@ class SubscriptionService {
       case PurchaseStatus.purchased:
       case PurchaseStatus.restored:
         if (isTrustedGooglePlayPurchase(purchase)) {
-          await PremiumGate.instance.setPremium(true);
-          errorNotifier.value = null;
+          errorNotifier.value =
+              'Compra confirmada. Ative a licença fornecida para este dispositivo.';
         } else {
           errorNotifier.value =
               'A compra não pôde ser validada no dispositivo.';
