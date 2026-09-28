@@ -20,7 +20,9 @@ void main() {
   test('release valida a senha da chave antes do build Android', () {
     final pipeline = File('.gitlab/ci/release.yml').readAsStringSync();
 
-    final validation = pipeline.indexOf('java tool/VerifyAndroidKeystoreKey.java');
+    final validation = pipeline.indexOf(
+      'java tool/VerifyAndroidKeystoreKey.java',
+    );
     final build = pipeline.indexOf('flutter build apk --release');
 
     expect(validation, greaterThanOrEqualTo(0));
