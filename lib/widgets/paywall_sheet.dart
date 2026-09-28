@@ -3,6 +3,7 @@ import 'package:in_app_purchase/in_app_purchase.dart';
 
 import '../servicos/premium_gate.dart';
 import '../servicos/subscription_service.dart';
+import 'offline_license_sheet.dart';
 
 class PaywallSheet extends StatefulWidget {
   const PaywallSheet({super.key});
@@ -180,6 +181,10 @@ class _PaywallSheetState extends State<PaywallSheet> {
           TextButton(
             onPressed: busy ? null : _restorePurchases,
             child: const Text('Restaurar compras'),
+          ),
+          TextButton(
+            onPressed: busy ? null : () => OfflineLicenseSheet.show(context),
+            child: const Text('Ativar licença offline'),
           ),
           TextButton(
             onPressed: busy ? null : () => Navigator.of(context).pop(),
