@@ -1,0 +1,440 @@
+prepare-android-release:
+  stage: prepare_release
+  interruptible: false
+  resource_group: android-production
+  needs:
+    - job: quality
+      artifacts: false
+    - job: build-web
+      artifacts: false
+    - job: build-android-debug
+      artifacts: false
+    - job: dependency-review
+      artifacts: false
+  rules:
+    - if: '$CI_COMMIT_BRANCH == $CI_DEFAULT_BRANCH && $CI_PIPELINE_SOURCE == "push"'
+    - if: '$CI_COMMIT_BRANCH == $CI_DEFAULT_BRANCH && $CI_PIPELINE_SOURCE == "web"'
+    - when: never
+  script:
+    - |
+      set -euo pipefail
+
+      git fetch --force --tags origin "$CI_DEFAULT_BRANCH"
+
+      current_main="$(git rev-parse "origin/${CI_DEFAULT_BRANCH}")"
+
+      if [[ "$CI_COMMIT_SHA" != "$current_main" ]]; then
+        {
+          echo "PUBLISH_RELEASE=false"
+          echo "RELEASE_SKIP_REASON=default_branch_advanced"
+        } > release.env
+
+        echo "A branch padrão avançou; este pipeline não publicará uma release antiga."
+        exit 0
+      fi
+
+      existing_tag="$(
+        git tag \
+          --points-at "$CI_COMMIT_SHA" \
+          --list 'v[0-9]*.[0-9]*.[0-9]*' \
+          --sort=-v:refname \
+          | head -n 1 || true
+      )"
+
+      if [[ -n "$existing_tag" ]]; then
+        {
+          echo "PUBLISH_RELEASE=true"
+          echo "RELEASE_TAG=${existing_tag}"
+          echo "RELEASE_VERSION=${existing_tag#v}"
+          echo "RELEASE_SOURCE_SHA=${CI_COMMIT_SHA}"
+        } > release.env
+        exit 0
+      fi
+
+      latest_tag="$(
+        git tag \
+          --list 'v[0-9]*.[0-9]*.[0-9]*' \
+          --sort=-v:refname \
+          | head -n 1 || true
+      )"
+
+      if [[ -n "$latest_tag" ]]; then
+        latest_commit="$(git rev-list -n 1 "$latest_tag")"
+        changed_files="$(git diff --name-only "$latest_commit" "$CI_COMMIT_SHA")"
+
+        if ! grep -Eq '^(lib/|android/|assets/|pubspec\.yaml$|pubspec\.lock$)' <<<"$changed_files"; then
+          {
+            echo "PUBLISH_RELEASE=false"
+            echo "RELEASE_SKIP_REASON=no_distributable_changes"
+          } > release.env
+
+          echo "Não houve mudança distribuível desde ${latest_tag}."
+          exit 0
+        fi
+
+        version="${latest_tag#v}"
+        IFS='.' read -r major minor patch <<<"$version"
+        next_tag="v${major}.${minor}.$((patch + 1))"
+      else
+        next_tag="v1.0.0"
+      fi
+
+      {
+        echo "PUBLISH_RELEASE=true"
+        echo "RELEASE_TAG=${next_tag}"
+        echo "RELEASE_VERSION=${next_tag#v}"
+        echo "RELEASE_SOURCE_SHA=${CI_COMMIT_SHA}"
+      } > release.env
+
+      cat release.env
+  artifacts:
+    reports:
+      dotenv: release.env
+    paths:
+      - release.env
+    expire_in: 7 days
+
+release-android:
+  stage: release
+  timeout: 45m
+  interruptible: false
+  resource_group: android-production
+  environment:
+    name: production
+  needs:
+    - job: prepare-android-release
+      artifacts: true
+  rules:
+    - if: '$CI_COMMIT_BRANCH == $CI_DEFAULT_BRANCH && $CI_PIPELINE_SOURCE == "push"'
+    - if: '$CI_COMMIT_BRANCH == $CI_DEFAULT_BRANCH && $CI_PIPELINE_SOURCE == "web"'
+    - when: never
+  before_script:
+    - flutter --version
+    - java -version
+  script:
+    - |
+      set -euo pipefail
+
+      if [[ "${PUBLISH_RELEASE:-false}" != "true" ]]; then
+        echo "Release ignorada: ${RELEASE_SKIP_REASON:-não aplicável}"
+        exit 0
+      fi
+
+      required=(
+        ANDROID_KEYSTORE_BASE64
+        ANDROID_KEYSTORE_PASSWORD
+        ANDROID_KEY_ALIAS
+        ANDROID_KEY_PASSWORD
+        ANDROID_RELEASE_CERT_SHA256
+        ADMOB_APP_ID
+        ADMOB_BANNER_AD_UNIT_ID
+        ADMOB_INTERSTITIAL_AD_UNIT_ID
+      )
+
+      for variable in "${required[@]}"; do
+        if [[ -z "${!variable:-}" ]]; then
+          echo "ERRO: configuração obrigatória ausente: ${variable}"
+          exit 1
+        fi
+      done
+
+      normalized="$(
+        printf '%s' "$ANDROID_KEYSTORE_BASE64" \
+          | tr -d '[:space:]'
+      )"
+
+      printf '%s' "$normalized" \
+        | base64 --decode \
+        > android/app/upload-keystore.jks
+
+      test -s android/app/upload-keystore.jks
+      chmod 600 android/app/upload-keystore.jks
+
+      expected="$(
+        printf '%s' "$ANDROID_RELEASE_CERT_SHA256" \
+          | tr -d ':[:space:]' \
+          | tr '[:lower:]' '[:upper:]'
+      )"
+
+      actual="$(
+        keytool -list -v \
+          -keystore android/app/upload-keystore.jks \
+          -alias "$ANDROID_KEY_ALIAS" \
+          -storepass "$ANDROID_KEYSTORE_PASSWORD" \
+          | sed -n 's/.*SHA256: //p' \
+          | head -n 1 \
+          | tr -d ':[:space:]' \
+          | tr '[:lower:]' '[:upper:]'
+      )"
+
+      if [[ -z "$actual" || "$actual" != "$expected" ]]; then
+        echo "ERRO: certificado do keystore não corresponde ao certificado esperado."
+        exit 1
+      fi
+
+      export ANDROID_KEYSTORE_PATH="upload-keystore.jks"
+
+      flutter pub get
+
+      run_with_heartbeat() {
+        "$@" &
+        pid=$!
+
+        while kill -0 "$pid" 2>/dev/null; do
+          sleep 60
+          if kill -0 "$pid" 2>/dev/null; then
+            echo "Build Android ainda em execução: $(date -u +'%Y-%m-%dT%H:%M:%SZ')"
+          fi
+        done
+
+        wait "$pid"
+      }
+
+      run_with_heartbeat \
+        flutter build apk --release \
+        --build-name="$RELEASE_VERSION" \
+        --build-number="$CI_PIPELINE_IID" \
+        --dart-define=ADMOB_BANNER_AD_UNIT_ID="$ADMOB_BANNER_AD_UNIT_ID" \
+        --dart-define=ADMOB_INTERSTITIAL_AD_UNIT_ID="$ADMOB_INTERSTITIAL_AD_UNIT_ID"
+
+      run_with_heartbeat \
+        flutter build appbundle --release \
+        --build-name="$RELEASE_VERSION" \
+        --build-number="$CI_PIPELINE_IID" \
+        --dart-define=ADMOB_BANNER_AD_UNIT_ID="$ADMOB_BANNER_AD_UNIT_ID" \
+        --dart-define=ADMOB_INTERSTITIAL_AD_UNIT_ID="$ADMOB_INTERSTITIAL_AD_UNIT_ID"
+
+      bash ./tool/generate_dependency_reports.sh
+
+      aab="$(
+        find build/app/outputs/bundle/release \
+          -type f \
+          -name '*.aab' \
+          -print \
+          -quit
+      )"
+
+      test -n "$aab"
+      test -s build/app/outputs/mapping/release/mapping.txt
+
+      ./tool/verify_android_artifact.sh \
+        build/app/outputs/flutter-apk/app-release.apk \
+        "$aab"
+
+      android_sdk="${ANDROID_HOME:-${ANDROID_SDK_ROOT:-}}"
+
+      if [[ -z "$android_sdk" ]]; then
+        echo "ERRO: ANDROID_HOME/ANDROID_SDK_ROOT não definido."
+        exit 1
+      fi
+
+      apksigner="$(
+        find "$android_sdk/build-tools" \
+          -type f \
+          -name apksigner \
+          | sort -V \
+          | tail -n 1
+      )"
+
+      test -n "$apksigner"
+
+      "$apksigner" verify \
+        --verbose \
+        --print-certs \
+        build/app/outputs/flutter-apk/app-release.apk \
+        | tee /tmp/apksigner.txt
+
+      actual="$(
+        sed -n 's/.*certificate SHA-256 digest: //p' /tmp/apksigner.txt \
+          | head -n 1 \
+          | tr -d ':[:space:]' \
+          | tr '[:lower:]' '[:upper:]'
+      )"
+
+      if [[ -z "$actual" || "$actual" != "$expected" ]]; then
+        echo "ERRO: APK não foi assinado com o certificado esperado."
+        exit 1
+      fi
+
+      {
+        find build/app/outputs \
+          -type f \
+          \( -name '*.apk' -o -name '*.aab' \) \
+          -print0
+
+        find release-metadata \
+          -type f \
+          \( -name '*.json' -o -name '*.txt' \) \
+          -print0
+      } \
+        | sort -z \
+        | xargs -0 sha256sum \
+        > SHA256SUMS.txt
+
+      python3 - <<'PY'
+      import json
+      import os
+      from pathlib import Path
+
+      files = {}
+
+      for line in Path("SHA256SUMS.txt").read_text().splitlines():
+          digest, name = line.split("  ", 1)
+          path = Path(name)
+          files[name] = {
+              "sha256": digest,
+              "bytes": path.stat().st_size,
+          }
+
+      data = {
+          "repository": os.environ["CI_PROJECT_PATH"],
+          "commit": os.environ["RELEASE_SOURCE_SHA"],
+          "tag": os.environ["RELEASE_TAG"],
+          "version": os.environ["RELEASE_VERSION"],
+          "build_number": int(os.environ["CI_PIPELINE_IID"]),
+          "pipeline_id": os.environ["CI_PIPELINE_ID"],
+          "pipeline_url": os.environ["CI_PIPELINE_URL"],
+          "artifacts": files,
+      }
+
+      Path("provenance.json").write_text(
+          json.dumps(data, indent=2) + "\n"
+      )
+      PY
+
+      mkdir -p release-assets
+
+      cp build/app/outputs/flutter-apk/app-release.apk \
+         release-assets/app-release.apk
+
+      cp "$aab" \
+         release-assets/app-release.aab
+
+      cp release-metadata/flutter-dependencies.json \
+         release-assets/flutter-dependencies.json
+
+      cp release-metadata/android-release-runtime-dependencies.txt \
+         release-assets/android-release-runtime-dependencies.txt
+
+      cp SHA256SUMS.txt \
+         release-assets/SHA256SUMS.txt
+
+      cp provenance.json \
+         release-assets/provenance.json
+
+      api="${GITLAB_INTERNAL_API_URL:-$CI_API_V4_URL}"
+      package_name="android-release"
+
+      for file in release-assets/*; do
+        filename="$(basename "$file")"
+
+        echo "Publicando package: ${filename}"
+
+        curl \
+          --fail \
+          --show-error \
+          --silent \
+          --location \
+          --header "JOB-TOKEN: ${CI_JOB_TOKEN}" \
+          --upload-file "$file" \
+          "${api}/projects/${CI_PROJECT_ID}/packages/generic/${package_name}/${RELEASE_VERSION}/${filename}"
+      done
+
+      export PACKAGE_NAME="$package_name"
+
+      python3 - <<'PY' > /tmp/release.json
+      import json
+      import os
+
+      project_url = os.environ["CI_PROJECT_URL"]
+      api_url = os.environ["CI_API_V4_URL"]
+      project_id = os.environ["CI_PROJECT_ID"]
+      version = os.environ["RELEASE_VERSION"]
+      tag = os.environ["RELEASE_TAG"]
+      sha = os.environ["RELEASE_SOURCE_SHA"]
+      package = os.environ["PACKAGE_NAME"]
+
+      names = [
+          "app-release.apk",
+          "app-release.aab",
+          "flutter-dependencies.json",
+          "android-release-runtime-dependencies.txt",
+          "SHA256SUMS.txt",
+          "provenance.json",
+      ]
+
+      links = []
+
+      for name in names:
+          links.append({
+              "name": name,
+              "url": (
+                  f"{api_url}/projects/{project_id}/packages/generic/"
+                  f"{package}/{version}/{name}"
+              ),
+              "link_type": "package",
+          })
+
+      payload = {
+          "name": f"Cronos Edital {tag}",
+          "tag_name": tag,
+          "ref": sha,
+          "description": (
+              f"Android release {tag}\n\n"
+              f"Pipeline: {os.environ['CI_PIPELINE_URL']}\n"
+              f"Commit: `{sha}`"
+          ),
+          "assets": {
+              "links": links
+          },
+      }
+
+      print(json.dumps(payload))
+      PY
+
+      release_status="$(
+        curl \
+          --silent \
+          --show-error \
+          --output /tmp/release-response.json \
+          --write-out '%{http_code}' \
+          --request POST \
+          --header "JOB-TOKEN: ${CI_JOB_TOKEN}" \
+          --header "Content-Type: application/json" \
+          --data-binary @/tmp/release.json \
+          "${api}/projects/${CI_PROJECT_ID}/releases"
+      )"
+
+      if [[ "$release_status" == "409" ]]; then
+        echo "Release ${RELEASE_TAG} já existe. Atualizando..."
+
+        curl \
+          --fail \
+          --show-error \
+          --silent \
+          --request PUT \
+          --header "JOB-TOKEN: ${CI_JOB_TOKEN}" \
+          --header "Content-Type: application/json" \
+          --data-binary @/tmp/release.json \
+          "${api}/projects/${CI_PROJECT_ID}/releases/${RELEASE_TAG}" \
+          >/dev/null
+      elif [[ "$release_status" != "201" ]]; then
+        echo "ERRO criando release. HTTP ${release_status}"
+        cat /tmp/release-response.json
+        exit 1
+      fi
+
+      echo "Release criada/atualizada: ${CI_PROJECT_URL}/-/releases/${RELEASE_TAG}"
+  after_script:
+    - rm -f android/app/upload-keystore.jks
+  artifacts:
+    when: always
+    paths:
+      - release-assets/
+      - SHA256SUMS.txt
+      - provenance.json
+      - release-metadata/
+      - build/app/outputs/flutter-apk/app-release.apk
+      - build/app/outputs/bundle/release/
+      - build/app/outputs/mapping/release/mapping.txt
+    expire_in: 30 days

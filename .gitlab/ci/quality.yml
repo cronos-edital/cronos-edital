@@ -30,6 +30,8 @@ quality:
     - flutter --version
     - java -version
     - flutter pub get
+    # Mantém um artefato diagnóstico mesmo se uma validação anterior ao teste falhar.
+    - mkdir -p coverage && touch coverage/.gitkeep
 
   script:
     - |
