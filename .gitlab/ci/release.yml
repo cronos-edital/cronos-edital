@@ -172,27 +172,16 @@ release-android:
         exit 1
       fi
 
-      # keytool -list valida apenas a senha do keystore. A importação efêmera
-      # também decripta a chave privada e interrompe a release antes do build
-      # caso ANDROID_KEY_PASSWORD esteja incorreta.
-      validation_keystore="/tmp/release-signing-validation.p12"
-      rm -f "$validation_keystore"
-
-      if ! keytool -importkeystore \
-        -noprompt \
-        -srckeystore android/app/upload-keystore.jks \
-        -srcalias "$ANDROID_KEY_ALIAS" \
-        -srcstorepass "$ANDROID_KEYSTORE_PASSWORD" \
-        -srckeypass "$ANDROID_KEY_PASSWORD" \
-        -destkeystore "$validation_keystore" \
-        -deststoretype PKCS12 \
-        -deststorepass release-signing-validation \
-        >/dev/null; then
+      # O keytool ignora -srckeypass para keystores PKCS12. A API Java lê a
+      # chave com a senha configurada, igual ao Android Gradle Plugin.
+      if ! java tool/VerifyAndroidKeystoreKey.java \
+        android/app/upload-keystore.jks \
+        "$ANDROID_KEYSTORE_PASSWORD" \
+        "$ANDROID_KEY_ALIAS" \
+        "$ANDROID_KEY_PASSWORD"; then
         echo "ERRO: ANDROID_KEY_PASSWORD não consegue decriptar a chave privada do alias configurado."
         exit 1
       fi
-
-      rm -f "$validation_keystore"
 
       export ANDROID_KEYSTORE_PATH="upload-keystore.jks"
 
@@ -448,9 +437,9 @@ release-android:
 
       echo "Release criada/atualizada: ${CI_PROJECT_URL}/-/releases/${RELEASE_TAG}"
   after_script:
-    - rm -f android/app/upload-keystore.jks /tmp/release-signing-validation.p12
+    - rm -f android/app/upload-keystore.jks
   artifacts:
-    when: always
+    when: on_success
     paths:
       - release-assets/
       - SHA256SUMS.txt

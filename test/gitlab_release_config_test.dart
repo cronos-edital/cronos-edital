@@ -20,12 +20,18 @@ void main() {
   test('release valida a senha da chave antes do build Android', () {
     final pipeline = File('.gitlab/ci/release.yml').readAsStringSync();
 
-    final validation = pipeline.indexOf('-importkeystore');
+    final validation = pipeline.indexOf(
+      'java tool/VerifyAndroidKeystoreKey.java',
+    );
     final build = pipeline.indexOf('flutter build apk --release');
 
     expect(validation, greaterThanOrEqualTo(0));
     expect(validation, lessThan(build));
-    expect(pipeline, contains('-srckeypass "\$ANDROID_KEY_PASSWORD"'));
-    expect(pipeline, contains('release-signing-validation.p12'));
+    expect(pipeline, contains('"\$ANDROID_KEY_PASSWORD"'));
+    expect(pipeline, isNot(contains('keytool -importkeystore')));
+    expect(
+      pipeline,
+      contains('when: on_success\n    paths:\n      - release-assets/'),
+    );
   });
 }
