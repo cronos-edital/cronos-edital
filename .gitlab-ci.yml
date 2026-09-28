@@ -19,7 +19,7 @@ stages:
   - release
 
 variables:
-  CI_FLUTTER_IMAGE: "henrique/flutter-android-ci:3.44.9"
+  CI_FLUTTER_IMAGE: "henrique/flutter-android-ci:3.44.9-android-sdk"
   PUB_CACHE: "$CI_PROJECT_DIR/.pub-cache"
   GRADLE_USER_HOME: "$CI_PROJECT_DIR/.gradle"
   GIT_DEPTH: "0"
