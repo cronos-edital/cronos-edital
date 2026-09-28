@@ -19,6 +19,7 @@ void main() {
 
   test('release valida a senha da chave antes do build Android', () {
     final pipeline = File('.gitlab/ci/release.yml').readAsStringSync();
+    final validator = File('tool/VerifyAndroidKeystoreKey.java').readAsStringSync();
 
     final validation = pipeline.indexOf(
       'java tool/VerifyAndroidKeystoreKey.java',
@@ -27,8 +28,15 @@ void main() {
 
     expect(validation, greaterThanOrEqualTo(0));
     expect(validation, lessThan(build));
-    expect(pipeline, contains('"\$ANDROID_KEY_PASSWORD"'));
+    expect(pipeline, contains('Validando certificado e alias do keystore.'));
+    expect(pipeline, contains('Validando senha da chave privada.'));
+    expect(pipeline, contains('ERRO: não foi possível abrir o keystore'));
     expect(pipeline, isNot(contains('keytool -importkeystore')));
+    expect(pipeline, isNot(contains('"\$ANDROID_KEY_PASSWORD"')));
+    expect(
+      validator,
+      contains('requiredEnvironment("ANDROID_KEY_PASSWORD")'),
+    );
     expect(
       pipeline,
       contains('when: on_success\n    paths:\n      - release-assets/'),
