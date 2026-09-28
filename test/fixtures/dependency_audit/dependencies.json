@@ -1,0 +1,19 @@
+{
+  "root": "tracker_editais",
+  "packages": [
+    {
+      "name": "tracker_editais",
+      "version": "1.0.3+4",
+      "kind": "root",
+      "source": "root",
+      "dependencies": ["http"]
+    },
+    {
+      "name": "http",
+      "version": "1.6.0",
+      "kind": "direct",
+      "source": "hosted",
+      "dependencies": []
+    }
+  ]
+}
