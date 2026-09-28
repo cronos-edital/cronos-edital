@@ -2,6 +2,8 @@ import 'dart:async';
 
 import 'package:flutter/foundation.dart';
 import 'package:in_app_purchase/in_app_purchase.dart';
+import 'package:in_app_purchase_android/billing_client_wrappers.dart';
+import 'package:in_app_purchase_android/in_app_purchase_android.dart';
 
 import 'premium_gate.dart';
 
@@ -114,19 +116,14 @@ class SubscriptionService {
   Future<void> restorePurchases() async {
     if (!_storeAvailable) return;
 
-    final previousPremium = PremiumGate.instance.currentValue;
-
-    // O restore do Google Play devolve os entitlements atualmente possuídos.
-    // Zeramos o cache antes para que uma assinatura já expirada não permaneça
-    // Premium apenas por ter sido persistida em uma execução anterior.
+    // Sem backend, Google Play Billing é a única fonte de entitlement aceita.
+    // Falha de rede ou da loja mantém o app Free em vez de restaurar estado local.
     await PremiumGate.instance.setPremium(false);
     errorNotifier.value = null;
 
     try {
       await _store.restorePurchases();
     } catch (error, stackTrace) {
-      // Falha de rede/loja não deve revogar um entitlement previamente conhecido.
-      await PremiumGate.instance.setPremium(previousPremium);
       errorNotifier.value = 'Não foi possível restaurar suas assinaturas.';
       debugPrint('SubscriptionService.restorePurchases: $error\n$stackTrace');
       rethrow;
@@ -153,7 +150,7 @@ class SubscriptionService {
     switch (purchase.status) {
       case PurchaseStatus.purchased:
       case PurchaseStatus.restored:
-        if (hasLocalPurchaseEvidence(purchase)) {
+        if (isTrustedGooglePlayPurchase(purchase)) {
           await PremiumGate.instance.setPremium(true);
           errorNotifier.value = null;
         } else {
@@ -182,10 +179,20 @@ class SubscriptionService {
   }
 
   @visibleForTesting
-  static bool hasLocalPurchaseEvidence(PurchaseDetails purchase) {
-    final verification = purchase.verificationData;
-    return verification.serverVerificationData.isNotEmpty ||
-        verification.localVerificationData.isNotEmpty;
+  static bool isTrustedGooglePlayPurchase(PurchaseDetails purchase) {
+    if (!productIds.contains(purchase.productID) ||
+        (purchase.status != PurchaseStatus.purchased &&
+            purchase.status != PurchaseStatus.restored) ||
+        purchase is! GooglePlayPurchaseDetails) {
+      return false;
+    }
+
+    final billingPurchase = purchase.billingClientPurchase;
+    return billingPurchase.packageName == 'com.cronosedital.app' &&
+        billingPurchase.purchaseState == PurchaseStateWrapper.purchased &&
+        billingPurchase.products.contains(purchase.productID) &&
+        billingPurchase.purchaseToken.isNotEmpty &&
+        billingPurchase.signature.isNotEmpty;
   }
 
   @visibleForTesting
