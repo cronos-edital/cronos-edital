@@ -7,14 +7,20 @@ dependency-review:
   before_script:
     - flutter pub get
   script:
-    # O workflow antigo dependia do GitHub Dependency Review e era
-    # condicional para repositório privado. No GitLab CE mantemos uma
-    # verificação determinística do grafo/lockfile sem fingir que a Action
-    # do GitHub existe aqui.
     - dart pub deps --style=compact > dependency-tree.txt
-    - dart pub outdated --no-dependency-overrides || true
+    # Desatualizações não são CVEs, mas o relatório facilita o planejamento
+    # de upgrades e falhas de consulta não são ocultadas.
+    - dart pub outdated --no-dependency-overrides > dependency-outdated.txt
+    - >-
+      python3 tool/dependency_audit.py
+      --fail-on-severity high
+      --exceptions security/osv-exceptions.json
+      --output-dir security-reports
   artifacts:
     when: always
     paths:
       - dependency-tree.txt
+      - dependency-outdated.txt
+      - security-reports/bom.cyclonedx.json
+      - security-reports/osv-vulnerabilities.json
     expire_in: 7 days
