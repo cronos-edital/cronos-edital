@@ -107,4 +107,38 @@ void main() {
     final lidos = await DatabaseHelper.instance.lerColecaoDominios(colecao);
     expect(lidos, lista);
   });
+
+  test('lê uma página ordenada sem carregar a coleção inteira', () async {
+    await DatabaseHelper.instance.substituirColecaoDominios(colecao, [
+      for (var index = 0; index < 7; index++) {'id': '$index', 'ordem': index},
+    ]);
+
+    final pagina = await DatabaseHelper.instance.lerPaginaColecaoDominios(
+      colecao,
+      limite: 3,
+      deslocamento: 3,
+    );
+
+    expect(pagina, [
+      {'id': '3', 'ordem': 3},
+      {'id': '4', 'ordem': 4},
+      {'id': '5', 'ordem': 5},
+    ]);
+  });
+
+  test('rejeita parâmetros de paginação inválidos', () async {
+    expect(
+      () =>
+          DatabaseHelper.instance.lerPaginaColecaoDominios(colecao, limite: 0),
+      throwsArgumentError,
+    );
+    expect(
+      () => DatabaseHelper.instance.lerPaginaColecaoDominios(
+        colecao,
+        limite: 1,
+        deslocamento: -1,
+      ),
+      throwsArgumentError,
+    );
+  });
 }
