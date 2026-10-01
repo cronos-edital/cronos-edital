@@ -55,7 +55,8 @@ class TelaEditaisPremium extends StatefulWidget {
 class _TelaEditaisPremiumState extends State<TelaEditaisPremium> {
   bool _carregando = true;
   String? _erro;
-  bool _offline = false; // true quando estamos mostrando dados de cache sem confirmação do servidor
+  bool _offline =
+      false; // true quando estamos mostrando dados de cache sem confirmação do servidor
   List<Map<String, dynamic>> _itens = [];
   Set<String> _instalados = {};
   String _busca = '';
@@ -171,7 +172,8 @@ class _TelaEditaisPremiumState extends State<TelaEditaisPremium> {
       if (cacheJson == null) {
         // Não tínhamos nada em cache e a rede falhou: aí sim é erro bloqueante
         setState(() {
-          _erro = 'Não foi possível carregar a biblioteca premium. Verifique sua internet e tente de novo.';
+          _erro =
+              'Não foi possível carregar a biblioteca premium. Verifique sua internet e tente de novo.';
           _carregando = false;
         });
       } else {

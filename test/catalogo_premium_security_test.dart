@@ -79,7 +79,8 @@ void main() {
           'editais': [
             {
               'id': 'edital-invalido',
-              'arquivo': 'https://raw.githubusercontent.com/outra-org/outro-repo/main/edital.json',
+              'arquivo':
+                  'https://raw.githubusercontent.com/outra-org/outro-repo/main/edital.json',
             },
           ],
         }),
@@ -99,17 +100,20 @@ void main() {
     expect(dados['type'], 'concursotrack_single_export');
   });
 
-  test('rejeita arquivo legado sem schema completo antes da importação', () async {
-    expect(
-      () => CatalogoPremiumSecurity.validarArquivoLegado(
-        Uint8List.fromList(
-          '{"type":"concursotrack_single_export","concurso":{"nome":"Edital"}}'
-              .codeUnits,
+  test(
+    'rejeita arquivo legado sem schema completo antes da importação',
+    () async {
+      expect(
+        () => CatalogoPremiumSecurity.validarArquivoLegado(
+          Uint8List.fromList(
+            '{"type":"concursotrack_single_export","concurso":{"nome":"Edital"}}'
+                .codeUnits,
+          ),
         ),
-      ),
-      throwsA(isA<FormatException>()),
-    );
-  });
+        throwsA(isA<FormatException>()),
+      );
+    },
+  );
 
   test('rejeita arquivo legado acima do limite', () async {
     expect(
