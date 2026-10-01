@@ -13,6 +13,7 @@ const String _kCatalogUrl =
 
 // Chaves usadas para cache local (offline-first)
 const String _kChaveCacheCatalogo = 'premium_catalogo_cache';
+const String _kChaveCacheCatalogoAssinado = 'premium_catalogo_cache_signed';
 const String _kPrefixoCacheEdital = 'premium_edital_';
 const String _kPrefixoMetadataEdital = 'premium_metadata_';
 
@@ -108,7 +109,11 @@ class _TelaEditaisPremiumState extends State<TelaEditaisPremium> {
               dadosCache,
               tamanhoResposta: utf8.encode(cacheJson).length,
             );
-        await _popularItens(catalogo, prefs);
+        await _popularItens(
+          catalogo,
+          prefs,
+          catalogoAssinado: prefs.getBool(_kChaveCacheCatalogoAssinado) ?? false,
+        );
         setState(() {
           _carregando = false;
           _offline =
@@ -143,7 +148,17 @@ class _TelaEditaisPremiumState extends State<TelaEditaisPremium> {
           );
 
       await prefs.setString(_kChaveCacheCatalogo, corpo);
-      await _popularItens(catalogo, prefs);
+      final catalogoAssinado =
+          dados is Map &&
+          dados.containsKey('version') &&
+          dados.containsKey('payload') &&
+          dados.containsKey('signature');
+      await prefs.setBool(_kChaveCacheCatalogoAssinado, catalogoAssinado);
+      await _popularItens(
+        catalogo,
+        prefs,
+        catalogoAssinado: catalogoAssinado,
+      );
 
       setState(() {
         _carregando = false;
@@ -174,7 +189,11 @@ class _TelaEditaisPremiumState extends State<TelaEditaisPremium> {
 
   /// Normaliza a lista de editais e atualiza o Set de instalados a partir
   /// dos concursos já salvos localmente.
-  Future<void> _popularItens(dynamic dados, AppStorage prefs) async {
+  Future<void> _popularItens(
+    dynamic dados,
+    AppStorage prefs, {
+    required bool catalogoAssinado,
+  }) async {
     final lista = (dados is Map && dados['editais'] is List)
         ? dados['editais'] as List
         : [];
@@ -184,6 +203,7 @@ class _TelaEditaisPremiumState extends State<TelaEditaisPremium> {
         .map((item) {
           final normalizado = Map<String, dynamic>.from(item);
           normalizado['catalogVersion'] = versaoCatalogo;
+          normalizado['catalogoAssinado'] = catalogoAssinado;
           return _normalizarItem(normalizado);
         })
         .where((i) => (i['fileUrl'] ?? '').toString().isNotEmpty)
@@ -249,6 +269,7 @@ class _TelaEditaisPremiumState extends State<TelaEditaisPremium> {
       'tamanhoBytes': item['tamanhoBytes'],
       'catalogVersion':
           item['catalogVersion'] ?? CatalogoPremiumSecurity.versaoSchema,
+      'catalogoAssinado': item['catalogoAssinado'] == true,
     };
   }
 
@@ -310,19 +331,7 @@ class _TelaEditaisPremiumState extends State<TelaEditaisPremium> {
               .get(uriComTimestamp)
               .timeout(const Duration(seconds: 20));
           if (resposta.statusCode == 200) {
-            final tamanhoEsperado = item['tamanhoBytes'];
-            final hashEsperado = item['sha256']?.toString() ?? '';
-            if (tamanhoEsperado is! int ||
-                !RegExp(r'^[0-9a-f]{64}$').hasMatch(hashEsperado)) {
-              throw const FormatException(
-                'Metadados de integridade do edital ausentes.',
-              );
-            }
-            await CatalogoPremiumSecurity.validarArquivo(
-              resposta.bodyBytes,
-              sha256Esperado: hashEsperado,
-              tamanhoEsperado: tamanhoEsperado,
-            );
+            await _validarArquivoDoItem(item, resposta.bodyBytes);
             conteudo = utf8.decode(resposta.bodyBytes);
             await prefs.setString(chaveCacheEdital, conteudo);
             baixouComSucesso = true;
@@ -346,33 +355,8 @@ class _TelaEditaisPremiumState extends State<TelaEditaisPremium> {
         }
       }
 
-      final tamanhoEsperado = item['tamanhoBytes'];
-      final hashEsperado = item['sha256']?.toString() ?? '';
-      if (tamanhoEsperado is! int ||
-          !RegExp(r'^[0-9a-f]{64}$').hasMatch(hashEsperado)) {
-        throw const FormatException(
-          'Metadados de integridade do edital ausentes.',
-        );
-      }
-      await CatalogoPremiumSecurity.validarArquivo(
-        Uint8List.fromList(utf8.encode(conteudo)),
-        sha256Esperado: hashEsperado,
-        tamanhoEsperado: tamanhoEsperado,
-      );
-
-      final dados = jsonDecode(conteudo);
-
-      const tiposAceitos = [
-        'concursotrack_single_export',
-        'track_concursos_single_export',
-        'track_concursos_template_export',
-      ];
-      if (dados is! Map || !tiposAceitos.contains(dados['type'])) {
-        await prefs.remove(chaveCacheEdital);
-        throw Exception(
-          'Formato de arquivo inválido — não é um edital exportável reconhecido.',
-        );
-      }
+      final bytes = Uint8List.fromList(utf8.encode(conteudo));
+      final dados = await _validarArquivoDoItem(item, bytes);
 
       await _importarConcursoCompleto(dados, idCatalogo: id);
       await prefs.setString(
@@ -415,6 +399,33 @@ class _TelaEditaisPremiumState extends State<TelaEditaisPremium> {
         );
       }
     }
+  }
+
+  Future<Map<String, dynamic>> _validarArquivoDoItem(
+    Map<String, dynamic> item,
+    Uint8List bytes,
+  ) async {
+    if (item['catalogoAssinado'] == true) {
+      final tamanhoEsperado = item['tamanhoBytes'];
+      final hashEsperado = item['sha256']?.toString() ?? '';
+      if (tamanhoEsperado is! int ||
+          !RegExp(r'^[0-9a-f]{64}$').hasMatch(hashEsperado)) {
+        throw const FormatException(
+          'Metadados de integridade do edital ausentes.',
+        );
+      }
+      await CatalogoPremiumSecurity.validarArquivo(
+        bytes,
+        sha256Esperado: hashEsperado,
+        tamanhoEsperado: tamanhoEsperado,
+      );
+      final dados = jsonDecode(utf8.decode(bytes));
+      if (dados is! Map<String, dynamic>) {
+        throw const FormatException('Schema do arquivo premium inválido.');
+      }
+      return dados;
+    }
+    return CatalogoPremiumSecurity.validarArquivoLegado(bytes);
   }
 
   Future<void> _importarConcursoCompleto(
