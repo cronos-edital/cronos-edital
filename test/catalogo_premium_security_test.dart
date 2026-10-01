@@ -71,37 +71,40 @@ void main() {
     );
   });
 
-  test('listagem legada rejeita repositório GitHub fora da distribuição oficial',
-      () async {
-    expect(
-      () => CatalogoPremiumSecurity.validarCatalogoParaListagem({
-        'editais': [
-          {
-            'id': 'edital-invalido',
-            'arquivo': 'https://raw.githubusercontent.com/outra-org/outro-repo/main/edital.json',
-          },
-        ],
-      }),
-      throwsA(isA<FormatException>()),
-    );
-  });
+  test(
+    'listagem legada rejeita repositório GitHub fora da distribuição oficial',
+    () async {
+      expect(
+        () => CatalogoPremiumSecurity.validarCatalogoParaListagem({
+          'editais': [
+            {
+              'id': 'edital-invalido',
+              'arquivo': 'https://raw.githubusercontent.com/outra-org/outro-repo/main/edital.json',
+            },
+          ],
+        }),
+        throwsA(isA<FormatException>()),
+      );
+    },
+  );
 
   test('aceita arquivo legado completo dentro do limite', () async {
     final dados = await CatalogoPremiumSecurity.validarArquivoLegado(
       Uint8List.fromList(
-        '{"type":"concursotrack_single_export","concurso":{"nome":"Edital"},"materias":[{"nome":"Direito"}]}'.codeUnits,
+        '{"type":"concursotrack_single_export","concurso":{"nome":"Edital"},"materias":[{"nome":"Direito"}]}'
+            .codeUnits,
       ),
     );
 
     expect(dados['type'], 'concursotrack_single_export');
   });
 
-  test('rejeita arquivo legado sem schema completo antes da importação',
-      () async {
+  test('rejeita arquivo legado sem schema completo antes da importação', () async {
     expect(
       () => CatalogoPremiumSecurity.validarArquivoLegado(
         Uint8List.fromList(
-          '{"type":"concursotrack_single_export","concurso":{"nome":"Edital"}}'.codeUnits,
+          '{"type":"concursotrack_single_export","concurso":{"nome":"Edital"}}'
+              .codeUnits,
         ),
       ),
       throwsA(isA<FormatException>()),

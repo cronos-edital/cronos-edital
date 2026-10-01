@@ -1,7 +1,9 @@
 import 'dart:convert';
 import 'dart:typed_data';
+
 import 'package:flutter/material.dart';
 import 'package:http/http.dart' as http;
+
 import '../db/app_storage.dart';
 import '../db/database_helper.dart';
 import '../servicos/limpeza_duplicados_service.dart';
@@ -53,8 +55,7 @@ class TelaEditaisPremium extends StatefulWidget {
 class _TelaEditaisPremiumState extends State<TelaEditaisPremium> {
   bool _carregando = true;
   String? _erro;
-  bool _offline =
-      false; // true quando estamos mostrando dados de cache sem confirmação do servidor
+  bool _offline = false; // true quando estamos mostrando dados de cache sem confirmação do servidor
   List<Map<String, dynamic>> _itens = [];
   Set<String> _instalados = {};
   String _busca = '';
@@ -112,7 +113,8 @@ class _TelaEditaisPremiumState extends State<TelaEditaisPremium> {
         await _popularItens(
           catalogo,
           prefs,
-          catalogoAssinado: prefs.getBool(_kChaveCacheCatalogoAssinado) ?? false,
+          catalogoAssinado:
+              prefs.getBool(_kChaveCacheCatalogoAssinado) ?? false,
         );
         setState(() {
           _carregando = false;
@@ -154,11 +156,7 @@ class _TelaEditaisPremiumState extends State<TelaEditaisPremium> {
           dados.containsKey('payload') &&
           dados.containsKey('signature');
       await prefs.setBool(_kChaveCacheCatalogoAssinado, catalogoAssinado);
-      await _popularItens(
-        catalogo,
-        prefs,
-        catalogoAssinado: catalogoAssinado,
-      );
+      await _popularItens(catalogo, prefs, catalogoAssinado: catalogoAssinado);
 
       setState(() {
         _carregando = false;
@@ -173,8 +171,7 @@ class _TelaEditaisPremiumState extends State<TelaEditaisPremium> {
       if (cacheJson == null) {
         // Não tínhamos nada em cache e a rede falhou: aí sim é erro bloqueante
         setState(() {
-          _erro =
-              'Não foi possível carregar a biblioteca premium. Verifique sua internet e tente de novo.';
+          _erro = 'Não foi possível carregar a biblioteca premium. Verifique sua internet e tente de novo.';
           _carregando = false;
         });
       } else {
