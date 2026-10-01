@@ -38,6 +38,15 @@ void main() {
   });
 
   test(
+    'debug UMP usa identificador separado para validação no dispositivo',
+    () {
+      final appBuild = File('android/app/build.gradle.kts').readAsStringSync();
+
+      expect(appBuild, contains('applicationIdSuffix = ".umpvalidation"'));
+    },
+  );
+
+  test(
     'flags de migracao do Flutter, quando presentes, ficam desabilitadas',
     () {
       final properties = File('android/gradle.properties').readAsStringSync();

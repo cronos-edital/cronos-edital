@@ -104,6 +104,7 @@ android {
 
     buildTypes {
         getByName("debug") {
+            applicationIdSuffix = ".umpvalidation"
             manifestPlaceholders["ADMOB_APP_ID"] = debugAdMobAppId
         }
 
