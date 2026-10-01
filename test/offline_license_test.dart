@@ -56,8 +56,32 @@ void main() {
     final firstCode = await service.deviceCode();
     final secondCode = await service.deviceCode();
 
-    expect(firstCode, startsWith('CRONOS-'));
+    expect(firstCode, matches(RegExp(r'^[A-Z0-9_-]{22}$')));
+    expect(firstCode, isNot(startsWith('CRONOS-')));
     expect(secondCode, firstCode);
+  });
+
+  test('mantém licença de código legado ativa após migração', () async {
+    const legacyCode = 'CRONOS-DEVICE-1';
+    SharedPreferences.setMockInitialValues(<String, Object>{
+      'ct_offline_license_device_code': legacyCode,
+    });
+    final keyPair = await algorithm.newKeyPair();
+    final publicKey = await keyPair.extractPublicKey();
+    final service = OfflineLicenseService(
+      verifier: OfflineLicenseVerifier(
+        publicKey: publicKey,
+        clock: () => DateTime.utc(2029),
+      ),
+    );
+    final token = await signedLicense(
+      keyPair: keyPair,
+      deviceCode: legacyCode,
+      expiresAt: DateTime.utc(2030),
+    );
+
+    expect(await service.deviceCode(), legacyCode);
+    expect(await service.activate(token), isTrue);
   });
 
   test('ativa Premium somente com licença válida do dispositivo', () async {

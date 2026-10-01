@@ -102,8 +102,7 @@ class OfflineLicenseService {
     if (existing != null && existing.isNotEmpty) return existing;
 
     final bytes = List<int>.generate(16, (_) => _random.nextInt(256));
-    final code =
-        'CRONOS-${base64UrlEncode(bytes).replaceAll('=', '').toUpperCase()}';
+    final code = base64UrlEncode(bytes).replaceAll('=', '').toUpperCase();
     await preferences.setString(_deviceCodeKey, code);
     return code;
   }
