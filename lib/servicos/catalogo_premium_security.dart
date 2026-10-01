@@ -187,15 +187,18 @@ class CatalogoPremiumSecurity {
       'track_concursos_single_export',
       'track_concursos_template_export',
     };
-    final concurso = dados['concurso'] ?? dados['edital'] ?? dados['concursoPublico'];
+    final concurso =
+        dados['concurso'] ?? dados['edital'] ?? dados['concursoPublico'];
     final materias = dados['materias'] ?? dados['disciplinas'];
     if (!tiposAceitos.contains(dados['type']) ||
         concurso is! Map ||
         materias is! List ||
         materias.isEmpty ||
-        materias.any((materia) =>
-            materia is! Map ||
-            (materia['nome']?.toString().trim().isEmpty ?? true))) {
+        materias.any(
+          (materia) =>
+              materia is! Map ||
+              (materia['nome']?.toString().trim().isEmpty ?? true),
+        )) {
       throw const FormatException('Schema do arquivo premium inválido.');
     }
     return dados;
