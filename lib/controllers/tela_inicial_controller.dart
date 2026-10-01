@@ -115,8 +115,7 @@ class TelaInicialController {
 
     final resumos = List<ConcursoResumo>.unmodifiable(
       concursos.map(
-        (concurso) =>
-        ConcursoResumo(
+        (concurso) => ConcursoResumo(
           concurso: concurso,
           totalMaterias: materiasPorConcurso[concurso.id] ?? 0,
           totalTopicos: topicosPorConcurso[concurso.id] ?? 0,
