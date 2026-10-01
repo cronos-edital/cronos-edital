@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:flutter/material.dart';
+import 'package:tracker_editais/l10n/app_localizations.dart';
 
 import 'app_theme.dart';
 import 'db/app_storage.dart';
@@ -39,8 +40,11 @@ class CronosEditalApp extends StatelessWidget {
       valueListenable: ThemeController.instance.modeNotifier,
       builder: (context, themeMode, _) {
         return MaterialApp(
-          title: AppBrand.name,
+          onGenerateTitle: (context) => AppLocalizations.of(context).appTitle,
           debugShowCheckedModeBanner: false,
+          locale: const Locale('pt', 'BR'),
+          localizationsDelegates: AppLocalizations.localizationsDelegates,
+          supportedLocales: AppLocalizations.supportedLocales,
           themeMode: themeMode,
           theme: AppTheme.light,
           darkTheme: AppTheme.dark,
