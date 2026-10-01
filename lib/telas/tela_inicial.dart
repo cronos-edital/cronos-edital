@@ -1,4 +1,6 @@
 import 'package:flutter/material.dart';
+import 'package:tracker_editais/l10n/app_localizations.dart';
+
 import '../db/app_storage.dart';
 import '../domain/models/concurso_resumo.dart';
 import '../servicos/premium_gate.dart';
@@ -377,7 +379,9 @@ class _TelaInicialMobileState extends State<TelaInicialMobile> {
         return Padding(
           padding: const EdgeInsets.only(bottom: 8),
           child: Text(
-            '$_totalConcursos/${PremiumGate.freeEditalLimit} editais usados',
+            AppLocalizations.of(
+              context,
+            ).freeEditalUsage(_totalConcursos, PremiumGate.freeEditalLimit),
             style: tema.textTheme.bodySmall?.copyWith(color: Colors.grey),
           ),
         );

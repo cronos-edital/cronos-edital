@@ -21,10 +21,11 @@ void main() {
     });
 
     test('exibe contador do plano Free', () {
+      expect(telaInicialSource, contains(').freeEditalUsage('));
       expect(
         telaInicialSource,
         contains(
-          "'\$_totalConcursos/\${PremiumGate.freeEditalLimit} editais usados'",
+          "import 'package:tracker_editais/l10n/app_localizations.dart'",
         ),
       );
       expect(
