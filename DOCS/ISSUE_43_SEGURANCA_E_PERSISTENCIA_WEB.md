@@ -35,3 +35,10 @@ Publicar o conteúdo de `build/web/` em um host HTTPS que preserve `_headers` e 
 - `flutter build web --release --no-pub` antes da mudança: compilação existente confirmada.
 - O setup do SQLite Web gerou `web/sqlite3.wasm` e `web/sqflite_sw.js`.
 - A validação final deve incluir `flutter analyze`, `flutter test`, `flutter build web --release` e `git diff --check`.
+
+## Verificação de publicação local
+
+Em 2026-10-01, `flutter test test/web_security_config_test.dart`, `flutter analyze` e `flutter build web --release` concluíram com sucesso. O conteúdo produzido em `build/web/` respondeu localmente para `index.html`, `sqlite3.wasm`, `sqflite_sw.js` e `_headers`; o Chrome headless carregou o documento compilado sem falha de carregamento.
+
+O endpoint remoto usado pelo catálogo Premium, `https://raw.githubusercontent.com/michel-softwares/Editais-Premium/main/catalog.json`, respondeu `200` à requisição de origem cruzada e publicou `Access-Control-Allow-Origin: *`. Esta confirmação vale para a publicação consultada nessa data; qualquer troca de host ou endpoint exige nova validação de CORS antes do deploy.
+
