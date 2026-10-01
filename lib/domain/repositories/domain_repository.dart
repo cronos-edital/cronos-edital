@@ -60,6 +60,35 @@ class DomainRepository {
     return _lerColecao('ct_simulados', Simulado.fromJson);
   }
 
+  /// Carrega somente a página solicitada de uma coleção de domínio.
+  /// Use esta API em listas longas para evitar decode e alocação da coleção
+  /// completa antes de a interface precisar dos itens.
+  Future<List<T>> listarPagina<T>(
+    String key,
+    DomainFactory<T> factory, {
+    required int limite,
+    int deslocamento = 0,
+  }) async {
+    final records = await _database.lerPaginaColecaoDominios(
+      key,
+      limite: limite,
+      deslocamento: deslocamento,
+    );
+    final result = <T>[];
+    for (var index = 0; index < records.length; index++) {
+      final record = records[index];
+      if (record is! Map) {
+        throw DomainParseException(
+          entity: key,
+          field: '[${deslocamento + index}]',
+          message: 'registro deve ser um objeto JSON',
+        );
+      }
+      result.add(factory(Map<String, dynamic>.from(record)));
+    }
+    return List<T>.unmodifiable(result);
+  }
+
   Future<void> salvarSimulados(Iterable<Simulado> simulados) async {
     await _storage.setString(
       'ct_simulados',

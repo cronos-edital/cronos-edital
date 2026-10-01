@@ -256,6 +256,39 @@ class DatabaseHelper {
     return rows.map((row) => jsonDecode(row['payload']! as String)).toList();
   }
 
+  /// Lê uma janela ordenada da coleção sem desserializar os demais registros.
+  /// O índice `(collection, position)` atende o filtro e a ordenação.
+  Future<List<dynamic>> lerPaginaColecaoDominios(
+    String collection, {
+    required int limite,
+    int deslocamento = 0,
+  }) async {
+    if (limite <= 0) {
+      throw ArgumentError.value(limite, 'limite', 'deve ser maior que zero');
+    }
+    if (deslocamento < 0) {
+      throw ArgumentError.value(
+        deslocamento,
+        'deslocamento',
+        'não pode ser negativo',
+      );
+    }
+
+    final db = await instance.database;
+    final rows = await db.query(
+      'domain_records',
+      columns: ['payload'],
+      where: 'collection = ?',
+      whereArgs: [collection],
+      orderBy: 'position ASC',
+      limit: limite,
+      offset: deslocamento,
+    );
+    return List<dynamic>.unmodifiable(
+      rows.map((row) => jsonDecode(row['payload']! as String)),
+    );
+  }
+
   Future<void> substituirColecaoDominios(
     String collection,
     List<dynamic> records,
