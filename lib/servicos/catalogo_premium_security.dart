@@ -14,7 +14,9 @@ class CatalogoPremiumSecurity {
   static const int tamanhoMaximoCatalogo = 2 * 1024 * 1024;
   static const int tamanhoMaximoArquivo = 100 * 1024 * 1024;
   static const int quantidadeMaximaEditais = 500;
-  static const Set<String> hostsPermitidos = {'raw.githubusercontent.com'};
+  static const String _hostDistribuicao = 'raw.githubusercontent.com';
+  static const String _caminhoDistribuicao =
+      '/michel-softwares/Editais-Premium/';
 
   // Chave pública de distribuição do catálogo. A chave privada nunca deve
   // entrar no aplicativo ou no repositório.
@@ -73,10 +75,7 @@ class CatalogoPremiumSecurity {
     return payload;
   }
 
-  /// Valida o catálogo para exibição, preservando a compatibilidade com o
-  /// publicador legado. O formato legado pode somente alimentar a lista;
-  /// nunca é considerado confiável para cache de catálogo assinado ou para
-  /// instalação de arquivos.
+  /// Valida catálogo para exibição e importação durante transição do publicador.
   static Future<Map<String, dynamic>> validarCatalogoParaListagem(
     dynamic catalogo, {
     int? tamanhoResposta,
@@ -115,13 +114,7 @@ class CatalogoPremiumSecurity {
         arquivo.trim().isEmpty) {
       throw const FormatException('Edital premium fora do schema esperado.');
     }
-    final uri = Uri.tryParse(arquivo.trim());
-    final origemValida =
-        uri != null &&
-        ((uri.scheme.isEmpty && !arquivo.trim().startsWith('//')) ||
-            (uri.scheme == 'https' &&
-                hostsPermitidos.contains(uri.host.toLowerCase())));
-    if (!origemValida) {
+    if (!_origemPermitida(arquivo)) {
       throw const FormatException('Origem do arquivo premium não permitida.');
     }
   }
@@ -146,13 +139,7 @@ class CatalogoPremiumSecurity {
         tamanho > tamanhoMaximoArquivo) {
       throw const FormatException('Edital premium fora do schema esperado.');
     }
-    final uri = Uri.tryParse(arquivo.trim());
-    final origemValida =
-        uri != null &&
-        ((uri.scheme.isEmpty && !arquivo.trim().startsWith('//')) ||
-            (uri.scheme == 'https' &&
-                hostsPermitidos.contains(uri.host.toLowerCase())));
-    if (!origemValida) {
+    if (!_origemPermitida(arquivo)) {
       throw const FormatException('Origem do arquivo premium não permitida.');
     }
   }
@@ -174,6 +161,60 @@ class CatalogoPremiumSecurity {
         'Hash SHA-256 do arquivo premium divergente.',
       );
     }
+  }
+
+  static Future<Map<String, dynamic>> validarArquivoLegado(
+    Uint8List bytes, {
+    int? tamanhoResposta,
+  }) async {
+    final tamanho = tamanhoResposta ?? bytes.length;
+    if (tamanho > tamanhoMaximoArquivo || bytes.length > tamanhoMaximoArquivo) {
+      throw const FormatException('Arquivo premium excede o limite permitido.');
+    }
+
+    dynamic decodificado;
+    try {
+      decodificado = jsonDecode(utf8.decode(bytes));
+    } on FormatException {
+      throw const FormatException('Arquivo premium não contém JSON válido.');
+    }
+    if (decodificado is! Map) {
+      throw const FormatException('Schema do arquivo premium inválido.');
+    }
+    final dados = Map<String, dynamic>.from(decodificado);
+    const tiposAceitos = {
+      'concursotrack_single_export',
+      'track_concursos_single_export',
+      'track_concursos_template_export',
+    };
+    final concurso =
+        dados['concurso'] ?? dados['edital'] ?? dados['concursoPublico'];
+    final materias = dados['materias'] ?? dados['disciplinas'];
+    if (!tiposAceitos.contains(dados['type']) ||
+        concurso is! Map ||
+        materias is! List ||
+        materias.isEmpty ||
+        materias.any(
+          (materia) =>
+              materia is! Map ||
+              (materia['nome']?.toString().trim().isEmpty ?? true),
+        )) {
+      throw const FormatException('Schema do arquivo premium inválido.');
+    }
+    return dados;
+  }
+
+  static bool _origemPermitida(String arquivo) {
+    final valor = arquivo.trim();
+    final uri = Uri.tryParse(valor);
+    if (uri == null || valor.startsWith('//')) return false;
+    if (uri.scheme.isEmpty) {
+      return !valor.startsWith('/') &&
+          !valor.split('/').any((segmento) => segmento == '..');
+    }
+    return uri.scheme == 'https' &&
+        uri.host.toLowerCase() == _hostDistribuicao &&
+        uri.path.startsWith(_caminhoDistribuicao);
   }
 
   static Uint8List _decodificar(String valor) =>
