@@ -1,0 +1,28 @@
+{
+  "@@locale": "pt_BR",
+  "appTitle": "Cronos Edital",
+  "@appTitle": {
+    "description": "Nome exibido do aplicativo."
+  },
+  "editalCount": "{count, plural, =0{Nenhum edital cadastrado} =1{1 edital cadastrado} other{{count} editais cadastrados}}",
+  "@editalCount": {
+    "description": "Quantidade de editais cadastrados.",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "freeEditalUsage": "{used}/{limit} {used, plural, =0{editais usados} =1{edital usado} other{editais usados}}",
+  "@freeEditalUsage": {
+    "description": "Uso atual do limite de editais do plano Free.",
+    "placeholders": {
+      "used": {
+        "type": "int"
+      },
+      "limit": {
+        "type": "int"
+      }
+    }
+  }
+}
