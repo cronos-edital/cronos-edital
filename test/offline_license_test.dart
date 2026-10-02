@@ -13,12 +13,13 @@ void main() {
     required SimpleKeyPair keyPair,
     required String deviceCode,
     required DateTime expiresAt,
+    List<String> products = const <String>['premium_monthly'],
   }) async {
     final payload = utf8.encode(
       jsonEncode(<String, Object>{
         'deviceCode': deviceCode,
         'expiresAt': expiresAt.toUtc().toIso8601String(),
-        'products': <String>['premium_monthly'],
+        'products': products,
       }),
     );
     final signature = await algorithm.sign(payload, keyPair: keyPair);
@@ -47,6 +48,26 @@ void main() {
 
     expect(license, isNotNull);
     expect(license!.products, contains('premium_monthly'));
+  });
+
+  test('rejeita licença assinada sem produto Premium permitido', () async {
+    final keyPair = await algorithm.newKeyPair();
+    final publicKey = await keyPair.extractPublicKey();
+    final token = await signedLicense(
+      keyPair: keyPair,
+      deviceCode: 'DEVICE-1',
+      expiresAt: DateTime.utc(2030),
+      products: <String>['unknown_product'],
+    );
+    final verifier = OfflineLicenseVerifier(
+      publicKey: publicKey,
+      clock: () => DateTime.utc(2029),
+    );
+
+    expect(
+      await verifier.verify(token: token, deviceCode: 'DEVICE-1'),
+      isNull,
+    );
   });
 
   test('mantém código de ativação estável por instalação', () async {
