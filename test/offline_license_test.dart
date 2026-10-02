@@ -64,10 +64,7 @@ void main() {
       clock: () => DateTime.utc(2029),
     );
 
-    expect(
-      await verifier.verify(token: token, deviceCode: 'DEVICE-1'),
-      isNull,
-    );
+    expect(await verifier.verify(token: token, deviceCode: 'DEVICE-1'), isNull);
   });
 
   test('mantém código de ativação estável por instalação', () async {
