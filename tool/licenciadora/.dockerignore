@@ -1,0 +1,8 @@
+.git
+.dart_tool
+.vercel
+build
+data
+.env
+.env.*
+!.env.example
