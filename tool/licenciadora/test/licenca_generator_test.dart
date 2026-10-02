@@ -32,8 +32,9 @@ Future<bool> verificarComoAplicativo({
     if (data is! Map<String, dynamic> || data['deviceCode'] != deviceCode) {
       return false;
     }
-    final expiresAt = DateTime.tryParse(data['expiresAt'] as String? ?? '')
-        ?.toUtc();
+    final expiresAt = DateTime.tryParse(
+      data['expiresAt'] as String? ?? '',
+    )?.toUtc();
     final products = (data['products'] as List<dynamic>?)
         ?.whereType<String>()
         .where((product) => product.isNotEmpty)
@@ -93,11 +94,15 @@ void main() {
   test('payload tem os campos lidos pelo aplicativo', () async {
     final code = gerarDeviceCode();
     final licenca = await gerador.gerar(deviceCode: code, diasValidade: 30);
-    final payload = jsonDecode(
-      utf8.decode(
-        base64Url.decode(base64Url.normalize(licenca.codigo.split('.').first)),
-      ),
-    ) as Map<String, dynamic>;
+    final payload =
+        jsonDecode(
+              utf8.decode(
+                base64Url.decode(
+                  base64Url.normalize(licenca.codigo.split('.').first),
+                ),
+              ),
+            )
+            as Map<String, dynamic>;
     expect(payload.keys.toSet(), {'deviceCode', 'expiresAt', 'products'});
     expect(payload['deviceCode'], code);
     expect(payload['products'], ['premium_monthly']);
