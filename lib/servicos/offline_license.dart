@@ -6,6 +6,11 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 import 'premium_gate.dart';
 
+const Set<String> _premiumProductIds = <String>{
+  'premium_monthly',
+  'premium_yearly',
+};
+
 class OfflineLicense {
   const OfflineLicense({
     required this.deviceCode,
@@ -57,6 +62,7 @@ class OfflineLicenseVerifier {
       if (expiresAt == null || products == null || products.isEmpty) {
         return null;
       }
+      if (!products.every(_premiumProductIds.contains)) return null;
       if (!_clock().toUtc().isBefore(expiresAt)) {
         return null;
       }
