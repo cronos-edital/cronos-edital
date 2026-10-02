@@ -19,10 +19,12 @@ Future<void> main() async {
     throw StateError('ADMIN_SENHA deve ter pelo menos 8 caracteres.');
   }
 
-  final dados = Directory(Platform.environment['LICENSE_DATA_DIR'] ?? 'data');
-  await dados.create(recursive: true);
-  final banco = BancoLicencas('${dados.path}/licencas.sqlite');
-  banco.garantirAdmin(
+  final databaseUrl = Platform.environment['DATABASE_URL']?.trim();
+  if (databaseUrl == null || databaseUrl.isEmpty) {
+    throw StateError('DATABASE_URL não foi configurada.');
+  }
+  final banco = await BancoLicencas.conectar(databaseUrl: databaseUrl);
+  await banco.garantirAdmin(
     email: Platform.environment['ADMIN_EMAIL'] ?? 'admin@localhost',
     senha: senhaAdmin,
   );
@@ -55,7 +57,7 @@ Future<void> _responder(
   try {
     if (request.method == 'POST' && request.uri.path == '/api/login') {
       final data = await _json(request);
-      final usuario = banco.autenticar(
+      final usuario = await banco.autenticar(
         data['email'] as String? ?? '',
         data['senha'] as String? ?? '',
       );
@@ -64,7 +66,7 @@ Future<void> _responder(
           'erro': 'E-mail ou senha inválidos.',
         });
       }
-      final token = banco.criarSessao(usuario['id'] as int);
+      final token = await banco.criarSessao(usuario['id'] as int);
       request.response.cookies.add(
         Cookie('sessao', token)
           ..httpOnly = true
@@ -74,7 +76,7 @@ Future<void> _responder(
       return await _jsonResponse(request, 200, usuario);
     }
     if (request.method == 'POST' && request.uri.path == '/api/logout') {
-      banco.encerrarSessao(_cookie(request, 'sessao'));
+      await banco.encerrarSessao(_cookie(request, 'sessao'));
       request.response.cookies.add(
         Cookie('sessao', '')
           ..httpOnly = true
@@ -86,7 +88,7 @@ Future<void> _responder(
       return await _jsonResponse(
         request,
         200,
-        banco.usuarioDaSessao(_cookie(request, 'sessao')) ??
+        await banco.usuarioDaSessao(_cookie(request, 'sessao')) ??
             {'autenticado': false},
       );
     }
@@ -94,7 +96,7 @@ Future<void> _responder(
       return await _servirArquivo(request, webRoot);
     }
 
-    final usuario = banco.usuarioDaSessao(_cookie(request, 'sessao'));
+    final usuario = await banco.usuarioDaSessao(_cookie(request, 'sessao'));
     if (usuario == null) {
       return await _jsonResponse(request, 401, {
         'erro': 'Faça login para continuar.',
@@ -104,7 +106,7 @@ Future<void> _responder(
     if (request.method == 'GET' &&
         request.uri.path == '/api/admin/usuarios' &&
         isAdmin) {
-      return await _jsonResponse(request, 200, banco.listarUsuarios());
+      return await _jsonResponse(request, 200, await banco.listarUsuarios());
     }
     if (request.method == 'POST' &&
         request.uri.path == '/api/admin/usuarios' &&
@@ -113,7 +115,7 @@ Future<void> _responder(
       final plano = data['planoDias'] == null
           ? null
           : (data['planoDias'] as num).toInt();
-      final criado = banco.criarUsuario(
+      final criado = await banco.criarUsuario(
         nome: data['nome'] as String? ?? '',
         email: data['email'] as String? ?? '',
         senha: data['senha'] as String? ?? '',
@@ -126,7 +128,7 @@ Future<void> _responder(
         isAdmin) {
       final id = int.parse(request.uri.path.split('/').last);
       final data = await _json(request);
-      banco.ativarUsuario(id, data['ativo'] == true);
+      await banco.ativarUsuario(id, data['ativo'] == true);
       return await _jsonResponse(request, 200, {'ok': true});
     }
     if (request.method == 'POST' &&
@@ -149,7 +151,7 @@ Future<void> _responder(
       return await _jsonResponse(
         request,
         200,
-        banco.minhaLicenca(usuario['id'] as int) ?? {},
+        await banco.minhaLicenca(usuario['id'] as int) ?? {},
       );
     }
     if (request.method == 'POST' &&

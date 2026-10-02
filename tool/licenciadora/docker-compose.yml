@@ -9,9 +9,3 @@ services:
     environment:
       HOST: 0.0.0.0
       PORT: 8787
-      LICENSE_DATA_DIR: /app/data
-    volumes:
-      - licencas_data:/app/data
-
-volumes:
-  licencas_data:

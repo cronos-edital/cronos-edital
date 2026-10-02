@@ -1,6 +1,8 @@
 .git
 .dart_tool
 .vercel
+.agents
+.claude
 build
 data
 .env

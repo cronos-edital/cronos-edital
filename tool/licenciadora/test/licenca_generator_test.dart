@@ -57,7 +57,7 @@ String gerarDeviceCode([int semente = 7]) {
 
 void main() {
   // Chave pública fixada no aplicativo (offline_license.dart).
-  const publicKeyApp = 'xkFgx-5vO9psl5pBwQPTc87qEbfOlFYfxdLjQkw2Jko=';
+  const publicKeyApp = 'vll3LLtqqKYvVy0rc1N9ib0j5T4LvunkIi-mooOH0XU=';
 
   late String chavePrivada;
   late LicencaGenerator gerador;

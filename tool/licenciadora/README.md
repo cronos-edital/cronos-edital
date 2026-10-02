@@ -1,8 +1,7 @@
 # Central de emissão de licenças
 
-Painel privado para administrar licenças Ed25519 do Track Concursos. Backend,
-frontend e SQLite no mesmo ambiente, sob controle do operador. Não usa banco de
-dados externo.
+Painel privado para administrar licenças Ed25519 do Cronos Editais. Backend e
+frontend rodam juntos; dados ficam em PostgreSQL externo com TLS.
 
 Este é um pacote Dart independente dentro do repositório do aplicativo. Tem
 `pubspec.yaml` próprio, então o build do app não a inclui e o
@@ -25,10 +24,9 @@ correspondência, toda licença emitida é rejeitada pelo app.
 
 - `bin/ferramenta_gerar_licenca.dart`: servidor HTTP e API.
 - `lib/licenca_generator.dart`: payload assinado e contrato com o aplicativo.
-- `lib/banco_licencas.dart`: esquema SQLite e operações.
+- `lib/banco_licencas.dart`: esquema PostgreSQL, pool e operações.
 - `web/`: frontend responsivo.
-- `data/licencas.sqlite`: banco local persistente.
-- `Dockerfile` e `docker-compose.yml`: execução self-hosted com volume persistente.
+- `Dockerfile` e `docker-compose.yml`: execução com PostgreSQL gerenciado.
 - `gerar_chaves.dart`: gera par de chaves. Rodar uma única vez por ambiente.
 
 ## Contrato com o aplicativo
@@ -68,7 +66,9 @@ cp .env.example .env
 nano .env
 ```
 
-Preencha `LICENCA_CHAVE_PRIVADA`, `ADMIN_EMAIL` e `ADMIN_SENHA`.
+Preencha `DATABASE_URL`, `LICENCA_CHAVE_PRIVADA`, `ADMIN_EMAIL` e
+`ADMIN_SENHA`. A URL deve usar TLS. Na Vercel, conecte integração Neon ao
+projeto: ela cria `DATABASE_URL` automaticamente.
 
 ## Executar localmente
 
@@ -87,8 +87,8 @@ Depois:
 ./scripts/iniciar_local.sh
 ```
 
-Abra http://localhost:8787. O banco é criado em `data/licencas.sqlite`.
-Para encerrar, `Ctrl+C`.
+Abra http://localhost:8787. As tabelas são criadas no PostgreSQL durante a
+inicialização. Para encerrar, `Ctrl+C`.
 
 ## Testar
 
@@ -104,16 +104,16 @@ nano .env
 docker compose up -d --build
 ```
 
-O Compose carrega `.env` automaticamente. O volume `licencas_data` preserva o
-SQLite quando o container reinicia ou é recriado.
+O Compose carrega `.env` automaticamente. Use uma `DATABASE_URL` de PostgreSQL
+gerenciado com TLS; não use SQLite no container.
 
 ```bash
 docker compose logs -f painel   # logs
 docker compose down              # parar sem apagar dados
 ```
 
-Nunca execute `docker compose down -v` sem confirmar backup. Esse comando
-remove o volume do banco.
+O banco Neon não é apagado por `docker compose down`. Configure backups e
+retenção conforme o plano do provedor.
 
 ## Acesso em outra máquina
 
@@ -121,7 +121,8 @@ Mantenha o serviço em rede privada. Use VPN, como Tailscale, ou túnel HTTPS so
 seu controle. Não exponha a porta diretamente sem firewall, HTTPS, rate limiting
 e controle de acesso.
 
-Faça backup regular de `data/licencas.sqlite` ou do volume Docker.
+Faça backup regular do PostgreSQL pelo provedor. Restrinja acesso ao painel:
+a aplicação tem autenticação própria, mas não substitui VPN, HTTPS e firewall.
 
 ## Fluxo de licença
 

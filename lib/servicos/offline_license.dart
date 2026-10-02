@@ -86,7 +86,7 @@ class OfflineLicenseService {
   static final OfflineLicenseService instance = OfflineLicenseService();
 
   static const String publicKeyBase64 =
-      'xkFgx-5vO9psl5pBwQPTc87qEbfOlFYfxdLjQkw2Jko=';
+      'vll3LLtqqKYvVy0rc1N9ib0j5T4LvunkIi-mooOH0XU=';
   static const String _deviceCodeKey = 'ct_offline_license_device_code';
   static const String _licenseTokenKey = 'ct_offline_license_token';
 
