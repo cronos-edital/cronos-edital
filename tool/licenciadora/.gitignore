@@ -1,0 +1,17 @@
+# Dart / Flutter
+.dart_tool/
+build/
+
+# Banco local e dados persistentes
+data/
+
+# Chaves e credenciais
+*.key
+*.pem
+.env
+.env.*
+!.env.example
+!.env.template
+
+# Arquivos locais do ambiente
+.vscode/

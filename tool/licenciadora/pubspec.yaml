@@ -1,0 +1,15 @@
+name: ferramenta_gerar_licenca
+description: Central de emissão de licenças Ed25519 do Track Concursos.
+version: 1.1.0
+
+environment:
+  sdk: ^3.13.2
+
+dependencies:
+  crypto: ^3.0.7
+  cryptography: ^2.9.0
+  sqlite3: ^3.5.2
+
+dev_dependencies:
+  lints: ^6.0.0
+  test: ^1.25.0

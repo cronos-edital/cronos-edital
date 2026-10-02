@@ -1,0 +1,75 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#0f2922">
+  <meta name="description" content="Painel privado para administração de licenças do Track Concursos.">
+  <title>Licenças | Track Concursos</title>
+  <link rel="stylesheet" href="/styles.css">
+</head>
+<body>
+  <div class="app-shell">
+    <header class="topbar">
+      <a class="brand" href="/" aria-label="Track Concursos — início">
+        <span class="brand-mark" aria-hidden="true">T</span>
+        <span class="brand-copy"><strong>Track Concursos</strong><small>Central de licenças</small></span>
+      </a>
+      <div class="topbar-actions">
+        <span class="connection"><span class="status-dot" aria-hidden="true"></span>Ambiente protegido</span>
+        <button id="logout" class="button button-quiet" type="button" hidden>Sair</button>
+      </div>
+    </header>
+
+    <main>
+      <section class="hero">
+        <div>
+          <p class="eyebrow">GESTÃO DE ACESSO</p>
+          <h1>Licenças sob<br><em>controle.</em></h1>
+          <p class="lede">Emita, acompanhe e vincule licenças com segurança em um só lugar.</p>
+        </div>
+        <div class="hero-note" aria-label="Informações de segurança">
+          <span class="hero-note-icon" aria-hidden="true">✓</span>
+          <div><strong>Assinatura Ed25519</strong><span>Chaves privadas ficam no ambiente local.</span></div>
+        </div>
+      </section>
+
+      <section id="login-view" class="panel login-panel">
+        <div class="panel-heading"><span class="step">01</span><div><p class="eyebrow">ACESSO RESTRITO</p><h2>Entrar no painel</h2><p>Use as credenciais fornecidas pelo administrador.</p></div></div>
+        <form id="login-form" class="form-stack">
+          <label for="login-email">E-mail<input id="login-email" type="email" autocomplete="username" placeholder="voce@empresa.com" required></label>
+          <label for="login-password">Senha<input id="login-password" type="password" autocomplete="current-password" placeholder="Sua senha" required></label>
+          <button class="button button-primary" type="submit">Entrar <span aria-hidden="true">↗</span></button>
+        </form>
+        <p id="login-message" class="form-message" role="alert"></p>
+      </section>
+
+      <section id="admin-view" hidden>
+        <div class="section-heading"><div><p class="eyebrow">VISÃO GERAL</p><h2>Usuários e licenças</h2></div><span class="section-caption">Acesso administrativo</span></div>
+        <div class="dashboard-grid">
+          <section class="panel"><div class="panel-heading compact"><span class="step">02</span><div><h2>Novo usuário</h2><p>Crie acesso e defina o plano.</p></div></div>
+            <form id="user-form" class="form-stack">
+              <label for="user-name">Nome completo<input id="user-name" type="text" autocomplete="name" placeholder="Nome do usuário" required></label>
+              <label for="user-email">E-mail<input id="user-email" type="email" autocomplete="email" placeholder="usuario@empresa.com" required></label>
+              <div class="form-grid"><label for="user-password">Senha<input id="user-password" type="password" minlength="8" autocomplete="new-password" placeholder="Mínimo de 8 caracteres" required></label><label for="user-plan">Plano<select id="user-plan"><option value="30">30 dias</option><option value="60">60 dias</option><option value="90">90 dias</option><option value="vitalicia">Vitalícia</option></select></label></div>
+              <button class="button button-primary" type="submit">Cadastrar usuário <span aria-hidden="true">+</span></button>
+            </form>
+            <p id="admin-message" class="form-message" role="status"></p>
+          </section>
+          <section class="panel users-panel"><div class="panel-heading compact"><span class="step">03</span><div><h2>Base de usuários</h2><p>Libere dispositivos após conferência.</p></div></div><div id="users" class="user-list" aria-live="polite"></div></section>
+        </div>
+      </section>
+
+      <section id="user-view" hidden>
+        <div class="section-heading"><div><p class="eyebrow">SUA LICENÇA</p><h2>Ative seu dispositivo</h2></div><span class="section-caption">Um dispositivo por usuário</span></div>
+        <section class="panel user-panel"><div class="panel-heading"><span class="step">02</span><div><h2>Vincular dispositivo</h2><p>Informe o código do dispositivo exibido na tela de licença do aplicativo Track Concursos.</p></div></div>
+          <div id="device-empty"><form id="device-form" class="form-stack"><label for="device-code">Código do dispositivo<input id="device-code" type="text" autocapitalize="characters" spellcheck="false" pattern="[A-Za-z0-9_-]{22}" maxlength="22" placeholder="UYTKOOAY_JFNYRDVH9UZBA" required></label><button class="button button-primary" type="submit">Registrar dispositivo <span aria-hidden="true">↗</span></button></form></div>
+          <div id="device-result" class="license-result" hidden></div><p id="user-message" class="form-message" role="status"></p>
+        </section>
+      </section>
+    </main>
+    <footer><span>Track Concursos · Licenciamento seguro</span><span>Dados armazenados localmente</span></footer>
+  </div>
+  <script src="/app.js"></script>
+</body>
+</html>
