@@ -150,4 +150,26 @@ void main() {
       }
     },
   );
+
+  test('a lista de assinantes tem diálogo de edição', () {
+    final index = File('web/index.html').readAsStringSync();
+    final script = File('web/app.js').readAsStringSync();
+
+    for (final id in [
+      'editar-assinante',
+      'editar-nome',
+      'editar-email',
+      'editar-senha',
+      'editar-plano',
+      'editar-ativo',
+    ]) {
+      expect(index, contains('id="$id"'), reason: 'falta o campo #$id');
+    }
+    expect(
+      script,
+      contains('/api/admin/usuarios/\${assinanteEmEdicao.id}'),
+      reason: 'a edição precisa chamar a rota de atualização do assinante',
+    );
+    expect(script, contains("method: 'PUT'"));
+  });
 }

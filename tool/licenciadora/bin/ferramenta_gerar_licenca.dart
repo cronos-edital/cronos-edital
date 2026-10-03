@@ -252,6 +252,23 @@ Future<void> _responder(
       await banco.ativarUsuario(id, data['ativo'] == true);
       return await _jsonResponse(request, 200, {'ok': true});
     }
+    if (request.method == 'PUT' &&
+        RegExp(r'^/api/admin/usuarios/[0-9]+$').hasMatch(request.uri.path)) {
+      final id = int.parse(request.uri.path.split('/').last);
+      final data = await _json(request);
+      final plano = data['planoDias'] == null
+          ? null
+          : (data['planoDias'] as num).toInt();
+      final atualizado = await banco.atualizarUsuario(
+        id,
+        nome: data['nome'] as String?,
+        email: data['email'] as String?,
+        senha: data['senha'] as String?,
+        planoDias: plano,
+        ativo: data['ativo'] is bool ? data['ativo'] as bool : null,
+      );
+      return await _jsonResponse(request, 200, atualizado);
+    }
     if (request.method == 'POST' &&
         request.uri.path.startsWith('/api/admin/usuarios/') &&
         request.uri.path.endsWith('/liberar')) {

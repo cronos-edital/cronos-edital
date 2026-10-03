@@ -434,6 +434,55 @@
             </div>
           </section>
 
+          <div class="modal fade" id="editar-assinante" tabindex="-1" aria-labelledby="editar-assinante-titulo" aria-hidden="true">
+            <div class="modal-dialog">
+              <div class="modal-content">
+                <div class="modal-header">
+                  <h2 class="modal-title h5" id="editar-assinante-titulo">Editar assinante</h2>
+                  <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Fechar"></button>
+                </div>
+                <div class="modal-body">
+                  <form id="editar-form" class="row g-3">
+                    <div class="col-12">
+                      <label class="form-label" for="editar-nome">Nome completo</label>
+                      <input id="editar-nome" type="text" class="form-control" required>
+                    </div>
+                    <div class="col-12">
+                      <label class="form-label" for="editar-email">E-mail</label>
+                      <input id="editar-email" type="email" class="form-control" autocomplete="email" required>
+                    </div>
+                    <div class="col-md-6">
+                      <label class="form-label" for="editar-senha">Nova senha</label>
+                      <input id="editar-senha" type="password" class="form-control" minlength="8" autocomplete="new-password" placeholder="Deixe vazio para manter">
+                      <div class="form-text">Mínimo de 8 caracteres.</div>
+                    </div>
+                    <div class="col-md-6">
+                      <label class="form-label" for="editar-plano">Plano</label>
+                      <select id="editar-plano" class="form-select">
+                        <option value="30">30 dias</option>
+                        <option value="60">60 dias</option>
+                        <option value="90">90 dias</option>
+                        <option value="365">365 dias</option>
+                        <option value="vitalicia">Vitalícia</option>
+                      </select>
+                    </div>
+                    <div class="col-12">
+                      <div class="form-check form-switch">
+                        <input id="editar-ativo" class="form-check-input" type="checkbox" role="switch">
+                        <label class="form-check-label" for="editar-ativo">Assinante ativo</label>
+                      </div>
+                    </div>
+                  </form>
+                  <p id="editar-message" class="form-message" role="status"></p>
+                </div>
+                <div class="modal-footer">
+                  <button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">Cancelar</button>
+                  <button id="editar-salvar" type="button" class="btn btn-primary">Salvar alterações</button>
+                </div>
+              </div>
+            </div>
+          </div>
+
         </div>
       </div>
       <footer class="app-footer">

@@ -175,6 +175,7 @@ function cartaoUsuario(user) {
   const meta = document.createElement('div');
   meta.className = 'user-meta mt-3';
   meta.append(badge(user.device_hash ? `Dispositivo: ${user.device_hash}` : 'Sem dispositivo'));
+  if (!user.ativo) meta.append(badge('Inativo'));
   if (user.device_hash && !user.liberado) {
     const release = document.createElement('button');
     release.className = 'btn btn-sm btn-primary';
@@ -184,8 +185,9 @@ function cartaoUsuario(user) {
       release.disabled = true;
       try {
         await api(`/api/admin/usuarios/${user.id}/liberar`, {method: 'POST'});
-        message('#admin-list-message', 'Licença liberada.');
+        // A mensagem vem depois do recarregamento, que a limparia.
         await loadUsers();
+        message('#admin-list-message', 'Licença liberada.');
       } catch (error) {
         message('#admin-list-message', error.message, true);
         release.disabled = false;
@@ -195,10 +197,60 @@ function cartaoUsuario(user) {
   } else if (user.liberado) {
     meta.append(badge('Liberada'));
   }
+  const edit = document.createElement('button');
+  edit.className = 'btn btn-sm btn-outline-secondary';
+  edit.type = 'button';
+  edit.textContent = 'Editar';
+  edit.onclick = () => abrirEdicao(user);
+  meta.append(edit);
   body.append(meta);
   item.append(body);
   return item;
 }
+
+// Edição dos dados gerais do assinante -----------------------------------
+
+let assinanteEmEdicao = null;
+
+function abrirEdicao(user) {
+  assinanteEmEdicao = user;
+  $('#editar-nome').value = user.nome || '';
+  $('#editar-email').value = user.email || '';
+  $('#editar-senha').value = '';
+  $('#editar-plano').value = user.plano_dias ? String(user.plano_dias) : 'vitalicia';
+  $('#editar-ativo').checked = user.ativo !== false;
+  message('#editar-message', '');
+  bootstrap.Modal.getOrCreateInstance(document.querySelector('#editar-assinante')).show();
+}
+
+$('#editar-salvar').addEventListener('click', async () => {
+  if (!assinanteEmEdicao) return;
+  const botao = $('#editar-salvar');
+  botao.disabled = true;
+  message('#editar-message', '');
+  try {
+    const plano = $('#editar-plano').value;
+    await api(`/api/admin/usuarios/${assinanteEmEdicao.id}`, {
+      method: 'PUT',
+      body: JSON.stringify({
+        nome: $('#editar-nome').value,
+        email: $('#editar-email').value,
+        senha: $('#editar-senha').value,
+        planoDias: plano === 'vitalicia' ? null : Number(plano),
+        ativo: $('#editar-ativo').checked,
+      }),
+    });
+    bootstrap.Modal.getOrCreateInstance(document.querySelector('#editar-assinante')).hide();
+    // Recarrega primeiro: `loadUsers` limpa a mensagem da lista, então
+    // anunciamos o sucesso depois, não antes.
+    await loadUsers();
+    message('#admin-list-message', 'Assinante atualizado.');
+  } catch (error) {
+    message('#editar-message', error.message, true);
+  } finally {
+    botao.disabled = false;
+  }
+});
 
 function badge(texto) {
   const element = document.createElement('span');

@@ -267,6 +267,71 @@ class BancoLicencas {
     parameters: {'ativo': ativo, 'usuarioId': usuarioId},
   );
 
+  /// Atualiza os dados gerais de um assinante.
+  ///
+  /// Só `USUARIO` é editável: um administrador troca a própria senha pela área
+  /// de conta, e mexer no papel de alguém por aqui abriria escalonamento de
+  /// privilégio. A senha só é trocada quando informada.
+  Future<Map<String, Object?>> atualizarUsuario(
+    int usuarioId, {
+    String? nome,
+    String? email,
+    String? senha,
+    required int? planoDias,
+    bool? ativo,
+  }) async {
+    if (!planosPermitidos.contains(planoDias)) {
+      throw ArgumentError('Plano inválido.');
+    }
+    final atual = await _rows(
+      '''SELECT id, nome, email, papel FROM usuarios
+        WHERE id = @usuarioId FOR UPDATE''',
+      {'usuarioId': usuarioId},
+    );
+    if (atual.isEmpty) throw StateError('Usuário não encontrado.');
+    final row = atual.single;
+    if (row['papel'] != 'USUARIO') {
+      throw ArgumentError('Só dados de assinante podem ser editados aqui.');
+    }
+
+    final novoNome = (nome ?? row['nome']! as String).trim();
+    if (novoNome.isEmpty) throw ArgumentError('Informe o nome.');
+    final novoEmail = _normalizarEmail(email ?? row['email']! as String);
+    if (novoEmail.isEmpty) throw ArgumentError('Informe o e-mail.');
+
+    final credenciais = senha == null || senha.isEmpty
+        ? null
+        : _hashSenha(senha);
+    try {
+      final rows = await _rows(
+        '''UPDATE usuarios SET
+            nome = @nome,
+            email = @email,
+            plano_dias = @planoDias,
+            ativo = COALESCE(@ativo, ativo)
+            ${credenciais == null ? '' : ', senha_hash = @hash, senha_salt = @salt'}
+          WHERE id = @usuarioId AND papel = 'USUARIO'
+          RETURNING id,nome,email,papel,plano_dias,ativo,criado_em''',
+        {
+          'nome': novoNome,
+          'email': novoEmail,
+          'planoDias': planoDias,
+          'ativo': ativo,
+          'usuarioId': usuarioId,
+          if (credenciais != null) 'hash': credenciais.hash,
+          if (credenciais != null) 'salt': credenciais.salt,
+        },
+      );
+      if (rows.isEmpty) throw StateError('Usuário não encontrado.');
+      return rows.single;
+    } on ServerException catch (erro) {
+      if (erro.code == '23505') {
+        throw StateError('Já existe um usuário com este e-mail.');
+      }
+      rethrow;
+    }
+  }
+
   Future<Map<String, Object?>> registrarDispositivo({
     required int usuarioId,
     required String deviceCode,

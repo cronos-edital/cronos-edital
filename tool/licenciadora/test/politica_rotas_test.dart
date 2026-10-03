@@ -148,4 +148,26 @@ void main() {
       );
     }
   });
+
+  test('permite atualizar os dados do assinante apenas para ADMIN', () {
+    final acesso = routeAccessFor(
+      ServiceMode.combined,
+      'PUT',
+      '/api/admin/usuarios/42',
+    );
+
+    expect(acesso.requiresSession, isTrue);
+    expect(acesso.allowsRole('ADMIN'), isTrue);
+    expect(acesso.allowsRole('USUARIO'), isFalse);
+    // O assinante não edita a própria conta pelo painel; o `id` do dono não
+    // pode virar um `PUT` genérico.
+    expect(
+      routeAccessFor(
+        ServiceMode.public,
+        'PUT',
+        '/api/admin/usuarios/42',
+      ).isDenied,
+      isTrue,
+    );
+  });
 }
