@@ -210,6 +210,134 @@ class CatalogoPremiumSecurity {
     return dados;
   }
 
+  /// Limpa os campos residuais que o catálogo legado carrega.
+  ///
+  /// Dez editais publicados chegam com `titulo` e `orgao` vazios, `banca`
+  /// preenchida com a linha decorativa de `=` e `cargo` com o rótulo da ficha
+  /// informativa: o publicizador não casou o marcador premium e caiu no ramo
+  /// legado do parser. Não é possível corrigir na origem, porque o catálogo é
+  /// publicado por um repositório de terceiro, então o app neutraliza o resíduo
+  /// antes de exibir.
+  ///
+  /// `titulo`, `orgao` e `ano` são derivados de `descricao` e do nome da pasta
+  /// quando faltam. `banca` nunca é inventada: sem dado real, fica vazia. Os
+  /// campos usados na verificação de integridade (`sha256`, `tamanhoBytes`,
+  /// `arquivo`) passam intactos, porque reescrevê-los invalidaria a assinatura.
+  static Map<String, dynamic> limparParaExibicao(dynamic edital) {
+    if (edital is! Map) {
+      throw const FormatException('Edital premium inválido.');
+    }
+    final limpo = Map<String, dynamic>.from(edital);
+    final descricao = _campo(limpo, 'descricao');
+    final pasta = _nomeDaPasta(limpo['arquivo']);
+
+    final orgao = _campo(limpo, 'orgao');
+    final orgaoDerivado = orgao.isNotEmpty
+        ? orgao
+        : _orgaoDaDescricao(descricao);
+
+    final titulo = _campo(limpo, 'titulo');
+    final tituloDerivado = titulo.isNotEmpty
+        ? titulo
+        : (pasta.isNotEmpty
+              ? pasta
+              : (orgaoDerivado.isNotEmpty
+                    ? orgaoDerivado
+                    : _campo(limpo, 'id')));
+
+    // O ano da descrição vale mais que o do catálogo: quando o publicizador não
+    // acha a data, ele grava o ano corrente como default, e o item fica com um
+    // ano que não é o do edital.
+    final anoDaDescricao = _anoDaDescricao(descricao);
+    final ano = anoDaDescricao ?? _campo(limpo, 'ano');
+
+    return {
+      ...limpo,
+      'titulo': tituloDerivado,
+      'orgao': orgaoDerivado,
+      'banca': _campo(limpo, 'banca'),
+      'cargo': _campo(limpo, 'cargo'),
+      'ano': ano,
+    };
+  }
+
+  /// Aplica [limparParaExibicao] a uma lista de editais.
+  static List<Map<String, dynamic>> limparListaParaExibicao(
+    Iterable<Map<String, dynamic>> editais,
+  ) => editais.map(limparParaExibicao).toList();
+
+  /// Lê um campo de exibição, descartando resíduo de parser.
+  ///
+  /// Só descarta valores que não são conteúdo: linha decorativa, rótulo da
+  /// ficha informativa e o placeholder `A definir`. Um ponto e vírgula ou um
+  /// hífen legítimo nunca é removido.
+  static String _campo(Map<String, dynamic> edital, String nome) {
+    final valor = (edital[nome] ?? '').toString().trim();
+    if (valor.isEmpty) return '';
+    if (valor.contains('FICHA INFORMATIVA')) return '';
+    if (valor.contains('====')) return '';
+    if (valor.toLowerCase() == 'a definir') return '';
+    return valor;
+  }
+
+  /// Nome da pasta que guarda o edital, já decodificado de percent-encoding.
+  static String _nomeDaPasta(Object? arquivo) {
+    final valor = (arquivo ?? '').toString().trim();
+    if (valor.isEmpty) return '';
+    final segmentos = _decodificarPercent(valor).split('/');
+    if (segmentos.length < 2) return '';
+    return _campo({'pasta': segmentos[segmentos.length - 2]}, 'pasta');
+  }
+
+  /// Órgão da linha `ÓRGÃO - EDITAL ...` da descrição.
+  static String _orgaoDaDescricao(String descricao) {
+    if (descricao.isEmpty) return '';
+    final separador = RegExp(
+      r'\s+-\s+EDITAL',
+      caseSensitive: false,
+    ).firstMatch(descricao);
+    if (separador == null || separador.start == 0) return '';
+    return descricao.substring(0, separador.start).trim();
+  }
+
+  /// Ano do edital na descrição, quando presente.
+  static String? _anoDaDescricao(String descricao) {
+    if (descricao.isEmpty) return null;
+    final separador = RegExp(
+      r'\s+-\s+EDITAL',
+      caseSensitive: false,
+    ).firstMatch(descricao);
+    if (separador == null) return null;
+    final ano = RegExp(
+      r'(19|20)\d{2}',
+    ).firstMatch(descricao.substring(separador.end));
+    return ano?.group(0);
+  }
+
+  /// Decodifica sequências `%XX` sem falhar em acento já literal.
+  ///
+  /// `Uri.decodeFull` rejeita o caminho inteiro quando encontra um caractere não
+  /// ASCII ao lado de sequências válidas, o que acontece com editais escritos à
+  /// mão. Decodificar sequência por sequência preserva o resto do texto.
+  static String _decodificarPercent(String valor) {
+    if (!valor.contains('%')) return valor;
+    final bytes = <int>[];
+    for (var indice = 0; indice < valor.length; indice++) {
+      final caractere = valor[indice];
+      if (caractere == '%' && indice + 2 < valor.length) {
+        final hexadecimal = valor.substring(indice + 1, indice + 3);
+        final byte = int.tryParse(hexadecimal, radix: 16);
+        if (byte != null) {
+          bytes.add(byte);
+          indice += 2;
+          continue;
+        }
+      }
+      bytes.addAll(utf8.encode(caractere));
+    }
+    return utf8.decode(bytes);
+  }
+
   static bool _origemPermitida(String arquivo) {
     final valor = arquivo.trim();
     final uri = Uri.tryParse(valor);
