@@ -235,35 +235,40 @@ class _TelaEditaisPremiumState extends State<TelaEditaisPremium> {
       normalizarUrlPremium(valor, baseUrl: _kCatalogUrl);
 
   Map<String, dynamic> _normalizarItem(Map<String, dynamic> item) {
+    // O catálogo é publicado por um repositório de terceiro e 10 editais ainda
+    // chegam com resíduo do parser: banca decorativa de `=`, cargo com o rótulo
+    // da ficha e título vazio. Limpa antes de derivar os campos exibidos, sem
+    // tocar nos campos de integridade.
+    final limpo = CatalogoPremiumSecurity.limparParaExibicao(item);
     final titulo =
-        (item['titulo'] ?? item['orgao'] ?? item['nome'] ?? 'Edital Premium')
+        (limpo['titulo'] ?? limpo['orgao'] ?? limpo['nome'] ?? 'Edital Premium')
             .toString()
             .trim();
-    final cargo = (item['cargo'] ?? '').toString().trim();
-    final banca = (item['banca'] ?? 'A definir').toString().trim();
-    final orgao = (item['orgao'] ?? '').toString().trim();
-    final ano = item['ano']?.toString() ?? '';
+    final cargo = (limpo['cargo'] ?? '').toString().trim();
+    final banca = (limpo['banca'] ?? '').toString().trim();
+    final orgao = (limpo['orgao'] ?? '').toString().trim();
+    final ano = limpo['ano']?.toString() ?? '';
     final dataProva =
-        (item['dataProva'] ??
-                item['dataDaProva'] ??
-                item['provaData'] ??
-                item['examDate'] ??
-                item['dataProvaObjetiva'])
+        (limpo['dataProva'] ??
+                limpo['dataDaProva'] ??
+                limpo['provaData'] ??
+                limpo['examDate'] ??
+                limpo['dataProvaObjetiva'])
             ?.toString();
     final salario =
-        (item['salario'] ??
-                item['salarioInicial'] ??
-                item['remuneracao'] ??
-                item['remuneracaoInicial'] ??
-                item['salary'] ??
-                item['vencimento'])
+        (limpo['salario'] ??
+                limpo['salarioInicial'] ??
+                limpo['remuneracao'] ??
+                limpo['remuneracaoInicial'] ??
+                limpo['salary'] ??
+                limpo['vencimento'])
             ?.toString();
-    final tags = (item['tags'] is List)
-        ? (item['tags'] as List).map((t) => t.toString()).toList()
+    final tags = (limpo['tags'] is List)
+        ? (limpo['tags'] as List).map((t) => t.toString()).toList()
         : <String>[];
 
     return {
-      'id': (item['id'] ?? _slug([titulo, cargo, ano].join(' '))).toString(),
+      'id': (limpo['id'] ?? _slug([titulo, cargo, ano].join(' '))).toString(),
       'titulo': titulo,
       'cargo': cargo,
       'banca': banca,
@@ -272,13 +277,13 @@ class _TelaEditaisPremiumState extends State<TelaEditaisPremium> {
       'dataProva': dataProva,
       'salario': salario,
       'tags': tags,
-      'imageUrl': _resolverUrl(item['imagem']?.toString()),
-      'fileUrl': _resolverUrl(item['arquivo']?.toString()),
-      'sha256': (item['sha256'] ?? '').toString().toLowerCase(),
-      'tamanhoBytes': item['tamanhoBytes'],
+      'imageUrl': _resolverUrl(limpo['imagem']?.toString()),
+      'fileUrl': _resolverUrl(limpo['arquivo']?.toString()),
+      'sha256': (limpo['sha256'] ?? '').toString().toLowerCase(),
+      'tamanhoBytes': limpo['tamanhoBytes'],
       'catalogVersion':
-          item['catalogVersion'] ?? CatalogoPremiumSecurity.versaoSchema,
-      'catalogoAssinado': item['catalogoAssinado'] == true,
+          limpo['catalogVersion'] ?? CatalogoPremiumSecurity.versaoSchema,
+      'catalogoAssinado': limpo['catalogoAssinado'] == true,
     };
   }
 

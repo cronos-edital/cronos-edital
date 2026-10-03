@@ -7,10 +7,14 @@ Substitui o item "P3 — Backlog de auditoria técnica" de #16. A correção app
 foi feita em #16 (`fix/16-block-legacy-catalog-import`): o catálogo legado sem envelope
 não é mais importado. O que falta é o publicizador.
 
-Nenhuma implementação foi feita nesta issue. Este documento é análise e passo a passo.
-A medição de 2026-10-03 abaixo foi refeita contra o estado real do `main`
-(`a97c8fb`) e do deploy vivo; onde a versão anterior deste documento divergia, a
-correção está anotada na seção 1.1.
+Este documento continua sendo a análise e o passo a passo para o publicizador e
+para o catálogo assinado. A correção defensiva de exibição do app foi implementada
+depois da medição, no merge `1e8b96c`: ela neutraliza o resíduo legado antes de
+montar a lista, mas não substitui o publicizador correto e assinado.
+
+A medição de 2026-10-03 abaixo foi refeita contra o estado real do deploy vivo;
+onde a versão anterior deste documento divergia, a correção está anotada na seção
+1.1.
 
 ## 1. Situação verificada em 2026-10-03
 
@@ -52,13 +56,13 @@ origem não faz sentido**; a verificação de integridade tem de ser por edital
    `ea489f1fca9499c31f610a71b0db11eb93d4e63b7664867b80b64804234cc38c` — payload com
    `atualizadoEm` no envelope e `sha256`/`tamanhoBytes` reais nos 113 itens. Margem
    sobre o limite do app: 22x. A conclusão não muda; o número era errado.
-5. **O `catalog.json` do painel não é normalizado na resposta.** A limpeza de
-   `titulo`/`orgao`/`banca` acontece na exibição, em
-   `catalogoPremiumResumo` (`tool/licenciadora/lib/catalogo_premium.dart`), não no
-   corpo servido. Medido no corpo do painel: os mesmos 10 itens com `titulo`/`orgao`
-   vazios e `banca` com resíduo de `====`. Aplicando `catalogoPremiumResumo` a esses
-   113 itens, o resultado é 0 sem título, 0 sem órgão, 0 sem ano, 17 sem banca e 0
-   resíduos decorativos.
+5. **O `catalog.json` do painel não é normalizado na resposta.** O corpo servido
+   ainda tem os 10 itens com `titulo`/`orgao` vazios e `banca` com resíduo de
+   `====`. A lista do painel já aplicava `catalogoPremiumResumo`
+   (`tool/licenciadora/lib/catalogo_premium.dart`), mas o app não. Desde o merge
+   `1e8b96c`, o app aplica `CatalogoPremiumSecurity.limparParaExibicao` antes de
+   exibir: sobre os 113 itens o resultado é 0 resíduos, 0 sem título, 0 sem órgão,
+   0 sem ano e 17 sem banca. Isso é defesa de exibição, não correção do catálogo.
 
 ### 1.2 Dados do catálogo legado que não podem ser migrados como estão
 
@@ -256,8 +260,9 @@ publicizador precisa de um teste de paridade, não de suposição.
 
 ## 5. Passo a passo de implementação
 
-Nenhum passo abaixo foi executado. A ordem é deliberada: o publicizador é corrigido e
-assinado antes de qualquer mudança no app, para que o app nunca aponte para um
+A Fase C ganhou a defesa de exibição no merge `1e8b96c`; os demais passos abaixo
+continuam pendentes. A ordem é deliberada: o publicizador é corrigido e assinado
+antes de qualquer mudança de confiança no app, para que o app nunca aponte para um
 catálogo que ainda não existe.
 
 ### Fase A — Publicizador (repositório `michel-softwares/Editais-Premium`)
@@ -294,18 +299,22 @@ catálogo que ainda não existe.
 
 ### Fase C — App (`app_concursos`)
 
-10. Trocar a chave pública provisória
+10. Concluído no merge `1e8b96c`: limpar somente os campos de exibição do catálogo
+    legado antes da lista, preservando `arquivo`, `sha256` e `tamanhoBytes`.
+    `test/catalogo_campos_decorativos_test.dart` cobre o resíduo de `=`, título/
+    órgão/cargo perdidos e o ano default incorreto.
+11. Trocar a chave pública provisória
     (`sBIHJPgT0mEUgCw-PSzNKexT8Zgq-WaeYVQCPxEq6zs=`) pela oficial em
     `catalogo_premium_security.dart:29-30`, com teste de regressão do pin.
-11. Adicionar revalidação condicional com `If-None-Match` em
+12. Adicionar revalidação condicional com `If-None-Match` em
     `tela_editais_premium.dart:143` para cair em 304, mantendo o parâmetro `t` que já
     existe para evitar cache obsoleto de CDN.
-12. Consumir o catálogo assinado pelo mesmo caminho de `validarCatalogo()` já existente
+13. Consumir o catálogo assinado pelo mesmo caminho de `validarCatalogo()` já existente
     — sem caminho novo, sem exceção. `validarCatalogoParaListagem()` continua existindo
     apenas para o legado e some quando o legado sair.
-13. `flutter test test/catalogo_premium_security_test.dart` e o quality job do CI, com
+14. `flutter test test/catalogo_premium_security_test.dart` e o quality job do CI, com
     formatação pela imagem `henrique/flutter-android-ci:3.44.9-android-sdk`.
-14. Só se a decisão de ambiente mudar: ampliar a allowlist em
+15. Só se a decisão de ambiente mudar: ampliar a allowlist em
     `catalogo_premium_security.dart:20-25` e `_origemPermitida()` em `:213`, com teste
     que rejeite origem fora da lista.
 
