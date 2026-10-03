@@ -26,8 +26,9 @@
 
 ## License issuer and issue #16
 
-- `tool/licenciadora/` is the license issuer: HTTP server, SQLite store and web panel for signing Ed25519 license tokens. It is a standalone Dart package with its own `pubspec.yaml`, so the app build ignores it and `flutter analyze`/`flutter test` do not cover it. Run `dart analyze` and `dart test` inside that folder.
-- The Ed25519 private key lives only outside the repository, in a local `.env` (gitignored) or a deployment secret. Its public counterpart must match `publicKeyBase64` in `lib/servicos/offline_license.dart`; a mismatch makes every issued license fail verification.
+- `tool/licenciadora/` is the license issuer: HTTP server, Neon PostgreSQL store and web panel for signing Ed25519 license tokens. It is a standalone Dart package with its own `pubspec.yaml`, so the app build ignores it and `flutter analyze`/`flutter test` do not cover it. Run `dart analyze` and `dart test` inside that folder.
+- The Vercel project `licenciadora` connects to Neon resource `cronos-licenciadora-db`; its provider-managed `DATABASE_URL` must retain TLS. SQLite and container volumes are not valid production persistence on Vercel.
+- The Ed25519 private key lives only outside the repository, in a local `.env` (gitignored) or Vercel secret. Its public counterpart must match `publicKeyBase64` in `lib/servicos/offline_license.dart`; a mismatch makes every issued license fail verification.
 - The issuer payload contract is exactly `deviceCode`, `expiresAt` and `products`, mirroring `OfflineLicenseVerifier.verify()`. The earlier generator emitted `deviceHash`/`validoAte` and demanded a UUID device code, so no license it produced could activate Premium.
 - Device codes are `^[A-Z0-9_-]{22}$`. A null validity now falls back to 365 days instead of emitting a token the app rejects for lack of expiry. Plan days map to `premium_monthly` below 365 and `premium_yearly` at 365 or more.
 - `tool/licenciadora/test/licenca_generator_test.dart` replicates the app verifier rules, because `offline_license.dart` cannot be imported there (it depends on Flutter). Update it whenever the verifier changes.
@@ -49,9 +50,10 @@
 
 ## Signed premium catalog and issue #17
 
-- Issue #17 owns the signed-catalog publisher work that used to be the P3 item of #16. Documented in `DOCS/ISSUE_17_CATALOGO_PUBLISHER_PAGES.md`; no implementation exists yet.
-- Decision: the signed catalog endpoint stays on `raw.githubusercontent.com`. GitHub Pages is for catalog documentation only, Cloudflare Pages is out. `michel-softwares.github.io` is a user domain serving any repo of that user, which widens the origin surface beyond `raw.githubusercontent.com` plus the repository/branch pin.
-- `CatalogoPremiumSecurity._origemPermitida` accepts only absolute URLs under `raw.githubusercontent.com/michel-softwares/Editais-Premium/`, or relative URLs. Switching hosts is a security change in the app, not configuration.
+- Issue #17 owns the signed-catalog publisher work that used to be the P3 item of #16. The public catalog is served by the licensing panel at `https://cronoseditais.vercel.app/catalog.json`, which forwards to the official repository; signed production publication remains pending.
+- Decision: the app reads the catalog from the licensing panel, which forwards to `raw.githubusercontent.com/michel-softwares/Editais-Premium/`. The panel is the single Vercel project for Cronos Edital and also proxies edital files and card images, always with TLS and a restrictive extension allowlist. GitHub Pages is out.
+- `CatalogoPremiumSecurity._origemPermitida` accepts relative URLs, absolute URLs on the panel host `cronoseditais.vercel.app`, and absolute URLs under `raw.githubusercontent.com/michel-softwares/Editais-Premium/`. Any other host is rejected.
+- The panel normalizes the legacy catalog at the edge: `catalogoPremiumResumo` derives missing `titulo` from the edital folder, `orgao` from the `ÓRGÃO - EDITAL ...` pattern in `descricao`, and `ano` from the edital reference. Banca is never invented. Measured on 2026-10-03: 113 editais, 0 without title, 113 with órgão and ano, 96 with banca, 0 parsing residues.
 - Legacy catalog defects measured on the published file: 9 editais with empty `titulo`/`orgao` and a decorative-line residue in `banca`, all with `ano: 2026` while 7 describe 2022 editais, `cargo` filled with the ficha-informativa label, 103 of 112 sharing one generic `descricao`, 7 with `banca: "A definir"`. Causes are in the publisher parser (exact-string premium marker missing `CONCURSOS`; two `.txt` per TJPI folder picked by `readdir` order).
 - Publisher pipeline today is `build-catalog.yml` running `node scripts/build-catalog.mjs . catalog.json` plus an auto-commit. It computes no hash, no size, no signature, and no private key is in the repository.
 
