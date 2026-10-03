@@ -1,0 +1,10 @@
+.git
+.dart_tool
+.vercel
+.agents
+.claude
+build
+data
+.env
+.env.*
+!.env.example

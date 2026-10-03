@@ -16,6 +16,11 @@ analyzer:
     - windows/**
     - macos/**
     - linux/**
+    # Pacote Dart independente: tem pubspec e analysis_options próprios,
+    # resolvidos contra as próprias dependências. Analisar pela raiz faria o
+    # analyzer resolver os imports do painel contra o aplicativo. A pasta é
+    # verificada pelo quality com `dart analyze` e `dart test` dentro dela.
+    - tool/licenciadora/**
 include: package:flutter_lints/flutter.yaml
 
 linter:

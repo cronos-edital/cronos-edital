@@ -14,7 +14,13 @@ class CatalogoPremiumSecurity {
   static const int tamanhoMaximoCatalogo = 2 * 1024 * 1024;
   static const int tamanhoMaximoArquivo = 100 * 1024 * 1024;
   static const int quantidadeMaximaEditais = 500;
-  static const String _hostDistribuicao = 'raw.githubusercontent.com';
+
+  /// Painel único do Cronos Edital, que serve o catálogo e encaminha os
+  /// arquivos do repositório oficial.
+  static const String _hostPainel = 'cronoseditais.vercel.app';
+
+  /// Origem oficial de distribuição, mantida para compatibilidade.
+  static const String _hostOrigem = 'raw.githubusercontent.com';
   static const String _caminhoDistribuicao =
       '/michel-softwares/Editais-Premium/';
 
@@ -212,9 +218,10 @@ class CatalogoPremiumSecurity {
       return !valor.startsWith('/') &&
           !valor.split('/').any((segmento) => segmento == '..');
     }
-    return uri.scheme == 'https' &&
-        uri.host.toLowerCase() == _hostDistribuicao &&
-        uri.path.startsWith(_caminhoDistribuicao);
+    if (uri.scheme != 'https') return false;
+    final host = uri.host.toLowerCase();
+    if (host == _hostPainel) return true;
+    return host == _hostOrigem && uri.path.startsWith(_caminhoDistribuicao);
   }
 
   static Uint8List _decodificar(String valor) =>

@@ -1,0 +1,409 @@
+import 'dart:convert';
+import 'dart:math';
+import 'dart:typed_data';
+
+import 'package:crypto/crypto.dart';
+import 'package:postgres/postgres.dart';
+
+import 'licenca_generator.dart';
+
+const planosPermitidos = <int?>[30, 60, 90, 365, null];
+
+/// Repositório PostgreSQL para a licenciadora.
+///
+/// A URL deve usar TLS, como a `DATABASE_URL` criada pela integração Neon da
+/// Vercel. O pool reduz conexões concorrentes no ambiente serverless.
+class BancoLicencas {
+  BancoLicencas._(this._pool);
+
+  final Pool<void> _pool;
+
+  static Future<BancoLicencas> conectar({required String databaseUrl}) async {
+    final url = databaseUrl.trim();
+    if (url.isEmpty) {
+      throw ArgumentError('DATABASE_URL não foi configurada.');
+    }
+    final uri = Uri.tryParse(url);
+    if (uri == null ||
+        (uri.scheme != 'postgres' && uri.scheme != 'postgresql') ||
+        uri.host.isEmpty) {
+      throw ArgumentError('DATABASE_URL deve ser uma URL PostgreSQL válida.');
+    }
+    if (uri.queryParameters['sslmode'] == 'disable') {
+      throw ArgumentError('DATABASE_URL deve usar TLS.');
+    }
+
+    // Neon inclui `channel_binding`, que o driver PostgreSQL Dart ainda não
+    // reconhece. TLS continua obrigatório por `sslmode=require`.
+    final urlCompativel = uri
+        .replace(
+          queryParameters: {
+            for (final entry in uri.queryParameters.entries)
+              if (entry.key != 'channel_binding') entry.key: entry.value,
+          },
+        )
+        .toString();
+    final separador = urlCompativel.contains('?') ? '&' : '?';
+    final pool = Pool<void>.withUrl(
+      '$urlCompativel${urlCompativel.contains('max_connection_count=') ? '' : '${separador}max_connection_count=4'}'
+      '${urlCompativel.contains('max_connection_age=') ? '' : '&max_connection_age=300'}'
+      '${urlCompativel.contains('max_session_use=') ? '' : '&max_session_use=60'}',
+    );
+    final banco = BancoLicencas._(pool);
+    try {
+      await banco._inicializar();
+      return banco;
+    } on Object {
+      await pool.close(force: true);
+      rethrow;
+    }
+  }
+
+  Future<void> _inicializar() async {
+    final statements = <String>[
+      '''
+    CREATE TABLE IF NOT EXISTS usuarios (
+      id BIGSERIAL PRIMARY KEY,
+      nome TEXT NOT NULL,
+      email TEXT NOT NULL UNIQUE,
+      senha_hash TEXT NOT NULL,
+      senha_salt TEXT NOT NULL,
+      papel TEXT NOT NULL CHECK (papel IN ('ADMIN', 'USUARIO')),
+      plano_dias INTEGER,
+      ativo BOOLEAN NOT NULL DEFAULT TRUE,
+      criado_em TIMESTAMPTZ NOT NULL
+    )''',
+      '''
+    CREATE TABLE IF NOT EXISTS dispositivos (
+      id BIGSERIAL PRIMARY KEY,
+      usuario_id BIGINT NOT NULL UNIQUE REFERENCES usuarios(id),
+      device_hash TEXT NOT NULL UNIQUE,
+      criado_em TIMESTAMPTZ NOT NULL,
+      liberado BOOLEAN NOT NULL DEFAULT FALSE
+    )''',
+      '''
+    CREATE TABLE IF NOT EXISTS licencas (
+      id BIGSERIAL PRIMARY KEY,
+      usuario_id BIGINT NOT NULL REFERENCES usuarios(id),
+      dispositivo_id BIGINT NOT NULL REFERENCES dispositivos(id),
+      codigo TEXT NOT NULL,
+      plano_dias INTEGER,
+      emitido_em TIMESTAMPTZ NOT NULL,
+      valido_ate TIMESTAMPTZ,
+      ativa BOOLEAN NOT NULL DEFAULT TRUE
+    )''',
+      '''
+    CREATE TABLE IF NOT EXISTS sessoes (
+      token_hash TEXT PRIMARY KEY,
+      usuario_id BIGINT NOT NULL REFERENCES usuarios(id),
+      expira_em TIMESTAMPTZ NOT NULL
+    )''',
+      'CREATE INDEX IF NOT EXISTS sessoes_expira_em_idx ON sessoes(expira_em)',
+      'CREATE INDEX IF NOT EXISTS licencas_usuario_ativa_idx ON licencas(usuario_id) WHERE ativa',
+    ];
+    for (final statement in statements) {
+      await _pool.execute(statement);
+    }
+  }
+
+  Future<void> garantirAdmin({
+    required String email,
+    required String senha,
+  }) async {
+    final existente = await _rows(
+      'SELECT id FROM usuarios WHERE papel = @papel LIMIT 1',
+      {'papel': 'ADMIN'},
+    );
+    if (existente.isNotEmpty) return;
+
+    final credenciais = _hashSenha(senha);
+    await _pool.execute(
+      Sql.named('''INSERT INTO usuarios
+        (nome, email, senha_hash, senha_salt, papel, criado_em)
+        VALUES (@nome, @email, @hash, @salt, @papel, @criadoEm)'''),
+      parameters: {
+        'nome': 'Administrador',
+        'email': _normalizarEmail(email),
+        'hash': credenciais.hash,
+        'salt': credenciais.salt,
+        'papel': 'ADMIN',
+        'criadoEm': DateTime.now().toUtc(),
+      },
+    );
+  }
+
+  Future<Map<String, Object?>?> autenticar(String email, String senha) async {
+    final rows = await _rows(
+      'SELECT * FROM usuarios WHERE email = @email AND ativo = TRUE LIMIT 1',
+      {'email': _normalizarEmail(email)},
+    );
+    if (rows.isEmpty) return null;
+    final row = rows.first;
+    if (!_verificarSenha(
+      senha,
+      row['senha_salt']! as String,
+      row['senha_hash']! as String,
+    )) {
+      return null;
+    }
+    return _usuario(row);
+  }
+
+  Future<String> criarSessao(int usuarioId) async {
+    final token = _token(32);
+    await _pool.execute(
+      Sql.named('''INSERT INTO sessoes (token_hash, usuario_id, expira_em)
+        VALUES (@hash, @usuarioId, @expiraEm)'''),
+      parameters: {
+        'hash': _hashToken(token),
+        'usuarioId': usuarioId,
+        'expiraEm': DateTime.now().toUtc().add(const Duration(hours: 12)),
+      },
+    );
+    return token;
+  }
+
+  Future<Map<String, Object?>?> usuarioDaSessao(String? token) async {
+    if (token == null || token.isEmpty) return null;
+    final rows = await _rows(
+      '''SELECT u.* FROM sessoes s JOIN usuarios u ON u.id = s.usuario_id
+      WHERE s.token_hash = @hash AND s.expira_em > @agora AND u.ativo = TRUE''',
+      {'hash': _hashToken(token), 'agora': DateTime.now().toUtc()},
+    );
+    return rows.isEmpty ? null : _usuario(rows.first);
+  }
+
+  Future<void> encerrarSessao(String? token) async {
+    if (token == null || token.isEmpty) return;
+    await _pool.execute(
+      Sql.named('DELETE FROM sessoes WHERE token_hash = @hash'),
+      parameters: {'hash': _hashToken(token)},
+    );
+  }
+
+  Future<List<Map<String, Object?>>> listarUsuarios() => _rows('''
+    SELECT u.id,u.nome,u.email,u.papel,u.plano_dias,u.ativo,u.criado_em,
+      d.device_hash, d.liberado, l.valido_ate, l.ativa
+    FROM usuarios u
+    LEFT JOIN dispositivos d ON d.usuario_id = u.id
+    LEFT JOIN licencas l ON l.usuario_id = u.id AND l.ativa = TRUE
+    WHERE u.papel = 'USUARIO' ORDER BY u.id DESC
+  ''');
+
+  Future<Map<String, Object?>> criarUsuario({
+    required String nome,
+    required String email,
+    required String senha,
+    required int? planoDias,
+  }) async {
+    if (!planosPermitidos.contains(planoDias)) {
+      throw ArgumentError('Plano inválido.');
+    }
+    final credenciais = _hashSenha(senha);
+    try {
+      final rows = await _rows(
+        '''INSERT INTO usuarios
+          (nome,email,senha_hash,senha_salt,papel,plano_dias,criado_em)
+          VALUES (@nome,@email,@hash,@salt,'USUARIO',@planoDias,@criadoEm)
+          RETURNING id,nome,email,papel,plano_dias,ativo,criado_em''',
+        {
+          'nome': nome.trim(),
+          'email': _normalizarEmail(email),
+          'hash': credenciais.hash,
+          'salt': credenciais.salt,
+          'planoDias': planoDias,
+          'criadoEm': DateTime.now().toUtc(),
+        },
+      );
+      return rows.single;
+    } on ServerException catch (erro) {
+      if (erro.code == '23505') {
+        throw StateError('Já existe um usuário com este e-mail.');
+      }
+      rethrow;
+    }
+  }
+
+  Future<Map<String, Object?>?> minhaLicenca(int usuarioId) async {
+    final rows = await _rows(
+      '''SELECT u.id,u.nome,u.email,u.plano_dias,d.device_hash,l.codigo,
+        l.emitido_em,l.valido_ate,l.ativa
+      FROM usuarios u
+      LEFT JOIN dispositivos d ON d.usuario_id = u.id
+      LEFT JOIN licencas l ON l.usuario_id = u.id AND l.ativa = TRUE
+      WHERE u.id = @usuarioId''',
+      {'usuarioId': usuarioId},
+    );
+    return rows.isEmpty ? null : rows.first;
+  }
+
+  Future<void> ativarUsuario(int usuarioId, bool ativo) => _pool.execute(
+    Sql.named('''UPDATE usuarios SET ativo = @ativo
+      WHERE id = @usuarioId AND papel = 'USUARIO' '''),
+    parameters: {'ativo': ativo, 'usuarioId': usuarioId},
+  );
+
+  Future<Map<String, Object?>> registrarDispositivo({
+    required int usuarioId,
+    required String deviceCode,
+  }) async {
+    final codigo = deviceCode.trim().toUpperCase();
+    if (!kDeviceCodeRegExp.hasMatch(codigo)) {
+      throw ArgumentError(
+        'Código do dispositivo inválido. Use o código exibido na tela de licença do aplicativo.',
+      );
+    }
+    await _pool.runTx((tx) async {
+      final usuario = await _rowsWith(
+        tx,
+        "SELECT id FROM usuarios WHERE id = @usuarioId AND papel = 'USUARIO' AND ativo = TRUE FOR UPDATE",
+        {'usuarioId': usuarioId},
+      );
+      if (usuario.isEmpty) throw StateError('Usuário não encontrado.');
+      final existente = await _rowsWith(
+        tx,
+        'SELECT id FROM dispositivos WHERE usuario_id = @usuarioId OR device_hash = @codigo',
+        {'usuarioId': usuarioId, 'codigo': codigo},
+      );
+      if (existente.isNotEmpty) {
+        throw StateError('Usuário ou dispositivo já está vinculado.');
+      }
+      await tx.execute(
+        Sql.named('''INSERT INTO dispositivos (usuario_id,device_hash,criado_em)
+          VALUES (@usuarioId,@codigo,@criadoEm)'''),
+        parameters: {
+          'usuarioId': usuarioId,
+          'codigo': codigo,
+          'criadoEm': DateTime.now().toUtc(),
+        },
+      );
+    });
+    return {'deviceCode': codigo, 'status': 'pendente'};
+  }
+
+  Future<Map<String, Object?>> liberarDispositivo({
+    required int usuarioId,
+    required Future<Map<String, Object?>> Function(String deviceCode, int? dias)
+    gerar,
+  }) async {
+    return _pool.runTx((tx) async {
+      final rows = await _rowsWith(
+        tx,
+        '''SELECT u.plano_dias,d.id AS dispositivo_id,d.device_hash,d.liberado
+          FROM usuarios u JOIN dispositivos d ON d.usuario_id = u.id
+          WHERE u.id = @usuarioId AND u.papel = 'USUARIO' AND u.ativo = TRUE
+          FOR UPDATE OF d''',
+        {'usuarioId': usuarioId},
+      );
+      if (rows.isEmpty) {
+        throw StateError('Usuário ou dispositivo não encontrado.');
+      }
+      final row = rows.single;
+      if (row['liberado']! as bool) {
+        throw StateError('Este dispositivo já foi liberado.');
+      }
+      final dias = row['plano_dias'] as int?;
+      final dados = await gerar(row['device_hash']! as String, dias);
+      await tx.execute(
+        Sql.named('UPDATE dispositivos SET liberado = TRUE WHERE id = @id'),
+        parameters: {'id': row['dispositivo_id']},
+      );
+      await tx.execute(
+        Sql.named(
+          '''INSERT INTO licencas
+          (usuario_id,dispositivo_id,codigo,plano_dias,emitido_em,valido_ate)
+          VALUES (@usuarioId,@dispositivoId,@codigo,@planoDias,@emitidoEm,@validoAte)''',
+        ),
+        parameters: {
+          'usuarioId': usuarioId,
+          'dispositivoId': row['dispositivo_id'],
+          'codigo': dados['codigo'],
+          'planoDias': dias,
+          'emitidoEm': DateTime.parse(dados['emitidoEm']! as String).toUtc(),
+          'validoAte': DateTime.parse(dados['validoAte']! as String).toUtc(),
+        },
+      );
+      return dados;
+    });
+  }
+
+  Future<List<Map<String, Object?>>> _rows(
+    String statement, [
+    Map<String, Object?> parameters = const {},
+  ]) => _rowsWith(_pool, statement, parameters);
+
+  Future<List<Map<String, Object?>>> _rowsWith(
+    Session executor,
+    String statement, [
+    Map<String, Object?> parameters = const {},
+  ]) async {
+    final result = await executor.execute(
+      parameters.isEmpty ? statement : Sql.named(statement),
+      parameters: parameters.isEmpty ? null : parameters,
+    );
+    return result.map((row) => linhaLicencasJson(row.toColumnMap())).toList();
+  }
+
+  Map<String, Object?> _usuario(Map<String, Object?> row) => {
+    'id': row['id'],
+    'nome': row['nome'],
+    'email': row['email'],
+    'papel': row['papel'],
+    'planoDias': row['plano_dias'],
+  };
+
+  Future<void> close() => _pool.close();
+}
+
+/// Converte `TIMESTAMPTZ` em texto ISO-8601. `jsonEncode` não aceita
+/// `DateTime`, então toda linha destinada ao JSON da API precisa disso.
+Map<String, Object?> linhaLicencasJson(Map<String, Object?> row) => {
+  for (final entry in row.entries)
+    entry.key: entry.value is DateTime
+        ? (entry.value! as DateTime).toUtc().toIso8601String()
+        : entry.value,
+};
+
+class _Credenciais {
+  const _Credenciais(this.hash, this.salt);
+  final String hash;
+  final String salt;
+}
+
+_Credenciais _hashSenha(String senha) {
+  if (senha.length < 8) {
+    throw ArgumentError('A senha deve ter pelo menos 8 caracteres.');
+  }
+  final salt = _token(16);
+  var value = utf8.encode('$salt:$senha');
+  for (var i = 0; i < 120000; i++) {
+    value = Uint8List.fromList(sha256.convert(value).bytes);
+  }
+  return _Credenciais(base64Url.encode(value), salt);
+}
+
+bool _verificarSenha(String senha, String salt, String esperado) {
+  var value = utf8.encode('$salt:$senha');
+  for (var i = 0; i < 120000; i++) {
+    value = Uint8List.fromList(sha256.convert(value).bytes);
+  }
+  final atual = base64Url.encode(value);
+  if (atual.length != esperado.length) return false;
+  var diferenca = 0;
+  for (var i = 0; i < atual.length; i++) {
+    diferenca |= atual.codeUnitAt(i) ^ esperado.codeUnitAt(i);
+  }
+  return diferenca == 0;
+}
+
+String _hashToken(String token) =>
+    sha256.convert(utf8.encode(token)).toString();
+
+String _token(int bytes) {
+  final random = Random.secure();
+  return base64Url.encode(
+    List<int>.generate(bytes, (_) => random.nextInt(256)),
+  );
+}
+
+String _normalizarEmail(String email) => email.trim().toLowerCase();

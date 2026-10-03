@@ -89,6 +89,37 @@ void main() {
     },
   );
 
+  test('listagem legada aceita o painel único do Cronos Edital', () async {
+    final catalogo = await CatalogoPremiumSecurity.validarCatalogoParaListagem({
+      'atualizadoEm': '2026-09-30T13:19:04.000Z',
+      'editais': [
+        {
+          'id': 'edital-painel',
+          'titulo': 'Edital do painel',
+          'arquivo': 'https://cronoseditais.vercel.app/Pasta/edital.json',
+        },
+      ],
+    });
+    expect(catalogo['editais'], hasLength(1));
+  });
+
+  test(
+    'listagem legada rejeita domínio fora do painel e da origem oficial',
+    () async {
+      expect(
+        () => CatalogoPremiumSecurity.validarCatalogoParaListagem({
+          'editais': [
+            {
+              'id': 'edital-indevido',
+              'arquivo': 'https://cronos-editais.vercel.app/catalog.json',
+            },
+          ],
+        }),
+        throwsA(isA<FormatException>()),
+      );
+    },
+  );
+
   test('aceita arquivo legado completo dentro do limite', () async {
     final dados = await CatalogoPremiumSecurity.validarArquivoLegado(
       Uint8List.fromList(
