@@ -73,4 +73,23 @@ void main() {
     expect(resumo['titulo'], 'Edital Unico');
     expect(resumo['orgao'], '');
   });
+
+  test('expõe a imagem do edital resolvida contra a raiz do painel', () {
+    final resumo = catalogoPremiumResumo({
+      'id': 'soldado',
+      'titulo': 'Soldado da PMBA',
+      'imagem':
+          'Soldado%20da%20Pol%C3%ADcia%20Militar%20(PMBA)/card_premium.png',
+      'arquivo': 'Soldado%20da%20Pol%C3%ADcia%20Militar%20(PMBA)/Edital.json',
+    });
+    expect(
+      resumo['imagem'],
+      '/Soldado%20da%20Pol%C3%ADcia%20Militar%20(PMBA)/card_premium.png',
+    );
+  });
+
+  test('imagem ausente vira string vazia, não null', () {
+    final resumo = catalogoPremiumResumo({'id': 'x', 'titulo': 'X'});
+    expect(resumo['imagem'], '');
+  });
 }

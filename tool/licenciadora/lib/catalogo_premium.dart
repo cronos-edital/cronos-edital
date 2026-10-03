@@ -93,7 +93,15 @@ Map<String, Object?> catalogoPremiumResumo(Map<String, dynamic> edital) {
     'orgao': orgaoDerivado,
     'banca': _campoLimpo(edital, 'banca'),
     'ano': anoDerivado,
+    'imagem': _imagemDoEdital(edital['imagem']),
   };
+}
+
+/// Caminho da imagem, relativo à raiz do painel, que encaminha para a origem.
+String _imagemDoEdital(Object? imagem) {
+  final valor = (imagem ?? '').toString().trim();
+  if (valor.isEmpty) return '';
+  return '/$valor';
 }
 
 String _campoLimpo(Map<String, dynamic> edital, String campo) {

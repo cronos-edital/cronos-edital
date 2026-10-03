@@ -132,20 +132,61 @@ async function loadPremiumEditais(listaSeletor, mensagemSeletor) {
       message(mensagemSeletor, '');
       return;
     }
-    editais.forEach((edital) => {
-      const item = document.createElement('article'); item.className = 'user-card';
-      const copy = document.createElement('div');
-      const title = document.createElement('strong'); title.textContent = edital.titulo || edital.orgao || 'Edital Premium'; copy.append(title);
-      const detail = document.createElement('small'); detail.textContent = [edital.cargo, edital.banca, edital.ano].filter(Boolean).join(' · '); copy.append(detail); item.append(copy);
-      const send = document.createElement('button'); send.className = 'button'; send.type = 'button'; send.textContent = 'Enviar ao aplicativo';
-      send.onclick = () => {
-        window.location.assign(`cronoseditais://premium?id=${encodeURIComponent(edital.id)}`);
-        message(mensagemSeletor, 'Abrindo Cronos Edital. Instale ou atualize o aplicativo para receber o edital.');
-      };
-      item.append(send); container.append(item);
-    });
+    editais.forEach((edital) => container.append(cartaoEdital(edital, mensagemSeletor)));
     message(mensagemSeletor, '');
   } catch (error) { message(mensagemSeletor, error.message, true); }
+}
+
+function cartaoEdital(edital, mensagemSeletor) {
+  const card = document.createElement('article'); card.className = 'edital-card';
+
+  const media = document.createElement('div'); media.className = 'edital-card-media';
+  if (edital.imagem) {
+    const img = document.createElement('img');
+    img.src = encodeURI(edital.imagem);
+    img.alt = '';
+    img.loading = 'lazy';
+    img.decoding = 'async';
+    img.onerror = () => { media.replaceChildren(rotuloEdital(edital)); };
+    media.append(img);
+  } else {
+    media.append(rotuloEdital(edital));
+  }
+  card.append(media);
+
+  const body = document.createElement('div'); body.className = 'edital-card-body';
+  const titulo = document.createElement('h3');
+  titulo.textContent = edital.titulo || edital.orgao || 'Edital Premium';
+  body.append(titulo);
+
+  if (edital.cargo) {
+    const cargo = document.createElement('p'); cargo.className = 'edital-card-orgao';
+    cargo.textContent = edital.cargo; body.append(cargo);
+  }
+
+  const meta = document.createElement('div'); meta.className = 'edital-card-meta';
+  [edital.banca, edital.orgao, edital.ano].filter(Boolean).forEach((valor) => {
+    const badge = document.createElement('span'); badge.className = 'badge';
+    badge.textContent = valor; meta.append(badge);
+  });
+  if (meta.childElementCount) body.append(meta);
+
+  const send = document.createElement('button');
+  send.className = 'button'; send.type = 'button'; send.textContent = 'Enviar ao aplicativo';
+  send.onclick = () => {
+    window.location.assign(`cronoseditais://premium?id=${encodeURIComponent(edital.id)}`);
+    message(mensagemSeletor, 'Abrindo Cronos Edital. Instale ou atualize o aplicativo para receber o edital.');
+  };
+  body.append(send);
+  card.append(body);
+  return card;
+}
+
+function rotuloEdital(edital) {
+  const fallback = document.createElement('span');
+  fallback.className = 'edital-card-fallback';
+  fallback.textContent = edital.orgao || edital.ano || 'Edital Premium';
+  return fallback;
 }
 
 (async () => { try { const user = await api('/api/me'); if (!user.autenticado && !user.id) return showView('login'); showView(user.papel === 'ADMIN' ? 'admin' : 'user'); user.papel === 'ADMIN' ? loadUsers() : loadLicense(); } catch (_) { showView('login'); } })();
