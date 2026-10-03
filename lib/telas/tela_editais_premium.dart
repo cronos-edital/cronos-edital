@@ -46,7 +46,9 @@ String normalizarUrlPremium(String? valor, {String baseUrl = _kCatalogUrl}) {
 }
 
 class TelaEditaisPremium extends StatefulWidget {
-  const TelaEditaisPremium({super.key});
+  const TelaEditaisPremium({super.key, this.buscaInicial});
+
+  final String? buscaInicial;
 
   @override
   State<TelaEditaisPremium> createState() => _TelaEditaisPremiumState();
@@ -65,6 +67,7 @@ class _TelaEditaisPremiumState extends State<TelaEditaisPremium> {
   @override
   void initState() {
     super.initState();
+    _busca = widget.buscaInicial ?? '';
     _iniciar();
   }
 
@@ -279,8 +282,9 @@ class _TelaEditaisPremiumState extends State<TelaEditaisPremium> {
     if (_busca.trim().isEmpty) return _itens;
     final termo = _busca.toLowerCase();
     return _itens.where((i) {
-      final texto = '${i['titulo']} ${i['cargo']} ${i['banca']} ${i['orgao']}'
-          .toLowerCase();
+      final texto =
+          '${i['id']} ${i['titulo']} ${i['cargo']} ${i['banca']} ${i['orgao']}'
+              .toLowerCase();
       return texto.contains(termo);
     }).toList();
   }
