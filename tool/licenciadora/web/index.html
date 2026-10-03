@@ -6,10 +6,12 @@
   <meta name="theme-color" content="#0f2922">
   <meta name="description" content="Painel privado para administração de licenças do Track Concursos.">
   <title>Licenças | Track Concursos</title>
+  <link rel="stylesheet" href="/vendor/bootstrap/bootstrap.min.css">
+  <link rel="stylesheet" href="/vendor/adminlte/adminlte.min.css">
   <link rel="stylesheet" href="/styles.css">
 </head>
-<body>
-  <div class="app-shell">
+<body class="layout-fixed sidebar-expand-lg bg-body-tertiary">
+  <div class="app-wrapper app-shell">
     <header class="topbar">
       <a class="brand" href="/" aria-label="Track Concursos — início">
         <span class="brand-mark" aria-hidden="true">T</span>
@@ -21,7 +23,7 @@
       </div>
     </header>
 
-    <main>
+    <main class="app-content">
       <section class="hero">
         <div>
           <p class="eyebrow">GESTÃO DE ACESSO</p>
@@ -34,7 +36,7 @@
         </div>
       </section>
 
-      <section id="login-view" class="panel login-panel">
+      <section id="login-view" class="card panel login-panel">
         <div class="panel-heading"><span class="step">01</span><div><p class="eyebrow">ACESSO RESTRITO</p><h2>Entrar no painel</h2><p>Use as credenciais fornecidas pelo administrador.</p></div></div>
         <form id="login-form" class="form-stack">
           <label for="login-email">E-mail<input id="login-email" type="email" autocomplete="username" placeholder="voce@empresa.com" required></label>
@@ -48,7 +50,7 @@
         <div class="section-heading"><div><p class="eyebrow">VISÃO GERAL</p><h2>Usuários, licenças e editais</h2></div><span class="section-caption">Acesso administrativo</span></div>
         <div class="tab-list" role="tablist" aria-label="Área do administrador"><button id="tab-admin-users" class="button" type="button" role="tab" aria-selected="true">Usuários</button><button id="tab-admin-premium" class="button button-quiet" type="button" role="tab" aria-selected="false">Editais Premium</button></div>
         <div class="dashboard-grid">
-          <section id="admin-users-tab" class="panel"><div class="panel-heading compact"><span class="step">02</span><div><h2>Novo usuário</h2><p>Crie acesso e defina o plano.</p></div></div>
+          <section id="admin-users-tab" class="card panel"><div class="panel-heading compact"><span class="step">02</span><div><h2>Novo usuário</h2><p>Crie acesso e defina o plano.</p></div></div>
             <form id="user-form" class="form-stack">
               <label for="user-name">Nome completo<input id="user-name" type="text" autocomplete="name" placeholder="Nome do usuário" required></label>
               <label for="user-email">E-mail<input id="user-email" type="email" autocomplete="email" placeholder="usuario@empresa.com" required></label>
@@ -57,23 +59,25 @@
             </form>
             <p id="admin-message" class="form-message" role="status"></p>
           </section>
-          <section class="panel users-panel"><div class="panel-heading compact"><span class="step">03</span><div><h2>Base de usuários</h2><p>Libere dispositivos após conferência.</p></div></div><div id="users" class="user-list" aria-live="polite"></div></section>
+          <section class="card panel users-panel"><div class="panel-heading compact"><span class="step">03</span><div><h2>Base de usuários</h2><p>Libere dispositivos após conferência.</p></div></div><div id="users" class="user-list" aria-live="polite"></div></section>
         </div>
-        <section id="admin-premium-tab" class="panel user-panel" hidden><div class="panel-heading"><span class="step">04</span><div><h2>Editais Premium</h2><p>Envie qualquer edital do catálogo para o aplicativo do usuário.</p></div></div><div id="admin-premium-editais" class="premium-grid" aria-live="polite"></div><p id="admin-premium-message" class="form-message" role="status"></p></section>
+        <section id="admin-premium-tab" class="card panel user-panel" hidden><div class="panel-heading"><span class="step">04</span><div><h2>Editais Premium</h2><p>Envie qualquer edital do catálogo para o aplicativo do usuário.</p></div></div><div id="admin-premium-editais" class="premium-grid" aria-live="polite"></div><p id="admin-premium-message" class="form-message" role="status"></p></section>
       </section>
 
       <section id="user-view" hidden>
         <div class="section-heading"><div><p class="eyebrow">SUA LICENÇA</p><h2>Ative seu dispositivo</h2></div><span class="section-caption">Um dispositivo por usuário</span></div>
         <div class="tab-list" role="tablist" aria-label="Área do usuário"><button id="tab-license" class="button" type="button" role="tab" aria-selected="true">Minha licença</button><button id="tab-premium" class="button button-quiet" type="button" role="tab" aria-selected="false">Editais Premium</button></div>
-        <section id="license-tab" class="panel user-panel"><div class="panel-heading"><span class="step">02</span><div><h2>Vincular dispositivo</h2><p>Informe o código do dispositivo exibido na tela de licença do aplicativo Cronos Edital.</p></div></div>
+        <section id="license-tab" class="card panel user-panel"><div class="panel-heading"><span class="step">02</span><div><h2>Vincular dispositivo</h2><p>Informe o código do dispositivo exibido na tela de licença do aplicativo Cronos Edital.</p></div></div>
           <div id="device-empty"><form id="device-form" class="form-stack"><label for="device-code">Código do dispositivo<input id="device-code" type="text" autocapitalize="characters" spellcheck="false" pattern="[A-Za-z0-9_-]{22}" maxlength="22" placeholder="UYTKOOAY_JFNYRDVH9UZBA" required></label><button class="button button-primary" type="submit">Registrar dispositivo <span aria-hidden="true">↗</span></button></form></div>
           <div id="device-result" class="license-result" hidden></div><p id="user-message" class="form-message" role="status"></p>
         </section>
-        <section id="premium-tab" class="panel user-panel" hidden><div class="panel-heading"><span class="step">03</span><div><h2>Editais Premium</h2><p>Selecione um edital para abrir a biblioteca Premium no aplicativo.</p></div></div><div id="premium-editais" class="premium-grid" aria-live="polite"></div><p id="premium-message" class="form-message" role="status"></p></section>
+        <section id="premium-tab" class="card panel user-panel" hidden><div class="panel-heading"><span class="step">03</span><div><h2>Editais Premium</h2><p>Selecione um edital para abrir a biblioteca Premium no aplicativo.</p></div></div><div id="premium-editais" class="premium-grid" aria-live="polite"></div><p id="premium-message" class="form-message" role="status"></p></section>
       </section>
     </main>
     <footer><span>Cronos Edital · Licenciamento seguro</span><span>Dados em PostgreSQL gerenciado</span></footer>
   </div>
+  <script src="/vendor/bootstrap/bootstrap.bundle.min.js"></script>
+  <script src="/vendor/adminlte/adminlte.min.js"></script>
   <script src="/app.js"></script>
 </body>
 </html>

@@ -1,0 +1,106 @@
+import 'configuracao_servico.dart';
+
+class RouteAccess {
+  const RouteAccess._({
+    required this.isPublicResource,
+    required this.requiresSession,
+    required this._allowedRoles,
+    required this.isDenied,
+  });
+
+  const RouteAccess.publicResource()
+    : this._(
+        isPublicResource: true,
+        requiresSession: false,
+        allowedRoles: const {},
+        isDenied: false,
+      );
+
+  const RouteAccess.anonymous()
+    : this._(
+        isPublicResource: false,
+        requiresSession: false,
+        allowedRoles: const {},
+        isDenied: false,
+      );
+
+  const RouteAccess.authenticated(Set<String> allowedRoles)
+    : this._(
+        isPublicResource: false,
+        requiresSession: true,
+        allowedRoles: allowedRoles,
+        isDenied: false,
+      );
+
+  const RouteAccess.denied()
+    : this._(
+        isPublicResource: false,
+        requiresSession: false,
+        allowedRoles: const {},
+        isDenied: true,
+      );
+
+  final bool isPublicResource;
+  final bool requiresSession;
+  final Set<String> _allowedRoles;
+  final bool isDenied;
+
+  bool allowsRole(String role) => _allowedRoles.contains(role);
+}
+
+bool acceptsLoginRole(ServiceMode mode, String role) => switch (mode) {
+  ServiceMode.public => role == 'USUARIO',
+  ServiceMode.admin => role == 'ADMIN',
+  ServiceMode.combined => role == 'USUARIO' || role == 'ADMIN',
+};
+
+RouteAccess routeAccessFor(ServiceMode mode, String method, String path) {
+  if (method == 'POST' && (path == '/api/login' || path == '/api/logout')) {
+    return const RouteAccess.anonymous();
+  }
+  if (method == 'GET' && path == '/api/me') {
+    return const RouteAccess.anonymous();
+  }
+
+  if (mode == ServiceMode.public || mode == ServiceMode.combined) {
+    if (method == 'GET' && !path.startsWith('/api/')) {
+      return const RouteAccess.publicResource();
+    }
+    if ((method == 'GET' || method == 'POST') && path == '/api/minha-licenca') {
+      return const RouteAccess.authenticated({'USUARIO'});
+    }
+    if (method == 'GET' && path == '/api/meus-editais-premium') {
+      return mode == ServiceMode.public
+          ? const RouteAccess.authenticated({'USUARIO'})
+          : const RouteAccess.authenticated({'USUARIO', 'ADMIN'});
+    }
+    if (mode == ServiceMode.public) return const RouteAccess.denied();
+  }
+
+  if (mode == ServiceMode.admin && method == 'GET' && path == '/catalog.json') {
+    return const RouteAccess.denied();
+  }
+
+  if (method == 'GET' && !path.startsWith('/api/')) {
+    return const RouteAccess.anonymous();
+  }
+  if ((method == 'GET' || method == 'POST') && path == '/api/admin/usuarios') {
+    return const RouteAccess.authenticated({'ADMIN'});
+  }
+  if (method == 'PATCH' && _idDeUsuario(path)) {
+    return const RouteAccess.authenticated({'ADMIN'});
+  }
+  if (method == 'POST' && _liberacaoDeUsuario(path)) {
+    return const RouteAccess.authenticated({'ADMIN'});
+  }
+  if (method == 'GET' && path == '/api/meus-editais-premium') {
+    return const RouteAccess.authenticated({'ADMIN'});
+  }
+  return const RouteAccess.denied();
+}
+
+bool _idDeUsuario(String path) =>
+    RegExp(r'^/api/admin/usuarios/[0-9]+$').hasMatch(path);
+
+bool _liberacaoDeUsuario(String path) =>
+    RegExp(r'^/api/admin/usuarios/[0-9]+/liberar$').hasMatch(path);

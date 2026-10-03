@@ -26,6 +26,8 @@ correspondência, toda licença emitida é rejeitada pelo app.
 - `lib/licenca_generator.dart`: payload assinado e contrato com o aplicativo.
 - `lib/banco_licencas.dart`: esquema PostgreSQL, pool e operações.
 - `web/`: frontend responsivo.
+- `web/vendor/`: Bootstrap e AdminLTE vendorizados (sem CDN, para preservar a
+  CSP `script-src 'self'`).
 - `Dockerfile` e `docker-compose.yml`: execução com PostgreSQL gerenciado.
 - `gerar_chaves.dart`: gera par de chaves. Rodar uma única vez por ambiente.
 
@@ -66,9 +68,21 @@ cp .env.example .env
 nano .env
 ```
 
-Preencha `DATABASE_URL`, `LICENCA_CHAVE_PRIVADA`, `ADMIN_EMAIL` e
-`ADMIN_SENHA`. A URL deve usar TLS. Na Vercel, conecte integração Neon ao
-projeto: ela cria `DATABASE_URL` automaticamente.
+Defina `SERVICE_MODE` antes de iniciar. A URL `DATABASE_URL` deve usar TLS. Na
+Vercel, conecte a integração Neon ao projeto: ela cria `DATABASE_URL`
+automaticamente.
+
+| Modo | Variáveis exigidas | Responsabilidade |
+| --- | --- | --- |
+| `public` | `SERVICE_MODE`, `DATABASE_URL` | Catálogo, arquivos Premium e licença do assinante. Não configure chave de assinatura. |
+| `admin` | `SERVICE_MODE`, `DATABASE_URL`, `LICENCA_CHAVE_PRIVADA`, `ADMIN_EMAIL`, `ADMIN_SENHA` | Operação e emissão de licenças. |
+| `combined` | `SERVICE_MODE`, `DATABASE_URL`, `LICENCA_CHAVE_PRIVADA`, `ADMIN_EMAIL`, `ADMIN_SENHA` | Um único serviço em `https://cronoseditais.vercel.app`: catálogo público, área do assinante e painel do administrador. É o modo em produção. |
+
+O modo `public` recusa uma `LICENCA_CHAVE_PRIVADA` configurada. Na Vercel, o
+modo em produção é `combined`, e a proteção do painel é a própria autenticação
+da aplicação com papel `ADMIN`. Não use Vercel SSO Protection nesse projeto: a
+proteção é aplicada por projeto e bloquearia `POST /api/login`,
+`GET /api/minha-licenca`, o catálogo e os arquivos consumidos pelo aplicativo.
 
 ## Executar localmente
 
@@ -123,6 +137,18 @@ e controle de acesso.
 
 Faça backup regular do PostgreSQL pelo provedor. Restrinja acesso ao painel:
 a aplicação tem autenticação própria, mas não substitui VPN, HTTPS e firewall.
+
+## Frontend
+
+O painel usa [AdminLTE](https://adminlte.io/) `4.10.0` sobre Bootstrap
+`5.3.8`, ambos MIT. Os arquivos são versionados em `web/vendor/`
+(`admin-lte` e `bootstrap`, distributions `dist/` minificadas) e servidos pelo
+próprio backend. Nenhum asset vem de CDN, porque a CSP do servidor usa
+`script-src 'self'` e `style-src 'self'`. O `@import` de Google Fonts também foi
+removido: a tipografia usa a pilha de fontes do sistema.
+
+Para atualizar as versões vendorizadas, substitua os quatro arquivos e ajuste
+`web/index.html` e `test/adminlte_assets_test.dart`.
 
 ## Fluxo de licença
 
