@@ -3,7 +3,11 @@ import 'dart:io';
 
 import 'package:ferramenta_gerar_licenca/banco_licencas.dart';
 import 'package:ferramenta_gerar_licenca/catalogo_premium.dart';
+import 'package:ferramenta_gerar_licenca/configuracao_servico.dart';
+import 'package:ferramenta_gerar_licenca/configuracoes_site.dart';
+import 'package:ferramenta_gerar_licenca/editais.dart';
 import 'package:ferramenta_gerar_licenca/licenca_generator.dart';
+import 'package:ferramenta_gerar_licenca/politica_rotas.dart';
 
 final _catalogoPremiumCache = _CatalogoPremiumCache();
 
@@ -34,30 +38,29 @@ class _CatalogoPremiumCache {
 }
 
 Future<void> main() async {
+  final configuracao = ServiceConfiguration.fromEnvironment(
+    Platform.environment,
+  );
   final port = int.tryParse(Platform.environment['PORT'] ?? '') ?? 8787;
   final host = Platform.environment['HOST'] ?? '127.0.0.1';
-  final chave = Platform.environment['LICENCA_CHAVE_PRIVADA']?.trim();
-  final senhaAdmin = Platform.environment['ADMIN_SENHA']?.trim();
   if (port < 1 || port > 65535) {
     throw ArgumentError('PORT inválida.');
   }
-  if (chave == null || chave.isEmpty) {
-    throw StateError('LICENCA_CHAVE_PRIVADA não foi configurada.');
-  }
-  if (senhaAdmin == null || senhaAdmin.length < 8) {
-    throw StateError('ADMIN_SENHA deve ter pelo menos 8 caracteres.');
-  }
 
-  final databaseUrl = Platform.environment['DATABASE_URL']?.trim();
-  if (databaseUrl == null || databaseUrl.isEmpty) {
-    throw StateError('DATABASE_URL não foi configurada.');
-  }
-  final banco = await BancoLicencas.conectar(databaseUrl: databaseUrl);
-  await banco.garantirAdmin(
-    email: Platform.environment['ADMIN_EMAIL'] ?? 'admin@localhost',
-    senha: senhaAdmin,
+  final banco = await BancoLicencas.conectar(
+    databaseUrl: configuracao.databaseUrl,
   );
-  final gerador = LicencaGenerator(chavePrivadaBase64: chave);
+  if (configuracao.mode != ServiceMode.public) {
+    await banco.garantirAdmin(
+      email: configuracao.adminEmail!,
+      senha: configuracao.adminPassword!,
+    );
+  }
+  final gerador = configuracao.mode != ServiceMode.public
+      ? LicencaGenerator(
+          chavePrivadaBase64: configuracao.requireAdminSigningKey(),
+        )
+      : null;
   final webRoot = Directory('${Directory.current.path}/web');
   final address = host == '0.0.0.0'
       ? InternetAddress.anyIPv4
@@ -65,14 +68,15 @@ Future<void> main() async {
   final servidor = await HttpServer.bind(address, port);
   print('Painel de licenças: http://$host:${servidor.port}');
   await for (final request in servidor) {
-    await _responder(request, banco, gerador, webRoot);
+    await _responder(request, banco, gerador, configuracao, webRoot);
   }
 }
 
 Future<void> _responder(
   HttpRequest request,
   BancoLicencas banco,
-  LicencaGenerator gerador,
+  LicencaGenerator? gerador,
+  ServiceConfiguration configuracao,
   Directory webRoot,
 ) async {
   request.response.headers
@@ -81,9 +85,19 @@ Future<void> _responder(
     ..set('Referrer-Policy', 'no-referrer')
     ..set(
       'Content-Security-Policy',
-      "default-src 'self'; style-src 'self' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; script-src 'self'; frame-ancestors 'none'",
+      "default-src 'self'; img-src 'self' data:; style-src 'self'; script-src 'self'; frame-ancestors 'none'",
     );
   try {
+    final access = routeAccessFor(
+      configuracao.mode,
+      request.method,
+      request.uri.path,
+    );
+    if (access.isDenied) {
+      return await _jsonResponse(request, 403, {
+        'erro': 'Acesso não permitido.',
+      });
+    }
     if (request.method == 'POST' && request.uri.path == '/api/login') {
       final data = await _json(request);
       final usuario = await banco.autenticar(
@@ -95,12 +109,24 @@ Future<void> _responder(
           'erro': 'E-mail ou senha inválidos.',
         });
       }
-      final token = await banco.criarSessao(usuario['id'] as int);
+      if (!acceptsLoginRole(configuracao.mode, usuario['papel']! as String)) {
+        return await _jsonResponse(request, 403, {
+          'erro': 'Acesso não permitido.',
+        });
+      }
+      // A duração da sessão vem da configuração do site.
+      final configuracoes = ConfiguracoesSite.fromMap(
+        await banco.lerConfiguracoesSite(),
+      );
+      final token = await banco.criarSessao(
+        usuario['id'] as int,
+        duracaoHoras: configuracoes.tempoSessaoHoras,
+      );
       request.response.cookies.add(
         Cookie('sessao', token)
           ..httpOnly = true
           ..sameSite = SameSite.strict
-          ..maxAge = 43200,
+          ..maxAge = configuracoes.tempoSessaoHoras * 3600,
       );
       return await _jsonResponse(request, 200, usuario);
     }
@@ -121,13 +147,18 @@ Future<void> _responder(
             {'autenticado': false},
       );
     }
-    if (request.method == 'GET' && request.uri.path == '/catalog.json') {
-      return await _servirCatalogo(request);
+    if (access.isPublicResource) {
+      if (request.uri.path == '/catalog.json') {
+        return await _servirCatalogo(request);
+      }
+      if (!request.uri.path.startsWith('/api/')) {
+        if (_eEditalPremium(request.uri.path)) {
+          return await _servirEditalPremium(request);
+        }
+        return await _servirArquivo(request, webRoot);
+      }
     }
     if (request.method == 'GET' && !request.uri.path.startsWith('/api/')) {
-      if (_eEditalPremium(request.uri.path)) {
-        return await _servirEditalPremium(request);
-      }
       return await _servirArquivo(request, webRoot);
     }
 
@@ -137,15 +168,71 @@ Future<void> _responder(
         'erro': 'Faça login para continuar.',
       });
     }
-    final isAdmin = usuario['papel'] == 'ADMIN';
-    if (request.method == 'GET' &&
-        request.uri.path == '/api/admin/usuarios' &&
-        isAdmin) {
+    if (!access.requiresSession ||
+        !access.allowsRole(usuario['papel']! as String)) {
+      return await _jsonResponse(request, 403, {
+        'erro': 'Acesso não permitido.',
+      });
+    }
+    if (request.method == 'GET' && request.uri.path == '/api/admin/usuarios') {
       return await _jsonResponse(request, 200, await banco.listarUsuarios());
     }
-    if (request.method == 'POST' &&
-        request.uri.path == '/api/admin/usuarios' &&
-        isAdmin) {
+    if (request.uri.path == '/api/admin/configuracoes') {
+      if (request.method == 'GET') {
+        final configuracoes = ConfiguracoesSite.fromMap(
+          await banco.lerConfiguracoesSite(),
+        );
+        return await _jsonResponse(
+          request,
+          200,
+          _configuracoesJson(configuracoes),
+        );
+      }
+      if (request.method == 'PUT') {
+        final dados = await _json(request);
+        // Validar antes de gravar evita deixar a tabela com meia configuração.
+        final atualizadas = <String, Object?>{
+          ...await banco.lerConfiguracoesSite(),
+          ..._configuracoesAceitas(dados),
+        };
+        final configuracoes = ConfiguracoesSite.fromMap(atualizadas);
+        await banco.gravarConfiguracoesSite(configuracoes.paraMapa());
+        return await _jsonResponse(
+          request,
+          200,
+          _configuracoesJson(configuracoes),
+        );
+      }
+    }
+    if (request.uri.path == '/api/admin/editais') {
+      if (request.method == 'GET') {
+        return await _jsonResponse(
+          request,
+          200,
+          (await banco.listarEditais())
+              .map(EditalRegistro.fromMapa)
+              .map((edital) => edital.paraJson())
+              .toList(),
+        );
+      }
+      if (request.method == 'POST') {
+        final dados = await _json(request);
+        final registro = EditalRegistro.fromMapa(dados);
+        final salvo = await banco.salvarEdital(
+          _editalParaGravacao(registro),
+          id: registro.id,
+          criadoEm: registro.criadoEm ?? DateTime.now().toUtc(),
+        );
+        return await _jsonResponse(request, 201, salvo);
+      }
+    }
+    if (request.method == 'DELETE' &&
+        request.uri.path.startsWith('/api/admin/editais/')) {
+      final id = Uri.decodeComponent(request.uri.path.split('/').last);
+      await banco.excluirEdital(id);
+      return await _jsonResponse(request, 200, {'ok': true});
+    }
+    if (request.method == 'POST' && request.uri.path == '/api/admin/usuarios') {
       final data = await _json(request);
       final plano = data['planoDias'] == null
           ? null
@@ -159,39 +246,50 @@ Future<void> _responder(
       return await _jsonResponse(request, 201, criado);
     }
     if (request.method == 'PATCH' &&
-        request.uri.path.startsWith('/api/admin/usuarios/') &&
-        isAdmin) {
+        request.uri.path.startsWith('/api/admin/usuarios/')) {
       final id = int.parse(request.uri.path.split('/').last);
       final data = await _json(request);
       await banco.ativarUsuario(id, data['ativo'] == true);
       return await _jsonResponse(request, 200, {'ok': true});
     }
+    if (request.method == 'PUT' &&
+        RegExp(r'^/api/admin/usuarios/[0-9]+$').hasMatch(request.uri.path)) {
+      final id = int.parse(request.uri.path.split('/').last);
+      final data = await _json(request);
+      final plano = data['planoDias'] == null
+          ? null
+          : (data['planoDias'] as num).toInt();
+      final atualizado = await banco.atualizarUsuario(
+        id,
+        nome: data['nome'] as String?,
+        email: data['email'] as String?,
+        senha: data['senha'] as String?,
+        planoDias: plano,
+        ativo: data['ativo'] is bool ? data['ativo'] as bool : null,
+      );
+      return await _jsonResponse(request, 200, atualizado);
+    }
     if (request.method == 'POST' &&
         request.uri.path.startsWith('/api/admin/usuarios/') &&
-        request.uri.path.endsWith('/liberar') &&
-        isAdmin) {
+        request.uri.path.endsWith('/liberar')) {
       final parts = request.uri.path.split('/');
       final id = int.parse(parts[4]);
       final resultado = await banco.liberarDispositivo(
         usuarioId: id,
-        gerar: (codigo, dias) => gerador
+        gerar: (codigo, dias) => gerador!
             .gerar(deviceCode: codigo, diasValidade: dias)
             .then((licenca) => licenca.toJson()),
       );
       return await _jsonResponse(request, 200, resultado);
     }
-    if (request.method == 'GET' &&
-        request.uri.path == '/api/minha-licenca' &&
-        !isAdmin) {
+    if (request.method == 'GET' && request.uri.path == '/api/minha-licenca') {
       return await _jsonResponse(
         request,
         200,
         await banco.minhaLicenca(usuario['id'] as int) ?? {},
       );
     }
-    if (request.method == 'POST' &&
-        request.uri.path == '/api/minha-licenca' &&
-        !isAdmin) {
+    if (request.method == 'POST' && request.uri.path == '/api/minha-licenca') {
       final data = await _json(request);
       final resultado = await banco.registrarDispositivo(
         usuarioId: usuario['id'] as int,
@@ -229,13 +327,88 @@ Future<List<Map<String, Object?>>> _listarEditaisPremium() async {
       .toList();
 }
 
+/// Resposta da API de configurações, com nomes em camelCase.
+Map<String, Object?> _configuracoesJson(ConfiguracoesSite configuracoes) => {
+  'nomeSite': configuracoes.nomeSite,
+  'descricao': configuracoes.descricao,
+  'contatoEmail': configuracoes.contatoEmail,
+  'whatsapp': configuracoes.whatsapp,
+  'rodape': configuracoes.rodape,
+  'aviso': configuracoes.aviso,
+  'catalogoUrl': configuracoes.catalogoUrl,
+  'planosAtivos': configuracoes.planosAtivos,
+  'diasPadraoPlano': configuracoes.diasPadraoPlano,
+  'tempoSessaoHoras': configuracoes.tempoSessaoHoras,
+  'liberacaoAutomatica': configuracoes.liberacaoAutomatica,
+  'manutencao': configuracoes.manutencao,
+  'permitirAutoCadastro': configuracoes.permitirAutoCadastro,
+};
+
+/// Aceita do corpo da requisição apenas chaves conhecidas, convertendo o
+/// nome da API para o nome da coluna. Uma chave desconhecida é erro, para que
+/// o painel não acredite ter salvo algo que o servidor descartou.
+Map<String, Object?> _configuracoesAceitas(Map<String, dynamic> dados) {
+  const paraColuna = <String, String>{
+    'nomeSite': 'nome_site',
+    'descricao': 'descricao',
+    'contatoEmail': 'contato_email',
+    'whatsapp': 'whatsapp',
+    'rodape': 'rodape',
+    'aviso': 'aviso',
+    'catalogoUrl': 'catalogo_url',
+    'planosAtivos': 'planos_ativos',
+    'diasPadraoPlano': 'dias_padrao_plano',
+    'tempoSessaoHoras': 'tempo_sessao_horas',
+    'liberacaoAutomatica': 'liberacao_automatica',
+    'manutencao': 'manutencao',
+    'permitirAutoCadastro': 'permitir_auto_cadastro',
+  };
+  final aceitas = <String, Object?>{};
+  for (final entrada in dados.entries) {
+    final coluna = paraColuna[entrada.key];
+    if (coluna == null) {
+      throw ArgumentError('Configuração desconhecida: ${entrada.key}.');
+    }
+    final valor = entrada.value;
+    aceitas[coluna] = switch (valor) {
+      // `null` é o plano vitalício e precisa de token próprio. String vazia
+      // significaria "volte ao padrão", o que apagaria a escolha.
+      null when coluna == 'dias_padrao_plano' => kTokenVitalicio,
+      null => '',
+      final bool v => v ? 'true' : 'false',
+      final List<Object?> v =>
+        v
+            .map((item) => item == null ? kTokenVitalicio : item.toString())
+            .join(','),
+      _ => valor.toString(),
+    };
+  }
+  return aceitas;
+}
+
+/// Colunas aceitas por `salvarEdital`, com os tipos já normalizados.
+Map<String, Object?> _editalParaGravacao(EditalRegistro edital) => {
+  'titulo': edital.titulo,
+  'orgao': edital.orgao,
+  'banca': edital.banca,
+  'cargo': edital.cargo,
+  'ano': edital.ano,
+  'descricao': edital.descricao,
+  'pasta': edital.pasta,
+  'arquivo': edital.arquivoRelativo,
+  'imagem': edital.imagemRelativa,
+  'premium': edital.premium,
+};
+
 /// `true` quando o caminho é um arquivo de edital premium.
 bool _eEditalPremium(String caminho) {
   // O catálogo mantém `arquivo` e `imagem` como caminhos relativos, para que a
   // assinatura continue válida. O aplicativo resolve esses caminhos contra a
   // URL do catálogo, então qualquer arquivo com extensão permitida é
   // encaminhado para a origem oficial.
-  if (_arquivosDoPainel.contains(caminho)) return false;
+  if (_arquivosDoPainel.contains(caminho) || _eAssetDoPainel(caminho)) {
+    return false;
+  }
   try {
     catalogoPremiumCaminhoSeguro(caminho.substring(1));
     return true;
@@ -251,6 +424,11 @@ const Set<String> _arquivosDoPainel = {
   '/styles.css',
   '/favicon.ico',
 };
+
+/// `true` quando o caminho pertence aos assets locais do painel, inclusive os
+/// arquivos vendorizados de Bootstrap e AdminLTE. Esses caminhos precisam ser
+/// servidos a partir de `web/`, nunca encaminhados ao repositório de editais.
+bool _eAssetDoPainel(String caminho) => caminho.startsWith('/vendor/');
 
 /// Catálogo público para o aplicativo, servido sem autenticação.
 Future<void> _servirCatalogo(HttpRequest request) async {

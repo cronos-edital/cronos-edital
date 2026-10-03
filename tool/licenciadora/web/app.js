@@ -1,5 +1,27 @@
 const $ = (selector) => document.querySelector(selector);
-const views = {login: $('#login-view'), admin: $('#admin-view'), user: $('#user-view')};
+const $$ = (selector) => Array.from(document.querySelectorAll(selector));
+
+const PAGINAS = {
+  '#/login': {titulo: 'Entrar', eyebrow: 'CENTRAL DE LICENÇAS', papeis: ['ANONIMO']},
+  '#/admin/novo': {titulo: 'Novo usuário', eyebrow: 'ADMINISTRAÇÃO', papeis: ['ADMIN']},
+  '#/admin/usuarios': {titulo: 'Usuários', eyebrow: 'ADMINISTRAÇÃO', papeis: ['ADMIN']},
+  '#/admin/editais': {titulo: 'Editais Premium', eyebrow: 'ADMINISTRAÇÃO', papeis: ['ADMIN']},
+  '#/admin/cadastro-editais': {titulo: 'Cadastrar edital', eyebrow: 'ADMINISTRAÇÃO', papeis: ['ADMIN']},
+  '#/admin/configuracoes': {titulo: 'Configurações', eyebrow: 'ADMINISTRAÇÃO', papeis: ['ADMIN']},
+  '#/user/licenca': {titulo: 'Minha licença', eyebrow: 'MINHA CONTA', papeis: ['USUARIO']},
+  '#/user/editais': {titulo: 'Editais Premium', eyebrow: 'MINHA CONTA', papeis: ['USUARIO']},
+};
+
+// Planos aceitos pelo servidor. O valor vazio representa o plano vitalício.
+const PLANOS = [
+  {dias: 30, rotulo: '30 dias'},
+  {dias: 60, rotulo: '60 dias'},
+  {dias: 90, rotulo: '90 dias'},
+  {dias: 365, rotulo: '365 dias'},
+  {dias: null, rotulo: 'Vitalícia'},
+];
+
+let sessao = {papel: 'ANONIMO', nome: ''};
 
 async function api(path, options = {}) {
   const response = await fetch(path, {headers: {'Content-Type': 'application/json', ...(options.headers || {})}, ...options});
@@ -8,16 +30,68 @@ async function api(path, options = {}) {
   return data;
 }
 
-function showView(name) {
-  Object.values(views).forEach((view) => { view.hidden = true; });
-  views[name].hidden = false;
-  $('#logout').hidden = name === 'login';
-}
-
 function message(selector, text, error = false) {
   const element = $(selector);
   element.textContent = text;
   element.classList.toggle('is-error', error);
+  element.classList.toggle('is-success', !error && Boolean(text));
+}
+
+function rotaAtual() {
+  const rota = window.location.hash;
+  return PAGINAS[rota] ? rota : null;
+}
+
+function rotaPadrao() {
+  if (sessao.papel === 'ADMIN') return '#/admin/usuarios';
+  if (sessao.papel === 'USUARIO') return '#/user/licenca';
+  return '#/login';
+}
+
+function navegar(rota) {
+  if (window.location.hash !== rota) {
+    window.location.hash = rota;
+    return;
+  }
+  aplicarRota();
+}
+
+// `location.replace` prefixa a URL inteira com o fragmento, o que geraria
+// "##/rota" e deixaria a rota fora do mapa. Prefira atribuir o hash.
+function irPara(rota) {
+  window.location.hash = rota;
+}
+
+function aplicarRota() {
+  const pagina = PAGINAS[rotaAtual()];
+  if (!pagina || !pagina.papeis.includes(sessao.papel)) {
+    irPara(rotaPadrao());
+    return;
+  }
+
+  $$('.view').forEach((view) => { view.hidden = view.dataset.view !== rotaAtual(); });
+  $$('.sidebar-menu .nav-link[data-route]').forEach((link) => {
+    link.classList.toggle('active', link.dataset.route === rotaAtual());
+  });
+  $('#page-eyebrow').textContent = pagina.eyebrow;
+  $('#page-title').textContent = pagina.titulo;
+
+  if (rotaAtual() === '#/admin/usuarios') loadUsers();
+  if (rotaAtual() === '#/admin/editais') loadPremiumEditais('#admin-premium-editais', '#admin-premium-message');
+  if (rotaAtual() === '#/admin/cadastro-editais') loadEditaisCadastrados();
+  if (rotaAtual() === '#/admin/configuracoes') loadConfiguracoes();
+  if (rotaAtual() === '#/user/licenca') loadLicense();
+  if (rotaAtual() === '#/user/editais') loadPremiumEditais('#premium-editais', '#premium-message');
+}
+
+function aplicarSessao() {
+  const autenticado = sessao.papel !== 'ANONIMO';
+  $('#menu-anonymous').hidden = autenticado;
+  $('#menu-admin').hidden = sessao.papel !== 'ADMIN';
+  $('#menu-user').hidden = sessao.papel !== 'USUARIO';
+  $('#logout').hidden = !autenticado;
+  $('#session-identity').hidden = !autenticado;
+  if (autenticado) $('#session-identity-name').textContent = `${sessao.nome} · ${sessao.papel}`;
 }
 
 $('#login-form').addEventListener('submit', async (event) => {
@@ -27,16 +101,29 @@ $('#login-form').addEventListener('submit', async (event) => {
   button.disabled = true;
   try {
     const user = await api('/api/login', {method: 'POST', body: JSON.stringify({email: $('#login-email').value, senha: $('#login-password').value})});
-    showView(user.papel === 'ADMIN' ? 'admin' : 'user');
-    user.papel === 'ADMIN' ? loadUsers() : loadLicense();
+    sessao = {papel: user.papel, nome: user.nome};
+    aplicarSessao();
+    navegar(user.papel === 'ADMIN' ? '#/admin/usuarios' : '#/user/licenca');
   } catch (error) {
     message('#login-message', error.message, true);
   } finally { button.disabled = false; }
 });
 
 $('#logout').addEventListener('click', async () => {
-  try { await api('/api/logout', {method: 'POST'}); } finally { showView('login'); }
+  try { await api('/api/logout', {method: 'POST'}); } finally {
+    sessao = {papel: 'ANONIMO', nome: ''};
+    aplicarSessao();
+    navigateToLogin();
+  }
 });
+
+function navigateToLogin() {
+  if (window.location.hash === '#/login') {
+    aplicarRota();
+    return;
+  }
+  window.location.hash = '#/login';
+}
 
 $('#user-form').addEventListener('submit', async (event) => {
   event.preventDefault();
@@ -46,30 +133,313 @@ $('#user-form').addEventListener('submit', async (event) => {
     await api('/api/admin/usuarios', {method: 'POST', body: JSON.stringify({nome: $('#user-name').value, email: $('#user-email').value, senha: $('#user-password').value, planoDias: plan === 'vitalicia' ? null : Number(plan)})});
     event.target.reset();
     message('#admin-message', 'Usuário cadastrado com sucesso.');
-    await loadUsers();
   } catch (error) { message('#admin-message', error.message, true); }
 });
 
 async function loadUsers() {
-  const users = await api('/api/admin/usuarios');
   const container = $('#users');
-  container.replaceChildren();
-  if (!users.length) { container.innerHTML = '<p class="history-empty">Nenhum usuário cadastrado.</p>'; return; }
-  users.forEach((user) => {
-    const item = document.createElement('article'); item.className = 'user-card';
-    const identity = document.createElement('div');
-    const name = document.createElement('strong'); name.textContent = user.nome; identity.append(name);
-    const email = document.createElement('small'); email.textContent = user.email; identity.append(email); item.append(identity);
-    const plan = document.createElement('span'); plan.className = 'badge'; plan.textContent = user.plano_dias ? `${user.plano_dias} dias` : 'Padrão (365 dias)'; item.append(plan);
-    const meta = document.createElement('div'); meta.className = 'user-meta';
-    const device = document.createElement('span'); device.className = 'badge'; device.textContent = user.device_hash ? `Dispositivo: ${user.device_hash}` : 'Sem dispositivo'; meta.append(device);
-    if (user.device_hash && !user.liberado) {
-      const release = document.createElement('button'); release.className = 'button'; release.type = 'button'; release.textContent = 'Liberar licença';
-      release.onclick = async () => { release.disabled = true; try { await api(`/api/admin/usuarios/${user.id}/liberar`, {method: 'POST'}); message('#admin-message', 'Licença liberada.'); await loadUsers(); } catch (error) { message('#admin-message', error.message, true); release.disabled = false; } };
-      meta.append(release);
-    } else if (user.liberado) { const released = document.createElement('span'); released.className = 'badge'; released.textContent = 'Liberada'; meta.append(released); }
-    item.append(meta); container.append(item);
+  message('#admin-list-message', 'Carregando usuários...');
+  try {
+    const users = await api('/api/admin/usuarios');
+    container.replaceChildren();
+    if (!users.length) {
+      container.innerHTML = '<p class="history-empty">Nenhum usuário cadastrado.</p>';
+      message('#admin-list-message', '');
+      return;
+    }
+    users.forEach((user) => container.append(cartaoUsuario(user)));
+    message('#admin-list-message', '');
+  } catch (error) {
+    message('#admin-list-message', error.message, true);
+  }
+}
+
+function cartaoUsuario(user) {
+  const item = document.createElement('article');
+  item.className = 'card user-card mb-3';
+  const body = document.createElement('div');
+  body.className = 'card-body';
+  const header = document.createElement('div');
+  header.className = 'd-flex justify-content-between align-items-start gap-3';
+  const identity = document.createElement('div');
+  const name = document.createElement('h2');
+  name.className = 'card-title h6 mb-1';
+  name.textContent = user.nome;
+  identity.append(name);
+  const email = document.createElement('small');
+  email.className = 'text-body-secondary';
+  email.textContent = user.email;
+  identity.append(email);
+  header.append(identity, badge(user.plano_dias ? `${user.plano_dias} dias` : 'Padrão (365 dias)'));
+  body.append(header);
+  const meta = document.createElement('div');
+  meta.className = 'user-meta mt-3';
+  meta.append(badge(user.device_hash ? `Dispositivo: ${user.device_hash}` : 'Sem dispositivo'));
+  if (!user.ativo) meta.append(badge('Inativo'));
+  if (user.device_hash && !user.liberado) {
+    const release = document.createElement('button');
+    release.className = 'btn btn-sm btn-primary';
+    release.type = 'button';
+    release.textContent = 'Liberar licença';
+    release.onclick = async () => {
+      release.disabled = true;
+      try {
+        await api(`/api/admin/usuarios/${user.id}/liberar`, {method: 'POST'});
+        // A mensagem vem depois do recarregamento, que a limparia.
+        await loadUsers();
+        message('#admin-list-message', 'Licença liberada.');
+      } catch (error) {
+        message('#admin-list-message', error.message, true);
+        release.disabled = false;
+      }
+    };
+    meta.append(release);
+  } else if (user.liberado) {
+    meta.append(badge('Liberada'));
+  }
+  const edit = document.createElement('button');
+  edit.className = 'btn btn-sm btn-outline-secondary';
+  edit.type = 'button';
+  edit.textContent = 'Editar';
+  edit.onclick = () => abrirEdicao(user);
+  meta.append(edit);
+  body.append(meta);
+  item.append(body);
+  return item;
+}
+
+// Edição dos dados gerais do assinante -----------------------------------
+
+let assinanteEmEdicao = null;
+
+function abrirEdicao(user) {
+  assinanteEmEdicao = user;
+  $('#editar-nome').value = user.nome || '';
+  $('#editar-email').value = user.email || '';
+  $('#editar-senha').value = '';
+  $('#editar-plano').value = user.plano_dias ? String(user.plano_dias) : 'vitalicia';
+  $('#editar-ativo').checked = user.ativo !== false;
+  message('#editar-message', '');
+  bootstrap.Modal.getOrCreateInstance(document.querySelector('#editar-assinante')).show();
+}
+
+$('#editar-salvar').addEventListener('click', async () => {
+  if (!assinanteEmEdicao) return;
+  const botao = $('#editar-salvar');
+  botao.disabled = true;
+  message('#editar-message', '');
+  try {
+    const plano = $('#editar-plano').value;
+    await api(`/api/admin/usuarios/${assinanteEmEdicao.id}`, {
+      method: 'PUT',
+      body: JSON.stringify({
+        nome: $('#editar-nome').value,
+        email: $('#editar-email').value,
+        senha: $('#editar-senha').value,
+        planoDias: plano === 'vitalicia' ? null : Number(plano),
+        ativo: $('#editar-ativo').checked,
+      }),
+    });
+    bootstrap.Modal.getOrCreateInstance(document.querySelector('#editar-assinante')).hide();
+    // Recarrega primeiro: `loadUsers` limpa a mensagem da lista, então
+    // anunciamos o sucesso depois, não antes.
+    await loadUsers();
+    message('#admin-list-message', 'Assinante atualizado.');
+  } catch (error) {
+    message('#editar-message', error.message, true);
+  } finally {
+    botao.disabled = false;
+  }
+});
+
+function badge(texto) {
+  const element = document.createElement('span');
+  element.className = 'badge text-bg-secondary';
+  element.textContent = texto;
+  return element;
+}
+
+// O catálogo já entrega o caminho com percent-encoding válido. Reescapar com
+// `encodeURI` transformava "%20" em "%2520" e o proxy devolvia 404.
+function caminhoAsset(caminho) {
+  return caminho.startsWith('/') ? caminho : `/${caminho}`;
+}
+
+// Configurações do site --------------------------------------------------
+
+async function loadConfiguracoes() {
+  message('#config-message', 'Carregando configurações...');
+  try {
+    const configuracoes = await api('/api/admin/configuracoes');
+    preencherConfiguracoes(configuracoes);
+    message('#config-message', '');
+  } catch (error) { message('#config-message', error.message, true); }
+}
+
+function preencherConfiguracoes(configuracoes) {
+  $('#config-nome-site').value = configuracoes.nomeSite || '';
+  $('#config-descricao').value = configuracoes.descricao || '';
+  $('#config-contato-email').value = configuracoes.contatoEmail || '';
+  $('#config-whatsapp').value = configuracoes.whatsapp || '';
+  $('#config-rodape').value = configuracoes.rodape || '';
+  $('#config-aviso').value = configuracoes.aviso || '';
+  $('#config-tempo-sessao-horas').value = configuracoes.tempoSessaoHoras;
+  $('#config-liberacao-automatica').checked = Boolean(configuracoes.liberacaoAutomatica);
+  $('#config-manutencao').checked = Boolean(configuracoes.manutencao);
+  $('#config-permitir-auto-cadastro').checked = Boolean(configuracoes.permitirAutoCadastro);
+
+  const ativos = $('#config-planos-ativos');
+  ativos.replaceChildren();
+  const padrao = $('#config-dias-padrao-plano');
+  padrao.replaceChildren();
+  PLANOS.forEach((plano) => {
+    const valor = plano.dias === null ? '' : String(plano.dias);
+    const opcaoAtivo = document.createElement('option');
+    opcaoAtivo.value = valor;
+    opcaoAtivo.textContent = plano.rotulo;
+    opcaoAtivo.selected = (configuracoes.planosAtivos || []).some(
+      (dias) => String(dias ?? '') === valor,
+    );
+    ativos.append(opcaoAtivo);
+
+    const opcaoPadrao = document.createElement('option');
+    opcaoPadrao.value = valor;
+    opcaoPadrao.textContent = plano.rotulo;
+    opcaoPadrao.selected = (configuracoes.diasPadraoPlano ?? null) === plano.dias;
+    padrao.append(opcaoPadrao);
   });
+}
+
+$('#config-form').addEventListener('submit', async (event) => {
+  event.preventDefault();
+  message('#config-message', '');
+  const button = event.target.querySelector('button[type="submit"]');
+  button.disabled = true;
+  try {
+    const planos = Array.from($('#config-planos-ativos').selectedOptions).map(
+      (opcao) => (opcao.value === '' ? null : Number(opcao.value)),
+    );
+    const padraoValor = $('#config-dias-padrao-plano').value;
+    const salvo = await api('/api/admin/configuracoes', {
+      method: 'PUT',
+      body: JSON.stringify({
+        nomeSite: $('#config-nome-site').value,
+        descricao: $('#config-descricao').value,
+        contatoEmail: $('#config-contato-email').value,
+        whatsapp: $('#config-whatsapp').value,
+        rodape: $('#config-rodape').value,
+        aviso: $('#config-aviso').value,
+        planosAtivos: planos,
+        diasPadraoPlano: padraoValor === '' ? null : Number(padraoValor),
+        tempoSessaoHoras: Number($('#config-tempo-sessao-horas').value),
+        liberacaoAutomatica: $('#config-liberacao-automatica').checked,
+        manutencao: $('#config-manutencao').checked,
+        permitirAutoCadastro: $('#config-permitir-auto-cadastro').checked,
+      }),
+    });
+    preencherConfiguracoes(salvo);
+    message('#config-message', 'Configurações salvas.');
+  } catch (error) {
+    message('#config-message', error.message, true);
+  } finally { button.disabled = false; }
+});
+
+$('#config-recarregar').addEventListener('click', () => loadConfiguracoes());
+
+// Cadastro de editais -----------------------------------------------------
+
+$('#edital-form').addEventListener('submit', async (event) => {
+  event.preventDefault();
+  message('#edital-message', '');
+  const button = event.target.querySelector('button');
+  button.disabled = true;
+  try {
+    const criado = await api('/api/admin/editais', {
+      method: 'POST',
+      body: JSON.stringify({
+        titulo: $('#edital-titulo').value,
+        orgao: $('#edital-orgao').value,
+        banca: $('#edital-banca').value,
+        cargo: $('#edital-cargo').value,
+        ano: $('#edital-ano').value,
+        descricao: $('#edital-descricao').value,
+        pasta: $('#edital-pasta').value,
+        arquivo: $('#edital-arquivo').value,
+        imagem: $('#edital-imagem').value,
+        premium: $('#edital-premium').checked,
+      }),
+    });
+    event.target.reset();
+    $('#edital-premium').checked = false;
+    message('#edital-message', `Edital cadastrado: ${criado.id}`);
+    await loadEditaisCadastrados();
+  } catch (error) {
+    message('#edital-message', error.message, true);
+  } finally { button.disabled = false; }
+});
+
+async function loadEditaisCadastrados() {
+  const container = $('#edital-cadastrados');
+  message('#edital-list-message', 'Carregando editais...');
+  try {
+    const editais = await api('/api/admin/editais');
+    container.replaceChildren();
+    if (!editais.length) {
+      container.innerHTML = '<p class="history-empty">Nenhum edital cadastrado.</p>';
+      message('#edital-list-message', '');
+      return;
+    }
+    editais.forEach((edital) => container.append(cartaoEditalCadastrado(edital)));
+    message('#edital-list-message', `${editais.length} edital(is) cadastrado(s).`);
+  } catch (error) {
+    message('#edital-list-message', error.message, true);
+  }
+}
+
+function cartaoEditalCadastrado(edital) {
+  const item = document.createElement('article');
+  item.className = 'card user-card mb-3';
+  const body = document.createElement('div');
+  body.className = 'card-body';
+  const header = document.createElement('div');
+  header.className = 'd-flex justify-content-between align-items-start gap-3';
+  const identity = document.createElement('div');
+  const titulo = document.createElement('h2');
+  titulo.className = 'card-title h6 mb-1';
+  titulo.textContent = edital.titulo;
+  identity.append(titulo);
+  const identificador = document.createElement('small');
+  identificador.className = 'text-body-secondary font-monospace';
+  identificador.textContent = edital.id;
+  identity.append(identificador);
+  header.append(identity, badge(edital.premium ? 'Premium' : 'Gratuito'));
+  body.append(header);
+
+  const meta = document.createElement('div');
+  meta.className = 'user-meta mt-2 mb-3';
+  [edital.orgao, edital.banca, edital.ano, edital.pasta]
+    .filter(Boolean)
+    .forEach((valor) => meta.append(badge(valor)));
+  body.append(meta);
+
+  const remover = document.createElement('button');
+  remover.className = 'btn btn-sm btn-outline-danger';
+  remover.type = 'button';
+  remover.textContent = 'Excluir';
+  remover.onclick = async () => {
+    remover.disabled = true;
+    try {
+      await api(`/api/admin/editais/${encodeURIComponent(edital.id)}`, {method: 'DELETE'});
+      message('#edital-list-message', 'Edital excluído.');
+      await loadEditaisCadastrados();
+    } catch (error) {
+      message('#edital-list-message', error.message, true);
+      remover.disabled = false;
+    }
+  };
+  body.append(remover);
+  item.append(body);
+  return item;
 }
 
 $('#device-form').addEventListener('submit', async (event) => {
@@ -82,44 +452,37 @@ $('#device-form').addEventListener('submit', async (event) => {
 async function loadLicense() {
   const license = await api('/api/minha-licenca');
   if (!license.device_hash) return;
-  $('#device-empty').hidden = true; $('#device-result').hidden = false;
-  const result = $('#device-result'); result.replaceChildren();
-  const title = document.createElement('p'); title.innerHTML = '<strong>Dispositivo registrado</strong>'; result.append(title);
-  const device = document.createElement('p'); device.textContent = license.device_hash; result.append(device);
-  if (!license.codigo) { const pending = document.createElement('p'); pending.textContent = 'Aguardando liberação pelo administrador.'; result.append(pending); return; }
-  const label = document.createElement('p'); label.textContent = 'Licença emitida:'; result.append(label);
-  const code = document.createElement('textarea'); code.className = 'license-code'; code.readOnly = true; code.value = license.codigo; result.append(code);
-  const validity = document.createElement('p'); validity.textContent = `Validade: ${license.valido_ate ? new Date(license.valido_ate).toLocaleDateString('pt-BR') : 'Não informada'}`; result.append(validity);
+  $('#device-empty').hidden = true;
+  $('#device-result').hidden = false;
+  const result = $('#device-result');
+  result.replaceChildren();
+  const title = document.createElement('p');
+  title.innerHTML = '<strong>Dispositivo registrado</strong>';
+  result.append(title);
+  const device = document.createElement('p');
+  device.className = 'font-monospace';
+  device.textContent = license.device_hash;
+  result.append(device);
+  if (!license.codigo) {
+    const pending = document.createElement('p');
+    pending.textContent = 'Aguardando liberação pelo administrador.';
+    result.append(pending);
+    return;
+  }
+  const label = document.createElement('p');
+  label.textContent = 'Licença emitida:';
+  result.append(label);
+  const code = document.createElement('textarea');
+  code.className = 'form-control font-monospace';
+  code.readOnly = true;
+  code.rows = 3;
+  code.value = license.codigo;
+  result.append(code);
+  const validity = document.createElement('p');
+  validity.className = 'mt-2';
+  validity.textContent = `Validade: ${license.valido_ate ? new Date(license.valido_ate).toLocaleDateString('pt-BR') : 'Não informada'}`;
+  result.append(validity);
 }
-
-function showUserTab(name) {
-  const license = name === 'license';
-  $('#license-tab').hidden = !license;
-  $('#premium-tab').hidden = license;
-  $('#tab-license').classList.toggle('button-quiet', !license);
-  $('#tab-premium').classList.toggle('button-quiet', license);
-  $('#tab-license').setAttribute('aria-selected', String(license));
-  $('#tab-premium').setAttribute('aria-selected', String(!license));
-  if (!license) loadPremiumEditais('#premium-editais', '#premium-message');
-}
-
-$('#tab-license').addEventListener('click', () => showUserTab('license'));
-$('#tab-premium').addEventListener('click', () => showUserTab('premium'));
-
-function showAdminTab(name) {
-  const users = name === 'users';
-  $('#admin-users-tab').hidden = !users;
-  $('.users-panel').hidden = !users;
-  $('#admin-premium-tab').hidden = users;
-  $('#tab-admin-users').classList.toggle('button-quiet', !users);
-  $('#tab-admin-premium').classList.toggle('button-quiet', users);
-  $('#tab-admin-users').setAttribute('aria-selected', String(users));
-  $('#tab-admin-premium').setAttribute('aria-selected', String(!users));
-  if (!users) loadPremiumEditais('#admin-premium-editais', '#admin-premium-message');
-}
-
-$('#tab-admin-users').addEventListener('click', () => showAdminTab('users'));
-$('#tab-admin-premium').addEventListener('click', () => showAdminTab('premium'));
 
 async function loadPremiumEditais(listaSeletor, mensagemSeletor) {
   const container = $(listaSeletor);
@@ -138,41 +501,44 @@ async function loadPremiumEditais(listaSeletor, mensagemSeletor) {
 }
 
 function cartaoEdital(edital, mensagemSeletor) {
-  const card = document.createElement('article'); card.className = 'edital-card';
+  const card = document.createElement('article');
+  card.className = 'card edital-card mb-3';
 
-  const media = document.createElement('div'); media.className = 'edital-card-media';
   if (edital.imagem) {
-    const img = document.createElement('img');
-    img.src = encodeURI(edital.imagem);
-    img.alt = '';
-    img.loading = 'lazy';
-    img.decoding = 'async';
-    img.onerror = () => { media.replaceChildren(rotuloEdital(edital)); };
-    media.append(img);
+    const media = document.createElement('img');
+    media.className = 'card-img-top';
+    media.src = caminhoAsset(edital.imagem);
+    media.alt = '';
+    media.loading = 'lazy';
+    media.decoding = 'async';
+    media.onerror = () => media.replaceWith(rotuloEdital(edital));
+    card.append(media);
   } else {
-    media.append(rotuloEdital(edital));
+    card.append(rotuloEdital(edital));
   }
-  card.append(media);
 
-  const body = document.createElement('div'); body.className = 'edital-card-body';
-  const titulo = document.createElement('h3');
+  const body = document.createElement('div');
+  body.className = 'card-body';
+  const titulo = document.createElement('h2');
+  titulo.className = 'card-title h6';
   titulo.textContent = edital.titulo || edital.orgao || 'Edital Premium';
   body.append(titulo);
-
   if (edital.cargo) {
-    const cargo = document.createElement('p'); cargo.className = 'edital-card-orgao';
-    cargo.textContent = edital.cargo; body.append(cargo);
+    const cargo = document.createElement('p');
+    cargo.className = 'card-subtitle';
+    cargo.textContent = edital.cargo;
+    body.append(cargo);
   }
 
-  const meta = document.createElement('div'); meta.className = 'edital-card-meta';
-  [edital.banca, edital.orgao, edital.ano].filter(Boolean).forEach((valor) => {
-    const badge = document.createElement('span'); badge.className = 'badge';
-    badge.textContent = valor; meta.append(badge);
-  });
+  const meta = document.createElement('div');
+  meta.className = 'user-meta mb-3';
+  [edital.banca, edital.orgao, edital.ano].filter(Boolean).forEach((valor) => meta.append(badge(valor)));
   if (meta.childElementCount) body.append(meta);
 
   const send = document.createElement('button');
-  send.className = 'button'; send.type = 'button'; send.textContent = 'Enviar ao aplicativo';
+  send.className = 'btn btn-sm btn-primary';
+  send.type = 'button';
+  send.textContent = 'Enviar ao aplicativo';
   send.onclick = () => {
     window.location.assign(`cronoseditais://premium?id=${encodeURIComponent(edital.id)}`);
     message(mensagemSeletor, 'Abrindo Cronos Edital. Instale ou atualize o aplicativo para receber o edital.');
@@ -183,10 +549,23 @@ function cartaoEdital(edital, mensagemSeletor) {
 }
 
 function rotuloEdital(edital) {
-  const fallback = document.createElement('span');
-  fallback.className = 'edital-card-fallback';
+  const fallback = document.createElement('div');
+  fallback.className = 'card-img-top d-flex align-items-center justify-content-center bg-body-secondary edital-fallback';
   fallback.textContent = edital.orgao || edital.ano || 'Edital Premium';
   return fallback;
 }
 
-(async () => { try { const user = await api('/api/me'); if (!user.autenticado && !user.id) return showView('login'); showView(user.papel === 'ADMIN' ? 'admin' : 'user'); user.papel === 'ADMIN' ? loadUsers() : loadLicense(); } catch (_) { showView('login'); } })();
+window.addEventListener('hashchange', aplicarRota);
+
+(async () => {
+  try {
+    const user = await api('/api/me');
+    if (user.id && user.papel) sessao = {papel: user.papel, nome: user.nome};
+  } catch (_) { sessao = {papel: 'ANONIMO', nome: ''}; }
+  aplicarSessao();
+  if (!window.location.hash) {
+    irPara(rotaPadrao());
+    return;
+  }
+  aplicarRota();
+})();

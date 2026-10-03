@@ -26,6 +26,10 @@ correspondência, toda licença emitida é rejeitada pelo app.
 - `lib/licenca_generator.dart`: payload assinado e contrato com o aplicativo.
 - `lib/banco_licencas.dart`: esquema PostgreSQL, pool e operações.
 - `web/`: frontend responsivo.
+| `web/vendor/`: Bootstrap e AdminLTE vendorizados (sem CDN, para preservar a
+  CSP `script-src 'self'`).
+- `lib/configuracoes_site.dart` e `lib/editais.dart`: configuração operacional e
+  cadastro de editais, gravados em PostgreSQL.
 - `Dockerfile` e `docker-compose.yml`: execução com PostgreSQL gerenciado.
 - `gerar_chaves.dart`: gera par de chaves. Rodar uma única vez por ambiente.
 
@@ -66,9 +70,21 @@ cp .env.example .env
 nano .env
 ```
 
-Preencha `DATABASE_URL`, `LICENCA_CHAVE_PRIVADA`, `ADMIN_EMAIL` e
-`ADMIN_SENHA`. A URL deve usar TLS. Na Vercel, conecte integração Neon ao
-projeto: ela cria `DATABASE_URL` automaticamente.
+Defina `SERVICE_MODE` antes de iniciar. A URL `DATABASE_URL` deve usar TLS. Na
+Vercel, conecte a integração Neon ao projeto: ela cria `DATABASE_URL`
+automaticamente.
+
+| Modo | Variáveis exigidas | Responsabilidade |
+| --- | --- | --- |
+| `public` | `SERVICE_MODE`, `DATABASE_URL` | Catálogo, arquivos Premium e licença do assinante. Não configure chave de assinatura. |
+| `admin` | `SERVICE_MODE`, `DATABASE_URL`, `LICENCA_CHAVE_PRIVADA`, `ADMIN_EMAIL`, `ADMIN_SENHA` | Operação e emissão de licenças. |
+| `combined` | `SERVICE_MODE`, `DATABASE_URL`, `LICENCA_CHAVE_PRIVADA`, `ADMIN_EMAIL`, `ADMIN_SENHA` | Um único serviço em `https://cronoseditais.vercel.app`: catálogo público, área do assinante e painel do administrador. É o modo em produção. |
+
+O modo `public` recusa uma `LICENCA_CHAVE_PRIVADA` configurada. Na Vercel, o
+modo em produção é `combined`, e a proteção do painel é a própria autenticação
+da aplicação com papel `ADMIN`. Não use Vercel SSO Protection nesse projeto: a
+proteção é aplicada por projeto e bloquearia `POST /api/login`,
+`GET /api/minha-licenca`, o catálogo e os arquivos consumidos pelo aplicativo.
 
 ## Executar localmente
 
@@ -123,6 +139,43 @@ e controle de acesso.
 
 Faça backup regular do PostgreSQL pelo provedor. Restrinja acesso ao painel:
 a aplicação tem autenticação própria, mas não substitui VPN, HTTPS e firewall.
+
+## Frontend
+
+O painel usa [AdminLTE](https://adminlte.io/) `4.10.0` sobre Bootstrap
+`5.3.8`, ambos MIT. Os arquivos são versionados em `web/vendor/`
+(`admin-lte` e `bootstrap`, distributions `dist/` minificadas) e servidos pelo
+próprio backend. Nenhum asset vem de CDN, porque a CSP do servidor usa
+`script-src 'self'` e `style-src 'self'`. O `@import` de Google Fonts também foi
+removido: a tipografia usa a pilha de fontes do sistema.
+
+Para atualizar as versões vendorizadas, substitua os quatro arquivos e ajuste
+`web/index.html` e `test/adminlte_assets_test.dart`.
+
+## Áreas administrativas
+
+Além de usuários e licenças, o menu Administração tem:
+
+- **Configurações** (`lib/configuracoes_site.dart`, gravada na tabela
+  `configuracoes_site`): nome, descrição, e-mail de contato, WhatsApp, rodapé e
+  aviso em destaque; planos oferecidos e plano padrão; duração da sessão;
+  liberação automática de licença; modo manutenção; e cadastro pelo próprio
+  assinante.
+- **Cadastrar edital** (`lib/editais.dart`, tabela `editais`): título, órgão,
+  cargo, banca, ano, descrição, pasta, arquivo e capa. O painel não hospeda
+  arquivos: ele registra onde o edital está na origem oficial de distribuição,
+  e o proxy existente busca o conteúdo por lá. O identificador é derivado do
+  título e da pasta, então cadastrar o mesmo edital atualiza o registro em vez
+  de duplicar.
+
+Rotas administrativas são `ADMIN` por papel: `GET`/`PUT
+/api/admin/configuracoes`, `GET`/`POST /api/admin/editais` e `DELETE
+/api/admin/editais/:id`. Um valor de configuração inválido é recusado com 400 e
+nada é gravado, para não deixar a tabela com meia configuração.
+
+A URL do catálogo pode ser sobrescrita em Configurações, mas precisa continuar
+em HTTPS na origem oficial: trocar o host é mudança de segurança do
+aplicativo, não configuração do painel.
 
 ## Fluxo de licença
 
