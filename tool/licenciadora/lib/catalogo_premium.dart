@@ -68,25 +68,99 @@ String catalogoPremiumContentType(String extensao) => switch (extensao) {
 
 /// Resumo para exibição na interface, sem resíduos do catálogo legado.
 Map<String, Object?> catalogoPremiumResumo(Map<String, dynamic> edital) {
-  String limpo(String valor) {
-    if (valor.contains('FICHA INFORMATIVA')) return '';
-    if (valor.contains('====')) return '';
-    if (valor.toLowerCase() == 'a definir') return '';
-    return valor;
-  }
-
-  String texto(String campo) => limpo((edital[campo] ?? '').toString().trim());
-  final titulo = texto('titulo');
-  final orgao = texto('orgao');
   final id = (edital['id'] ?? '').toString().trim();
+  final titulo = _campoLimpo(edital, 'titulo');
+  final orgao = _campoLimpo(edital, 'orgao');
+  final descricao = (edital['descricao'] ?? '').toString().trim();
+  final pasta = _nomeDaPasta(edital['arquivo']);
+
+  // O catálogo legado perde `titulo`, `orgao` e `ano` em parte dos itens, mas
+  // preserva `descricao` e o nome da pasta. Derivamos o que falta a partir
+  // desses dois campos, sem inventar banca.
+  final orgaoDerivado = orgao.isNotEmpty ? orgao : _orgaoDaDescricao(descricao);
+  final tituloDerivado = titulo.isNotEmpty
+      ? titulo
+      : (pasta.isNotEmpty
+            ? pasta
+            : (orgaoDerivado.isNotEmpty ? orgaoDerivado : id));
+  final anoDerivado =
+      _anoDaDescricao(descricao) ?? (edital['ano'] ?? '').toString().trim();
+
   return {
     'id': id,
-    'titulo': titulo.isNotEmpty ? titulo : (orgao.isNotEmpty ? orgao : id),
-    'cargo': texto('cargo'),
-    'orgao': orgao,
-    'banca': texto('banca'),
-    'ano': (edital['ano'] ?? '').toString().trim(),
+    'titulo': tituloDerivado,
+    'cargo': _campoLimpo(edital, 'cargo'),
+    'orgao': orgaoDerivado,
+    'banca': _campoLimpo(edital, 'banca'),
+    'ano': anoDerivado,
   };
+}
+
+String _campoLimpo(Map<String, dynamic> edital, String campo) {
+  final valor = (edital[campo] ?? '').toString().trim();
+  if (valor.contains('FICHA INFORMATIVA')) return '';
+  if (valor.contains('====')) return '';
+  if (valor.toLowerCase() == 'a definir') return '';
+  return valor;
+}
+
+/// Nome da pasta que guarda o edital, já decodificado.
+String _nomeDaPasta(Object? arquivo) {
+  final valor = (arquivo ?? '').toString().trim();
+  if (valor.isEmpty) return '';
+  final segmentos = _decodificarPercent(valor).split('/');
+  if (segmentos.length < 2) return '';
+  final pasta = segmentos[segmentos.length - 2].trim();
+  return _campoLimpo({'pasta': pasta}, 'pasta');
+}
+
+/// Decodifica sequências `%XX` sem falhar em acento já literal.
+///
+/// `Uri.decodeFull` rejeita o caminho inteiro quando encontra um caractere não
+/// ASCII ao lado de sequências válidas, o que acontece com editais escritos
+/// à mão. Decodificar sequência por sequência preserva o resto do texto.
+String _decodificarPercent(String valor) {
+  if (!valor.contains('%')) return valor;
+  final bytes = <int>[];
+  for (var indice = 0; indice < valor.length; indice++) {
+    final caractere = valor[indice];
+    if (caractere == '%' && indice + 2 < valor.length) {
+      final hexadecimal = valor.substring(indice + 1, indice + 3);
+      final byte = int.tryParse(hexadecimal, radix: 16);
+      if (byte != null) {
+        bytes.add(byte);
+        indice += 2;
+        continue;
+      }
+    }
+    bytes.addAll(utf8.encode(caractere));
+  }
+  return utf8.decode(bytes);
+}
+
+/// Órgão da linha `ÓRGÃO - EDITAL ...` da descrição.
+String _orgaoDaDescricao(String descricao) {
+  if (descricao.isEmpty) return '';
+  final separador = RegExp(
+    r'\s+-\s+EDITAL',
+    caseSensitive: false,
+  ).firstMatch(descricao);
+  if (separador == null || separador.start == 0) return '';
+  return descricao.substring(0, separador.start).trim();
+}
+
+/// Ano do edital na descrição, quando presente.
+String? _anoDaDescricao(String descricao) {
+  if (descricao.isEmpty) return null;
+  final separador = RegExp(
+    r'\s+-\s+EDITAL',
+    caseSensitive: false,
+  ).firstMatch(descricao);
+  if (separador == null) return null;
+  final ano = RegExp(
+    r'(19|20)\d{2}',
+  ).firstMatch(descricao.substring(separador.end));
+  return ano?.group(0);
 }
 
 /// Valida o envelope publicado e devolve o payload de editais.
