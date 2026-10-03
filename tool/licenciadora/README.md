@@ -26,8 +26,10 @@ correspondência, toda licença emitida é rejeitada pelo app.
 - `lib/licenca_generator.dart`: payload assinado e contrato com o aplicativo.
 - `lib/banco_licencas.dart`: esquema PostgreSQL, pool e operações.
 - `web/`: frontend responsivo.
-- `web/vendor/`: Bootstrap e AdminLTE vendorizados (sem CDN, para preservar a
+| `web/vendor/`: Bootstrap e AdminLTE vendorizados (sem CDN, para preservar a
   CSP `script-src 'self'`).
+- `lib/configuracoes_site.dart` e `lib/editais.dart`: configuração operacional e
+  cadastro de editais, gravados em PostgreSQL.
 - `Dockerfile` e `docker-compose.yml`: execução com PostgreSQL gerenciado.
 - `gerar_chaves.dart`: gera par de chaves. Rodar uma única vez por ambiente.
 
@@ -149,6 +151,31 @@ removido: a tipografia usa a pilha de fontes do sistema.
 
 Para atualizar as versões vendorizadas, substitua os quatro arquivos e ajuste
 `web/index.html` e `test/adminlte_assets_test.dart`.
+
+## Áreas administrativas
+
+Além de usuários e licenças, o menu Administração tem:
+
+- **Configurações** (`lib/configuracoes_site.dart`, gravada na tabela
+  `configuracoes_site`): nome, descrição, e-mail de contato, WhatsApp, rodapé e
+  aviso em destaque; planos oferecidos e plano padrão; duração da sessão;
+  liberação automática de licença; modo manutenção; e cadastro pelo próprio
+  assinante.
+- **Cadastrar edital** (`lib/editais.dart`, tabela `editais`): título, órgão,
+  cargo, banca, ano, descrição, pasta, arquivo e capa. O painel não hospeda
+  arquivos: ele registra onde o edital está na origem oficial de distribuição,
+  e o proxy existente busca o conteúdo por lá. O identificador é derivado do
+  título e da pasta, então cadastrar o mesmo edital atualiza o registro em vez
+  de duplicar.
+
+Rotas administrativas são `ADMIN` por papel: `GET`/`PUT
+/api/admin/configuracoes`, `GET`/`POST /api/admin/editais` e `DELETE
+/api/admin/editais/:id`. Um valor de configuração inválido é recusado com 400 e
+nada é gravado, para não deixar a tabela com meia configuração.
+
+A URL do catálogo pode ser sobrescrita em Configurações, mas precisa continuar
+em HTTPS na origem oficial: trocar o host é mudança de segurança do
+aplicativo, não configuração do painel.
 
 ## Fluxo de licença
 

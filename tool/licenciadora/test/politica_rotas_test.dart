@@ -112,4 +112,40 @@ void main() {
     expect(acceptsLoginRole(ServiceMode.combined, 'ADMIN'), isTrue);
     expect(acceptsLoginRole(ServiceMode.combined, 'USUARIO'), isTrue);
   });
+
+  test('exige ADMIN nas novas áreas de configuração e editais', () {
+    const rotas = <(String, String)>[
+      ('GET', '/api/admin/configuracoes'),
+      ('PUT', '/api/admin/configuracoes'),
+      ('GET', '/api/admin/editais'),
+      ('POST', '/api/admin/editais'),
+      ('DELETE', '/api/admin/editais/analista-de-sistemas-1a2b3c'),
+    ];
+
+    for (final rota in rotas) {
+      final acesso = routeAccessFor(ServiceMode.combined, rota.$1, rota.$2);
+
+      expect(acesso.requiresSession, isTrue, reason: '$rota requer sessão');
+      expect(acesso.allowsRole('ADMIN'), isTrue, reason: '$rota permite admin');
+      expect(
+        acesso.allowsRole('USUARIO'),
+        isFalse,
+        reason: '$rota bloqueia assinante',
+      );
+    }
+  });
+
+  test('nega exclusão de edital com identificador fora do formato', () {
+    for (final caminho in [
+      '/api/admin/editais/../usuarios',
+      '/api/admin/editais/MAIUSCULO',
+      '/api/admin/editais/',
+    ]) {
+      expect(
+        routeAccessFor(ServiceMode.combined, 'DELETE', caminho).isDenied,
+        isTrue,
+        reason: 'deveria negar $caminho',
+      );
+    }
+  });
 }

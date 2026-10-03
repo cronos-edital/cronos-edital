@@ -6,9 +6,20 @@ const PAGINAS = {
   '#/admin/novo': {titulo: 'Novo usuário', eyebrow: 'ADMINISTRAÇÃO', papeis: ['ADMIN']},
   '#/admin/usuarios': {titulo: 'Usuários', eyebrow: 'ADMINISTRAÇÃO', papeis: ['ADMIN']},
   '#/admin/editais': {titulo: 'Editais Premium', eyebrow: 'ADMINISTRAÇÃO', papeis: ['ADMIN']},
+  '#/admin/cadastro-editais': {titulo: 'Cadastrar edital', eyebrow: 'ADMINISTRAÇÃO', papeis: ['ADMIN']},
+  '#/admin/configuracoes': {titulo: 'Configurações', eyebrow: 'ADMINISTRAÇÃO', papeis: ['ADMIN']},
   '#/user/licenca': {titulo: 'Minha licença', eyebrow: 'MINHA CONTA', papeis: ['USUARIO']},
   '#/user/editais': {titulo: 'Editais Premium', eyebrow: 'MINHA CONTA', papeis: ['USUARIO']},
 };
+
+// Planos aceitos pelo servidor. O valor vazio representa o plano vitalício.
+const PLANOS = [
+  {dias: 30, rotulo: '30 dias'},
+  {dias: 60, rotulo: '60 dias'},
+  {dias: 90, rotulo: '90 dias'},
+  {dias: 365, rotulo: '365 dias'},
+  {dias: null, rotulo: 'Vitalícia'},
+];
 
 let sessao = {papel: 'ANONIMO', nome: ''};
 
@@ -67,6 +78,8 @@ function aplicarRota() {
 
   if (rotaAtual() === '#/admin/usuarios') loadUsers();
   if (rotaAtual() === '#/admin/editais') loadPremiumEditais('#admin-premium-editais', '#admin-premium-message');
+  if (rotaAtual() === '#/admin/cadastro-editais') loadEditaisCadastrados();
+  if (rotaAtual() === '#/admin/configuracoes') loadConfiguracoes();
   if (rotaAtual() === '#/user/licenca') loadLicense();
   if (rotaAtual() === '#/user/editais') loadPremiumEditais('#premium-editais', '#premium-message');
 }
@@ -198,6 +211,183 @@ function badge(texto) {
 // `encodeURI` transformava "%20" em "%2520" e o proxy devolvia 404.
 function caminhoAsset(caminho) {
   return caminho.startsWith('/') ? caminho : `/${caminho}`;
+}
+
+// Configurações do site --------------------------------------------------
+
+async function loadConfiguracoes() {
+  message('#config-message', 'Carregando configurações...');
+  try {
+    const configuracoes = await api('/api/admin/configuracoes');
+    preencherConfiguracoes(configuracoes);
+    message('#config-message', '');
+  } catch (error) { message('#config-message', error.message, true); }
+}
+
+function preencherConfiguracoes(configuracoes) {
+  $('#config-nome-site').value = configuracoes.nomeSite || '';
+  $('#config-descricao').value = configuracoes.descricao || '';
+  $('#config-contato-email').value = configuracoes.contatoEmail || '';
+  $('#config-whatsapp').value = configuracoes.whatsapp || '';
+  $('#config-rodape').value = configuracoes.rodape || '';
+  $('#config-aviso').value = configuracoes.aviso || '';
+  $('#config-tempo-sessao-horas').value = configuracoes.tempoSessaoHoras;
+  $('#config-liberacao-automatica').checked = Boolean(configuracoes.liberacaoAutomatica);
+  $('#config-manutencao').checked = Boolean(configuracoes.manutencao);
+  $('#config-permitir-auto-cadastro').checked = Boolean(configuracoes.permitirAutoCadastro);
+
+  const ativos = $('#config-planos-ativos');
+  ativos.replaceChildren();
+  const padrao = $('#config-dias-padrao-plano');
+  padrao.replaceChildren();
+  PLANOS.forEach((plano) => {
+    const valor = plano.dias === null ? '' : String(plano.dias);
+    const opcaoAtivo = document.createElement('option');
+    opcaoAtivo.value = valor;
+    opcaoAtivo.textContent = plano.rotulo;
+    opcaoAtivo.selected = (configuracoes.planosAtivos || []).some(
+      (dias) => String(dias ?? '') === valor,
+    );
+    ativos.append(opcaoAtivo);
+
+    const opcaoPadrao = document.createElement('option');
+    opcaoPadrao.value = valor;
+    opcaoPadrao.textContent = plano.rotulo;
+    opcaoPadrao.selected = (configuracoes.diasPadraoPlano ?? null) === plano.dias;
+    padrao.append(opcaoPadrao);
+  });
+}
+
+$('#config-form').addEventListener('submit', async (event) => {
+  event.preventDefault();
+  message('#config-message', '');
+  const button = event.target.querySelector('button[type="submit"]');
+  button.disabled = true;
+  try {
+    const planos = Array.from($('#config-planos-ativos').selectedOptions).map(
+      (opcao) => (opcao.value === '' ? null : Number(opcao.value)),
+    );
+    const padraoValor = $('#config-dias-padrao-plano').value;
+    const salvo = await api('/api/admin/configuracoes', {
+      method: 'PUT',
+      body: JSON.stringify({
+        nomeSite: $('#config-nome-site').value,
+        descricao: $('#config-descricao').value,
+        contatoEmail: $('#config-contato-email').value,
+        whatsapp: $('#config-whatsapp').value,
+        rodape: $('#config-rodape').value,
+        aviso: $('#config-aviso').value,
+        planosAtivos: planos,
+        diasPadraoPlano: padraoValor === '' ? null : Number(padraoValor),
+        tempoSessaoHoras: Number($('#config-tempo-sessao-horas').value),
+        liberacaoAutomatica: $('#config-liberacao-automatica').checked,
+        manutencao: $('#config-manutencao').checked,
+        permitirAutoCadastro: $('#config-permitir-auto-cadastro').checked,
+      }),
+    });
+    preencherConfiguracoes(salvo);
+    message('#config-message', 'Configurações salvas.');
+  } catch (error) {
+    message('#config-message', error.message, true);
+  } finally { button.disabled = false; }
+});
+
+$('#config-recarregar').addEventListener('click', () => loadConfiguracoes());
+
+// Cadastro de editais -----------------------------------------------------
+
+$('#edital-form').addEventListener('submit', async (event) => {
+  event.preventDefault();
+  message('#edital-message', '');
+  const button = event.target.querySelector('button');
+  button.disabled = true;
+  try {
+    const criado = await api('/api/admin/editais', {
+      method: 'POST',
+      body: JSON.stringify({
+        titulo: $('#edital-titulo').value,
+        orgao: $('#edital-orgao').value,
+        banca: $('#edital-banca').value,
+        cargo: $('#edital-cargo').value,
+        ano: $('#edital-ano').value,
+        descricao: $('#edital-descricao').value,
+        pasta: $('#edital-pasta').value,
+        arquivo: $('#edital-arquivo').value,
+        imagem: $('#edital-imagem').value,
+        premium: $('#edital-premium').checked,
+      }),
+    });
+    event.target.reset();
+    $('#edital-premium').checked = false;
+    message('#edital-message', `Edital cadastrado: ${criado.id}`);
+    await loadEditaisCadastrados();
+  } catch (error) {
+    message('#edital-message', error.message, true);
+  } finally { button.disabled = false; }
+});
+
+async function loadEditaisCadastrados() {
+  const container = $('#edital-cadastrados');
+  message('#edital-list-message', 'Carregando editais...');
+  try {
+    const editais = await api('/api/admin/editais');
+    container.replaceChildren();
+    if (!editais.length) {
+      container.innerHTML = '<p class="history-empty">Nenhum edital cadastrado.</p>';
+      message('#edital-list-message', '');
+      return;
+    }
+    editais.forEach((edital) => container.append(cartaoEditalCadastrado(edital)));
+    message('#edital-list-message', `${editais.length} edital(is) cadastrado(s).`);
+  } catch (error) {
+    message('#edital-list-message', error.message, true);
+  }
+}
+
+function cartaoEditalCadastrado(edital) {
+  const item = document.createElement('article');
+  item.className = 'card user-card mb-3';
+  const body = document.createElement('div');
+  body.className = 'card-body';
+  const header = document.createElement('div');
+  header.className = 'd-flex justify-content-between align-items-start gap-3';
+  const identity = document.createElement('div');
+  const titulo = document.createElement('h2');
+  titulo.className = 'card-title h6 mb-1';
+  titulo.textContent = edital.titulo;
+  identity.append(titulo);
+  const identificador = document.createElement('small');
+  identificador.className = 'text-body-secondary font-monospace';
+  identificador.textContent = edital.id;
+  identity.append(identificador);
+  header.append(identity, badge(edital.premium ? 'Premium' : 'Gratuito'));
+  body.append(header);
+
+  const meta = document.createElement('div');
+  meta.className = 'user-meta mt-2 mb-3';
+  [edital.orgao, edital.banca, edital.ano, edital.pasta]
+    .filter(Boolean)
+    .forEach((valor) => meta.append(badge(valor)));
+  body.append(meta);
+
+  const remover = document.createElement('button');
+  remover.className = 'btn btn-sm btn-outline-danger';
+  remover.type = 'button';
+  remover.textContent = 'Excluir';
+  remover.onclick = async () => {
+    remover.disabled = true;
+    try {
+      await api(`/api/admin/editais/${encodeURIComponent(edital.id)}`, {method: 'DELETE'});
+      message('#edital-list-message', 'Edital excluído.');
+      await loadEditaisCadastrados();
+    } catch (error) {
+      message('#edital-list-message', error.message, true);
+      remover.disabled = false;
+    }
+  };
+  body.append(remover);
+  item.append(body);
+  return item;
 }
 
 $('#device-form').addEventListener('submit', async (event) => {

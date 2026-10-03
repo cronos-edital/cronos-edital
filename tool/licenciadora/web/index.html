@@ -86,6 +86,18 @@
                     <p>Editais Premium</p>
                   </a>
                 </li>
+                <li class="nav-item">
+                  <a href="#/admin/cadastro-editais" class="nav-link" data-route="#/admin/cadastro-editais">
+                    <i class="nav-icon bi bi-file-earmark-plus" aria-hidden="true"></i>
+                    <p>Cadastrar edital</p>
+                  </a>
+                </li>
+                <li class="nav-item">
+                  <a href="#/admin/configuracoes" class="nav-link" data-route="#/admin/configuracoes">
+                    <i class="nav-icon bi bi-sliders" aria-hidden="true"></i>
+                    <p>Configurações</p>
+                  </a>
+                </li>
               </ul>
             </li>
             <li class="nav-item" id="menu-user" hidden>
@@ -200,6 +212,176 @@
                 <p id="admin-list-message" class="form-message" role="status"></p>
               </div>
             </div>
+          </section>
+
+          <section id="view-admin-cadastro-editais" class="view" data-view="#/admin/cadastro-editais" hidden>
+            <div class="row g-4">
+              <div class="col-lg-6">
+                <div class="card mb-4">
+                  <div class="card-header">
+                    <h2 class="card-title">Cadastrar edital</h2>
+                    <p class="card-subtitle">Identifique o edital na origem oficial de distribuição.</p>
+                  </div>
+                  <div class="card-body">
+                    <form id="edital-form" class="row g-3">
+                      <div class="col-12">
+                        <label class="form-label" for="edital-titulo">Título</label>
+                        <input id="edital-titulo" type="text" class="form-control" placeholder="Analista de Sistemas - TJPI" required>
+                      </div>
+                      <div class="col-md-6">
+                        <label class="form-label" for="edital-orgao">Órgão</label>
+                        <input id="edital-orgao" type="text" class="form-control" placeholder="Tribunal de Justiça do Piauí">
+                      </div>
+                      <div class="col-md-6">
+                        <label class="form-label" for="edital-cargo">Cargo</label>
+                        <input id="edital-cargo" type="text" class="form-control" placeholder="Analista de Sistemas">
+                      </div>
+                      <div class="col-md-6">
+                        <label class="form-label" for="edital-banca">Banca</label>
+                        <input id="edital-banca" type="text" class="form-control" placeholder="CESPE">
+                      </div>
+                      <div class="col-md-6">
+                        <label class="form-label" for="edital-ano">Ano</label>
+                        <input id="edital-ano" type="text" class="form-control" inputmode="numeric" placeholder="2026">
+                      </div>
+                      <div class="col-12">
+                        <label class="form-label" for="edital-descricao">Descrição</label>
+                        <textarea id="edital-descricao" class="form-control" rows="2" placeholder="Edital 01/2026"></textarea>
+                      </div>
+                      <div class="col-12">
+                        <label class="form-label" for="edital-pasta">Pasta na origem</label>
+                        <input id="edital-pasta" type="text" class="form-control" placeholder="Analista de Sistemas (TJPI)">
+                        <div class="form-text">Opcional. Sem a pasta, ela sai do caminho do arquivo ou do título.</div>
+                      </div>
+                      <div class="col-12">
+                        <label class="form-label" for="edital-arquivo">Arquivo do edital</label>
+                        <input id="edital-arquivo" type="text" class="form-control" placeholder="Analista de Sistemas (TJPI)/edital.json">
+                        <div class="form-text">Caminho relativo, com extensão .json ou .pdf.</div>
+                      </div>
+                      <div class="col-12">
+                        <label class="form-label" for="edital-imagem">Imagem de capa</label>
+                        <input id="edital-imagem" type="text" class="form-control" placeholder="Analista de Sistemas (TJPI)/capa.png">
+                        <div class="form-text">Opcional. Extensão .png, .jpg ou .jpeg.</div>
+                      </div>
+                      <div class="col-12">
+                        <div class="form-check form-switch">
+                          <input id="edital-premium" class="form-check-input" type="checkbox" role="switch">
+                          <label class="form-check-label" for="edital-premium">Disponível na biblioteca Premium</label>
+                        </div>
+                      </div>
+                      <div class="col-12">
+                        <button class="btn btn-primary" type="submit">Cadastrar edital</button>
+                      </div>
+                    </form>
+                    <p id="edital-message" class="form-message" role="status"></p>
+                  </div>
+                </div>
+              </div>
+              <div class="col-lg-6">
+                <div class="card mb-4">
+                  <div class="card-header">
+                    <h2 class="card-title">Editais cadastrados</h2>
+                    <p class="card-subtitle">Cadastrar o mesmo título e pasta atualiza o registro.</p>
+                  </div>
+                  <div class="card-body">
+                    <div id="edital-cadastrados" class="user-list" aria-live="polite"></div>
+                    <p id="edital-list-message" class="form-message" role="status"></p>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </section>
+
+          <section id="view-admin-configuracoes" class="view" data-view="#/admin/configuracoes" hidden>
+            <form id="config-form">
+              <div class="card mb-4">
+                <div class="card-header">
+                  <h2 class="card-title">Identidade</h2>
+                  <p class="card-subtitle">Nome, descrição e contato exibidos no painel.</p>
+                </div>
+                <div class="card-body">
+                  <div class="row g-3">
+                    <div class="col-md-6">
+                      <label class="form-label" for="config-nome-site">Nome do site</label>
+                      <input id="config-nome-site" type="text" class="form-control" maxlength="120">
+                    </div>
+                    <div class="col-md-6">
+                      <label class="form-label" for="config-contato-email">E-mail de contato</label>
+                      <input id="config-contato-email" type="email" class="form-control" maxlength="160">
+                    </div>
+                    <div class="col-12">
+                      <label class="form-label" for="config-descricao">Descrição</label>
+                      <textarea id="config-descricao" class="form-control" rows="2" maxlength="400"></textarea>
+                    </div>
+                    <div class="col-md-6">
+                      <label class="form-label" for="config-whatsapp">WhatsApp</label>
+                      <input id="config-whatsapp" type="text" class="form-control" maxlength="40" placeholder="+55 11 90000-0000">
+                    </div>
+                    <div class="col-md-6">
+                      <label class="form-label" for="config-rodape">Rodapé</label>
+                      <input id="config-rodape" type="text" class="form-control" maxlength="200">
+                    </div>
+                    <div class="col-12">
+                      <label class="form-label" for="config-aviso">Aviso em destaque</label>
+                      <textarea id="config-aviso" class="form-control" rows="2" maxlength="500" placeholder="Manutenção programada para domingo"></textarea>
+                    </div>
+                  </div>
+                </div>
+              </div>
+
+              <div class="card mb-4">
+                <div class="card-header">
+                  <h2 class="card-title">Licenciamento</h2>
+                  <p class="card-subtitle">Planos oferecidos, duração da sessão e liberação.</p>
+                </div>
+                <div class="card-body">
+                  <div class="row g-3">
+                    <div class="col-md-6">
+                      <label class="form-label" for="config-planos-ativos">Planos ativos</label>
+                      <select id="config-planos-ativos" class="form-select" multiple size="5"></select>
+                      <div class="form-text">Selecione os planos que o administrador pode escolher. O plano vitalício não tem prazo.</div>
+                    </div>
+                    <div class="col-md-3">
+                      <label class="form-label" for="config-dias-padrao-plano">Plano padrão</label>
+                      <select id="config-dias-padrao-plano" class="form-select"></select>
+                    </div>
+                    <div class="col-md-3">
+                      <label class="form-label" for="config-tempo-sessao-horas">Sessão (horas)</label>
+                      <input id="config-tempo-sessao-horas" type="number" class="form-control" min="1" max="168">
+                    </div>
+                    <div class="col-12">
+                      <div class="form-check form-switch">
+                        <input id="config-liberacao-automatica" class="form-check-input" type="checkbox" role="switch">
+                        <label class="form-check-label" for="config-liberacao-automatica">Liberar licença automaticamente ao registrar o dispositivo</label>
+                      </div>
+                    </div>
+                  </div>
+                </div>
+              </div>
+
+              <div class="card mb-4">
+                <div class="card-header">
+                  <h2 class="card-title">Operação</h2>
+                  <p class="card-subtitle">Disponibilidade do serviço e cadastro de assinantes.</p>
+                </div>
+                <div class="card-body">
+                  <div class="form-check form-switch mb-3">
+                    <input id="config-manutencao" class="form-check-input" type="checkbox" role="switch">
+                    <label class="form-check-label" for="config-manutencao">Modo manutenção</label>
+                  </div>
+                  <div class="form-check form-switch">
+                    <input id="config-permitir-auto-cadastro" class="form-check-input" type="checkbox" role="switch">
+                    <label class="form-check-label" for="config-permitir-auto-cadastro">Permitir cadastro pelo próprio assinante</label>
+                  </div>
+                </div>
+              </div>
+
+              <div class="d-flex gap-2 mb-4">
+                <button class="btn btn-primary" type="submit">Salvar configurações</button>
+                <button id="config-recarregar" class="btn btn-outline-secondary" type="button">Descartar alterações</button>
+              </div>
+              <p id="config-message" class="form-message" role="status"></p>
+            </form>
           </section>
 
           <section id="view-admin-editais" class="view" data-view="#/admin/editais" hidden>

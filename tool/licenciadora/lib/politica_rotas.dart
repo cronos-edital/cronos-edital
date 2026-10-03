@@ -87,6 +87,21 @@ RouteAccess routeAccessFor(ServiceMode mode, String method, String path) {
   if ((method == 'GET' || method == 'POST') && path == '/api/admin/usuarios') {
     return const RouteAccess.authenticated({'ADMIN'});
   }
+  if (method == 'GET' && path == '/api/admin/configuracoes') {
+    return const RouteAccess.authenticated({'ADMIN'});
+  }
+  if (method == 'PUT' && path == '/api/admin/configuracoes') {
+    return const RouteAccess.authenticated({'ADMIN'});
+  }
+  if (method == 'GET' && path == '/api/admin/editais') {
+    return const RouteAccess.authenticated({'ADMIN'});
+  }
+  if (method == 'POST' && path == '/api/admin/editais') {
+    return const RouteAccess.authenticated({'ADMIN'});
+  }
+  if (method == 'DELETE' && _edital(path)) {
+    return const RouteAccess.authenticated({'ADMIN'});
+  }
   if (method == 'PATCH' && _idDeUsuario(path)) {
     return const RouteAccess.authenticated({'ADMIN'});
   }
@@ -104,3 +119,7 @@ bool _idDeUsuario(String path) =>
 
 bool _liberacaoDeUsuario(String path) =>
     RegExp(r'^/api/admin/usuarios/[0-9]+/liberar$').hasMatch(path);
+
+/// `true` para `/api/admin/editais/<id>` com identificador de edital.
+bool _edital(String path) =>
+    RegExp(r'^/api/admin/editais/[a-z0-9-]+$').hasMatch(path);

@@ -79,6 +79,8 @@ void main() {
       '#/admin/novo',
       '#/admin/usuarios',
       '#/admin/editais',
+      '#/admin/configuracoes',
+      '#/admin/cadastro-editais',
       '#/user/licenca',
       '#/user/editais',
     ]) {
@@ -90,6 +92,8 @@ void main() {
       'Usuários',
       'Editais Premium',
       'Minha licença',
+      'Configurações',
+      'Cadastrar edital',
     ]) {
       expect(index, contains(item), reason: 'menu sem o item $item');
     }
@@ -109,4 +113,41 @@ void main() {
     expect(script, isNot(contains('encodeURI(edital.imagem)')));
     expect(script, contains('caminhoAsset(edital.imagem)'));
   });
+
+  test(
+    'o painel tem os formulários de configuração e de cadastro de editais',
+    () {
+      final index = File('web/index.html').readAsStringSync();
+
+      for (final id in [
+        'config-form',
+        'config-nome-site',
+        'config-descricao',
+        'config-contato-email',
+        'config-whatsapp',
+        'config-rodape',
+        'config-aviso',
+        'config-planos-ativos',
+        'config-dias-padrao-plano',
+        'config-tempo-sessao-horas',
+        'config-liberacao-automatica',
+        'config-manutencao',
+        'config-permitir-auto-cadastro',
+        'edital-form',
+        'edital-titulo',
+        'edital-orgao',
+        'edital-banca',
+        'edital-cargo',
+        'edital-ano',
+        'edital-descricao',
+        'edital-pasta',
+        'edital-arquivo',
+        'edital-imagem',
+        'edital-premium',
+        'edital-cadastrados',
+      ]) {
+        expect(index, contains('id="$id"'), reason: 'falta o campo #$id');
+      }
+    },
+  );
 }

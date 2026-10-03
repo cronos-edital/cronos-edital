@@ -98,8 +98,29 @@ class BancoLicencas {
       usuario_id BIGINT NOT NULL REFERENCES usuarios(id),
       expira_em TIMESTAMPTZ NOT NULL
     )''',
+      '''
+    CREATE TABLE IF NOT EXISTS configuracoes_site (
+      chave TEXT PRIMARY KEY,
+      valor TEXT NOT NULL
+    )''',
+      '''
+    CREATE TABLE IF NOT EXISTS editais (
+      id TEXT PRIMARY KEY,
+      titulo TEXT NOT NULL,
+      orgao TEXT NOT NULL DEFAULT '',
+      banca TEXT NOT NULL DEFAULT '',
+      cargo TEXT NOT NULL DEFAULT '',
+      ano TEXT NOT NULL DEFAULT '',
+      descricao TEXT NOT NULL DEFAULT '',
+      pasta TEXT NOT NULL,
+      arquivo TEXT NOT NULL DEFAULT '',
+      imagem TEXT NOT NULL DEFAULT '',
+      premium BOOLEAN NOT NULL DEFAULT FALSE,
+      criado_em TIMESTAMPTZ NOT NULL DEFAULT NOW()
+    )''',
       'CREATE INDEX IF NOT EXISTS sessoes_expira_em_idx ON sessoes(expira_em)',
       'CREATE INDEX IF NOT EXISTS licencas_usuario_ativa_idx ON licencas(usuario_id) WHERE ativa',
+      'CREATE INDEX IF NOT EXISTS editais_premium_idx ON editais(premium)',
     ];
     for (final statement in statements) {
       await _pool.execute(statement);
@@ -149,15 +170,18 @@ class BancoLicencas {
     return _usuario(row);
   }
 
-  Future<String> criarSessao(int usuarioId) async {
+  /// Cria a sessão do usuário. `duracaoHoras` vem da configuração do site e
+  /// substitui o padrão de 12 horas quando informada.
+  Future<String> criarSessao(int usuarioId, {int? duracaoHoras}) async {
     final token = _token(32);
+    final horas = duracaoHoras == null || duracaoHoras < 1 ? 12 : duracaoHoras;
     await _pool.execute(
       Sql.named('''INSERT INTO sessoes (token_hash, usuario_id, expira_em)
         VALUES (@hash, @usuarioId, @expiraEm)'''),
       parameters: {
         'hash': _hashToken(token),
         'usuarioId': usuarioId,
-        'expiraEm': DateTime.now().toUtc().add(const Duration(hours: 12)),
+        'expiraEm': DateTime.now().toUtc().add(Duration(hours: horas)),
       },
     );
     return token;
@@ -331,6 +355,66 @@ class BancoLicencas {
     String statement, [
     Map<String, Object?> parameters = const {},
   ]) => _rowsWith(_pool, statement, parameters);
+
+  /// Configurações do site, em pares chave/valor. Uma linha por chave, o que
+  /// evita migração de esquema a cada campo novo.
+  Future<Map<String, Object?>> lerConfiguracoesSite() async {
+    final rows = await _rows('SELECT chave, valor FROM configuracoes_site');
+    return {for (final row in rows) row['chave']! as String: row['valor']};
+  }
+
+  Future<void> gravarConfiguracoesSite(Map<String, Object?> valores) async {
+    // Um `UPSERT` por chave: `chave`/`valor` são os nomes esperados pelo SQL,
+    // não as chaves da configuração.
+    final statement = Sql.named('''INSERT INTO configuracoes_site (chave, valor)
+      VALUES (@chave, @valor)
+      ON CONFLICT (chave) DO UPDATE SET valor = EXCLUDED.valor''');
+    for (final entry in valores.entries) {
+      await _pool.execute(
+        statement,
+        parameters: {'chave': entry.key, 'valor': entry.value},
+      );
+    }
+  }
+
+  Future<List<Map<String, Object?>>> listarEditais({
+    bool somentePremium = false,
+  }) => _rows('''
+        SELECT id, titulo, orgao, banca, cargo, ano, descricao, pasta, arquivo,
+          imagem, premium, criado_em
+        FROM editais
+        ${somentePremium ? 'WHERE premium = TRUE' : ''}
+        ORDER BY titulo
+      ''');
+
+  Future<Map<String, Object?>> salvarEdital(
+    Map<String, Object?> dados, {
+    required String id,
+    required DateTime criadoEm,
+  }) async {
+    final rows = await _rows(
+      '''INSERT INTO editais
+        (id, titulo, orgao, banca, cargo, ano, descricao, pasta, arquivo, imagem,
+          premium, criado_em)
+        VALUES (@id,@titulo,@orgao,@banca,@cargo,@ano,@descricao,@pasta,@arquivo,
+          @imagem,@premium,@criadoEm)
+        ON CONFLICT (id) DO UPDATE SET
+          titulo = EXCLUDED.titulo, orgao = EXCLUDED.orgao,
+          banca = EXCLUDED.banca, cargo = EXCLUDED.cargo, ano = EXCLUDED.ano,
+          descricao = EXCLUDED.descricao, pasta = EXCLUDED.pasta,
+          arquivo = EXCLUDED.arquivo, imagem = EXCLUDED.imagem,
+          premium = EXCLUDED.premium
+        RETURNING id, titulo, orgao, banca, cargo, ano, descricao, pasta, arquivo,
+          imagem, premium, criado_em''',
+      {...dados, 'id': id, 'criadoEm': criadoEm},
+    );
+    return rows.single;
+  }
+
+  Future<void> excluirEdital(String id) => _pool.execute(
+    Sql.named('DELETE FROM editais WHERE id = @id'),
+    parameters: {'id': id},
+  );
 
   Future<List<Map<String, Object?>>> _rowsWith(
     Session executor,

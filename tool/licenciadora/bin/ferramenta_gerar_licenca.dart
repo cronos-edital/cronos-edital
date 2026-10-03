@@ -4,6 +4,8 @@ import 'dart:io';
 import 'package:ferramenta_gerar_licenca/banco_licencas.dart';
 import 'package:ferramenta_gerar_licenca/catalogo_premium.dart';
 import 'package:ferramenta_gerar_licenca/configuracao_servico.dart';
+import 'package:ferramenta_gerar_licenca/configuracoes_site.dart';
+import 'package:ferramenta_gerar_licenca/editais.dart';
 import 'package:ferramenta_gerar_licenca/licenca_generator.dart';
 import 'package:ferramenta_gerar_licenca/politica_rotas.dart';
 
@@ -112,12 +114,19 @@ Future<void> _responder(
           'erro': 'Acesso não permitido.',
         });
       }
-      final token = await banco.criarSessao(usuario['id'] as int);
+      // A duração da sessão vem da configuração do site.
+      final configuracoes = ConfiguracoesSite.fromMap(
+        await banco.lerConfiguracoesSite(),
+      );
+      final token = await banco.criarSessao(
+        usuario['id'] as int,
+        duracaoHoras: configuracoes.tempoSessaoHoras,
+      );
       request.response.cookies.add(
         Cookie('sessao', token)
           ..httpOnly = true
           ..sameSite = SameSite.strict
-          ..maxAge = 43200,
+          ..maxAge = configuracoes.tempoSessaoHoras * 3600,
       );
       return await _jsonResponse(request, 200, usuario);
     }
@@ -167,6 +176,61 @@ Future<void> _responder(
     }
     if (request.method == 'GET' && request.uri.path == '/api/admin/usuarios') {
       return await _jsonResponse(request, 200, await banco.listarUsuarios());
+    }
+    if (request.uri.path == '/api/admin/configuracoes') {
+      if (request.method == 'GET') {
+        final configuracoes = ConfiguracoesSite.fromMap(
+          await banco.lerConfiguracoesSite(),
+        );
+        return await _jsonResponse(
+          request,
+          200,
+          _configuracoesJson(configuracoes),
+        );
+      }
+      if (request.method == 'PUT') {
+        final dados = await _json(request);
+        // Validar antes de gravar evita deixar a tabela com meia configuração.
+        final atualizadas = <String, Object?>{
+          ...await banco.lerConfiguracoesSite(),
+          ..._configuracoesAceitas(dados),
+        };
+        final configuracoes = ConfiguracoesSite.fromMap(atualizadas);
+        await banco.gravarConfiguracoesSite(configuracoes.paraMapa());
+        return await _jsonResponse(
+          request,
+          200,
+          _configuracoesJson(configuracoes),
+        );
+      }
+    }
+    if (request.uri.path == '/api/admin/editais') {
+      if (request.method == 'GET') {
+        return await _jsonResponse(
+          request,
+          200,
+          (await banco.listarEditais())
+              .map(EditalRegistro.fromMapa)
+              .map((edital) => edital.paraJson())
+              .toList(),
+        );
+      }
+      if (request.method == 'POST') {
+        final dados = await _json(request);
+        final registro = EditalRegistro.fromMapa(dados);
+        final salvo = await banco.salvarEdital(
+          _editalParaGravacao(registro),
+          id: registro.id,
+          criadoEm: registro.criadoEm ?? DateTime.now().toUtc(),
+        );
+        return await _jsonResponse(request, 201, salvo);
+      }
+    }
+    if (request.method == 'DELETE' &&
+        request.uri.path.startsWith('/api/admin/editais/')) {
+      final id = Uri.decodeComponent(request.uri.path.split('/').last);
+      await banco.excluirEdital(id);
+      return await _jsonResponse(request, 200, {'ok': true});
     }
     if (request.method == 'POST' && request.uri.path == '/api/admin/usuarios') {
       final data = await _json(request);
@@ -245,6 +309,79 @@ Future<List<Map<String, Object?>>> _listarEditaisPremium() async {
       .where((edital) => (edital['id'] as String).isNotEmpty)
       .toList();
 }
+
+/// Resposta da API de configurações, com nomes em camelCase.
+Map<String, Object?> _configuracoesJson(ConfiguracoesSite configuracoes) => {
+  'nomeSite': configuracoes.nomeSite,
+  'descricao': configuracoes.descricao,
+  'contatoEmail': configuracoes.contatoEmail,
+  'whatsapp': configuracoes.whatsapp,
+  'rodape': configuracoes.rodape,
+  'aviso': configuracoes.aviso,
+  'catalogoUrl': configuracoes.catalogoUrl,
+  'planosAtivos': configuracoes.planosAtivos,
+  'diasPadraoPlano': configuracoes.diasPadraoPlano,
+  'tempoSessaoHoras': configuracoes.tempoSessaoHoras,
+  'liberacaoAutomatica': configuracoes.liberacaoAutomatica,
+  'manutencao': configuracoes.manutencao,
+  'permitirAutoCadastro': configuracoes.permitirAutoCadastro,
+};
+
+/// Aceita do corpo da requisição apenas chaves conhecidas, convertendo o
+/// nome da API para o nome da coluna. Uma chave desconhecida é erro, para que
+/// o painel não acredite ter salvo algo que o servidor descartou.
+Map<String, Object?> _configuracoesAceitas(Map<String, dynamic> dados) {
+  const paraColuna = <String, String>{
+    'nomeSite': 'nome_site',
+    'descricao': 'descricao',
+    'contatoEmail': 'contato_email',
+    'whatsapp': 'whatsapp',
+    'rodape': 'rodape',
+    'aviso': 'aviso',
+    'catalogoUrl': 'catalogo_url',
+    'planosAtivos': 'planos_ativos',
+    'diasPadraoPlano': 'dias_padrao_plano',
+    'tempoSessaoHoras': 'tempo_sessao_horas',
+    'liberacaoAutomatica': 'liberacao_automatica',
+    'manutencao': 'manutencao',
+    'permitirAutoCadastro': 'permitir_auto_cadastro',
+  };
+  final aceitas = <String, Object?>{};
+  for (final entrada in dados.entries) {
+    final coluna = paraColuna[entrada.key];
+    if (coluna == null) {
+      throw ArgumentError('Configuração desconhecida: ${entrada.key}.');
+    }
+    final valor = entrada.value;
+    aceitas[coluna] = switch (valor) {
+      // `null` é o plano vitalício e precisa de token próprio. String vazia
+      // significaria "volte ao padrão", o que apagaria a escolha.
+      null when coluna == 'dias_padrao_plano' => kTokenVitalicio,
+      null => '',
+      final bool v => v ? 'true' : 'false',
+      final List<Object?> v =>
+        v
+            .map((item) => item == null ? kTokenVitalicio : item.toString())
+            .join(','),
+      _ => valor.toString(),
+    };
+  }
+  return aceitas;
+}
+
+/// Colunas aceitas por `salvarEdital`, com os tipos já normalizados.
+Map<String, Object?> _editalParaGravacao(EditalRegistro edital) => {
+  'titulo': edital.titulo,
+  'orgao': edital.orgao,
+  'banca': edital.banca,
+  'cargo': edital.cargo,
+  'ano': edital.ano,
+  'descricao': edital.descricao,
+  'pasta': edital.pasta,
+  'arquivo': edital.arquivoRelativo,
+  'imagem': edital.imagemRelativa,
+  'premium': edital.premium,
+};
 
 /// `true` quando o caminho é um arquivo de edital premium.
 bool _eEditalPremium(String caminho) {
