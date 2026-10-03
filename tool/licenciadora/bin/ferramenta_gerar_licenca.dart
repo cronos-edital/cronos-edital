@@ -2,13 +2,36 @@ import 'dart:convert';
 import 'dart:io';
 
 import 'package:ferramenta_gerar_licenca/banco_licencas.dart';
+import 'package:ferramenta_gerar_licenca/catalogo_premium.dart';
 import 'package:ferramenta_gerar_licenca/licenca_generator.dart';
 
-const _catalogoPremiumPadrao = 'https://cronos-editais.vercel.app/catalog.json';
-const _maximoEditaisPremium = 500;
+final _catalogoPremiumCache = _CatalogoPremiumCache();
 
-List<Map<String, Object?>>? _catalogoPremiumCache;
-DateTime? _catalogoPremiumAtualizadoEm;
+/// Catálogo publicado pelo repositório oficial, com cache curto.
+class _CatalogoPremiumCache {
+  Map<String, dynamic>? _catalogo;
+  DateTime? _atualizadoEm;
+
+  Uri get _origem => Uri.parse(
+    Platform.environment['PREMIUM_CATALOG_URL'] ??
+        'https://$kHostOrigemPremium${kCaminhoOrigemPremium}catalog.json',
+  );
+
+  Future<Map<String, dynamic>> obter({bool forcar = false}) async {
+    final agora = DateTime.now().toUtc();
+    if (!forcar &&
+        _catalogo != null &&
+        _atualizadoEm != null &&
+        agora.difference(_atualizadoEm!) < const Duration(minutes: 5)) {
+      return _catalogo!;
+    }
+    final catalogo = await catalogoPremiumBuscar(_origem);
+    catalogoPremiumPayload(catalogo);
+    _catalogo = catalogo;
+    _atualizadoEm = agora;
+    return catalogo;
+  }
+}
 
 Future<void> main() async {
   final port = int.tryParse(Platform.environment['PORT'] ?? '') ?? 8787;
@@ -98,7 +121,13 @@ Future<void> _responder(
             {'autenticado': false},
       );
     }
+    if (request.method == 'GET' && request.uri.path == '/catalog.json') {
+      return await _servirCatalogo(request);
+    }
     if (request.method == 'GET' && !request.uri.path.startsWith('/api/')) {
+      if (_eEditalPremium(request.uri.path)) {
+        return await _servirEditalPremium(request);
+      }
       return await _servirArquivo(request, webRoot);
     }
 
@@ -192,72 +221,79 @@ Future<void> _responder(
 }
 
 Future<List<Map<String, Object?>>> _listarEditaisPremium() async {
-  final agora = DateTime.now().toUtc();
-  if (_catalogoPremiumCache != null &&
-      _catalogoPremiumAtualizadoEm != null &&
-      agora.difference(_catalogoPremiumAtualizadoEm!) <
-          const Duration(minutes: 5)) {
-    return _catalogoPremiumCache!;
-  }
+  final catalogo = await _catalogoPremiumCache.obter();
+  final editais = catalogoPremiumPayload(catalogo)['editais']! as List;
+  return editais
+      .whereType<Map>()
+      .map((edital) => catalogoPremiumResumo(Map<String, dynamic>.from(edital)))
+      .where((edital) => (edital['id'] as String).isNotEmpty)
+      .toList();
+}
 
-  final url =
-      Platform.environment['PREMIUM_CATALOG_URL'] ?? _catalogoPremiumPadrao;
-  final uri = Uri.tryParse(url);
-  if (uri == null || uri.scheme != 'https') {
-    throw StateError('PREMIUM_CATALOG_URL deve usar HTTPS.');
+/// `true` quando o caminho é um arquivo de edital premium.
+bool _eEditalPremium(String caminho) {
+  // O catálogo mantém `arquivo` e `imagem` como caminhos relativos, para que a
+  // assinatura continue válida. O aplicativo resolve esses caminhos contra a
+  // URL do catálogo, então qualquer arquivo com extensão permitida é
+  // encaminhado para a origem oficial.
+  if (_arquivosDoPainel.contains(caminho)) return false;
+  try {
+    catalogoPremiumCaminhoSeguro(caminho.substring(1));
+    return true;
+  } on FormatException {
+    return false;
   }
+}
+
+const Set<String> _arquivosDoPainel = {
+  '/',
+  '/index.html',
+  '/app.js',
+  '/styles.css',
+  '/favicon.ico',
+};
+
+/// Catálogo público para o aplicativo, servido sem autenticação.
+Future<void> _servirCatalogo(HttpRequest request) async {
+  final catalogo = await _catalogoPremiumCache.obter();
+  catalogoPremiumPayload(catalogo);
+  request.response.headers
+    ..set('Content-Type', 'application/json; charset=utf-8')
+    ..set('Cache-Control', 'public, max-age=300')
+    ..set('Access-Control-Allow-Origin', '*');
+  request.response.write(jsonEncode(catalogo));
+  await request.response.close();
+}
+
+/// Encaminha um arquivo de edital do repositório oficial.
+Future<void> _servirEditalPremium(HttpRequest request) async {
+  final caminhoCru = request.uri.path.substring(1);
+  final seguro = catalogoPremiumCaminhoSeguro(caminhoCru);
+  // O caminho ainda está codificado: `catalogoPremiumUriOrigem` decodifica uma
+  // única vez. Passar o caminho já decodificado tentaria decodificar duas vezes.
+  final origem = catalogoPremiumUriOrigem(caminhoCru);
   final cliente = HttpClient();
   try {
     final requisicao = await cliente
-        .getUrl(uri)
-        .timeout(const Duration(seconds: 10));
+        .getUrl(origem)
+        .timeout(const Duration(seconds: 20));
     final resposta = await requisicao.close().timeout(
-      const Duration(seconds: 10),
+      const Duration(seconds: 20),
     );
     if (resposta.statusCode != HttpStatus.ok) {
-      throw StateError('Catálogo premium indisponível.');
+      request.response.statusCode = HttpStatus.notFound;
+      await request.response.close();
+      return;
     }
-    final corpo = await utf8.decoder.bind(resposta).join();
-    final raiz = jsonDecode(corpo);
-    final payload = raiz is Map && raiz['payload'] is Map
-        ? raiz['payload'] as Map
-        : raiz;
-    final editais = payload is Map ? payload['editais'] : null;
-    if (editais is! List || editais.length > _maximoEditaisPremium) {
-      throw StateError('Catálogo premium inválido.');
-    }
-    final itens = editais
-        .whereType<Map>()
-        .map((edital) {
-          String texto(String campo) => (edital[campo] ?? '').toString().trim();
-          // O catálogo legado ainda carrega resíduos de parsing: linhas de
-          // régua, rótulo da ficha informativa e "A definir". Removemos na
-          // borda, sem alterar o catálogo publicado.
-          String limpo(String valor) {
-            if (valor.contains('FICHA INFORMATIVA')) return '';
-            if (valor.contains('====')) return '';
-            if (valor.toLowerCase() == 'a definir') return '';
-            return valor;
-          }
-
-          final titulo = limpo(texto('titulo'));
-          final orgao = limpo(texto('orgao'));
-          return <String, Object?>{
-            'id': texto('id'),
-            'titulo': titulo.isNotEmpty
-                ? titulo
-                : (orgao.isNotEmpty ? orgao : texto('id')),
-            'cargo': limpo(texto('cargo')),
-            'orgao': orgao,
-            'banca': limpo(texto('banca')),
-            'ano': texto('ano'),
-          };
-        })
-        .where((edital) => (edital['id'] as String).isNotEmpty)
-        .toList();
-    _catalogoPremiumCache = itens;
-    _catalogoPremiumAtualizadoEm = agora;
-    return itens;
+    request.response.headers
+      ..set('Content-Type', catalogoPremiumContentType(seguro.extensao))
+      ..set('Cache-Control', 'public, max-age=3600')
+      ..set('Access-Control-Allow-Origin', '*');
+    await request.response.addStream(resposta);
+    await request.response.close();
+  } on SocketException {
+    request.response.statusCode = HttpStatus.badGateway;
+    await request.response.close();
   } finally {
     cliente.close(force: true);
   }
