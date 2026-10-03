@@ -8,7 +8,9 @@ import '../db/app_storage.dart';
 import '../db/database_helper.dart';
 import '../servicos/limpeza_duplicados_service.dart';
 import '../servicos/catalogo_premium_security.dart';
+import '../servicos/premium_gate.dart';
 import '../log_utils.dart';
+import 'tela_login_assinante.dart';
 
 /// Catálogo servido pelo painel único do Cronos Edital. Os caminhos
 /// `arquivo` e `imagem` são relativos a esta URL e encaminhados pelo painel
@@ -98,6 +100,9 @@ class _TelaEditaisPremiumState extends State<TelaEditaisPremium> {
   /// instantânea e funcionamento offline), depois busca na internet os editais
   /// mais atuais utilizando um parâmetro para evitar cache obsoleto do servidor.
   Future<void> _carregarCatalogo() async {
+    // Sem Premium verificado o catálogo nem é baixado: listar exige licença
+    // válida para este dispositivo.
+    if (!PremiumGate.instance.currentValue) return;
     setState(() {
       // Só mostra o spinner de tela cheia se ainda não temos nada exibido
       _carregando = _itens.isEmpty;
@@ -629,7 +634,9 @@ class _TelaEditaisPremiumState extends State<TelaEditaisPremium> {
           ),
         ],
       ),
-      body: _carregando
+      body: !PremiumGate.instance.currentValue
+          ? _buildAvisoAssinante(context)
+          : _carregando
           ? const Center(child: CircularProgressIndicator())
           : _erro != null
           ? Center(
@@ -711,6 +718,53 @@ class _TelaEditaisPremiumState extends State<TelaEditaisPremium> {
               ],
             ),
     );
+  }
+
+  /// Sem Premium verificado, os editais premium não são carregados nem
+  /// listados. O caminho correto é a entrada da conta de assinante.
+  Widget _buildAvisoAssinante(BuildContext context) {
+    return Center(
+      child: Padding(
+        padding: const EdgeInsets.all(24),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Icon(
+              Icons.lock_outline,
+              size: 40,
+              color: Theme.of(context).colorScheme.primary,
+            ),
+            const SizedBox(height: 12),
+            Text(
+              'Editais Premium são exclusivos para assinantes',
+              textAlign: TextAlign.center,
+              style: Theme.of(context).textTheme.titleMedium,
+            ),
+            const SizedBox(height: 8),
+            const Text(
+              'Entre na sua conta de assinante para liberar a biblioteca completa.',
+              textAlign: TextAlign.center,
+            ),
+            const SizedBox(height: 16),
+            FilledButton(
+              onPressed: () => _abrirLoginAssinante(context),
+              child: const Text('Entrar como assinante'),
+            ),
+            const SizedBox(height: 8),
+            TextButton(
+              onPressed: () => Navigator.of(context).pop(),
+              child: const Text('Voltar'),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Future<void> _abrirLoginAssinante(BuildContext context) async {
+    final entrou = await TelaLoginAssinante.show(context);
+    if (!mounted || entrou != true) return;
+    await _carregarCatalogo();
   }
 
   Widget _cartaoItem(Map<String, dynamic> item) {
