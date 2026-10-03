@@ -76,6 +76,34 @@ flutter analyze
 flutter test
 ```
 
+## Ambiente local reproduzível
+
+Artefatos gerados não devem ser compartilhados entre usuário local e Docker.
+Se `flutter analyze`, `flutter test` ou `dart pub get` falharem por permissão
+em `.dart_tool/`, `build/` ou `windows/flutter/ephemeral/`, apague somente os
+artefatos gerados e recrie-os como seu usuário:
+
+```bash
+flutter clean
+rm -rf windows/flutter/ephemeral tool/licenciadora/.dart_tool
+flutter pub get
+(cd tool/licenciadora && dart pub get)
+flutter analyze
+flutter test
+(cd tool/licenciadora && dart analyze --fatal-warnings --fatal-infos && dart test)
+```
+
+Não execute `sudo flutter`, `sudo dart` ou `sudo docker compose` no diretório
+do repositório. Ao rodar uma imagem de CI que monta o checkout, use o UID/GID
+atual para que os caches e arquivos gerados continuem pertencendo ao usuário:
+
+```bash
+docker run --rm --user "$(id -u):$(id -g)" \
+  -v "$PWD:/workspace" -w /workspace \
+  henrique/flutter-android-ci:3.44.9-android-sdk \
+  bash -lc 'flutter pub get && flutter analyze --fatal-warnings --fatal-infos && flutter test'
+```
+
 ## Build Android
 
 ```bash
