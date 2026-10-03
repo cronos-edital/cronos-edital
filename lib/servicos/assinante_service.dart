@@ -87,10 +87,12 @@ class AssinanteService {
         ? const <String>[]
         : (unico.split(',').map((parte) => parte.trim()).toList());
     for (final cabecalho in cabecalhos) {
-      final partes = cabecalho.split(';').first.split('=');
-      if (partes.length == 2 && partes.first.trim() == 'sessao') {
-        return partes[1].trim();
-      }
+      final par = cabecalho.split(';').first.trim();
+      final separador = par.indexOf('=');
+      if (separador <= 0) continue;
+      if (par.substring(0, separador).trim() != 'sessao') continue;
+      final valor = par.substring(separador + 1).trim();
+      return valor.isEmpty ? null : valor;
     }
     return null;
   }
