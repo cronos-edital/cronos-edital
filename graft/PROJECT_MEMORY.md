@@ -7,6 +7,7 @@
 - `SubscriptionService` exposes Google Play products `premium_monthly` and `premium_yearly`, drives product loading, purchases and restoration, and completes pending transactions.
 - Google Play client checks are not authoritative server validation. A confirmed purchase directs the user to activate the device license instead of directly granting Premium.
 - `OfflineLicenseService` verifies an Ed25519-signed token bound to a random per-installation code, with only `premium_monthly` or `premium_yearly` products and a future expiry. It is the current Premium authority. It has no online revocation and expiry relies on the device clock.
+- The premium catalog screen is gated: without verified Premium it shows an invite to sign in and does not even fetch `catalog.json`. Sign-in goes through `AssinanteService`, which posts e-mail and password to the panel and receives the device's Ed25519 license; `OfflineLicenseService.activate` verifies it locally. Panel state alone never grants Premium.
 - Legacy `LicencaService`, fingerprint and `ct_licenca_*` state were retired. `LegacyLicenseCleanup` removes only those old keys; the signed offline token is a separate mechanism.
 
 ## Paywall and issue #6
