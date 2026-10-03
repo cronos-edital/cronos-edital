@@ -200,21 +200,28 @@ class BancoLicencas {
       throw ArgumentError('Plano inválido.');
     }
     final credenciais = _hashSenha(senha);
-    final rows = await _rows(
-      '''INSERT INTO usuarios
-        (nome,email,senha_hash,senha_salt,papel,plano_dias,criado_em)
-        VALUES (@nome,@email,@hash,@salt,'USUARIO',@planoDias,@criadoEm)
-        RETURNING id,nome,email,papel,plano_dias,ativo,criado_em''',
-      {
-        'nome': nome.trim(),
-        'email': _normalizarEmail(email),
-        'hash': credenciais.hash,
-        'salt': credenciais.salt,
-        'planoDias': planoDias,
-        'criadoEm': DateTime.now().toUtc(),
-      },
-    );
-    return rows.single;
+    try {
+      final rows = await _rows(
+        '''INSERT INTO usuarios
+          (nome,email,senha_hash,senha_salt,papel,plano_dias,criado_em)
+          VALUES (@nome,@email,@hash,@salt,'USUARIO',@planoDias,@criadoEm)
+          RETURNING id,nome,email,papel,plano_dias,ativo,criado_em''',
+        {
+          'nome': nome.trim(),
+          'email': _normalizarEmail(email),
+          'hash': credenciais.hash,
+          'salt': credenciais.salt,
+          'planoDias': planoDias,
+          'criadoEm': DateTime.now().toUtc(),
+        },
+      );
+      return rows.single;
+    } on ServerException catch (erro) {
+      if (erro.code == '23505') {
+        throw StateError('Já existe um usuário com este e-mail.');
+      }
+      rethrow;
+    }
   }
 
   Future<Map<String, Object?>?> minhaLicenca(int usuarioId) async {
@@ -334,7 +341,7 @@ class BancoLicencas {
       parameters.isEmpty ? statement : Sql.named(statement),
       parameters: parameters.isEmpty ? null : parameters,
     );
-    return result.map((row) => row.toColumnMap()).toList();
+    return result.map((row) => linhaLicencasJson(row.toColumnMap())).toList();
   }
 
   Map<String, Object?> _usuario(Map<String, Object?> row) => {
@@ -347,6 +354,15 @@ class BancoLicencas {
 
   Future<void> close() => _pool.close();
 }
+
+/// Converte `TIMESTAMPTZ` em texto ISO-8601. `jsonEncode` não aceita
+/// `DateTime`, então toda linha destinada ao JSON da API precisa disso.
+Map<String, Object?> linhaLicencasJson(Map<String, Object?> row) => {
+  for (final entry in row.entries)
+    entry.key: entry.value is DateTime
+        ? (entry.value! as DateTime).toUtc().toIso8601String()
+        : entry.value,
+};
 
 class _Credenciais {
   const _Credenciais(this.hash, this.salt);

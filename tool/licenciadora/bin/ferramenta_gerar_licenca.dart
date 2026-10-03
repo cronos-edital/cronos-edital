@@ -230,12 +230,26 @@ Future<List<Map<String, Object?>>> _listarEditaisPremium() async {
         .whereType<Map>()
         .map((edital) {
           String texto(String campo) => (edital[campo] ?? '').toString().trim();
+          // O catálogo legado ainda carrega resíduos de parsing: linhas de
+          // régua, rótulo da ficha informativa e "A definir". Removemos na
+          // borda, sem alterar o catálogo publicado.
+          String limpo(String valor) {
+            if (valor.contains('FICHA INFORMATIVA')) return '';
+            if (valor.contains('====')) return '';
+            if (valor.toLowerCase() == 'a definir') return '';
+            return valor;
+          }
+
+          final titulo = limpo(texto('titulo'));
+          final orgao = limpo(texto('orgao'));
           return <String, Object?>{
             'id': texto('id'),
-            'titulo': texto('titulo'),
-            'cargo': texto('cargo'),
-            'orgao': texto('orgao'),
-            'banca': texto('banca'),
+            'titulo': titulo.isNotEmpty
+                ? titulo
+                : (orgao.isNotEmpty ? orgao : texto('id')),
+            'cargo': limpo(texto('cargo')),
+            'orgao': orgao,
+            'banca': limpo(texto('banca')),
             'ano': texto('ano'),
           };
         })
