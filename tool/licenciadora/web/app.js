@@ -100,21 +100,36 @@ function showUserTab(name) {
   $('#tab-premium').classList.toggle('button-quiet', license);
   $('#tab-license').setAttribute('aria-selected', String(license));
   $('#tab-premium').setAttribute('aria-selected', String(!license));
-  if (!license) loadPremiumEditais();
+  if (!license) loadPremiumEditais('#premium-editais', '#premium-message');
 }
 
 $('#tab-license').addEventListener('click', () => showUserTab('license'));
 $('#tab-premium').addEventListener('click', () => showUserTab('premium'));
 
-async function loadPremiumEditais() {
-  const container = $('#premium-editais');
+function showAdminTab(name) {
+  const users = name === 'users';
+  $('#admin-users-tab').hidden = !users;
+  $('.users-panel').hidden = !users;
+  $('#admin-premium-tab').hidden = users;
+  $('#tab-admin-users').classList.toggle('button-quiet', !users);
+  $('#tab-admin-premium').classList.toggle('button-quiet', users);
+  $('#tab-admin-users').setAttribute('aria-selected', String(users));
+  $('#tab-admin-premium').setAttribute('aria-selected', String(!users));
+  if (!users) loadPremiumEditais('#admin-premium-editais', '#admin-premium-message');
+}
+
+$('#tab-admin-users').addEventListener('click', () => showAdminTab('users'));
+$('#tab-admin-premium').addEventListener('click', () => showAdminTab('premium'));
+
+async function loadPremiumEditais(listaSeletor, mensagemSeletor) {
+  const container = $(listaSeletor);
   container.replaceChildren();
-  message('#premium-message', 'Carregando editais...');
+  message(mensagemSeletor, 'Carregando editais...');
   try {
     const editais = await api('/api/meus-editais-premium');
     if (!editais.length) {
       container.innerHTML = '<p class="history-empty">Nenhum edital premium disponível.</p>';
-      message('#premium-message', '');
+      message(mensagemSeletor, '');
       return;
     }
     editais.forEach((edital) => {
@@ -125,12 +140,12 @@ async function loadPremiumEditais() {
       const send = document.createElement('button'); send.className = 'button'; send.type = 'button'; send.textContent = 'Enviar ao aplicativo';
       send.onclick = () => {
         window.location.assign(`cronoseditais://premium?id=${encodeURIComponent(edital.id)}`);
-        message('#premium-message', 'Abrindo Cronos Edital. Instale ou atualize o aplicativo para receber o edital.');
+        message(mensagemSeletor, 'Abrindo Cronos Edital. Instale ou atualize o aplicativo para receber o edital.');
       };
       item.append(send); container.append(item);
     });
-    message('#premium-message', '');
-  } catch (error) { message('#premium-message', error.message, true); }
+    message(mensagemSeletor, '');
+  } catch (error) { message(mensagemSeletor, error.message, true); }
 }
 
 (async () => { try { const user = await api('/api/me'); if (!user.autenticado && !user.id) return showView('login'); showView(user.papel === 'ADMIN' ? 'admin' : 'user'); user.papel === 'ADMIN' ? loadUsers() : loadLicense(); } catch (_) { showView('login'); } })();

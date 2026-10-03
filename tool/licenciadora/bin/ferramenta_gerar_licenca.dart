@@ -200,8 +200,7 @@ Future<void> _responder(
       return await _jsonResponse(request, 201, resultado);
     }
     if (request.method == 'GET' &&
-        request.uri.path == '/api/meus-editais-premium' &&
-        !isAdmin) {
+        request.uri.path == '/api/meus-editais-premium') {
       return await _jsonResponse(request, 200, await _listarEditaisPremium());
     }
     return await _jsonResponse(request, 403, {'erro': 'Acesso não permitido.'});

@@ -45,9 +45,10 @@
       </section>
 
       <section id="admin-view" hidden>
-        <div class="section-heading"><div><p class="eyebrow">VISÃO GERAL</p><h2>Usuários e licenças</h2></div><span class="section-caption">Acesso administrativo</span></div>
+        <div class="section-heading"><div><p class="eyebrow">VISÃO GERAL</p><h2>Usuários, licenças e editais</h2></div><span class="section-caption">Acesso administrativo</span></div>
+        <div class="tab-list" role="tablist" aria-label="Área do administrador"><button id="tab-admin-users" class="button" type="button" role="tab" aria-selected="true">Usuários</button><button id="tab-admin-premium" class="button button-quiet" type="button" role="tab" aria-selected="false">Editais Premium</button></div>
         <div class="dashboard-grid">
-          <section class="panel"><div class="panel-heading compact"><span class="step">02</span><div><h2>Novo usuário</h2><p>Crie acesso e defina o plano.</p></div></div>
+          <section id="admin-users-tab" class="panel"><div class="panel-heading compact"><span class="step">02</span><div><h2>Novo usuário</h2><p>Crie acesso e defina o plano.</p></div></div>
             <form id="user-form" class="form-stack">
               <label for="user-name">Nome completo<input id="user-name" type="text" autocomplete="name" placeholder="Nome do usuário" required></label>
               <label for="user-email">E-mail<input id="user-email" type="email" autocomplete="email" placeholder="usuario@empresa.com" required></label>
@@ -58,6 +59,7 @@
           </section>
           <section class="panel users-panel"><div class="panel-heading compact"><span class="step">03</span><div><h2>Base de usuários</h2><p>Libere dispositivos após conferência.</p></div></div><div id="users" class="user-list" aria-live="polite"></div></section>
         </div>
+        <section id="admin-premium-tab" class="panel user-panel" hidden><div class="panel-heading"><span class="step">04</span><div><h2>Editais Premium</h2><p>Envie qualquer edital do catálogo para o aplicativo do usuário.</p></div></div><div id="admin-premium-editais" class="user-list" aria-live="polite"></div><p id="admin-premium-message" class="form-message" role="status"></p></section>
       </section>
 
       <section id="user-view" hidden>
@@ -70,7 +72,7 @@
         <section id="premium-tab" class="panel user-panel" hidden><div class="panel-heading"><span class="step">03</span><div><h2>Editais Premium</h2><p>Selecione um edital para abrir a biblioteca Premium no aplicativo.</p></div></div><div id="premium-editais" class="user-list" aria-live="polite"></div><p id="premium-message" class="form-message" role="status"></p></section>
       </section>
     </main>
-    <footer><span>Track Concursos · Licenciamento seguro</span><span>Dados armazenados localmente</span></footer>
+    <footer><span>Cronos Edital · Licenciamento seguro</span><span>Dados em PostgreSQL gerenciado</span></footer>
   </div>
   <script src="/app.js"></script>
 </body>
