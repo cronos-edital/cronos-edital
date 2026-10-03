@@ -11,11 +11,15 @@ void main() {
 
   test('rejeita link fora do esquema e identificador inválido', () {
     expect(
-      editalPremiumDoLink(Uri.parse('https://cronoseditais.vercel.app/premium?id=x')),
+      editalPremiumDoLink(
+        Uri.parse('https://cronoseditais.vercel.app/premium?id=x'),
+      ),
       isNull,
     );
     expect(
-      editalPremiumDoLink(Uri.parse('cronoseditais://premium?id=../../arquivo')),
+      editalPremiumDoLink(
+        Uri.parse('cronoseditais://premium?id=../../arquivo'),
+      ),
       isNull,
     );
   });
