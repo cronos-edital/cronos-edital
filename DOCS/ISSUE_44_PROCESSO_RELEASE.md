@@ -79,5 +79,5 @@ Nunca mover nem recriar tags publicadas.
 - APK com certificado inesperado não é publicado;
 - falha de build ou inspeção não cria nova tag;
 - não existem workflows Android concorrentes;
-- release contém `app-release.apk`, `app-release.aab`, `SHA256SUMS.txt` e `provenance.json`;
+- release contém `cronoseditais.apk`, `app-release.aab`, `SHA256SUMS.txt` e `provenance.json`;
 - publicação parcial pode ser repetida de forma idempotente.
