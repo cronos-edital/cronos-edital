@@ -33,6 +33,9 @@
 - The issuer payload contract is exactly `deviceCode`, `expiresAt` and `products`, mirroring `OfflineLicenseVerifier.verify()`. The earlier generator emitted `deviceHash`/`validoAte` and demanded a UUID device code, so no license it produced could activate Premium.
 - Device codes are `^[A-Z0-9_-]{22}$`. A null validity now falls back to 365 days instead of emitting a token the app rejects for lack of expiry. Plan days map to `premium_monthly` below 365 and `premium_yearly` at 365 or more.
 - `tool/licenciadora/test/licenca_generator_test.dart` replicates the app verifier rules, because `offline_license.dart` cannot be imported there (it depends on Flutter). Update it whenever the verifier changes.
+- Final architecture (issue #19, merged as `8f1be03`): one Vercel project `licenciadora` serves the public catalog, the edital file/image proxy, subscriber licensing and the admin panel. The runtime boundary is `SERVICE_MODE=public|admin|combined`; production runs `combined`, so the Ed25519 signing key shares a process with the public catalog. Authorization is by session role: subscriber routes accept `USUARIO`, admin routes accept `ADMIN`, unknown `/api/**` is denied.
+- `tool/licenciadora/lib/configuracao_servico.dart` and `lib/politica_rotas.dart` hold that configuration and route policy; `test/configuracao_servico_test.dart` and `test/politica_rotas_test.dart` guard it. `test/adminlte_assets_test.dart` guards that the panel loads only local assets.
+- The panel vendors AdminLTE 4 and Bootstrap 5 under `tool/licenciadora/web/vendor/` and serves `/vendor/**` from `web/`. Without that route the premium-edital proxy would forward those paths upstream instead of serving the panel.
 
 ## Subscription configuration and issue #7
 
@@ -45,9 +48,10 @@
 
 - `flutter build web --release` produces `build/web/` with `index.html`, `sqlite3.wasm`, `sqflite_sw.js` and `_headers`; a local HTTP smoke check returned 200 for all four and Chrome headless loaded the compiled HTML.
 - The raw GitHub Premium catalog endpoint responded with `Access-Control-Allow-Origin: *` to an Origin request on 2026-10-01. Revalidate this published CORS contract whenever the catalog host changes.
-- On 2026-10-02 the published `catalog.json` was re-verified: 200, 97.756 bytes, `text/plain; charset=utf-8`, `cache-control: max-age=300`, envelope absent (top-level keys are only `atualizadoEm` and `editais`), 112 editais with 12 fields, no per-edital `sha256`/`tamanhoBytes`, all 112 file URLs relative, 11.298.092 bytes of edital files. GitHub Pages is not enabled (`michel-softwares.github.io/Editais-Premium/catalog.json` returns 404).
-- The `ETag` of that endpoint is not the SHA-256 of the body: header `e3ae54b340c64986335c5307836e6318663fa9aeffea94b30537ef9a44021502` versus body SHA-256 `5de6b9e3adc2a338af9bb16d9ad1cdc9f618df4e1fe78125ebc10c88c2bdc6f7`. Treat it as opaque, useful only for conditional revalidation.
-- Canonical payload with real `sha256`/`tamanhoBytes` measures 94.314 bytes, SHA-256 `0c1e569e02206ec5f207804b197eb3f3002c214ec017bbfedb04e92cc84a6bc3`; app limit is 2 MiB.
+- On 2026-10-03 both catalog endpoints were re-measured. Panel `https://cronoseditais.vercel.app/catalog.json`: 200, 84.118 bytes, `cache-control: public, max-age=300`, no `ETag`, body SHA-256 `cecd5aef20ea0977ff56b1e9eae1091b729964c6890957ee28e5d8a38afe0151`. Origin `raw.githubusercontent.com/michel-softwares/Editais-Premium/main/catalog.json`: 200, 98.601 bytes, `max-age=300`, `etag: "4ea6f09b…"`, body SHA-256 `051275e4206ea6f4d610a887a2daa90b16ee57fa1535d6d70e1ee87c1dd7aafd`. Both carry 113 editais, 12 fields, no envelope, no per-edital `sha256`/`tamanhoBytes`, all file URLs relative, 11.466.920 bytes of edital files. GitHub Pages is not enabled (`michel-softwares.github.io/Editais-Premium/catalog.json` returns 404).
+- The bodies differ in bytes because the panel re-encodes the JSON when forwarding. Never compare a hash across panel and origin; verify integrity per edital with `sha256`.
+- The `ETag` of the origin is not the SHA-256 of the body (`4ea6f09b…` versus `051275e4…`). Treat it as opaque, useful only for conditional revalidation. The panel emits no `ETag`, so a 304 path does not exist through the front door today.
+- Canonical payload with real `sha256`/`tamanhoBytes` measures 95.126 bytes, SHA-256 `ea489f1fca9499c31f610a71b0db11eb93d4e63b7664867b80b64804234cc38c`; the same computation through the app's Dart `_canonicalJson()` returns `bytes=95126`; app limit is 2 MiB (22x margin).
 
 ## Signed premium catalog and issue #17
 
@@ -58,6 +62,8 @@
 - That normalization reaches only `/api/meus-editais-premium`, the panel's own list. `_servirCatalogo` serves `/catalog.json` raw, so the residue reaches the device, where `CatalogoPremiumSecurity.limparParaExibicao` removes it before display (`test/catalogo_campos_decorativos_test.dart`). Fixing it in the panel body instead would rewrite the catalog and invalidate a future signed envelope, so the app-side cleanup is the deliberate location. Measured against the live body on 2026-10-03: 113 editais, 0 with residue, 0 without title, 0 without órgão, 17 without banca.
 - Legacy catalog defects measured on the published file: 10 editais with empty `titulo`/`orgao` and a decorative-line residue in `banca`, all with `ano: 2026` while several describe 2022 editais, `cargo` filled with the ficha-informativa label, 103 of 113 sharing one generic `descricao`, 7 with `banca: "A definir"`. Causes are in the publisher parser (exact-string premium marker missing `CONCURSOS`; two `.txt` per TJPI folder picked by `readdir` order).
 - Publisher pipeline today is `build-catalog.yml` running `node scripts/build-catalog.mjs . catalog.json` plus an auto-commit. It computes no hash, no size, no signature, and no private key is in the repository.
+- The signed-catalog plan, the hosting comparison and the implementation steps are in `DOCS/ISSUE_17_CATALOGO_PUBLISHER_PAGES.md`. Decision: the panel keeps serving the catalog and keeps forwarding from `raw.githubusercontent.com`; GitHub Pages would only document the catalog, never feed the app.
+- Because the panel re-encodes the forwarded body, a future signed envelope must be passed through byte-for-byte, or the signature must be applied after the rewrite. Otherwise every signature breaks in production while the publisher's own tests stay green.
 
 ## Internationalization and issue #11
 
