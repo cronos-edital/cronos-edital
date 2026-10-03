@@ -62,7 +62,7 @@ prepare-android-release:
         latest_commit="$(git rev-list -n 1 "$latest_tag")"
         changed_files="$(git diff --name-only "$latest_commit" "$CI_COMMIT_SHA")"
 
-        if ! grep -Eq '^(lib/|android/|assets/|pubspec\.yaml$|pubspec\.lock$)' <<<"$changed_files"; then
+        if ! grep -Eq '^(lib/|android/|assets/|\.gitlab/ci/release\.yml$|pubspec\.yaml$|pubspec\.lock$)' <<<"$changed_files"; then
           {
             echo "PUBLISH_RELEASE=false"
             echo "RELEASE_SKIP_REASON=no_distributable_changes"
@@ -277,20 +277,29 @@ release-android:
         exit 1
       fi
 
-      {
-        find build/app/outputs \
-          -type f \
-          \( -name '*.apk' -o -name '*.aab' \) \
-          -print0
+      mkdir -p release-assets
 
-        find release-metadata \
+      cp build/app/outputs/flutter-apk/app-release.apk \
+         release-assets/cronoseditais.apk
+
+      cp "$aab" \
+         release-assets/app-release.aab
+
+      cp release-metadata/flutter-dependencies.json \
+         release-assets/flutter-dependencies.json
+
+      cp release-metadata/android-release-runtime-dependencies.txt \
+         release-assets/android-release-runtime-dependencies.txt
+
+      (
+        cd release-assets
+        find . \
           -type f \
-          \( -name '*.json' -o -name '*.txt' \) \
-          -print0
-      } \
-        | sort -z \
-        | xargs -0 sha256sum \
-        > SHA256SUMS.txt
+          \( -name '*.apk' -o -name '*.aab' -o -name '*.json' -o -name '*.txt' \) \
+          -print0 \
+          | sort -z \
+          | xargs -0 sha256sum
+      ) > SHA256SUMS.txt
 
       python3 - <<'PY'
       import json
@@ -301,7 +310,7 @@ release-android:
 
       for line in Path("SHA256SUMS.txt").read_text().splitlines():
           digest, name = line.split("  ", 1)
-          path = Path(name)
+          path = Path("release-assets") / name
           files[name] = {
               "sha256": digest,
               "bytes": path.stat().st_size,
@@ -322,20 +331,6 @@ release-android:
           json.dumps(data, indent=2) + "\n"
       )
       PY
-
-      mkdir -p release-assets
-
-      cp build/app/outputs/flutter-apk/app-release.apk \
-         release-assets/app-release.apk
-
-      cp "$aab" \
-         release-assets/app-release.aab
-
-      cp release-metadata/flutter-dependencies.json \
-         release-assets/flutter-dependencies.json
-
-      cp release-metadata/android-release-runtime-dependencies.txt \
-         release-assets/android-release-runtime-dependencies.txt
 
       cp SHA256SUMS.txt \
          release-assets/SHA256SUMS.txt
@@ -376,7 +371,7 @@ release-android:
       package = os.environ["PACKAGE_NAME"]
 
       names = [
-          "app-release.apk",
+          "cronoseditais.apk",
           "app-release.aab",
           "flutter-dependencies.json",
           "android-release-runtime-dependencies.txt",

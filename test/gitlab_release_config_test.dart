@@ -58,4 +58,16 @@ void main() {
       isNot(contains('- build/app/outputs/bundle/release/')),
     );
   });
+
+  test('release publica o instalador com nome Cronos Edital', () {
+    final pipeline = File('.gitlab/ci/release.yml').readAsStringSync();
+
+    expect(pipeline, contains('release-assets/cronoseditais.apk'));
+    expect(pipeline, contains('"cronoseditais.apk",'));
+    expect(pipeline, isNot(contains('release-assets/app-release.apk')));
+    expect(
+      pipeline,
+      contains(r'^(lib/|android/|assets/|\.gitlab/ci/release\.yml$|pubspec'),
+    );
+  });
 }
