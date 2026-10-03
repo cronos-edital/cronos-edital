@@ -4,6 +4,12 @@ import 'dart:io';
 import 'package:ferramenta_gerar_licenca/banco_licencas.dart';
 import 'package:ferramenta_gerar_licenca/licenca_generator.dart';
 
+const _catalogoPremiumPadrao = 'https://cronos-editais.vercel.app/catalog.json';
+const _maximoEditaisPremium = 500;
+
+List<Map<String, Object?>>? _catalogoPremiumCache;
+DateTime? _catalogoPremiumAtualizadoEm;
+
 Future<void> main() async {
   final port = int.tryParse(Platform.environment['PORT'] ?? '') ?? 8787;
   final host = Platform.environment['HOST'] ?? '127.0.0.1';
@@ -164,6 +170,11 @@ Future<void> _responder(
       );
       return await _jsonResponse(request, 201, resultado);
     }
+    if (request.method == 'GET' &&
+        request.uri.path == '/api/meus-editais-premium' &&
+        !isAdmin) {
+      return await _jsonResponse(request, 200, await _listarEditaisPremium());
+    }
     return await _jsonResponse(request, 403, {'erro': 'Acesso não permitido.'});
   } on FormatException catch (error) {
     return await _jsonResponse(request, 400, {'erro': error.message});
@@ -177,6 +188,64 @@ Future<void> _responder(
     return await _jsonResponse(request, 400, {
       'erro': 'Não foi possível processar a solicitação.',
     });
+  }
+}
+
+Future<List<Map<String, Object?>>> _listarEditaisPremium() async {
+  final agora = DateTime.now().toUtc();
+  if (_catalogoPremiumCache != null &&
+      _catalogoPremiumAtualizadoEm != null &&
+      agora.difference(_catalogoPremiumAtualizadoEm!) <
+          const Duration(minutes: 5)) {
+    return _catalogoPremiumCache!;
+  }
+
+  final url =
+      Platform.environment['PREMIUM_CATALOG_URL'] ?? _catalogoPremiumPadrao;
+  final uri = Uri.tryParse(url);
+  if (uri == null || uri.scheme != 'https') {
+    throw StateError('PREMIUM_CATALOG_URL deve usar HTTPS.');
+  }
+  final cliente = HttpClient();
+  try {
+    final requisicao = await cliente
+        .getUrl(uri)
+        .timeout(const Duration(seconds: 10));
+    final resposta = await requisicao.close().timeout(
+      const Duration(seconds: 10),
+    );
+    if (resposta.statusCode != HttpStatus.ok) {
+      throw StateError('Catálogo premium indisponível.');
+    }
+    final corpo = await utf8.decoder.bind(resposta).join();
+    final raiz = jsonDecode(corpo);
+    final payload = raiz is Map && raiz['payload'] is Map
+        ? raiz['payload'] as Map
+        : raiz;
+    final editais = payload is Map ? payload['editais'] : null;
+    if (editais is! List || editais.length > _maximoEditaisPremium) {
+      throw StateError('Catálogo premium inválido.');
+    }
+    final itens = editais
+        .whereType<Map>()
+        .map((edital) {
+          String texto(String campo) => (edital[campo] ?? '').toString().trim();
+          return <String, Object?>{
+            'id': texto('id'),
+            'titulo': texto('titulo'),
+            'cargo': texto('cargo'),
+            'orgao': texto('orgao'),
+            'banca': texto('banca'),
+            'ano': texto('ano'),
+          };
+        })
+        .where((edital) => (edital['id'] as String).isNotEmpty)
+        .toList();
+    _catalogoPremiumCache = itens;
+    _catalogoPremiumAtualizadoEm = agora;
+    return itens;
+  } finally {
+    cliente.close(force: true);
   }
 }
 

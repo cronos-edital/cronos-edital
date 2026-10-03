@@ -92,4 +92,45 @@ async function loadLicense() {
   const validity = document.createElement('p'); validity.textContent = `Validade: ${license.valido_ate ? new Date(license.valido_ate).toLocaleDateString('pt-BR') : 'Não informada'}`; result.append(validity);
 }
 
+function showUserTab(name) {
+  const license = name === 'license';
+  $('#license-tab').hidden = !license;
+  $('#premium-tab').hidden = license;
+  $('#tab-license').classList.toggle('button-quiet', !license);
+  $('#tab-premium').classList.toggle('button-quiet', license);
+  $('#tab-license').setAttribute('aria-selected', String(license));
+  $('#tab-premium').setAttribute('aria-selected', String(!license));
+  if (!license) loadPremiumEditais();
+}
+
+$('#tab-license').addEventListener('click', () => showUserTab('license'));
+$('#tab-premium').addEventListener('click', () => showUserTab('premium'));
+
+async function loadPremiumEditais() {
+  const container = $('#premium-editais');
+  container.replaceChildren();
+  message('#premium-message', 'Carregando editais...');
+  try {
+    const editais = await api('/api/meus-editais-premium');
+    if (!editais.length) {
+      container.innerHTML = '<p class="history-empty">Nenhum edital premium disponível.</p>';
+      message('#premium-message', '');
+      return;
+    }
+    editais.forEach((edital) => {
+      const item = document.createElement('article'); item.className = 'user-card';
+      const copy = document.createElement('div');
+      const title = document.createElement('strong'); title.textContent = edital.titulo || edital.orgao || 'Edital Premium'; copy.append(title);
+      const detail = document.createElement('small'); detail.textContent = [edital.cargo, edital.banca, edital.ano].filter(Boolean).join(' · '); copy.append(detail); item.append(copy);
+      const send = document.createElement('button'); send.className = 'button'; send.type = 'button'; send.textContent = 'Enviar ao aplicativo';
+      send.onclick = () => {
+        window.location.assign(`cronoseditais://premium?id=${encodeURIComponent(edital.id)}`);
+        message('#premium-message', 'Abrindo Cronos Edital. Instale ou atualize o aplicativo para receber o edital.');
+      };
+      item.append(send); container.append(item);
+    });
+    message('#premium-message', '');
+  } catch (error) { message('#premium-message', error.message, true); }
+}
+
 (async () => { try { const user = await api('/api/me'); if (!user.autenticado && !user.id) return showView('login'); showView(user.papel === 'ADMIN' ? 'admin' : 'user'); user.papel === 'ADMIN' ? loadUsers() : loadLicense(); } catch (_) { showView('login'); } })();

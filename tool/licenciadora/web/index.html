@@ -62,10 +62,12 @@
 
       <section id="user-view" hidden>
         <div class="section-heading"><div><p class="eyebrow">SUA LICENÇA</p><h2>Ative seu dispositivo</h2></div><span class="section-caption">Um dispositivo por usuário</span></div>
-        <section class="panel user-panel"><div class="panel-heading"><span class="step">02</span><div><h2>Vincular dispositivo</h2><p>Informe o código do dispositivo exibido na tela de licença do aplicativo Track Concursos.</p></div></div>
+        <div class="tab-list" role="tablist" aria-label="Área do usuário"><button id="tab-license" class="button" type="button" role="tab" aria-selected="true">Minha licença</button><button id="tab-premium" class="button button-quiet" type="button" role="tab" aria-selected="false">Editais Premium</button></div>
+        <section id="license-tab" class="panel user-panel"><div class="panel-heading"><span class="step">02</span><div><h2>Vincular dispositivo</h2><p>Informe o código do dispositivo exibido na tela de licença do aplicativo Cronos Edital.</p></div></div>
           <div id="device-empty"><form id="device-form" class="form-stack"><label for="device-code">Código do dispositivo<input id="device-code" type="text" autocapitalize="characters" spellcheck="false" pattern="[A-Za-z0-9_-]{22}" maxlength="22" placeholder="UYTKOOAY_JFNYRDVH9UZBA" required></label><button class="button button-primary" type="submit">Registrar dispositivo <span aria-hidden="true">↗</span></button></form></div>
           <div id="device-result" class="license-result" hidden></div><p id="user-message" class="form-message" role="status"></p>
         </section>
+        <section id="premium-tab" class="panel user-panel" hidden><div class="panel-heading"><span class="step">03</span><div><h2>Editais Premium</h2><p>Selecione um edital para abrir a biblioteca Premium no aplicativo.</p></div></div><div id="premium-editais" class="user-list" aria-live="polite"></div><p id="premium-message" class="form-message" role="status"></p></section>
       </section>
     </main>
     <footer><span>Track Concursos · Licenciamento seguro</span><span>Dados armazenados localmente</span></footer>
