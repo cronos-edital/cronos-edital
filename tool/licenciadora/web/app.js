@@ -1,5 +1,16 @@
 const $ = (selector) => document.querySelector(selector);
-const views = {login: $('#login-view'), admin: $('#admin-view'), user: $('#user-view')};
+const $$ = (selector) => Array.from(document.querySelectorAll(selector));
+
+const PAGINAS = {
+  '#/login': {titulo: 'Entrar', eyebrow: 'CENTRAL DE LICENÇAS', papeis: ['ANONIMO']},
+  '#/admin/novo': {titulo: 'Novo usuário', eyebrow: 'ADMINISTRAÇÃO', papeis: ['ADMIN']},
+  '#/admin/usuarios': {titulo: 'Usuários', eyebrow: 'ADMINISTRAÇÃO', papeis: ['ADMIN']},
+  '#/admin/editais': {titulo: 'Editais Premium', eyebrow: 'ADMINISTRAÇÃO', papeis: ['ADMIN']},
+  '#/user/licenca': {titulo: 'Minha licença', eyebrow: 'MINHA CONTA', papeis: ['USUARIO']},
+  '#/user/editais': {titulo: 'Editais Premium', eyebrow: 'MINHA CONTA', papeis: ['USUARIO']},
+};
+
+let sessao = {papel: 'ANONIMO', nome: ''};
 
 async function api(path, options = {}) {
   const response = await fetch(path, {headers: {'Content-Type': 'application/json', ...(options.headers || {})}, ...options});
@@ -8,16 +19,66 @@ async function api(path, options = {}) {
   return data;
 }
 
-function showView(name) {
-  Object.values(views).forEach((view) => { view.hidden = true; });
-  views[name].hidden = false;
-  $('#logout').hidden = name === 'login';
-}
-
 function message(selector, text, error = false) {
   const element = $(selector);
   element.textContent = text;
   element.classList.toggle('is-error', error);
+  element.classList.toggle('is-success', !error && Boolean(text));
+}
+
+function rotaAtual() {
+  const rota = window.location.hash;
+  return PAGINAS[rota] ? rota : null;
+}
+
+function rotaPadrao() {
+  if (sessao.papel === 'ADMIN') return '#/admin/usuarios';
+  if (sessao.papel === 'USUARIO') return '#/user/licenca';
+  return '#/login';
+}
+
+function navegar(rota) {
+  if (window.location.hash !== rota) {
+    window.location.hash = rota;
+    return;
+  }
+  aplicarRota();
+}
+
+// `location.replace` prefixa a URL inteira com o fragmento, o que geraria
+// "##/rota" e deixaria a rota fora do mapa. Prefira atribuir o hash.
+function irPara(rota) {
+  window.location.hash = rota;
+}
+
+function aplicarRota() {
+  const pagina = PAGINAS[rotaAtual()];
+  if (!pagina || !pagina.papeis.includes(sessao.papel)) {
+    irPara(rotaPadrao());
+    return;
+  }
+
+  $$('.view').forEach((view) => { view.hidden = view.dataset.view !== rotaAtual(); });
+  $$('.sidebar-menu .nav-link[data-route]').forEach((link) => {
+    link.classList.toggle('active', link.dataset.route === rotaAtual());
+  });
+  $('#page-eyebrow').textContent = pagina.eyebrow;
+  $('#page-title').textContent = pagina.titulo;
+
+  if (rotaAtual() === '#/admin/usuarios') loadUsers();
+  if (rotaAtual() === '#/admin/editais') loadPremiumEditais('#admin-premium-editais', '#admin-premium-message');
+  if (rotaAtual() === '#/user/licenca') loadLicense();
+  if (rotaAtual() === '#/user/editais') loadPremiumEditais('#premium-editais', '#premium-message');
+}
+
+function aplicarSessao() {
+  const autenticado = sessao.papel !== 'ANONIMO';
+  $('#menu-anonymous').hidden = autenticado;
+  $('#menu-admin').hidden = sessao.papel !== 'ADMIN';
+  $('#menu-user').hidden = sessao.papel !== 'USUARIO';
+  $('#logout').hidden = !autenticado;
+  $('#session-identity').hidden = !autenticado;
+  if (autenticado) $('#session-identity-name').textContent = `${sessao.nome} · ${sessao.papel}`;
 }
 
 $('#login-form').addEventListener('submit', async (event) => {
@@ -27,16 +88,29 @@ $('#login-form').addEventListener('submit', async (event) => {
   button.disabled = true;
   try {
     const user = await api('/api/login', {method: 'POST', body: JSON.stringify({email: $('#login-email').value, senha: $('#login-password').value})});
-    showView(user.papel === 'ADMIN' ? 'admin' : 'user');
-    user.papel === 'ADMIN' ? loadUsers() : loadLicense();
+    sessao = {papel: user.papel, nome: user.nome};
+    aplicarSessao();
+    navegar(user.papel === 'ADMIN' ? '#/admin/usuarios' : '#/user/licenca');
   } catch (error) {
     message('#login-message', error.message, true);
   } finally { button.disabled = false; }
 });
 
 $('#logout').addEventListener('click', async () => {
-  try { await api('/api/logout', {method: 'POST'}); } finally { showView('login'); }
+  try { await api('/api/logout', {method: 'POST'}); } finally {
+    sessao = {papel: 'ANONIMO', nome: ''};
+    aplicarSessao();
+    navigateToLogin();
+  }
 });
+
+function navigateToLogin() {
+  if (window.location.hash === '#/login') {
+    aplicarRota();
+    return;
+  }
+  window.location.hash = '#/login';
+}
 
 $('#user-form').addEventListener('submit', async (event) => {
   event.preventDefault();
@@ -46,30 +120,84 @@ $('#user-form').addEventListener('submit', async (event) => {
     await api('/api/admin/usuarios', {method: 'POST', body: JSON.stringify({nome: $('#user-name').value, email: $('#user-email').value, senha: $('#user-password').value, planoDias: plan === 'vitalicia' ? null : Number(plan)})});
     event.target.reset();
     message('#admin-message', 'Usuário cadastrado com sucesso.');
-    await loadUsers();
   } catch (error) { message('#admin-message', error.message, true); }
 });
 
 async function loadUsers() {
-  const users = await api('/api/admin/usuarios');
   const container = $('#users');
-  container.replaceChildren();
-  if (!users.length) { container.innerHTML = '<p class="history-empty">Nenhum usuário cadastrado.</p>'; return; }
-  users.forEach((user) => {
-    const item = document.createElement('article'); item.className = 'user-card';
-    const identity = document.createElement('div');
-    const name = document.createElement('strong'); name.textContent = user.nome; identity.append(name);
-    const email = document.createElement('small'); email.textContent = user.email; identity.append(email); item.append(identity);
-    const plan = document.createElement('span'); plan.className = 'badge'; plan.textContent = user.plano_dias ? `${user.plano_dias} dias` : 'Padrão (365 dias)'; item.append(plan);
-    const meta = document.createElement('div'); meta.className = 'user-meta';
-    const device = document.createElement('span'); device.className = 'badge'; device.textContent = user.device_hash ? `Dispositivo: ${user.device_hash}` : 'Sem dispositivo'; meta.append(device);
-    if (user.device_hash && !user.liberado) {
-      const release = document.createElement('button'); release.className = 'button'; release.type = 'button'; release.textContent = 'Liberar licença';
-      release.onclick = async () => { release.disabled = true; try { await api(`/api/admin/usuarios/${user.id}/liberar`, {method: 'POST'}); message('#admin-message', 'Licença liberada.'); await loadUsers(); } catch (error) { message('#admin-message', error.message, true); release.disabled = false; } };
-      meta.append(release);
-    } else if (user.liberado) { const released = document.createElement('span'); released.className = 'badge'; released.textContent = 'Liberada'; meta.append(released); }
-    item.append(meta); container.append(item);
-  });
+  message('#admin-list-message', 'Carregando usuários...');
+  try {
+    const users = await api('/api/admin/usuarios');
+    container.replaceChildren();
+    if (!users.length) {
+      container.innerHTML = '<p class="history-empty">Nenhum usuário cadastrado.</p>';
+      message('#admin-list-message', '');
+      return;
+    }
+    users.forEach((user) => container.append(cartaoUsuario(user)));
+    message('#admin-list-message', '');
+  } catch (error) {
+    message('#admin-list-message', error.message, true);
+  }
+}
+
+function cartaoUsuario(user) {
+  const item = document.createElement('article');
+  item.className = 'card user-card mb-3';
+  const body = document.createElement('div');
+  body.className = 'card-body';
+  const header = document.createElement('div');
+  header.className = 'd-flex justify-content-between align-items-start gap-3';
+  const identity = document.createElement('div');
+  const name = document.createElement('h2');
+  name.className = 'card-title h6 mb-1';
+  name.textContent = user.nome;
+  identity.append(name);
+  const email = document.createElement('small');
+  email.className = 'text-body-secondary';
+  email.textContent = user.email;
+  identity.append(email);
+  header.append(identity, badge(user.plano_dias ? `${user.plano_dias} dias` : 'Padrão (365 dias)'));
+  body.append(header);
+  const meta = document.createElement('div');
+  meta.className = 'user-meta mt-3';
+  meta.append(badge(user.device_hash ? `Dispositivo: ${user.device_hash}` : 'Sem dispositivo'));
+  if (user.device_hash && !user.liberado) {
+    const release = document.createElement('button');
+    release.className = 'btn btn-sm btn-primary';
+    release.type = 'button';
+    release.textContent = 'Liberar licença';
+    release.onclick = async () => {
+      release.disabled = true;
+      try {
+        await api(`/api/admin/usuarios/${user.id}/liberar`, {method: 'POST'});
+        message('#admin-list-message', 'Licença liberada.');
+        await loadUsers();
+      } catch (error) {
+        message('#admin-list-message', error.message, true);
+        release.disabled = false;
+      }
+    };
+    meta.append(release);
+  } else if (user.liberado) {
+    meta.append(badge('Liberada'));
+  }
+  body.append(meta);
+  item.append(body);
+  return item;
+}
+
+function badge(texto) {
+  const element = document.createElement('span');
+  element.className = 'badge text-bg-secondary';
+  element.textContent = texto;
+  return element;
+}
+
+// O catálogo já entrega o caminho com percent-encoding válido. Reescapar com
+// `encodeURI` transformava "%20" em "%2520" e o proxy devolvia 404.
+function caminhoAsset(caminho) {
+  return caminho.startsWith('/') ? caminho : `/${caminho}`;
 }
 
 $('#device-form').addEventListener('submit', async (event) => {
@@ -82,44 +210,37 @@ $('#device-form').addEventListener('submit', async (event) => {
 async function loadLicense() {
   const license = await api('/api/minha-licenca');
   if (!license.device_hash) return;
-  $('#device-empty').hidden = true; $('#device-result').hidden = false;
-  const result = $('#device-result'); result.replaceChildren();
-  const title = document.createElement('p'); title.innerHTML = '<strong>Dispositivo registrado</strong>'; result.append(title);
-  const device = document.createElement('p'); device.textContent = license.device_hash; result.append(device);
-  if (!license.codigo) { const pending = document.createElement('p'); pending.textContent = 'Aguardando liberação pelo administrador.'; result.append(pending); return; }
-  const label = document.createElement('p'); label.textContent = 'Licença emitida:'; result.append(label);
-  const code = document.createElement('textarea'); code.className = 'license-code'; code.readOnly = true; code.value = license.codigo; result.append(code);
-  const validity = document.createElement('p'); validity.textContent = `Validade: ${license.valido_ate ? new Date(license.valido_ate).toLocaleDateString('pt-BR') : 'Não informada'}`; result.append(validity);
+  $('#device-empty').hidden = true;
+  $('#device-result').hidden = false;
+  const result = $('#device-result');
+  result.replaceChildren();
+  const title = document.createElement('p');
+  title.innerHTML = '<strong>Dispositivo registrado</strong>';
+  result.append(title);
+  const device = document.createElement('p');
+  device.className = 'font-monospace';
+  device.textContent = license.device_hash;
+  result.append(device);
+  if (!license.codigo) {
+    const pending = document.createElement('p');
+    pending.textContent = 'Aguardando liberação pelo administrador.';
+    result.append(pending);
+    return;
+  }
+  const label = document.createElement('p');
+  label.textContent = 'Licença emitida:';
+  result.append(label);
+  const code = document.createElement('textarea');
+  code.className = 'form-control font-monospace';
+  code.readOnly = true;
+  code.rows = 3;
+  code.value = license.codigo;
+  result.append(code);
+  const validity = document.createElement('p');
+  validity.className = 'mt-2';
+  validity.textContent = `Validade: ${license.valido_ate ? new Date(license.valido_ate).toLocaleDateString('pt-BR') : 'Não informada'}`;
+  result.append(validity);
 }
-
-function showUserTab(name) {
-  const license = name === 'license';
-  $('#license-tab').hidden = !license;
-  $('#premium-tab').hidden = license;
-  $('#tab-license').classList.toggle('button-quiet', !license);
-  $('#tab-premium').classList.toggle('button-quiet', license);
-  $('#tab-license').setAttribute('aria-selected', String(license));
-  $('#tab-premium').setAttribute('aria-selected', String(!license));
-  if (!license) loadPremiumEditais('#premium-editais', '#premium-message');
-}
-
-$('#tab-license').addEventListener('click', () => showUserTab('license'));
-$('#tab-premium').addEventListener('click', () => showUserTab('premium'));
-
-function showAdminTab(name) {
-  const users = name === 'users';
-  $('#admin-users-tab').hidden = !users;
-  $('.users-panel').hidden = !users;
-  $('#admin-premium-tab').hidden = users;
-  $('#tab-admin-users').classList.toggle('button-quiet', !users);
-  $('#tab-admin-premium').classList.toggle('button-quiet', users);
-  $('#tab-admin-users').setAttribute('aria-selected', String(users));
-  $('#tab-admin-premium').setAttribute('aria-selected', String(!users));
-  if (!users) loadPremiumEditais('#admin-premium-editais', '#admin-premium-message');
-}
-
-$('#tab-admin-users').addEventListener('click', () => showAdminTab('users'));
-$('#tab-admin-premium').addEventListener('click', () => showAdminTab('premium'));
 
 async function loadPremiumEditais(listaSeletor, mensagemSeletor) {
   const container = $(listaSeletor);
@@ -138,41 +259,44 @@ async function loadPremiumEditais(listaSeletor, mensagemSeletor) {
 }
 
 function cartaoEdital(edital, mensagemSeletor) {
-  const card = document.createElement('article'); card.className = 'edital-card';
+  const card = document.createElement('article');
+  card.className = 'card edital-card mb-3';
 
-  const media = document.createElement('div'); media.className = 'edital-card-media';
   if (edital.imagem) {
-    const img = document.createElement('img');
-    img.src = encodeURI(edital.imagem);
-    img.alt = '';
-    img.loading = 'lazy';
-    img.decoding = 'async';
-    img.onerror = () => { media.replaceChildren(rotuloEdital(edital)); };
-    media.append(img);
+    const media = document.createElement('img');
+    media.className = 'card-img-top';
+    media.src = caminhoAsset(edital.imagem);
+    media.alt = '';
+    media.loading = 'lazy';
+    media.decoding = 'async';
+    media.onerror = () => media.replaceWith(rotuloEdital(edital));
+    card.append(media);
   } else {
-    media.append(rotuloEdital(edital));
+    card.append(rotuloEdital(edital));
   }
-  card.append(media);
 
-  const body = document.createElement('div'); body.className = 'edital-card-body';
-  const titulo = document.createElement('h3');
+  const body = document.createElement('div');
+  body.className = 'card-body';
+  const titulo = document.createElement('h2');
+  titulo.className = 'card-title h6';
   titulo.textContent = edital.titulo || edital.orgao || 'Edital Premium';
   body.append(titulo);
-
   if (edital.cargo) {
-    const cargo = document.createElement('p'); cargo.className = 'edital-card-orgao';
-    cargo.textContent = edital.cargo; body.append(cargo);
+    const cargo = document.createElement('p');
+    cargo.className = 'card-subtitle';
+    cargo.textContent = edital.cargo;
+    body.append(cargo);
   }
 
-  const meta = document.createElement('div'); meta.className = 'edital-card-meta';
-  [edital.banca, edital.orgao, edital.ano].filter(Boolean).forEach((valor) => {
-    const badge = document.createElement('span'); badge.className = 'badge';
-    badge.textContent = valor; meta.append(badge);
-  });
+  const meta = document.createElement('div');
+  meta.className = 'user-meta mb-3';
+  [edital.banca, edital.orgao, edital.ano].filter(Boolean).forEach((valor) => meta.append(badge(valor)));
   if (meta.childElementCount) body.append(meta);
 
   const send = document.createElement('button');
-  send.className = 'button'; send.type = 'button'; send.textContent = 'Enviar ao aplicativo';
+  send.className = 'btn btn-sm btn-primary';
+  send.type = 'button';
+  send.textContent = 'Enviar ao aplicativo';
   send.onclick = () => {
     window.location.assign(`cronoseditais://premium?id=${encodeURIComponent(edital.id)}`);
     message(mensagemSeletor, 'Abrindo Cronos Edital. Instale ou atualize o aplicativo para receber o edital.');
@@ -183,10 +307,23 @@ function cartaoEdital(edital, mensagemSeletor) {
 }
 
 function rotuloEdital(edital) {
-  const fallback = document.createElement('span');
-  fallback.className = 'edital-card-fallback';
+  const fallback = document.createElement('div');
+  fallback.className = 'card-img-top d-flex align-items-center justify-content-center bg-body-secondary edital-fallback';
   fallback.textContent = edital.orgao || edital.ano || 'Edital Premium';
   return fallback;
 }
 
-(async () => { try { const user = await api('/api/me'); if (!user.autenticado && !user.id) return showView('login'); showView(user.papel === 'ADMIN' ? 'admin' : 'user'); user.papel === 'ADMIN' ? loadUsers() : loadLicense(); } catch (_) { showView('login'); } })();
+window.addEventListener('hashchange', aplicarRota);
+
+(async () => {
+  try {
+    const user = await api('/api/me');
+    if (user.id && user.papel) sessao = {papel: user.papel, nome: user.nome};
+  } catch (_) { sessao = {papel: 'ANONIMO', nome: ''}; }
+  aplicarSessao();
+  if (!window.location.hash) {
+    irPara(rotaPadrao());
+    return;
+  }
+  aplicarRota();
+})();

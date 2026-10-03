@@ -4,77 +4,262 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="theme-color" content="#0f2922">
-  <meta name="description" content="Painel privado para administração de licenças do Track Concursos.">
-  <title>Licenças | Track Concursos</title>
+  <meta name="description" content="Central de licenças do Cronos Edital: painel administrativo e área do assinante.">
+  <title>Licenças | Cronos Edital</title>
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%230f2922'/%3E%3Ctext x='16' y='23' font-family='Georgia,serif' font-size='19' font-weight='bold' fill='%23d4f69a' text-anchor='middle'%3EC%3C/text%3E%3C/svg%3E">
   <link rel="stylesheet" href="/vendor/bootstrap/bootstrap.min.css">
   <link rel="stylesheet" href="/vendor/adminlte/adminlte.min.css">
   <link rel="stylesheet" href="/styles.css">
 </head>
 <body class="layout-fixed sidebar-expand-lg bg-body-tertiary">
-  <div class="app-wrapper app-shell">
-    <header class="topbar">
-      <a class="brand" href="/" aria-label="Track Concursos — início">
-        <span class="brand-mark" aria-hidden="true">T</span>
-        <span class="brand-copy"><strong>Track Concursos</strong><small>Central de licenças</small></span>
-      </a>
-      <div class="topbar-actions">
-        <span class="connection"><span class="status-dot" aria-hidden="true"></span>Ambiente protegido</span>
-        <button id="logout" class="button button-quiet" type="button" hidden>Sair</button>
+  <div class="app-wrapper">
+
+    <nav class="app-header navbar navbar-expand bg-body">
+      <div class="container-fluid">
+        <ul class="navbar-nav">
+          <li class="nav-item">
+            <a class="nav-link" data-lte-toggle="sidebar" href="#" role="button" aria-label="Alternar menu lateral">
+              <i class="bi bi-list" aria-hidden="true"></i>
+            </a>
+          </li>
+          <li class="nav-item d-none d-md-block">
+            <a href="#/login" class="nav-link">
+              <i class="nav-icon bi bi-shield-lock" aria-hidden="true"></i>
+              <span class="nav-text">Central de licenças</span>
+            </a>
+          </li>
+        </ul>
+        <ul class="navbar-nav ms-auto">
+          <li class="nav-item">
+            <span class="nav-link session-identity" id="session-identity" hidden>
+              <i class="nav-icon bi bi-person-circle" aria-hidden="true"></i>
+              <span class="nav-text" id="session-identity-name"></span>
+            </span>
+          </li>
+          <li class="nav-item">
+            <button id="logout" class="nav-link btn btn-link" type="button" hidden>Sign out</button>
+          </li>
+        </ul>
       </div>
-    </header>
+    </nav>
 
-    <main class="app-content">
-      <section class="hero">
-        <div>
-          <p class="eyebrow">GESTÃO DE ACESSO</p>
-          <h1>Licenças sob<br><em>controle.</em></h1>
-          <p class="lede">Emita, acompanhe e vincule licenças com segurança em um só lugar.</p>
+    <aside class="app-sidebar bg-body-secondary shadow" data-bs-theme="dark">
+      <div class="sidebar-brand">
+        <a href="#/login" class="brand-link">
+          <span class="brand-mark" aria-hidden="true">C</span>
+          <span class="brand-text">Cronos Edital</span>
+        </a>
+      </div>
+      <div class="sidebar-wrapper">
+        <nav class="mt-2">
+          <ul class="nav sidebar-menu flex-column" data-lte-toggle="treeview" role="menu" data-accordion="false">
+            <li class="nav-item" id="menu-anonymous">
+              <a href="#/login" class="nav-link" data-route="#/login">
+                <i class="nav-icon bi bi-box-arrow-in-right" aria-hidden="true"></i>
+                <p>Entrar</p>
+              </a>
+            </li>
+            <li class="nav-item" id="menu-admin" hidden>
+              <a href="#" class="nav-link">
+                <i class="nav-icon bi bi-person-gear" aria-hidden="true"></i>
+                <p>
+                  Administração
+                  <i class="nav-arrow bi bi-chevron-right" aria-hidden="true"></i>
+                </p>
+              </a>
+              <ul class="nav nav-treeview">
+                <li class="nav-item">
+                  <a href="#/admin/novo" class="nav-link" data-route="#/admin/novo">
+                    <i class="nav-icon bi bi-person-plus" aria-hidden="true"></i>
+                    <p>Novo usuário</p>
+                  </a>
+                </li>
+                <li class="nav-item">
+                  <a href="#/admin/usuarios" class="nav-link" data-route="#/admin/usuarios">
+                    <i class="nav-icon bi bi-people" aria-hidden="true"></i>
+                    <p>Usuários</p>
+                  </a>
+                </li>
+                <li class="nav-item">
+                  <a href="#/admin/editais" class="nav-link" data-route="#/admin/editais">
+                    <i class="nav-icon bi bi-file-earmark-lock" aria-hidden="true"></i>
+                    <p>Editais Premium</p>
+                  </a>
+                </li>
+              </ul>
+            </li>
+            <li class="nav-item" id="menu-user" hidden>
+              <a href="#" class="nav-link">
+                <i class="nav-icon bi bi-person-badge" aria-hidden="true"></i>
+                <p>
+                  Minha conta
+                  <i class="nav-arrow bi bi-chevron-right" aria-hidden="true"></i>
+                </p>
+              </a>
+              <ul class="nav nav-treeview">
+                <li class="nav-item">
+                  <a href="#/user/licenca" class="nav-link" data-route="#/user/licenca">
+                    <i class="nav-icon bi bi-key" aria-hidden="true"></i>
+                    <p>Minha licença</p>
+                  </a>
+                </li>
+                <li class="nav-item">
+                  <a href="#/user/editais" class="nav-link" data-route="#/user/editais">
+                    <i class="nav-icon bi bi-file-earmark-lock" aria-hidden="true"></i>
+                    <p>Editais Premium</p>
+                  </a>
+                </li>
+              </ul>
+            </li>
+          </ul>
+        </nav>
+      </div>
+    </aside>
+
+    <main class="app-main">
+      <div class="app-content-header">
+        <div class="container-fluid">
+          <p class="eyebrow" id="page-eyebrow">CENTRAL DE LICENÇAS</p>
+          <h1 class="mb-0" id="page-title">Entrar</h1>
         </div>
-        <div class="hero-note" aria-label="Informações de segurança">
-          <span class="hero-note-icon" aria-hidden="true">✓</span>
-          <div><strong>Assinatura Ed25519</strong><span>Chaves privadas ficam no ambiente local.</span></div>
-        </div>
-      </section>
+      </div>
+      <div class="app-content">
+        <div class="container-fluid">
 
-      <section id="login-view" class="card panel login-panel">
-        <div class="panel-heading"><span class="step">01</span><div><p class="eyebrow">ACESSO RESTRITO</p><h2>Entrar no painel</h2><p>Use as credenciais fornecidas pelo administrador.</p></div></div>
-        <form id="login-form" class="form-stack">
-          <label for="login-email">E-mail<input id="login-email" type="email" autocomplete="username" placeholder="voce@empresa.com" required></label>
-          <label for="login-password">Senha<input id="login-password" type="password" autocomplete="current-password" placeholder="Sua senha" required></label>
-          <button class="button button-primary" type="submit">Entrar <span aria-hidden="true">↗</span></button>
-        </form>
-        <p id="login-message" class="form-message" role="alert"></p>
-      </section>
-
-      <section id="admin-view" hidden>
-        <div class="section-heading"><div><p class="eyebrow">VISÃO GERAL</p><h2>Usuários, licenças e editais</h2></div><span class="section-caption">Acesso administrativo</span></div>
-        <div class="tab-list" role="tablist" aria-label="Área do administrador"><button id="tab-admin-users" class="button" type="button" role="tab" aria-selected="true">Usuários</button><button id="tab-admin-premium" class="button button-quiet" type="button" role="tab" aria-selected="false">Editais Premium</button></div>
-        <div class="dashboard-grid">
-          <section id="admin-users-tab" class="card panel"><div class="panel-heading compact"><span class="step">02</span><div><h2>Novo usuário</h2><p>Crie acesso e defina o plano.</p></div></div>
-            <form id="user-form" class="form-stack">
-              <label for="user-name">Nome completo<input id="user-name" type="text" autocomplete="name" placeholder="Nome do usuário" required></label>
-              <label for="user-email">E-mail<input id="user-email" type="email" autocomplete="email" placeholder="usuario@empresa.com" required></label>
-              <div class="form-grid"><label for="user-password">Senha<input id="user-password" type="password" minlength="8" autocomplete="new-password" placeholder="Mínimo de 8 caracteres" required></label><label for="user-plan">Plano<select id="user-plan"><option value="30">30 dias</option><option value="60">60 dias</option><option value="90">90 dias</option><option value="vitalicia">Vitalícia</option></select></label></div>
-              <button class="button button-primary" type="submit">Cadastrar usuário <span aria-hidden="true">+</span></button>
-            </form>
-            <p id="admin-message" class="form-message" role="status"></p>
+          <section id="view-login" class="view" data-view="#/login">
+            <div class="card mb-4">
+              <div class="card-header">
+                <h2 class="card-title">Acesso restrito</h2>
+                <p class="card-subtitle">Use as credenciais fornecidas pelo administrador.</p>
+              </div>
+              <div class="card-body">
+                <form id="login-form" class="row g-3">
+                  <div class="col-md-6">
+                    <label class="form-label" for="login-email">E-mail</label>
+                    <input id="login-email" type="email" class="form-control" autocomplete="username" placeholder="voce@empresa.com" required>
+                  </div>
+                  <div class="col-md-6">
+                    <label class="form-label" for="login-password">Senha</label>
+                    <input id="login-password" type="password" class="form-control" autocomplete="current-password" placeholder="Sua senha" required>
+                  </div>
+                  <div class="col-12">
+                    <button class="btn btn-primary" type="submit">Entrar</button>
+                  </div>
+                </form>
+                <p id="login-message" class="form-message" role="alert"></p>
+              </div>
+            </div>
           </section>
-          <section class="card panel users-panel"><div class="panel-heading compact"><span class="step">03</span><div><h2>Base de usuários</h2><p>Libere dispositivos após conferência.</p></div></div><div id="users" class="user-list" aria-live="polite"></div></section>
-        </div>
-        <section id="admin-premium-tab" class="card panel user-panel" hidden><div class="panel-heading"><span class="step">04</span><div><h2>Editais Premium</h2><p>Envie qualquer edital do catálogo para o aplicativo do usuário.</p></div></div><div id="admin-premium-editais" class="premium-grid" aria-live="polite"></div><p id="admin-premium-message" class="form-message" role="status"></p></section>
-      </section>
 
-      <section id="user-view" hidden>
-        <div class="section-heading"><div><p class="eyebrow">SUA LICENÇA</p><h2>Ative seu dispositivo</h2></div><span class="section-caption">Um dispositivo por usuário</span></div>
-        <div class="tab-list" role="tablist" aria-label="Área do usuário"><button id="tab-license" class="button" type="button" role="tab" aria-selected="true">Minha licença</button><button id="tab-premium" class="button button-quiet" type="button" role="tab" aria-selected="false">Editais Premium</button></div>
-        <section id="license-tab" class="card panel user-panel"><div class="panel-heading"><span class="step">02</span><div><h2>Vincular dispositivo</h2><p>Informe o código do dispositivo exibido na tela de licença do aplicativo Cronos Edital.</p></div></div>
-          <div id="device-empty"><form id="device-form" class="form-stack"><label for="device-code">Código do dispositivo<input id="device-code" type="text" autocapitalize="characters" spellcheck="false" pattern="[A-Za-z0-9_-]{22}" maxlength="22" placeholder="UYTKOOAY_JFNYRDVH9UZBA" required></label><button class="button button-primary" type="submit">Registrar dispositivo <span aria-hidden="true">↗</span></button></form></div>
-          <div id="device-result" class="license-result" hidden></div><p id="user-message" class="form-message" role="status"></p>
-        </section>
-        <section id="premium-tab" class="card panel user-panel" hidden><div class="panel-heading"><span class="step">03</span><div><h2>Editais Premium</h2><p>Selecione um edital para abrir a biblioteca Premium no aplicativo.</p></div></div><div id="premium-editais" class="premium-grid" aria-live="polite"></div><p id="premium-message" class="form-message" role="status"></p></section>
-      </section>
+          <section id="view-admin-novo" class="view" data-view="#/admin/novo" hidden>
+            <div class="card mb-4">
+              <div class="card-header">
+                <h2 class="card-title">Novo usuário</h2>
+                <p class="card-subtitle">Crie acesso e defina o plano.</p>
+              </div>
+              <div class="card-body">
+                <form id="user-form" class="row g-3">
+                  <div class="col-md-6">
+                    <label class="form-label" for="user-name">Nome completo</label>
+                    <input id="user-name" type="text" class="form-control" autocomplete="name" placeholder="Nome do usuário" required>
+                  </div>
+                  <div class="col-md-6">
+                    <label class="form-label" for="user-email">E-mail</label>
+                    <input id="user-email" type="email" class="form-control" autocomplete="email" placeholder="usuario@empresa.com" required>
+                  </div>
+                  <div class="col-md-6">
+                    <label class="form-label" for="user-password">Senha</label>
+                    <input id="user-password" type="password" class="form-control" minlength="8" autocomplete="new-password" placeholder="Mínimo de 8 caracteres" required>
+                  </div>
+                  <div class="col-md-6">
+                    <label class="form-label" for="user-plan">Plano</label>
+                    <select id="user-plan" class="form-select">
+                      <option value="30">30 dias</option>
+                      <option value="60">60 dias</option>
+                      <option value="90">90 dias</option>
+                      <option value="vitalicia">Vitalícia</option>
+                    </select>
+                  </div>
+                  <div class="col-12">
+                    <button class="btn btn-primary" type="submit">Cadastrar usuário</button>
+                  </div>
+                </form>
+                <p id="admin-message" class="form-message" role="status"></p>
+              </div>
+            </div>
+          </section>
+
+          <section id="view-admin-usuarios" class="view" data-view="#/admin/usuarios" hidden>
+            <div class="card mb-4">
+              <div class="card-header">
+                <h2 class="card-title">Base de usuários</h2>
+                <p class="card-subtitle">Libere dispositivos após conferência.</p>
+              </div>
+              <div class="card-body">
+                <div id="users" class="user-list" aria-live="polite"></div>
+                <p id="admin-list-message" class="form-message" role="status"></p>
+              </div>
+            </div>
+          </section>
+
+          <section id="view-admin-editais" class="view" data-view="#/admin/editais" hidden>
+            <div class="card mb-4">
+              <div class="card-header">
+                <h2 class="card-title">Editais Premium</h2>
+                <p class="card-subtitle">Envie qualquer edital do catálogo para o aplicativo do usuário.</p>
+              </div>
+              <div class="card-body">
+                <div id="admin-premium-editais" class="premium-grid" aria-live="polite"></div>
+                <p id="admin-premium-message" class="form-message" role="status"></p>
+              </div>
+            </div>
+          </section>
+
+          <section id="view-user-licenca" class="view" data-view="#/user/licenca" hidden>
+            <div class="card mb-4">
+              <div class="card-header">
+                <h2 class="card-title">Vincular dispositivo</h2>
+                <p class="card-subtitle">Informe o código exibido na tela de licença do aplicativo Cronos Edital. Um dispositivo por usuário.</p>
+              </div>
+              <div class="card-body">
+                <div id="device-empty">
+                  <form id="device-form" class="row g-3">
+                    <div class="col-md-8">
+                      <label class="form-label" for="device-code">Código do dispositivo</label>
+                      <input id="device-code" type="text" class="form-control font-monospace text-uppercase" autocapitalize="characters" spellcheck="false" pattern="[A-Za-z0-9_-]{22}" maxlength="22" placeholder="UYTKOOAY_JFNYRDVH9UZBA" required>
+                    </div>
+                    <div class="col-md-4 d-flex align-items-end">
+                      <button class="btn btn-primary" type="submit">Registrar dispositivo</button>
+                    </div>
+                  </form>
+                </div>
+                <div id="device-result" class="license-result" hidden></div>
+                <p id="user-message" class="form-message" role="status"></p>
+              </div>
+            </div>
+          </section>
+
+          <section id="view-user-editais" class="view" data-view="#/user/editais" hidden>
+            <div class="card mb-4">
+              <div class="card-header">
+                <h2 class="card-title">Editais Premium</h2>
+                <p class="card-subtitle">Selecione um edital para abrir a biblioteca Premium no aplicativo.</p>
+              </div>
+              <div class="card-body">
+                <div id="premium-editais" class="premium-grid" aria-live="polite"></div>
+                <p id="premium-message" class="form-message" role="status"></p>
+              </div>
+            </div>
+          </section>
+
+        </div>
+      </div>
+      <footer class="app-footer">
+        <strong>Cronos Edital</strong>
+        <span>Licenciamento seguro · Dados em PostgreSQL gerenciado</span>
+      </footer>
     </main>
-    <footer><span>Cronos Edital · Licenciamento seguro</span><span>Dados em PostgreSQL gerenciado</span></footer>
+
   </div>
   <script src="/vendor/bootstrap/bootstrap.bundle.min.js"></script>
   <script src="/vendor/adminlte/adminlte.min.js"></script>

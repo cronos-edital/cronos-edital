@@ -78,11 +78,24 @@ frame-ancestors 'none'`.
 
 A interface contém:
 
-- cabeçalho com identidade do serviço e saída;
-- formulário de criação de usuário;
-- lista de usuários, estado do dispositivo e ação explícita para liberação;
-- abas de Editais Premium para o administrador e para o assinante;
+- cabeçalho (`app-header`) com alternador de sidebar, identidade do operador e
+  saída;
+- menu lateral (`app-sidebar`) com a marca e uma árvore por papel:
+  Administração (Novo usuário, Usuários, Editais Premium) para `ADMIN`, Minha
+  conta (Minha licença, Editais Premium) para `USUARIO` e Entrar para
+  anônimo;
+- `app-content-header` com o título da página e `app-content` com um card por
+  área;
+- navegação por hash (`#/admin/usuarios`, `#/user/licenca`, …), com guarda de
+  papel no cliente que redireciona para a rota padrão do papel;
 - estados acessíveis de carregamento, sucesso e erro.
+
+O layout segue a estrutura do AdminLTE 4 (`app-wrapper`, `app-header`,
+`app-sidebar`, `app-main`, `app-content-header`, `app-content`, `app-footer`),
+com o botão de recolher da sidebar via `data-lte-toggle="sidebar"` e a árvore do
+menu via `data-lte-toggle="treeview"`. O `styles.css` ficou restrito às cores e
+a poucos ajustes; grid, cards, formulários e menu são os do Bootstrap e do
+AdminLTE.
 
 O `@import` de Google Fonts foi removido; a tipografia usa a pilha de fontes do
 sistema.
