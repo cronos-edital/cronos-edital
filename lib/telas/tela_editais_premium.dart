@@ -10,8 +10,10 @@ import '../servicos/limpeza_duplicados_service.dart';
 import '../servicos/catalogo_premium_security.dart';
 import '../log_utils.dart';
 
-const String _kCatalogUrl =
-    'https://raw.githubusercontent.com/michel-softwares/Editais-Premium/main/catalog.json';
+/// Catálogo servido pelo painel único do Cronos Edital. Os caminhos
+/// `arquivo` e `imagem` são relativos a esta URL e encaminhados pelo painel
+/// para o repositório oficial de distribuição.
+const String _kCatalogUrl = 'https://cronoseditais.vercel.app/catalog.json';
 
 // Chaves usadas para cache local (offline-first)
 const String _kChaveCacheCatalogo = 'premium_catalogo_cache';
