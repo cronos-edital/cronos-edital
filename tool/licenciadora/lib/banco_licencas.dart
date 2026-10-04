@@ -118,9 +118,22 @@ class BancoLicencas {
       premium BOOLEAN NOT NULL DEFAULT FALSE,
       criado_em TIMESTAMPTZ NOT NULL DEFAULT NOW()
     )''',
+      '''
+    CREATE TABLE IF NOT EXISTS notificacoes_editais (
+      id BIGSERIAL PRIMARY KEY,
+      usuario_id BIGINT NOT NULL REFERENCES usuarios(id),
+      dispositivo_id BIGINT NOT NULL REFERENCES dispositivos(id),
+      edital_id TEXT NOT NULL,
+      titulo TEXT NOT NULL,
+      orgao TEXT NOT NULL DEFAULT '',
+      criado_em TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+      lido_em TIMESTAMPTZ
+    )''',
       'CREATE INDEX IF NOT EXISTS sessoes_expira_em_idx ON sessoes(expira_em)',
       'CREATE INDEX IF NOT EXISTS licencas_usuario_ativa_idx ON licencas(usuario_id) WHERE ativa',
       'CREATE INDEX IF NOT EXISTS editais_premium_idx ON editais(premium)',
+      'CREATE INDEX IF NOT EXISTS notificacoes_editais_dispositivo_criado_idx ON notificacoes_editais(dispositivo_id, criado_em DESC)',
+      'CREATE INDEX IF NOT EXISTS notificacoes_editais_nao_lidas_idx ON notificacoes_editais(dispositivo_id) WHERE lido_em IS NULL',
     ];
     for (final statement in statements) {
       await _pool.execute(statement);
@@ -480,6 +493,95 @@ class BancoLicencas {
     Sql.named('DELETE FROM editais WHERE id = @id'),
     parameters: {'id': id},
   );
+
+  Future<List<Map<String, Object?>>> listarDestinatariosDeNotificacao() =>
+      _rows('''SELECT u.id, u.nome, u.email, d.device_hash
+        FROM usuarios u
+        JOIN dispositivos d ON d.usuario_id = u.id AND d.liberado = TRUE
+        JOIN licencas l ON l.dispositivo_id = d.id AND l.ativa = TRUE
+          AND l.valido_ate > NOW()
+        WHERE u.papel = 'USUARIO' AND u.ativo = TRUE
+        ORDER BY u.nome''');
+
+  Future<Map<String, Object?>> criarNotificacaoEdital({
+    required int usuarioId,
+    required String editalId,
+    required String titulo,
+    required String orgao,
+  }) => _pool.runTx((tx) async {
+    final rows = await _rowsWith(
+      tx,
+      '''INSERT INTO notificacoes_editais
+        (usuario_id, dispositivo_id, edital_id, titulo, orgao)
+        SELECT u.id, d.id, @editalId, @titulo, @orgao
+        FROM usuarios u
+        JOIN dispositivos d ON d.usuario_id = u.id AND d.liberado = TRUE
+        JOIN licencas l ON l.dispositivo_id = d.id AND l.ativa = TRUE
+          AND l.valido_ate > NOW()
+        WHERE u.id = @usuarioId AND u.papel = 'USUARIO' AND u.ativo = TRUE
+        RETURNING id, edital_id, titulo, orgao, criado_em, lido_em''',
+      {
+        'usuarioId': usuarioId,
+        'editalId': editalId,
+        'titulo': titulo,
+        'orgao': orgao,
+      },
+    );
+    if (rows.isEmpty) throw StateError('Assinante não está elegível.');
+    return rows.single;
+  });
+
+  Future<Map<String, Object?>> caixaDeNotificacoes({
+    required String deviceCode,
+    required String licenseToken,
+  }) async {
+    final dispositivo = await _dispositivoAutenticado(deviceCode, licenseToken);
+    final items = await _rows(
+      '''SELECT id, edital_id, titulo, orgao, criado_em, lido_em
+        FROM notificacoes_editais
+        WHERE dispositivo_id = @dispositivoId
+        ORDER BY criado_em DESC''',
+      {'dispositivoId': dispositivo['id']},
+    );
+    return {
+      'items': items,
+      'unreadCount': items.where((item) => item['lido_em'] == null).length,
+    };
+  }
+
+  Future<Map<String, Object?>> marcarNotificacaoComoLida({
+    required int notificationId,
+    required String deviceCode,
+    required String licenseToken,
+  }) async {
+    final dispositivo = await _dispositivoAutenticado(deviceCode, licenseToken);
+    final rows = await _rows(
+      '''UPDATE notificacoes_editais SET lido_em = COALESCE(lido_em, NOW())
+        WHERE id = @notificationId AND dispositivo_id = @dispositivoId
+        RETURNING id, edital_id, titulo, orgao, criado_em, lido_em''',
+      {'notificationId': notificationId, 'dispositivoId': dispositivo['id']},
+    );
+    if (rows.isEmpty) throw StateError('Notificação não encontrada.');
+    return rows.single;
+  }
+
+  Future<Map<String, Object?>> _dispositivoAutenticado(
+    String deviceCode,
+    String licenseToken,
+  ) async {
+    final rows = await _rows(
+      '''SELECT d.id FROM dispositivos d
+        JOIN licencas l ON l.dispositivo_id = d.id
+        WHERE d.device_hash = @deviceCode AND l.codigo = @licenseToken
+          AND l.ativa = TRUE AND l.valido_ate > NOW()''',
+      {
+        'deviceCode': deviceCode.trim().toUpperCase(),
+        'licenseToken': licenseToken.trim(),
+      },
+    );
+    if (rows.isEmpty) throw StateError('Dispositivo não autorizado.');
+    return rows.single;
+  }
 
   Future<List<Map<String, Object?>>> _rowsWith(
     Session executor,
