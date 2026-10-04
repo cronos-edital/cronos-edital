@@ -9,6 +9,7 @@ import 'db/app_storage.dart';
 import 'servicos/ad_service.dart';
 import 'servicos/legacy_license_cleanup.dart';
 import 'servicos/offline_license.dart';
+import 'servicos/notificacoes_editais_service.dart';
 import 'servicos/premium_gate.dart';
 import 'servicos/premium_deep_link.dart';
 import 'servicos/subscription_service.dart';
@@ -32,6 +33,9 @@ Future<void> _inicializarAplicacao() async {
   await ThemeController.instance.carregar();
   await PremiumGate.instance.initialize();
   await OfflineLicenseService.instance.initialize();
+  // Primeira sincronização depois da licença resolvida: sem Premium verificado
+  // o serviço nem toca a rede, então um usuário Free não gasta uma requisição.
+  await NotificacoesEditaisService.instance.carregar();
 }
 
 class CronosEditalApp extends StatefulWidget {
@@ -41,14 +45,25 @@ class CronosEditalApp extends StatefulWidget {
   State<CronosEditalApp> createState() => _CronosEditalAppState();
 }
 
-class _CronosEditalAppState extends State<CronosEditalApp> {
+class _CronosEditalAppState extends State<CronosEditalApp>
+    with WidgetsBindingObserver {
   final GlobalKey<NavigatorState> _navigatorKey = GlobalKey<NavigatorState>();
   late final StreamSubscription<Uri> _deepLinkSubscription;
 
   @override
   void initState() {
     super.initState();
+    WidgetsBinding.instance.addObserver(this);
     _deepLinkSubscription = AppLinks().uriLinkStream.listen(_abrirDeepLink);
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    // Retomar o app é o momento de recuar a caixa: o usuário pode ter acabado
+    // de receber uma entrega no painel. A sincronização nunca abre item por
+    // conta própria — só atualiza a lista e o contador.
+    if (state != AppLifecycleState.resumed) return;
+    unawaited(NotificacoesEditaisService.instance.carregar());
   }
 
   void _abrirDeepLink(Uri uri) {
@@ -65,6 +80,7 @@ class _CronosEditalAppState extends State<CronosEditalApp> {
 
   @override
   void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
     _deepLinkSubscription.cancel();
     super.dispose();
   }
