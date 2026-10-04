@@ -81,6 +81,38 @@ void main() {
     expect(access.allowsRole('ADMIN'), isFalse);
   });
 
+  test('separa as rotas de fila entre administrador e dispositivo', () {
+    final envio = routeAccessFor(
+      ServiceMode.combined,
+      'POST',
+      '/api/admin/usuarios/42/notificacoes-editais',
+    );
+    final caixa = routeAccessFor(
+      ServiceMode.combined,
+      'GET',
+      '/api/dispositivo/notificacoes-editais',
+    );
+    final leitura = routeAccessFor(
+      ServiceMode.combined,
+      'PATCH',
+      '/api/dispositivo/notificacoes-editais/7/lida',
+    );
+
+    expect(envio.requiresSession, isTrue);
+    expect(envio.allowsRole('ADMIN'), isTrue);
+    expect(envio.allowsRole('USUARIO'), isFalse);
+    expect(caixa.isDeviceNotificationEndpoint, isTrue);
+    expect(leitura.isDeviceNotificationEndpoint, isTrue);
+    expect(
+      routeAccessFor(
+        ServiceMode.combined,
+        'POST',
+        '/api/dispositivo/notificacoes-editais',
+      ).isDenied,
+      isTrue,
+    );
+  });
+
   test('mantém as rotas separadas no modo único combinado', () {
     final catalogo = routeAccessFor(
       ServiceMode.combined,

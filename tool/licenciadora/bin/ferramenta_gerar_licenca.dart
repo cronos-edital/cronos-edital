@@ -161,6 +161,35 @@ Future<void> _responder(
     if (request.method == 'GET' && !request.uri.path.startsWith('/api/')) {
       return await _servirArquivo(request, webRoot);
     }
+    if (access.isDeviceNotificationEndpoint) {
+      final licenseToken = _bearerToken(request);
+      final deviceCode = request.headers.value('X-Device-Code');
+      if (licenseToken == null || deviceCode == null || deviceCode.isEmpty) {
+        return await _jsonResponse(request, 401, {
+          'erro': 'Dispositivo não autorizado.',
+        });
+      }
+      if (request.method == 'GET') {
+        return await _jsonResponse(
+          request,
+          200,
+          await banco.caixaDeNotificacoes(
+            deviceCode: deviceCode,
+            licenseToken: licenseToken,
+          ),
+        );
+      }
+      final notificationId = int.parse(request.uri.path.split('/')[4]);
+      return await _jsonResponse(
+        request,
+        200,
+        await banco.marcarNotificacaoComoLida(
+          notificationId: notificationId,
+          deviceCode: deviceCode,
+          licenseToken: licenseToken,
+        ),
+      );
+    }
 
     final usuario = await banco.usuarioDaSessao(_cookie(request, 'sessao'));
     if (usuario == null) {
@@ -176,6 +205,29 @@ Future<void> _responder(
     }
     if (request.method == 'GET' && request.uri.path == '/api/admin/usuarios') {
       return await _jsonResponse(request, 200, await banco.listarUsuarios());
+    }
+    if (request.method == 'POST' &&
+        RegExp(
+          r'^/api/admin/usuarios/[0-9]+/notificacoes-editais$',
+        ).hasMatch(request.uri.path)) {
+      final usuarioId = int.parse(request.uri.path.split('/')[4]);
+      final dados = await _json(request);
+      final editalId = dados['editalId'];
+      if (editalId is! String || !RegExp(r'^[a-z0-9-]+$').hasMatch(editalId)) {
+        throw const FormatException('editalId inválido.');
+      }
+      final editais = await _listarEditaisPremium();
+      final edital = editais
+          .where((item) => item['id'] == editalId)
+          .firstOrNull;
+      if (edital == null) throw const FormatException('Edital não encontrado.');
+      final criada = await banco.criarNotificacaoEdital(
+        usuarioId: usuarioId,
+        editalId: editalId,
+        titulo: edital['titulo']! as String,
+        orgao: edital['orgao']! as String,
+      );
+      return await _jsonResponse(request, 201, criada);
     }
     if (request.uri.path == '/api/admin/configuracoes') {
       if (request.method == 'GET') {
@@ -504,6 +556,15 @@ String? _cookie(HttpRequest request, String nome) {
     }
   }
   return null;
+}
+
+String? _bearerToken(HttpRequest request) {
+  final authorization = request.headers.value(HttpHeaders.authorizationHeader);
+  if (authorization == null || !authorization.startsWith('Bearer ')) {
+    return null;
+  }
+  final token = authorization.substring('Bearer '.length).trim();
+  return token.isEmpty ? null : token;
 }
 
 Future<void> _servirArquivo(HttpRequest request, Directory webRoot) async {
