@@ -5,8 +5,8 @@ import 'dart:typed_data';
 import 'package:crypto/crypto.dart';
 import 'package:postgres/postgres.dart';
 
-import 'licenca_generator.dart';
 import 'notificacoes_editais_api.dart';
+import 'registro_dispositivo.dart';
 
 const planosPermitidos = <int?>[30, 60, 90, 365, null];
 
@@ -346,31 +346,53 @@ class BancoLicencas {
     }
   }
 
-  Future<Map<String, Object?>> registrarDispositivo({
+  /// Registra o aparelho do assinante.
+  ///
+  /// Devolve um [ResultadoRegistroDispositivo] em vez de um mapa solto para
+  /// que a rota HTTP decida o status a partir do tipo de desfecho, e não de
+  /// adivinhar pelo texto de uma exceção.
+  Future<ResultadoRegistroDispositivo> registrarDispositivo({
     required int usuarioId,
     required String deviceCode,
   }) async {
-    final codigo = deviceCode.trim().toUpperCase();
-    if (!kDeviceCodeRegExp.hasMatch(codigo)) {
-      throw ArgumentError(
-        'Código do dispositivo inválido. Use o código exibido na tela de licença do aplicativo.',
-      );
-    }
-    await _pool.runTx((tx) async {
+    final codigo = validarDeviceCodeParaRegistro(deviceCode);
+    return _pool.runTx((tx) async {
       final usuario = await _rowsWith(
         tx,
         "SELECT id FROM usuarios WHERE id = @usuarioId AND papel = 'USUARIO' AND ativo = TRUE FOR UPDATE",
         {'usuarioId': usuarioId},
       );
       if (usuario.isEmpty) throw StateError('Usuário não encontrado.');
+
+      // Um código já ligado a outro assinante não pode ser reatribuído por
+      // qualquer sessão: seria tomar posse do aparelho de outra pessoa. Já o
+      // mesmo código do próprio usuário é idempotente, para que o app possa
+      // repetir o registro a cada login.
       final existente = await _rowsWith(
         tx,
-        'SELECT id FROM dispositivos WHERE usuario_id = @usuarioId OR device_hash = @codigo',
-        {'usuarioId': usuarioId, 'codigo': codigo},
+        'SELECT id, usuario_id FROM dispositivos WHERE device_hash = @codigo',
+        {'codigo': codigo},
       );
       if (existente.isNotEmpty) {
-        throw StateError('Usuário ou dispositivo já está vinculado.');
+        final dono = existente.single['usuario_id']! as int;
+        if (dono == usuarioId) {
+          return ResultadoRegistroDispositivo.proprio(codigo);
+        }
+        return const ResultadoRegistroDispositivo.alheio();
       }
+
+      // O usuário já tem outro dispositivo: como `dispositivos.usuario_id` é
+      // UNIQUE, um segundo vínculo violaria a restrição. Isso é recusa
+      // legítima, não um registro pendente.
+      final doUsuario = await _rowsWith(
+        tx,
+        'SELECT id FROM dispositivos WHERE usuario_id = @usuarioId',
+        {'usuarioId': usuarioId},
+      );
+      if (doUsuario.isNotEmpty) {
+        throw StateError('Esta conta já está vinculada a outro dispositivo.');
+      }
+
       await tx.execute(
         Sql.named('''INSERT INTO dispositivos (usuario_id,device_hash,criado_em)
           VALUES (@usuarioId,@codigo,@criadoEm)'''),
@@ -380,8 +402,8 @@ class BancoLicencas {
           'criadoEm': DateTime.now().toUtc(),
         },
       );
+      return ResultadoRegistroDispositivo.novo(codigo);
     });
-    return {'deviceCode': codigo, 'status': 'pendente'};
   }
 
   Future<Map<String, Object?>> liberarDispositivo({

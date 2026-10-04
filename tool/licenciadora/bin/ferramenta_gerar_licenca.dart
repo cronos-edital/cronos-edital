@@ -9,6 +9,7 @@ import 'package:ferramenta_gerar_licenca/editais.dart';
 import 'package:ferramenta_gerar_licenca/licenca_generator.dart';
 import 'package:ferramenta_gerar_licenca/notificacoes_editais_api.dart';
 import 'package:ferramenta_gerar_licenca/politica_rotas.dart';
+import 'package:ferramenta_gerar_licenca/registro_dispositivo.dart';
 
 final _catalogoPremiumCache = _CatalogoPremiumCache();
 
@@ -359,7 +360,12 @@ Future<void> _responder(
         usuarioId: usuario['id'] as int,
         deviceCode: data['deviceCode'] as String? ?? '',
       );
-      return await _jsonResponse(request, 201, resultado);
+      final resposta = respostaDeRegistroDispositivo(resultado);
+      return await _jsonResponse(
+        request,
+        resposta.statusCode,
+        jsonDecode(resposta.corpo) as Map<String, Object?>,
+      );
     }
     if (request.method == 'GET' &&
         request.uri.path == '/api/meus-editais-premium') {
