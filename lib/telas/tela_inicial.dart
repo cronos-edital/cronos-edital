@@ -7,6 +7,7 @@ import '../servicos/premium_gate.dart';
 import '../servicos/streak_service.dart';
 import '../servicos/recordes_pessoais_service.dart';
 import '../servicos/ranking_materias_service.dart';
+import '../servicos/notificacoes_editais_service.dart';
 import 'tela_edital.dart' as edital_tela;
 import 'tela_cadastro_edital.dart' as cadastro_tela;
 import 'tela_materias_agrupadas.dart';
@@ -14,6 +15,7 @@ import 'tela_biblioteca.dart';
 import '../cronometro_screen.dart';
 import '../theme_controller.dart';
 import 'tela_editais_premium.dart';
+import 'tela_notificacoes_editais.dart';
 import '../controllers/tela_inicial_controller.dart';
 import '../widgets/paywall_sheet.dart';
 import '../widgets/tela_inicial/concurso_card.dart';
@@ -435,6 +437,26 @@ class _TelaInicialMobileState extends State<TelaInicialMobile> {
                 builder: (context) => const TelaEditaisPremium(),
               ),
             ).then((_) => _carregarDadosLocais()),
+          ),
+          ValueListenableBuilder<int>(
+            valueListenable: NotificacoesEditaisService.instance.naoLidas,
+            builder: (context, naoLidas, child) => IconButton(
+              icon: Badge(
+                isLabelVisible: naoLidas > 0,
+                label: Text('$naoLidas'),
+                child: const Icon(
+                  Icons.notifications_none,
+                  color: Colors.blueAccent,
+                ),
+              ),
+              tooltip: 'Entregas de editais',
+              onPressed: () => Navigator.push(
+                context,
+                MaterialPageRoute(
+                  builder: (context) => const TelaNotificacoesEditais(),
+                ),
+              ).then((_) => _carregarDadosLocais()),
+            ),
           ),
           IconButton(
             icon: const Icon(Icons.menu_book_outlined, color: Colors.teal),

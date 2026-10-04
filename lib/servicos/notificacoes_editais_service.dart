@@ -1,5 +1,6 @@
 import 'dart:convert';
 
+import 'package:flutter/foundation.dart';
 import 'package:http/http.dart' as http;
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -80,6 +81,11 @@ class NotificacoesEditaisService {
   }) : _client = client ?? http.Client(),
        _licenseService = licenseService ?? OfflineLicenseService.instance;
 
+  /// Instância única usada pela interface. O ciclo de vida do app sincroniza
+  /// por ela; telas recebem o mesmo estado e o mesmo contador.
+  static final NotificacoesEditaisService instance =
+      NotificacoesEditaisService();
+
   static const String cacheKey = 'notificacoes_editais_cache_v1';
   final http.Client _client;
   final OfflineLicenseService _licenseService;
@@ -88,12 +94,20 @@ class NotificacoesEditaisService {
   /// badge e para o espelho das entregas já lidas.
   CaixaNotificacoes? _cache;
 
+  /// Contador de não lidas observável pela interface. O badge da tela inicial
+  /// escuta este notifier, então nenhuma tela precisa fazer polling.
+  final ValueNotifier<int> naoLidas = ValueNotifier<int>(0);
+
   /// Carrega a caixa do servidor. Sem licença ativa não há chamada alguma: o
   /// app devolve o que já tem em cache. Com licença, uma falha preserva o
   /// histórico e apenas marca [CaixaNotificacoes.erroDeSincronizacao].
   Future<CaixaNotificacoes?> carregar() async {
     final token = await _licenseService.activeToken();
-    if (token == null) return _cache ?? _lerCache();
+    if (token == null) {
+      final local = _cache ?? await _lerCache();
+      _publicarContador(local);
+      return local;
+    }
 
     final http.Response response;
     try {
@@ -102,20 +116,31 @@ class NotificacoesEditaisService {
         headers: await _headers(token),
       );
     } on Object {
-      return _preservandoCache();
+      final preservada = await _preservandoCache();
+      _publicarContador(preservada);
+      return preservada;
     }
 
-    if (response.statusCode != 200) return _preservandoCache();
+    if (response.statusCode != 200) {
+      final preservada = await _preservandoCache();
+      _publicarContador(preservada);
+      return preservada;
+    }
 
     try {
       final caixa = _caixaDoCorpo(response.body);
       _cache = caixa;
       await _gravarCache(caixa);
+      _publicarContador(caixa);
       return caixa;
     } on FormatException {
-      return _preservandoCache();
+      final preservada = await _preservandoCache();
+      _publicarContador(preservada);
+      return preservada;
     } on TypeError {
-      return _preservandoCache();
+      final preservada = await _preservandoCache();
+      _publicarContador(preservada);
+      return preservada;
     }
   }
 
@@ -160,11 +185,16 @@ class NotificacoesEditaisService {
       );
       _cache = caixa;
       await _gravarCache(caixa);
+      _publicarContador(caixa);
     }
     return atualizada;
   }
 
   CaixaNotificacoes? get cache => _cache;
+
+  void _publicarContador(CaixaNotificacoes? caixa) {
+    naoLidas.value = caixa?.unreadCount ?? 0;
+  }
 
   Future<Map<String, String>> _headers(String token) async => {
     'Authorization': 'Bearer $token',
