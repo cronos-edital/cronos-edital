@@ -127,7 +127,7 @@ seções 2 e 3. Nunca imprima senhas ou o conteúdo Base64 nos logs.
 
 O workflow gera e valida:
 
-- `app-release.apk` para instalação direta;
+- `cronoseditais.apk` para instalação direta;
 - um `.aab` para publicação no Google Play;
 - `SHA256SUMS.txt` com checksums dos artefatos.
 
