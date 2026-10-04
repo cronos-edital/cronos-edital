@@ -22,6 +22,7 @@ const PLANOS = [
 ];
 
 let sessao = {papel: 'ANONIMO', nome: ''};
+let editalParaNotificacao = null;
 
 async function api(path, options = {}) {
   const response = await fetch(path, {headers: {'Content-Type': 'application/json', ...(options.headers || {})}, ...options});
@@ -77,7 +78,7 @@ function aplicarRota() {
   $('#page-title').textContent = pagina.titulo;
 
   if (rotaAtual() === '#/admin/usuarios') loadUsers();
-  if (rotaAtual() === '#/admin/editais') loadPremiumEditais('#admin-premium-editais', '#admin-premium-message');
+  if (rotaAtual() === '#/admin/editais') loadPremiumEditais('#admin-premium-editais', '#admin-premium-message', true);
   if (rotaAtual() === '#/admin/cadastro-editais') loadEditaisCadastrados();
   if (rotaAtual() === '#/admin/configuracoes') loadConfiguracoes();
   if (rotaAtual() === '#/user/licenca') loadLicense();
@@ -484,7 +485,7 @@ async function loadLicense() {
   result.append(validity);
 }
 
-async function loadPremiumEditais(listaSeletor, mensagemSeletor) {
+async function loadPremiumEditais(listaSeletor, mensagemSeletor, administrativo = false) {
   const container = $(listaSeletor);
   container.replaceChildren();
   message(mensagemSeletor, 'Carregando editais...');
@@ -495,12 +496,12 @@ async function loadPremiumEditais(listaSeletor, mensagemSeletor) {
       message(mensagemSeletor, '');
       return;
     }
-    editais.forEach((edital) => container.append(cartaoEdital(edital, mensagemSeletor)));
+    editais.forEach((edital) => container.append(cartaoEdital(edital, mensagemSeletor, administrativo)));
     message(mensagemSeletor, '');
   } catch (error) { message(mensagemSeletor, error.message, true); }
 }
 
-function cartaoEdital(edital, mensagemSeletor) {
+function cartaoEdital(edital, mensagemSeletor, administrativo) {
   const card = document.createElement('article');
   card.className = 'card edital-card mb-3';
 
@@ -538,8 +539,12 @@ function cartaoEdital(edital, mensagemSeletor) {
   const send = document.createElement('button');
   send.className = 'btn btn-sm btn-primary';
   send.type = 'button';
-  send.textContent = 'Enviar ao aplicativo';
+  send.textContent = administrativo ? 'Enviar para assinante' : 'Enviar ao aplicativo';
   send.onclick = () => {
+    if (administrativo) {
+      abrirEnvioParaAssinante(edital);
+      return;
+    }
     window.location.assign(`cronoseditais://premium?id=${encodeURIComponent(edital.id)}`);
     message(mensagemSeletor, 'Abrindo Cronos Edital. Instale ou atualize o aplicativo para receber o edital.');
   };
@@ -547,6 +552,40 @@ function cartaoEdital(edital, mensagemSeletor) {
   card.append(body);
   return card;
 }
+
+async function abrirEnvioParaAssinante(edital) {
+  editalParaNotificacao = edital;
+  $('#notificacao-edital-titulo').textContent = edital.titulo || edital.orgao;
+  const seletor = $('#notificacao-destinatario');
+  seletor.replaceChildren();
+  try {
+    const usuarios = await api('/api/admin/usuarios');
+    const elegiveis = usuarios.filter((usuario) => usuario.ativo && usuario.liberado && usuario.ativa && usuario.valido_ate && new Date(usuario.valido_ate) > new Date());
+    elegiveis.forEach((usuario) => {
+      const opcao = document.createElement('option');
+      opcao.value = usuario.id;
+      opcao.textContent = `${usuario.nome} · ${usuario.email}`;
+      seletor.append(opcao);
+    });
+    message('#notificacao-message', elegiveis.length ? '' : 'Nenhum assinante elegível.');
+    bootstrap.Modal.getOrCreateInstance($('#enviar-notificacao-edital')).show();
+  } catch (error) { message('#admin-premium-message', error.message, true); }
+}
+
+$('#notificacao-enviar').addEventListener('click', async () => {
+  const usuarioId = $('#notificacao-destinatario').value;
+  if (!editalParaNotificacao || !usuarioId) return;
+  const botao = $('#notificacao-enviar');
+  botao.disabled = true;
+  try {
+    await api(`/api/admin/usuarios/${encodeURIComponent(usuarioId)}/notificacoes-editais`, {
+      method: 'POST', body: JSON.stringify({editalId: editalParaNotificacao.id}),
+    });
+    bootstrap.Modal.getOrCreateInstance($('#enviar-notificacao-edital')).hide();
+    message('#admin-premium-message', 'Notificação enviada ao assinante.');
+  } catch (error) { message('#notificacao-message', error.message, true); }
+  finally { botao.disabled = false; }
+});
 
 function rotuloEdital(edital) {
   const fallback = document.createElement('div');
