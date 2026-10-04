@@ -47,24 +47,41 @@ class _TelaLoginAssinanteState extends State<TelaLoginAssinante> {
     });
 
     final servico = criarAssinanteService();
-    final ativou = await servico.entrarEOuvenir(
+    final resultado = await servico.entrarEOuvenir(
       email: email,
       senha: senha,
+      deviceCode: await OfflineLicenseService.instance.deviceCode(),
       autorizar: OfflineLicenseService.instance.activate,
     );
     servico.dispose();
 
     if (!mounted) return;
-    if (ativou) {
+    if (resultado.ativa) {
       Navigator.of(context).pop(true);
       return;
     }
     setState(() {
       _ocupado = false;
-      _erro =
-          'Credenciais não reconhecidas, ou ainda sem licença liberada para '
-          'este dispositivo.';
+      _erro = _mensagemPara(resultado);
     });
+  }
+
+  /// Cada desfecho tem uma causa diferente, e a mensagem antiga tratava todos
+  /// como senha errada — inclusive o caso em que o login funcionou e só falta
+  /// o administrador liberar o aparelho.
+  String _mensagemPara(ResultadoEntradaAssinante resultado) {
+    if (resultado.dispositivoDeOutroUsuario) {
+      return 'Este aparelho já está vinculado a outra conta. Entre com a '
+          'conta que usa nele.';
+    }
+    if (resultado.aguardandoLiberacao) {
+      return 'Aparelho registrado. Agora aguarde o administrador liberar sua '
+          'licença e entre novamente.';
+    }
+    if (resultado.credenciaisRecusadas) {
+      return 'E-mail ou senha não conferem.';
+    }
+    return 'Não foi possível concluir o acesso. Tente novamente em instantes.';
   }
 
   @override
