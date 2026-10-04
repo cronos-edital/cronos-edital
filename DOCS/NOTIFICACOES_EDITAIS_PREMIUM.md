@@ -160,3 +160,68 @@ informa que o edital não está mais disponível.
 - exclusão, expiração ou reenvio de notificações;
 - alteração da autoridade Premium: a licença Ed25519 local continua sendo a
   única concessão de acesso Premium.
+
+## Decisões de entrega e validação
+
+Implementado em `feat/notificacoes-editais-premium`, sobre a especificação
+deste documento e o plano `DOCS/PLAN_NOTIFICACOES_EDITAIS_PREMIUM.md`.
+
+Duas divergências em relação ao texto original, decididas durante a
+implementação:
+
+1. **Falha de sincronização é sinalizada, não lançada.** A especificação diz
+   que 401/403 "não é tratada como caixa vazia". A implementação vai além:
+   `NotificacoesEditaisService.carregar()` nunca lança por erro de rede ou de
+   autorização — devolve o histórico preservado com
+   `CaixaNotificacoes.erroDeSincronizacao = true`, e a tela mostra a faixa
+   "Mostrando o histórico salvo". Só uma caixa vazia legítima continua
+   significando ausência de entregas. `marcarComoLida()` continua lançando:
+   ali a falha precisa ser visível no toque, porque navegar como se tivesse
+   sido lido apagaria o registro.
+2. **Sincronização no ciclo de vida mora em `CronosEditalApp`.**
+   `_CronosEditalAppState` é `WidgetsBindingObserver` e sincroniza em
+   `resumed`; a primeira carga acontece em `_inicializarAplicacao()`, depois
+   de `OfflineLicenseService.initialize()`. Sem licença ativa o serviço não
+   toca a rede, então um usuário Free não gasta requisição.
+
+O `activeToken()` foi mantido como única forma de o app obter o token: ele
+revalida assinatura, expiração e vínculo com o dispositivo antes de devolver,
+e a interface nunca recebe o valor.
+
+### Verificação executada
+
+Licenciadora, na imagem `henrique/flutter-android-ci:3.44.9-android-sdk`
+(Dart 3.12.2):
+
+- `dart format --output=none --set-exit-if-changed .` — 0 alterado;
+- `dart analyze --fatal-warnings --fatal-infos` — sem problemas;
+- `dart test` — 78 aprovados (1 ignorado sem `TEST_DATABASE_URL`);
+- `dart test test/banco_licencas_test.dart` contra PostgreSQL 16 efêmero com
+  `ssl=on` e `sslmode=require` — 3 aprovados.
+
+Aplicativo, na mesma imagem:
+
+- `dart format` idempotente nos 15 arquivos alterados do diff — 0 alterado;
+- `flutter analyze --fatal-warnings --fatal-infos` — sem problemas;
+- `flutter test` — 196 aprovados.
+
+Fluxo ponta a ponta, com usuário, dispositivo e licença de teste contra o
+PostgreSQL efêmero: entrega criada, caixa com `unreadCount=1`, marcação como
+lida e `unreadCount=0`. Token de outra licença e código de outro dispositivo
+foram recusados com `StateError`. A política de rotas foi exercitada nos três
+modos: o envio administrativo só existe em `admin`/`combined`, as rotas de
+dispositivo só em `public`/`combined`, e rotas desconhecidas ou métodos não
+previstos continuam negados.
+
+### Riscos residuais
+
+- A validação de fluxo usou banco e credenciais de teste. Não houve deploy em
+  produção nem verificação pós-deploy: `/catalog.json` e as rotas protegidas
+  continuam sem confirmação no ambiente Vercel.
+- O cache local é um JSON único em `SharedPreferences`
+  (`notificacoes_editais_cache_v1`). Ele é por dispositivo, mas não é
+  versionado por esquema; uma mudança de formato precisa ler a versão antes
+  de descartar o valor.
+- O painel envia com base em `GET /api/admin/usuarios` filtrado no navegador.
+  A elegibilidade é reconfirmada no servidor na criação, mas a lista exibida
+  ao administrador pode ficar desatualizada entre a carga e o envio.
