@@ -7,6 +7,7 @@ import 'package:ferramenta_gerar_licenca/configuracao_servico.dart';
 import 'package:ferramenta_gerar_licenca/configuracoes_site.dart';
 import 'package:ferramenta_gerar_licenca/editais.dart';
 import 'package:ferramenta_gerar_licenca/licenca_generator.dart';
+import 'package:ferramenta_gerar_licenca/notificacoes_editais_api.dart';
 import 'package:ferramenta_gerar_licenca/politica_rotas.dart';
 
 final _catalogoPremiumCache = _CatalogoPremiumCache();
@@ -169,26 +170,37 @@ Future<void> _responder(
           'erro': 'Dispositivo não autorizado.',
         });
       }
-      if (request.method == 'GET') {
+      // A fila responde por conta própria: um par de credenciais recusado é
+      // 401 e nunca carrega a mensagem interna do banco.
+      try {
+        if (request.method == 'GET') {
+          return await _jsonResponse(
+            request,
+            200,
+            await banco.caixaDeNotificacoes(
+              deviceCode: deviceCode,
+              licenseToken: licenseToken,
+            ),
+          );
+        }
+        final notificationId = int.parse(request.uri.path.split('/')[4]);
         return await _jsonResponse(
           request,
           200,
-          await banco.caixaDeNotificacoes(
+          await banco.marcarNotificacaoComoLida(
+            notificationId: notificationId,
             deviceCode: deviceCode,
             licenseToken: licenseToken,
           ),
         );
+      } on Object catch (erro) {
+        final falha = respostaDeFalhaDeDispositivo(erro);
+        return await _jsonResponse(
+          request,
+          falha.statusCode,
+          jsonDecode(falha.corpo) as Map<String, Object?>,
+        );
       }
-      final notificationId = int.parse(request.uri.path.split('/')[4]);
-      return await _jsonResponse(
-        request,
-        200,
-        await banco.marcarNotificacaoComoLida(
-          notificationId: notificationId,
-          deviceCode: deviceCode,
-          licenseToken: licenseToken,
-        ),
-      );
     }
 
     final usuario = await banco.usuarioDaSessao(_cookie(request, 'sessao'));
