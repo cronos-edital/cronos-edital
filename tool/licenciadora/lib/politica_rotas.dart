@@ -6,6 +6,7 @@ class RouteAccess {
     required this.requiresSession,
     required this._allowedRoles,
     required this.isDenied,
+    required this.isDeviceNotificationEndpoint,
   });
 
   const RouteAccess.publicResource()
@@ -14,6 +15,7 @@ class RouteAccess {
         requiresSession: false,
         allowedRoles: const {},
         isDenied: false,
+        isDeviceNotificationEndpoint: false,
       );
 
   const RouteAccess.anonymous()
@@ -22,6 +24,7 @@ class RouteAccess {
         requiresSession: false,
         allowedRoles: const {},
         isDenied: false,
+        isDeviceNotificationEndpoint: false,
       );
 
   const RouteAccess.authenticated(Set<String> allowedRoles)
@@ -30,6 +33,16 @@ class RouteAccess {
         requiresSession: true,
         allowedRoles: allowedRoles,
         isDenied: false,
+        isDeviceNotificationEndpoint: false,
+      );
+
+  const RouteAccess.deviceNotification()
+    : this._(
+        isPublicResource: false,
+        requiresSession: false,
+        allowedRoles: const {},
+        isDenied: false,
+        isDeviceNotificationEndpoint: true,
       );
 
   const RouteAccess.denied()
@@ -38,12 +51,14 @@ class RouteAccess {
         requiresSession: false,
         allowedRoles: const {},
         isDenied: true,
+        isDeviceNotificationEndpoint: false,
       );
 
   final bool isPublicResource;
   final bool requiresSession;
   final Set<String> _allowedRoles;
   final bool isDenied;
+  final bool isDeviceNotificationEndpoint;
 
   bool allowsRole(String role) => _allowedRoles.contains(role);
 }
@@ -73,6 +88,10 @@ RouteAccess routeAccessFor(ServiceMode mode, String method, String path) {
       return mode == ServiceMode.public
           ? const RouteAccess.authenticated({'USUARIO'})
           : const RouteAccess.authenticated({'USUARIO', 'ADMIN'});
+    }
+    if ((method == 'GET' && path == '/api/dispositivo/notificacoes-editais') ||
+        (method == 'PATCH' && _leituraDeNotificacao(path))) {
+      return const RouteAccess.deviceNotification();
     }
     if (mode == ServiceMode.public) return const RouteAccess.denied();
   }
@@ -111,6 +130,9 @@ RouteAccess routeAccessFor(ServiceMode mode, String method, String path) {
   if (method == 'POST' && _liberacaoDeUsuario(path)) {
     return const RouteAccess.authenticated({'ADMIN'});
   }
+  if (method == 'POST' && _envioDeNotificacao(path)) {
+    return const RouteAccess.authenticated({'ADMIN'});
+  }
   if (method == 'GET' && path == '/api/meus-editais-premium') {
     return const RouteAccess.authenticated({'ADMIN'});
   }
@@ -122,6 +144,13 @@ bool _idDeUsuario(String path) =>
 
 bool _liberacaoDeUsuario(String path) =>
     RegExp(r'^/api/admin/usuarios/[0-9]+/liberar$').hasMatch(path);
+
+bool _envioDeNotificacao(String path) =>
+    RegExp(r'^/api/admin/usuarios/[0-9]+/notificacoes-editais$').hasMatch(path);
+
+bool _leituraDeNotificacao(String path) => RegExp(
+  r'^/api/dispositivo/notificacoes-editais/[0-9]+/lida$',
+).hasMatch(path);
 
 /// `true` para `/api/admin/editais/<id>` com identificador de edital.
 bool _edital(String path) =>

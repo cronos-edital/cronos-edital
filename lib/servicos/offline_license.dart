@@ -141,4 +141,17 @@ class OfflineLicenseService {
     if (!active) await preferences.remove(_licenseTokenKey);
     return active;
   }
+
+  /// Devolve o token persistido somente depois de confirmar a assinatura,
+  /// expiração e vínculo com este dispositivo. A interface nunca o recebe.
+  Future<String?> activeToken() async {
+    final preferences = await SharedPreferences.getInstance();
+    final token = preferences.getString(_licenseTokenKey);
+    if (token == null || token.isEmpty) return null;
+    final license = await _verifier.verify(
+      token: token,
+      deviceCode: await deviceCode(),
+    );
+    return license?.grantsPremium == true ? token : null;
+  }
 }

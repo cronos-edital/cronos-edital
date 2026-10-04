@@ -120,6 +120,7 @@ void main() {
     );
 
     expect(await service.activate(token), isTrue);
+    expect(await service.activeToken(), token);
   });
 
   test('restaura licença válida ao iniciar o aplicativo', () async {
