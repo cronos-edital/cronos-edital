@@ -6,6 +6,7 @@ import 'package:crypto/crypto.dart';
 import 'package:postgres/postgres.dart';
 
 import 'licenca_generator.dart';
+import 'notificacoes_editais_api.dart';
 
 const planosPermitidos = <int?>[30, 60, 90, 365, null];
 
@@ -561,7 +562,7 @@ class BancoLicencas {
         RETURNING id, edital_id, titulo, orgao, criado_em, lido_em''',
       {'notificationId': notificationId, 'dispositivoId': dispositivo['id']},
     );
-    if (rows.isEmpty) throw StateError('Notificação não encontrada.');
+    if (rows.isEmpty) throw const NotificacaoNaoEncontrada();
     return rows.single;
   }
 
@@ -579,7 +580,7 @@ class BancoLicencas {
         'licenseToken': licenseToken.trim(),
       },
     );
-    if (rows.isEmpty) throw StateError('Dispositivo não autorizado.');
+    if (rows.isEmpty) throw const DispositivoNaoAutorizado();
     return rows.single;
   }
 

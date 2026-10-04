@@ -2,6 +2,7 @@ import 'dart:convert';
 import 'dart:io';
 
 import 'package:ferramenta_gerar_licenca/banco_licencas.dart';
+import 'package:ferramenta_gerar_licenca/notificacoes_editais_api.dart';
 import 'package:test/test.dart';
 
 void main() {
@@ -116,7 +117,7 @@ void main() {
         expect(caixaB['items'], isEmpty);
         await expectLater(
           banco.caixaDeNotificacoes(deviceCode: codigoA, licenseToken: tokenB),
-          throwsStateError,
+          throwsA(isA<DispositivoNaoAutorizado>()),
         );
 
         final lida = await banco.marcarNotificacaoComoLida(
