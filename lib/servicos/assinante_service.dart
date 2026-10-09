@@ -112,7 +112,8 @@ AssinanteService assinanteServicePara({required String baseUrl}) {
       uri.host.isEmpty ||
       uri.path.trim().isNotEmpty ||
       uri.hasQuery ||
-      uri.userInfo.isNotEmpty) {
+      uri.userInfo.isNotEmpty ||
+      valor != kPainelAssinanteUrl) {
     throw ArgumentError('baseUrl deve ser a raiz HTTPS do painel.');
   }
   return AssinanteService(baseUrl: valor);

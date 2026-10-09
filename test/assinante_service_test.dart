@@ -20,10 +20,24 @@ void main() {
     );
   });
 
-  test('monta as rotas de login e licença sobre a base', () {
-    final servico = assinanteServicePara(baseUrl: 'https://exemplo.app');
-    expect(servico.rotaLogin, 'https://exemplo.app/api/login');
-    expect(servico.rotaLicenca, 'https://exemplo.app/api/minha-licenca');
+  test('aceita apenas a origem canônica da Vercel', () {
+    final servico = assinanteServicePara(baseUrl: kPainelAssinanteUrl);
+    expect(servico.rotaLogin, 'https://cronoseditais.vercel.app/api/login');
+    expect(
+      servico.rotaLicenca,
+      'https://cronoseditais.vercel.app/api/minha-licenca',
+    );
+  });
+
+  test('rejeita host HTTPS alternativo', () {
+    for (final baseUrl in [
+      'https://localhost',
+      'https://100.115.100.80:8787',
+      'https://fedora.tail14818a.ts.net',
+      'https://exemplo.app',
+    ]) {
+      expect(() => assinanteServicePara(baseUrl: baseUrl), throwsArgumentError);
+    }
   });
 
   test('mantém o padding do cookie de sessão no pedido da licença', () async {
