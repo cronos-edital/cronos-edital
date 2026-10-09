@@ -1,18 +1,18 @@
-# APK Administrativo Kotlin na Vercel — Design
+# APK Administrativo Flutter na Vercel — Design
 
 ## Objetivo
 
-Restaurar e versionar o aplicativo Android administrativo em Kotlin/Compose, distribuído internamente como APK, para operar exclusivamente contra `https://cronoseditais.vercel.app`.
+Restaurar e versionar o aplicativo Android administrativo em Flutter, distribuído internamente como APK, para operar exclusivamente contra `https://cronoseditais.vercel.app`.
 
 ## Contexto e causa
 
-O aplicativo anterior existiu somente em um diretório temporário e não foi commitado. A implementação usava `https://fedora.tail14818a.ts.net` como `AdminEndpoint.defaultUrl` e uma política que recusava hosts públicos. O diretório temporário foi removido, e não há commit ou objeto Git recuperável contendo `tool/admin-mobile/`.
+O aplicativo Kotlin anterior existiu somente em um diretório temporário e não foi commitado. A implementação usava `https://fedora.tail14818a.ts.net` como `AdminEndpoint.defaultUrl` e uma política que recusava hosts públicos. O diretório temporário foi removido, e não há commit ou objeto Git recuperável contendo `tool/admin-mobile/`.
 
 O painel, as rotas administrativas e a API de assinantes agora são servidos pelo mesmo projeto Vercel em `SERVICE_MODE=combined`. Portanto o cliente administrativo precisa aceitar exclusivamente a origem canônica da Vercel, e não uma URL configurável por operador.
 
 ## Arquitetura
 
-O módulo independente `tool/admin-mobile/` será um projeto Android Kotlin/Jetpack Compose, com identidade própria `com.cronoseditais.admin`. Ele se comunica por HTTPS somente com `https://cronoseditais.vercel.app`, usando as rotas administrativas existentes e uma sessão por cookie.
+O módulo independente `tool/admin-mobile/` será um projeto Flutter com destino Android e identidade própria `com.cronoseditais.admin`. A UI usa Material 3, `ChangeNotifier` como ViewModel e repositório/serviço HTTP separados. Ele se comunica por HTTPS somente com `https://cronoseditais.vercel.app`, usando as rotas administrativas existentes e uma sessão por cookie.
 
 O cliente não acessa Neon/PostgreSQL diretamente, não contém chave de licenciamento e não armazena senha. O servidor Vercel continua sendo o único componente que aplica autenticação, autorização `ADMIN`, persistência e emissão de licenças.
 
@@ -35,20 +35,20 @@ O cliente não acessa Neon/PostgreSQL diretamente, não contém chave de licenci
 
 ## Recuperação do módulo
 
-A restauração deve partir das interfaces e rotas efetivamente existentes no projeto atual, não de código copiado cegamente da transcrição da conversa. O módulo será criado e versionado em `tool/admin-mobile/`, com Gradle isolado e testes unitários. O projeto Flutter principal não será alterado.
+A restauração deve partir das interfaces e rotas efetivamente existentes no projeto atual, não de código copiado cegamente da transcrição da conversa. O módulo será criado e versionado em `tool/admin-mobile/`, com `pubspec.yaml` próprio, camadas `data`, `domain` e `ui`, e testes Flutter. O projeto Flutter principal não será alterado.
 
 ## Testes e verificação
 
 - Testes unitários para a origem canônica permitida e toda variação proibida.
-- Testes MockWebServer para login, extração/envio do cookie `sessao`, logout e mapeamento seguro de erros.
+- Testes de cliente HTTP injetável para login, extração/envio do cookie `sessao`, logout e mapeamento seguro de erros.
 - Testes de contrato para rotas administrativas consultadas pelo cliente, baseados nos handlers atuais da licenciadora.
-- `testDebugUnitTest`, `lintDebug` e `assembleDebug` no módulo Kotlin.
+- `flutter test`, `flutter analyze` e `flutter build apk --debug` no módulo Flutter.
 - Inspeção do APK: package, assinatura quando aplicável e ausência dos nomes de segredos proibidos.
 - Smoke test remoto não autenticado: `GET /api/me` deve responder JSON com HTTP 200; rota administrativa sem sessão deve responder HTTP 401.
 
 ## Critérios de aceite
 
-- O repositório contém `tool/admin-mobile/`; o módulo não depende do app Flutter para compilar.
+- O repositório contém `tool/admin-mobile/`; o módulo Flutter possui `pubspec.yaml` e compila sem depender do app Flutter principal.
 - A origem compilada é exatamente `https://cronoseditais.vercel.app`.
 - Não há suporte residual a endpoint Tailscale, HTTP, loopback, LAN ou host público alternativo.
 - Login, persistência de sessão, logout e o bloqueio de sessão inválida são testados.
