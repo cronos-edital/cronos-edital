@@ -10,11 +10,11 @@ licenciadora exige entrar nesta pasta.
 
 ## Segurança da chave privada
 
-A chave privada Ed25519 fica **fora do repositório**, em `.env` local (ignorado
-pelo Git) ou em secret do ambiente de execução. Quem consegue ler essa chave
-consegue emitir licença Premium para qualquer dispositivo, sem passar pelo
-painel. Nunca versione `.env`, nunca cole a chave em commit, log ou artefato de
-CI, nunca compartilhe.
+A chave privada Ed25519 fica **fora do repositório**, exclusivamente como secret
+de Production e Preview na Vercel e no cofre autorizado do operador. Quem
+consegue ler essa chave consegue emitir licença Premium para qualquer
+dispositivo, sem passar pelo painel. Nunca versione `.env`, nunca cole a chave
+em commit, log ou artefato de CI, nunca compartilhe.
 
 A chave pública correspondente precisa estar em
 `lib/servicos/offline_license.dart` do aplicativo, em `publicKeyBase64`. Sem
@@ -30,7 +30,7 @@ correspondência, toda licença emitida é rejeitada pelo app.
   CSP `script-src 'self'`).
 - `lib/configuracoes_site.dart` e `lib/editais.dart`: configuração operacional e
   cadastro de editais, gravados em PostgreSQL.
-- `Dockerfile` e `docker-compose.yml`: execução com PostgreSQL gerenciado.
+- `Dockerfile`: imagem Container publicada pela Vercel.
 - `gerar_chaves.dart`: gera par de chaves. Rodar uma única vez por ambiente.
 
 ## Contrato com o aplicativo
@@ -63,48 +63,28 @@ Regras:
 Mudança no verificador do aplicativo exige atualizar
 `test/licenca_generator_test.dart`, que replica as regras de verificação.
 
-## Configurar ambiente
+## Deploy na Vercel
 
-```bash
-cp .env.example .env
-nano .env
-```
+O único runtime de produção é o projeto Container Vercel `licenciadora`, no
+host canônico `https://cronoseditais.vercel.app`. Production e Preview exigem
+os cinco secrets a seguir:
 
-Defina `SERVICE_MODE` antes de iniciar. A URL `DATABASE_URL` deve usar TLS. Na
-Vercel, conecte a integração Neon ao projeto: ela cria `DATABASE_URL`
-automaticamente.
+| Variável | Uso |
+| --- | --- |
+| `SERVICE_MODE` | Valor exato `combined`. |
+| `DATABASE_URL` | URL PostgreSQL Neon com TLS. |
+| `LICENCA_CHAVE_PRIVADA` | Seed Ed25519 correspondente à chave pública do aplicativo. |
+| `ADMIN_EMAIL` | Administrador inicial, quando ainda não existe um. |
+| `ADMIN_SENHA` | Senha inicial do administrador, com pelo menos 8 caracteres. |
 
-| Modo | Variáveis exigidas | Responsabilidade |
-| --- | --- | --- |
-| `public` | `SERVICE_MODE`, `DATABASE_URL` | Catálogo, arquivos Premium e licença do assinante. Não configure chave de assinatura. |
-| `admin` | `SERVICE_MODE`, `DATABASE_URL`, `LICENCA_CHAVE_PRIVADA`, `ADMIN_EMAIL`, `ADMIN_SENHA` | Operação e emissão de licenças. |
-| `combined` | `SERVICE_MODE`, `DATABASE_URL`, `LICENCA_CHAVE_PRIVADA`, `ADMIN_EMAIL`, `ADMIN_SENHA` | Um único serviço em `https://cronoseditais.vercel.app`: catálogo público, área do assinante e painel do administrador. É o modo em produção. |
-
-O modo `public` recusa uma `LICENCA_CHAVE_PRIVADA` configurada. Na Vercel, o
-modo em produção é `combined`, e a proteção do painel é a própria autenticação
-da aplicação com papel `ADMIN`. Não use Vercel SSO Protection nesse projeto: a
-proteção é aplicada por projeto e bloquearia `POST /api/login`,
+O modo `combined` entrega catálogo público, área do assinante e painel
+administrativo no mesmo domínio. O acesso administrativo é protegido por sessão
+e papel `ADMIN` em cada rota. Não use Vercel SSO Protection nesse projeto: ela
+é aplicada por projeto e bloquearia `POST /api/login`,
 `GET /api/minha-licenca`, o catálogo e os arquivos consumidos pelo aplicativo.
 
-## Executar localmente
-
-Gere um par de chaves uma única vez:
-
-```bash
-dart pub get
-dart run gerar_chaves.dart
-```
-
-Copie a chave pública impressa para `publicKeyBase64` em
-`lib/servicos/offline_license.dart` do aplicativo, e guarde a privada no cofre.
-Depois:
-
-```bash
-./scripts/iniciar_local.sh
-```
-
-Abra http://localhost:8787. As tabelas são criadas no PostgreSQL durante a
-inicialização. Para encerrar, `Ctrl+C`.
+O Neon é a única fonte de dados. Não execute este painel por Docker Compose,
+SQLite, Tailscale, localhost ou outro container local de produção.
 
 ## Testar
 
@@ -112,33 +92,8 @@ inicialização. Para encerrar, `Ctrl+C`.
 dart test
 ```
 
-## Executar com Docker
-
-```bash
-cp .env.example .env
-nano .env
-docker compose up -d --build
-```
-
-O Compose carrega `.env` automaticamente. Use uma `DATABASE_URL` de PostgreSQL
-gerenciado com TLS; não use SQLite no container.
-
-```bash
-docker compose logs -f painel   # logs
-docker compose down              # parar sem apagar dados
-```
-
-O banco Neon não é apagado por `docker compose down`. Configure backups e
-retenção conforme o plano do provedor.
-
-## Acesso em outra máquina
-
-Mantenha o serviço em rede privada. Use VPN, como Tailscale, ou túnel HTTPS sob
-seu controle. Não exponha a porta diretamente sem firewall, HTTPS, rate limiting
-e controle de acesso.
-
-Faça backup regular do PostgreSQL pelo provedor. Restrinja acesso ao painel:
-a aplicação tem autenticação própria, mas não substitui VPN, HTTPS e firewall.
+Configure backups e retenção diretamente no Neon. O serviço não mantém volume
+de dados local.
 
 ## Frontend
 
