@@ -108,4 +108,25 @@ void main() {
     expect(configuration.mode, ServiceMode.combined);
     expect(configuration.requireAdminSigningKey(), 'chave');
   });
+
+  test('rejeita segredo administrativo ausente no modo combinado', () {
+    for (final missing in const [
+      'LICENCA_CHAVE_PRIVADA',
+      'ADMIN_EMAIL',
+      'ADMIN_SENHA',
+    ]) {
+      final environment = <String, String>{
+        'SERVICE_MODE': 'combined',
+        'DATABASE_URL': _databaseUrl,
+        'LICENCA_CHAVE_PRIVADA': 'chave',
+        'ADMIN_EMAIL': 'admin@example.test',
+        'ADMIN_SENHA': 'senha-segura',
+      }..remove(missing);
+
+      expect(
+        () => ServiceConfiguration.fromEnvironment(environment),
+        throwsA(isA<StateError>()),
+      );
+    }
+  });
 }
