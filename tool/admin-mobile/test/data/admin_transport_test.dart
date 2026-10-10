@@ -17,35 +17,44 @@ void main() {
     sessionStore = SessionStore(preferences);
   });
 
-  test('stores only the session cookie value and sends it on the next request', () async {
-    const session = 'base64url-value=';
-    final client = RecordingClient(<http.Response>[
-      http.Response(
-        '{"id":1}',
-        200,
-        headers: {'set-cookie': 'sessao=$session; HttpOnly; SameSite=Strict'},
-      ),
-      http.Response('[]', 200),
-    ]);
-    final transport = AdminTransport(client: client, sessionStore: sessionStore);
+  test(
+    'stores only the session cookie value and sends it on the next request',
+    () async {
+      const session = 'base64url-value=';
+      final client = RecordingClient(<http.Response>[
+        http.Response(
+          '{"id":1}',
+          200,
+          headers: {'set-cookie': 'sessao=$session; HttpOnly; SameSite=Strict'},
+        ),
+        http.Response('[]', 200),
+      ]);
+      final transport = AdminTransport(
+        client: client,
+        sessionStore: sessionStore,
+      );
 
-    await transport.send(
-      method: 'POST',
-      path: '/api/login',
-      body: {'email': 'admin@example.com', 'senha': 'senha'},
-    );
-    await transport.send(method: 'GET', path: '/api/admin/usuarios');
+      await transport.send(
+        method: 'POST',
+        path: '/api/login',
+        body: {'email': 'admin@example.com', 'senha': 'senha'},
+      );
+      await transport.send(method: 'GET', path: '/api/admin/usuarios');
 
-    expect(await sessionStore.read(), session);
-    expect(client.requests.last.headers['cookie'], 'sessao=$session');
-  });
+      expect(await sessionStore.read(), session);
+      expect(client.requests.last.headers['cookie'], 'sessao=$session');
+    },
+  );
 
   test('clears the stored session after logout', () async {
     await sessionStore.write('current-session');
     final client = RecordingClient(<http.Response>[
       http.Response('{"ok":true}', 200),
     ]);
-    final transport = AdminTransport(client: client, sessionStore: sessionStore);
+    final transport = AdminTransport(
+      client: client,
+      sessionStore: sessionStore,
+    );
 
     await transport.send(method: 'POST', path: '/api/logout');
 
@@ -57,14 +66,21 @@ void main() {
     final client = RecordingClient(<http.Response>[
       http.Response('{"erro":"sessão expirada"}', 401),
     ]);
-    final transport = AdminTransport(client: client, sessionStore: sessionStore);
+    final transport = AdminTransport(
+      client: client,
+      sessionStore: sessionStore,
+    );
 
     await expectLater(
       transport.send(method: 'GET', path: '/api/admin/usuarios'),
       throwsA(
         isA<AdminTransportException>()
             .having((error) => error.statusCode, 'statusCode', 401)
-            .having((error) => error.category, 'category', AdminErrorCategory.unauthenticated),
+            .having(
+              (error) => error.category,
+              'category',
+              AdminErrorCategory.unauthenticated,
+            ),
       ),
     );
 

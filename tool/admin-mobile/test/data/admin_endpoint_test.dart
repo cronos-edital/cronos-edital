@@ -3,9 +3,7 @@ import 'package:flutter_test/flutter_test.dart';
 
 void main() {
   test('accepts only the canonical Vercel origin', () {
-    final endpoint = AdminEndpoint.validar(
-      'https://cronoseditais.vercel.app',
-    );
+    final endpoint = AdminEndpoint.validar('https://cronoseditais.vercel.app');
 
     expect(endpoint, AdminEndpoint.canonical);
   });

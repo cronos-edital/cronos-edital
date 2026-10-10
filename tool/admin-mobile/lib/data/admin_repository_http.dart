@@ -8,8 +8,12 @@ class AdminRepositoryHttp implements AdminRepository {
   final AdminApiTransport _transport;
 
   @override
-  Future<AdminUser?> login({required String email, required String senha}) async =>
-      _user(await _send('POST', '/api/login', {'email': email, 'senha': senha}));
+  Future<AdminUser?> login({
+    required String email,
+    required String senha,
+  }) async => _user(
+    await _send('POST', '/api/login', {'email': email, 'senha': senha}),
+  );
 
   @override
   Future<AdminUser?> verificarSessao() async =>
@@ -32,12 +36,14 @@ class AdminRepositoryHttp implements AdminRepository {
     required String email,
     required String senha,
     required int? planoDias,
-  }) async => _user(await _send('POST', '/api/admin/usuarios', {
-    'nome': nome,
-    'email': email,
-    'senha': senha,
-    'planoDias': planoDias,
-  }));
+  }) async => _user(
+    await _send('POST', '/api/admin/usuarios', {
+      'nome': nome,
+      'email': email,
+      'senha': senha,
+      'planoDias': planoDias,
+    }),
+  );
 
   @override
   Future<void> ativarUsuario(int id, {required bool ativo}) async {
@@ -70,11 +76,11 @@ class AdminRepositoryHttp implements AdminRepository {
   Future<Map<String, Object?>?> enviarNotificacaoEdital(
     int id, {
     required String editalId,
-  }) => _mapOrNull(_send(
-    'POST',
-    '/api/admin/usuarios/$id/notificacoes-editais',
-    {'editalId': editalId},
-  ));
+  }) => _mapOrNull(
+    _send('POST', '/api/admin/usuarios/$id/notificacoes-editais', {
+      'editalId': editalId,
+    }),
+  );
 
   @override
   Future<Map<String, Object?>> lerConfiguracoes() async =>
@@ -104,7 +110,11 @@ class AdminRepositoryHttp implements AdminRepository {
     Map<String, Object?>? body,
   ]) async {
     try {
-      return (await _transport.send(method: method, path: path, body: body)).body;
+      return (await _transport.send(
+        method: method,
+        path: path,
+        body: body,
+      )).body;
     } on AdminTransportException catch (error) {
       switch (error.category) {
         case AdminErrorCategory.unauthenticated:
@@ -134,6 +144,9 @@ class AdminRepositoryHttp implements AdminRepository {
       body is Map ? Map<String, Object?>.from(body) : <String, Object?>{};
 
   List<Map<String, Object?>> _list(Object? body) => body is List
-      ? body.whereType<Map>().map((item) => Map<String, Object?>.from(item)).toList()
+      ? body
+            .whereType<Map>()
+            .map((item) => Map<String, Object?>.from(item))
+            .toList()
       : <Map<String, Object?>>[];
 }

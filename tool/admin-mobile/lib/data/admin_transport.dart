@@ -18,10 +18,7 @@ class AdminTransportException implements Exception {
 }
 
 class AdminTransportResponse {
-  const AdminTransportResponse({
-    required this.statusCode,
-    required this.body,
-  });
+  const AdminTransportResponse({required this.statusCode, required this.body});
 
   final int statusCode;
   final Object? body;
@@ -76,7 +73,9 @@ class AdminTransport implements AdminApiTransport {
     if (path == '/api/login' &&
         response.statusCode >= 200 &&
         response.statusCode < 300) {
-      final sessionCookie = _sessionFromSetCookie(response.headers['set-cookie']);
+      final sessionCookie = _sessionFromSetCookie(
+        response.headers['set-cookie'],
+      );
       if (sessionCookie != null) await sessionStore.write(sessionCookie);
     }
     if (path == '/api/logout' &&
