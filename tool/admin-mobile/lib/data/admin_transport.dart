@@ -27,12 +27,21 @@ class AdminTransportResponse {
   final Object? body;
 }
 
-class AdminTransport {
+abstract interface class AdminApiTransport {
+  Future<AdminTransportResponse> send({
+    required String method,
+    required String path,
+    Map<String, Object?>? body,
+  });
+}
+
+class AdminTransport implements AdminApiTransport {
   AdminTransport({required this.client, required this.sessionStore});
 
   final http.Client client;
   final SessionStore sessionStore;
 
+  @override
   Future<AdminTransportResponse> send({
     required String method,
     required String path,
