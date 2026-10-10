@@ -122,6 +122,25 @@ licenciadora:
       dart test
 
 
+admin-mobile:
+  stage: test
+  timeout: 15m
+
+  before_script:
+    - flutter --version
+    - cd tool/admin-mobile
+    - flutter pub get
+
+  script:
+    - |
+      set -euo pipefail
+
+      # Pacote Flutter próprio, excluído da análise da raiz. O diretório já
+      # é tool/admin-mobile, herdado do before_script.
+      flutter analyze --fatal-warnings --fatal-infos
+      flutter test
+
+
 build-web:
   stage: build
   timeout: 25m
