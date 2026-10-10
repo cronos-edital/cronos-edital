@@ -1,0 +1,137 @@
+import 'package:admin_mobile/domain/admin_repository.dart';
+import 'package:admin_mobile/domain/models.dart';
+import 'package:admin_mobile/ui/admin_app.dart';
+import 'package:admin_mobile/ui/admin_view_model.dart';
+import 'package:flutter/material.dart';
+import 'package:flutter_test/flutter_test.dart';
+
+void main() {
+  testWidgets('shows administrative login when there is no session', (
+    tester,
+  ) async {
+    final viewModel = AdminViewModel(_AppRepository());
+
+    await tester.pumpWidget(AdminApp(viewModel: viewModel));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Entrar na administração'), findsOneWidget);
+    expect(find.byType(TextFormField), findsNWidgets(2));
+    expect(find.textContaining('endpoint', findRichText: true), findsNothing);
+  });
+
+  testWidgets(
+    'shows Users, Settings and Editais after an administrative session',
+    (tester) async {
+      final viewModel = AdminViewModel(
+        _AppRepository(
+          session: const AdminUser(
+            id: 1,
+            nome: 'Admin',
+            email: 'admin@example.com',
+            ativo: true,
+          ),
+        ),
+      );
+
+      await tester.pumpWidget(AdminApp(viewModel: viewModel));
+      await tester.pumpAndSettle();
+
+      expect(find.text('Usuários'), findsWidgets);
+      expect(find.text('Configurações'), findsOneWidget);
+      expect(find.text('Editais'), findsOneWidget);
+      expect(find.textContaining('endpoint', findRichText: true), findsNothing);
+    },
+  );
+
+  testWidgets('offers the supported plan controls in settings', (tester) async {
+    final viewModel = AdminViewModel(
+      _AppRepository(
+        session: const AdminUser(
+          id: 1,
+          nome: 'Admin',
+          email: 'admin@example.com',
+          ativo: true,
+        ),
+      ),
+    );
+
+    await tester.pumpWidget(AdminApp(viewModel: viewModel));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Configurações'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Planos ativos'), findsOneWidget);
+    expect(find.text('Plano padrão'), findsOneWidget);
+  });
+}
+
+class _AppRepository implements AdminRepository {
+  _AppRepository({this.session});
+
+  final AdminUser? session;
+
+  @override
+  Future<void> ativarUsuario(int id, {required bool ativo}) async {}
+
+  @override
+  Future<AdminUser?> atualizarUsuario(
+    int id, {
+    String? nome,
+    String? email,
+    String? senha,
+    int? planoDias,
+    bool? ativo,
+  }) async => null;
+
+  @override
+  Future<AdminUser?> criarUsuario({
+    required String nome,
+    required String email,
+    required String senha,
+    required int? planoDias,
+  }) async => null;
+
+  @override
+  Future<void> excluirEdital(String id) async {}
+
+  @override
+  Future<Map<String, Object?>?> enviarNotificacaoEdital(
+    int id, {
+    required String editalId,
+  }) async => null;
+
+  @override
+  Future<Map<String, Object?>> gravarConfiguracoes(
+    Map<String, Object?> values,
+  ) async => values;
+
+  @override
+  Future<Map<String, Object?>?> liberarDispositivo(int id) async => null;
+
+  @override
+  Future<Map<String, Object?>> lerConfiguracoes() async => <String, Object?>{};
+
+  @override
+  Future<List<Map<String, Object?>>> listarEditais() async =>
+      <Map<String, Object?>>[];
+
+  @override
+  Future<List<AdminUser>> listarUsuarios() async => <AdminUser>[];
+
+  @override
+  Future<AdminUser?> login({
+    required String email,
+    required String senha,
+  }) async => session;
+
+  @override
+  Future<void> logout() async {}
+
+  @override
+  Future<Map<String, Object?>?> salvarEdital(
+    Map<String, Object?> edital,
+  ) async => edital;
+
+  @override
+  Future<AdminUser?> verificarSessao() async => session;
+}

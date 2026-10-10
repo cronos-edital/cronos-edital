@@ -1,17 +1,36 @@
 import 'package:flutter/material.dart';
+import 'package:http/http.dart' as http;
+import 'package:shared_preferences/shared_preferences.dart';
+
+import 'data/admin_repository_http.dart';
+import 'data/admin_transport.dart';
+import 'data/session_store.dart';
+import 'ui/admin_app.dart';
+import 'ui/admin_view_model.dart';
 
 const adminAppTitle = 'Cronos Editais Administração';
 const adminAndroidPackage = 'com.cronoseditais.admin';
 
-void main() {
-  runApp(const AdminMobileApp());
+Future<void> main() async {
+  WidgetsFlutterBinding.ensureInitialized();
+  final preferences = await SharedPreferences.getInstance();
+  final transport = AdminTransport(
+    client: http.Client(),
+    sessionStore: SessionStore(preferences),
+  );
+  runApp(
+    AdminMobileApp(viewModel: AdminViewModel(AdminRepositoryHttp(transport))),
+  );
 }
 
 class AdminMobileApp extends StatelessWidget {
-  const AdminMobileApp({super.key});
+  const AdminMobileApp({super.key, this.viewModel});
+
+  final AdminViewModel? viewModel;
 
   @override
   Widget build(BuildContext context) {
+    if (viewModel != null) return AdminApp(viewModel: viewModel!);
     return MaterialApp(
       title: adminAppTitle,
       theme: ThemeData(
