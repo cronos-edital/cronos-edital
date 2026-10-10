@@ -57,66 +57,75 @@ class _UsersPageState extends State<UsersPage> {
       child: ListView(
         padding: const EdgeInsets.all(16),
         children: <Widget>[
-          Text(
-            'Cadastrar usuário',
-            style: Theme.of(context).textTheme.titleLarge,
-          ),
-          const SizedBox(height: 12),
-          Form(
-            key: _formKey,
-            child: Column(
+          Card(
+            child: ExpansionTile(
+              leading: const Icon(Icons.person_add_alt_1),
+              title: const Text('Cadastrar usuário'),
+              subtitle: const Text('Crie um novo acesso administrativo.'),
               children: <Widget>[
-                TextFormField(
-                  controller: _name,
-                  decoration: const InputDecoration(
-                    labelText: 'Nome',
-                    border: OutlineInputBorder(),
-                  ),
-                  validator: (value) => value == null || value.trim().isEmpty
-                      ? 'Informe o nome.'
-                      : null,
-                ),
-                const SizedBox(height: 8),
-                TextFormField(
-                  controller: _email,
-                  keyboardType: TextInputType.emailAddress,
-                  decoration: const InputDecoration(
-                    labelText: 'E-mail',
-                    border: OutlineInputBorder(),
-                  ),
-                  validator: (value) => value == null || value.trim().isEmpty
-                      ? 'Informe o e-mail.'
-                      : null,
-                ),
-                const SizedBox(height: 8),
-                TextFormField(
-                  controller: _password,
-                  obscureText: true,
-                  decoration: const InputDecoration(
-                    labelText: 'Senha',
-                    border: OutlineInputBorder(),
-                  ),
-                  validator: (value) => value == null || value.isEmpty
-                      ? 'Informe a senha.'
-                      : null,
-                ),
-                const SizedBox(height: 8),
-                TextFormField(
-                  controller: _planDays,
-                  keyboardType: TextInputType.number,
-                  decoration: const InputDecoration(
-                    labelText: 'Plano em dias (vazio para vitalício)',
-                    border: OutlineInputBorder(),
-                  ),
-                ),
-                const SizedBox(height: 12),
-                Align(
-                  alignment: Alignment.centerRight,
-                  child: FilledButton.icon(
-                    onPressed: _saving ? null : _create,
-                    icon: const Icon(Icons.person_add_alt_1),
-                    label: Text(
-                      _saving ? 'Cadastrando...' : 'Cadastrar usuário',
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
+                  child: Form(
+                    key: _formKey,
+                    child: Column(
+                      children: <Widget>[
+                        TextFormField(
+                          controller: _name,
+                          decoration: const InputDecoration(
+                            labelText: 'Nome',
+                            border: OutlineInputBorder(),
+                          ),
+                          validator: (value) =>
+                              value == null || value.trim().isEmpty
+                              ? 'Informe o nome.'
+                              : null,
+                        ),
+                        const SizedBox(height: 8),
+                        TextFormField(
+                          controller: _email,
+                          keyboardType: TextInputType.emailAddress,
+                          decoration: const InputDecoration(
+                            labelText: 'E-mail',
+                            border: OutlineInputBorder(),
+                          ),
+                          validator: (value) =>
+                              value == null || value.trim().isEmpty
+                              ? 'Informe o e-mail.'
+                              : null,
+                        ),
+                        const SizedBox(height: 8),
+                        TextFormField(
+                          controller: _password,
+                          obscureText: true,
+                          decoration: const InputDecoration(
+                            labelText: 'Senha',
+                            border: OutlineInputBorder(),
+                          ),
+                          validator: (value) => value == null || value.isEmpty
+                              ? 'Informe a senha.'
+                              : null,
+                        ),
+                        const SizedBox(height: 8),
+                        TextFormField(
+                          controller: _planDays,
+                          keyboardType: TextInputType.number,
+                          decoration: const InputDecoration(
+                            labelText: 'Plano em dias (vazio para vitalício)',
+                            border: OutlineInputBorder(),
+                          ),
+                        ),
+                        const SizedBox(height: 12),
+                        Align(
+                          alignment: Alignment.centerRight,
+                          child: FilledButton.icon(
+                            onPressed: _saving ? null : _create,
+                            icon: const Icon(Icons.person_add_alt_1),
+                            label: Text(
+                              _saving ? 'Cadastrando...' : 'Salvar usuário',
+                            ),
+                          ),
+                        ),
+                      ],
                     ),
                   ),
                 ),
@@ -187,13 +196,6 @@ class _UserCard extends StatelessWidget {
                   onPressed: () => viewModel.liberarDispositivo(user.id),
                   icon: const Icon(Icons.phonelink_erase_outlined),
                   label: const Text('Liberar dispositivo'),
-                ),
-                OutlinedButton.icon(
-                  onPressed: viewModel.state.editais.isEmpty
-                      ? null
-                      : () => _sendNotification(context, user, viewModel),
-                  icon: const Icon(Icons.send_outlined),
-                  label: const Text('Notificar edital'),
                 ),
               ],
             ),
@@ -281,54 +283,4 @@ Future<void> _editUser(
   email.dispose();
   password.dispose();
   planDays.dispose();
-}
-
-Future<void> _sendNotification(
-  BuildContext context,
-  AdminUser user,
-  AdminViewModel viewModel,
-) async {
-  String selected = viewModel.state.editais.first['id'] as String? ?? '';
-  await showDialog<void>(
-    context: context,
-    builder: (context) => StatefulBuilder(
-      builder: (context, setState) => AlertDialog(
-        title: Text('Notificar ${user.nome}'),
-        content: DropdownButtonFormField<String>(
-          initialValue: selected,
-          decoration: const InputDecoration(labelText: 'Edital'),
-          items: viewModel.state.editais
-              .where((edital) => edital['id'] is String)
-              .map(
-                (edital) => DropdownMenuItem<String>(
-                  value: edital['id'] as String,
-                  child: Text(
-                    (edital['titulo'] as String?) ?? edital['id'] as String,
-                  ),
-                ),
-              )
-              .toList(),
-          onChanged: (value) => setState(() => selected = value ?? selected),
-        ),
-        actions: <Widget>[
-          TextButton(
-            onPressed: () => Navigator.pop(context),
-            child: const Text('Cancelar'),
-          ),
-          FilledButton(
-            onPressed: selected.isEmpty
-                ? null
-                : () async {
-                    await viewModel.enviarNotificacaoEdital(
-                      user.id,
-                      editalId: selected,
-                    );
-                    if (context.mounted) Navigator.pop(context);
-                  },
-            child: const Text('Enviar'),
-          ),
-        ],
-      ),
-    ),
-  );
 }

@@ -138,6 +138,7 @@ class FakeAdminRepository implements AdminRepository {
   List<AdminUser> users = <AdminUser>[];
   Map<String, Object?> settings = <String, Object?>{};
   List<Map<String, Object?>> editais = <Map<String, Object?>>[];
+  List<Map<String, Object?>> premiumEditais = <Map<String, Object?>>[];
   Object? usersError;
   int logoutCalls = 0;
   int releaseCalls = 0;
@@ -231,6 +232,10 @@ class FakeAdminRepository implements AdminRepository {
 
   @override
   Future<List<Map<String, Object?>>> listarEditais() async => editais;
+
+  @override
+  Future<List<Map<String, Object?>>> listarEditaisPremium() async =>
+      premiumEditais;
 
   @override
   Future<List<AdminUser>> listarUsuarios() async {

@@ -28,6 +28,7 @@ abstract interface class AdminRepository {
   Future<Map<String, Object?>> lerConfiguracoes();
   Future<Map<String, Object?>> gravarConfiguracoes(Map<String, Object?> values);
   Future<List<Map<String, Object?>>> listarEditais();
+  Future<List<Map<String, Object?>>> listarEditaisPremium();
   Future<Map<String, Object?>?> salvarEdital(Map<String, Object?> edital);
   Future<void> excluirEdital(String id);
 }

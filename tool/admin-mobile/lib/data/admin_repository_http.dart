@@ -96,6 +96,10 @@ class AdminRepositoryHttp implements AdminRepository {
       _list(await _send('GET', '/api/admin/editais'));
 
   @override
+  Future<List<Map<String, Object?>>> listarEditaisPremium() async =>
+      _list(await _send('GET', '/api/meus-editais-premium'));
+
+  @override
   Future<Map<String, Object?>?> salvarEdital(Map<String, Object?> edital) =>
       _mapOrNull(_send('POST', '/api/admin/editais', edital));
 

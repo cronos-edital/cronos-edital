@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import 'admin_view_model.dart';
 import 'editais_page.dart';
 import 'login_page.dart';
+import 'premium_editais_page.dart';
 import 'settings_page.dart';
 import 'users_page.dart';
 
@@ -51,53 +52,88 @@ class _AdminAppState extends State<AdminApp> {
   }
 }
 
-class _AdminHome extends StatelessWidget {
+class _AdminHome extends StatefulWidget {
   const _AdminHome({required this.viewModel});
 
   final AdminViewModel viewModel;
 
   @override
+  State<_AdminHome> createState() => _AdminHomeState();
+}
+
+class _AdminHomeState extends State<_AdminHome> {
+  var _selectedIndex = 0;
+
+  static const _titles = <String>['Usuários', 'Premium', 'Configurações'];
+
+  void _openEditaisManagement() {
+    Navigator.of(context).push(
+      MaterialPageRoute<void>(
+        builder: (context) => Scaffold(
+          appBar: AppBar(title: const Text('Gerenciar editais')),
+          body: EditaisPage(viewModel: widget.viewModel),
+        ),
+      ),
+    );
+  }
+
+  @override
   Widget build(BuildContext context) {
-    final state = viewModel.state;
-    return DefaultTabController(
-      length: 3,
-      child: Scaffold(
-        appBar: AppBar(
-          title: const Text('Cronos Editais Administração'),
-          actions: <Widget>[
+    final state = widget.viewModel.state;
+    final pages = <Widget>[
+      UsersPage(viewModel: widget.viewModel),
+      PremiumEditaisPage(viewModel: widget.viewModel),
+      SettingsPage(viewModel: widget.viewModel),
+    ];
+    return Scaffold(
+      appBar: AppBar(
+        title: Text(_titles[_selectedIndex]),
+        actions: <Widget>[
+          if (_selectedIndex == 1)
             IconButton(
-              tooltip: 'Sair',
-              onPressed: viewModel.logout,
-              icon: const Icon(Icons.logout),
+              tooltip: 'Gerenciar editais',
+              onPressed: _openEditaisManagement,
+              icon: const Icon(Icons.edit_note_outlined),
             ),
-          ],
-          bottom: const TabBar(
-            tabs: <Widget>[
-              Tab(text: 'Usuários', icon: Icon(Icons.people_outline)),
-              Tab(text: 'Configurações', icon: Icon(Icons.settings_outlined)),
-              Tab(text: 'Editais', icon: Icon(Icons.article_outlined)),
-            ],
+          IconButton(
+            tooltip: 'Sair',
+            onPressed: widget.viewModel.logout,
+            icon: const Icon(Icons.logout),
           ),
-        ),
-        body: Column(
-          children: <Widget>[
-            if (state.errorMessage != null || state.noticeMessage != null)
-              _FeedbackBanner(
-                message: state.errorMessage ?? state.noticeMessage!,
-                isError: state.errorMessage != null,
-                onDismiss: viewModel.clearFeedback,
-              ),
-            Expanded(
-              child: TabBarView(
-                children: <Widget>[
-                  UsersPage(viewModel: viewModel),
-                  SettingsPage(viewModel: viewModel),
-                  EditaisPage(viewModel: viewModel),
-                ],
-              ),
+        ],
+      ),
+      body: Column(
+        children: <Widget>[
+          if (state.errorMessage != null || state.noticeMessage != null)
+            _FeedbackBanner(
+              message: state.errorMessage ?? state.noticeMessage!,
+              isError: state.errorMessage != null,
+              onDismiss: widget.viewModel.clearFeedback,
             ),
-          ],
-        ),
+          Expanded(child: pages[_selectedIndex]),
+        ],
+      ),
+      bottomNavigationBar: NavigationBar(
+        selectedIndex: _selectedIndex,
+        onDestinationSelected: (index) =>
+            setState(() => _selectedIndex = index),
+        destinations: const <NavigationDestination>[
+          NavigationDestination(
+            icon: Icon(Icons.people_outline),
+            selectedIcon: Icon(Icons.people),
+            label: 'Usuários',
+          ),
+          NavigationDestination(
+            icon: Icon(Icons.workspace_premium_outlined),
+            selectedIcon: Icon(Icons.workspace_premium),
+            label: 'Premium',
+          ),
+          NavigationDestination(
+            icon: Icon(Icons.settings_outlined),
+            selectedIcon: Icon(Icons.settings),
+            label: 'Configurações',
+          ),
+        ],
       ),
     );
   }

@@ -15,6 +15,7 @@ class AdminUiState {
     this.users = const <AdminUser>[],
     this.settings = const <String, Object?>{},
     this.editais = const <Map<String, Object?>>[],
+    this.editaisPremium = const <Map<String, Object?>>[],
     this.errorMessage,
     this.noticeMessage,
   });
@@ -24,6 +25,7 @@ class AdminUiState {
   final List<AdminUser> users;
   final Map<String, Object?> settings;
   final List<Map<String, Object?>> editais;
+  final List<Map<String, Object?>> editaisPremium;
   final String? errorMessage;
   final String? noticeMessage;
 
@@ -34,6 +36,7 @@ class AdminUiState {
     List<AdminUser>? users,
     Map<String, Object?>? settings,
     List<Map<String, Object?>>? editais,
+    List<Map<String, Object?>>? editaisPremium,
     String? errorMessage,
     bool clearError = false,
     String? noticeMessage,
@@ -44,6 +47,7 @@ class AdminUiState {
     users: users ?? this.users,
     settings: settings ?? this.settings,
     editais: editais ?? this.editais,
+    editaisPremium: editaisPremium ?? this.editaisPremium,
     errorMessage: clearError ? null : errorMessage ?? this.errorMessage,
     noticeMessage: clearNotice ? null : noticeMessage ?? this.noticeMessage,
   );
@@ -111,6 +115,8 @@ class AdminViewModel extends ChangeNotifier {
     await loadSettings();
     if (_state.status != AdminSessionStatus.authenticated) return;
     await loadEditais();
+    if (_state.status != AdminSessionStatus.authenticated) return;
+    await loadPremiumEditais();
   }
 
   Future<void> loadUsers() async {
@@ -141,6 +147,20 @@ class AdminViewModel extends ChangeNotifier {
       final editais = await _repository.listarEditais();
       _set(
         _state.copyWith(editais: List.unmodifiable(editais), clearError: true),
+      );
+    } on Object catch (error) {
+      _handle(error);
+    }
+  }
+
+  Future<void> loadPremiumEditais() async {
+    try {
+      final editais = await _repository.listarEditaisPremium();
+      _set(
+        _state.copyWith(
+          editaisPremium: List.unmodifiable(editais),
+          clearError: true,
+        ),
       );
     } on Object catch (error) {
       _handle(error);

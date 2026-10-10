@@ -27,6 +27,7 @@ void main() {
       await repository.lerConfiguracoes();
       await repository.gravarConfiguracoes({'manutencao': false});
       await repository.listarEditais();
+      await repository.listarEditaisPremium();
       await repository.salvarEdital({'id': 'edital-1', 'titulo': 'Edital'});
       await repository.excluirEdital('edital-1');
 
@@ -45,6 +46,7 @@ void main() {
           'GET /api/admin/configuracoes',
           'PUT /api/admin/configuracoes',
           'GET /api/admin/editais',
+          'GET /api/meus-editais-premium',
           'POST /api/admin/editais',
           'DELETE /api/admin/editais/edital-1',
         ],

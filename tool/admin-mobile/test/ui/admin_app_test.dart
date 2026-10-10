@@ -2,6 +2,7 @@ import 'package:admin_mobile/domain/admin_repository.dart';
 import 'package:admin_mobile/domain/models.dart';
 import 'package:admin_mobile/ui/admin_app.dart';
 import 'package:admin_mobile/ui/admin_view_model.dart';
+import 'package:admin_mobile/ui/users_page.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 
@@ -20,7 +21,7 @@ void main() {
   });
 
   testWidgets(
-    'shows Users, Settings and Editais after an administrative session',
+    'shows Users, Premium and Settings after an administrative session',
     (tester) async {
       final viewModel = AdminViewModel(
         _AppRepository(
@@ -37,8 +38,8 @@ void main() {
       await tester.pumpAndSettle();
 
       expect(find.text('Usuários'), findsWidgets);
+      expect(find.text('Premium'), findsOneWidget);
       expect(find.text('Configurações'), findsOneWidget);
-      expect(find.text('Editais'), findsOneWidget);
       expect(find.textContaining('endpoint', findRichText: true), findsNothing);
     },
   );
@@ -63,12 +64,55 @@ void main() {
     expect(find.text('Planos ativos'), findsOneWidget);
     expect(find.text('Plano padrão'), findsOneWidget);
   });
+
+  testWidgets('keeps user registration collapsed until requested', (
+    tester,
+  ) async {
+    final viewModel = AdminViewModel(_AppRepository());
+
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(body: UsersPage(viewModel: viewModel)),
+      ),
+    );
+
+    expect(find.byType(TextFormField), findsNothing);
+    await tester.tap(find.text('Cadastrar usuário'));
+    await tester.pumpAndSettle();
+
+    expect(find.byType(TextFormField), findsNWidgets(4));
+  });
+
+  testWidgets('keeps edital delivery in the Premium flow', (tester) async {
+    final viewModel = AdminViewModel(
+      _AppRepository(
+        users: const <AdminUser>[
+          AdminUser(
+            id: 1,
+            nome: 'Assinante',
+            email: 'assinante@example.com',
+            ativo: true,
+          ),
+        ],
+      ),
+    );
+    await viewModel.loadUsers();
+
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(body: UsersPage(viewModel: viewModel)),
+      ),
+    );
+
+    expect(find.text('Notificar edital'), findsNothing);
+  });
 }
 
 class _AppRepository implements AdminRepository {
-  _AppRepository({this.session});
+  _AppRepository({this.session, this.users = const <AdminUser>[]});
 
   final AdminUser? session;
+  final List<AdminUser> users;
 
   @override
   Future<void> ativarUsuario(int id, {required bool ativo}) async {}
@@ -116,7 +160,11 @@ class _AppRepository implements AdminRepository {
       <Map<String, Object?>>[];
 
   @override
-  Future<List<AdminUser>> listarUsuarios() async => <AdminUser>[];
+  Future<List<Map<String, Object?>>> listarEditaisPremium() async =>
+      <Map<String, Object?>>[];
+
+  @override
+  Future<List<AdminUser>> listarUsuarios() async => users;
 
   @override
   Future<AdminUser?> login({
