@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:http/http.dart' as http;
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -16,7 +17,10 @@ Future<void> main() async {
   final preferences = await SharedPreferences.getInstance();
   final transport = AdminTransport(
     client: http.Client(),
-    sessionStore: SessionStore(preferences),
+    sessionStore: SessionStore(
+      const FlutterSecureStorage(),
+      legacyPreferences: preferences,
+    ),
   );
   runApp(
     AdminMobileApp(viewModel: AdminViewModel(AdminRepositoryHttp(transport))),

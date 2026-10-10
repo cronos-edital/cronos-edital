@@ -3,6 +3,7 @@ import 'dart:convert';
 
 import 'package:admin_mobile/data/admin_transport.dart';
 import 'package:admin_mobile/data/session_store.dart';
+import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:shared_preferences/shared_preferences.dart';
@@ -12,9 +13,61 @@ void main() {
   late SessionStore sessionStore;
 
   setUp(() async {
+    FlutterSecureStorage.setMockInitialValues({});
     SharedPreferences.setMockInitialValues({});
     preferences = await SharedPreferences.getInstance();
-    sessionStore = SessionStore(preferences);
+    sessionStore = SessionStore(
+      const FlutterSecureStorage(),
+      legacyPreferences: preferences,
+    );
+  });
+
+  test('keeps the session out of SharedPreferences', () async {
+    await sessionStore.write('admin-session');
+
+    expect(preferences.getString('sessao'), isNull);
+    expect(
+      await const FlutterSecureStorage().read(key: 'sessao'),
+      'admin-session',
+    );
+  });
+
+  test('moves a legacy plain-text session into secure storage', () async {
+    await preferences.setString('sessao', 'legacy-session');
+
+    expect(await sessionStore.read(), 'legacy-session');
+    expect(preferences.getString('sessao'), isNull);
+    expect(
+      await const FlutterSecureStorage().read(key: 'sessao'),
+      'legacy-session',
+    );
+  });
+
+  test('carries the server validation message on 400 and 409', () async {
+    final client = RecordingClient(<http.Response>[
+      http.Response('{"erro":"A pasta do edital é obrigatória."}', 400),
+      http.Response('{"erro":"Já existe um usuário com este e-mail."}', 409),
+      http.Response('<html>falha</html>', 400),
+      http.Response('{"erro":"detalhe interno"}', 500),
+    ]);
+    final transport = AdminTransport(
+      client: client,
+      sessionStore: sessionStore,
+    );
+
+    Future<String?> messageOf() async {
+      try {
+        await transport.send(method: 'POST', path: '/api/admin/editais');
+      } on AdminTransportException catch (error) {
+        return error.message;
+      }
+      fail('expected AdminTransportException');
+    }
+
+    expect(await messageOf(), 'A pasta do edital é obrigatória.');
+    expect(await messageOf(), 'Já existe um usuário com este e-mail.');
+    expect(await messageOf(), isNull);
+    expect(await messageOf(), isNull);
   });
 
   test(

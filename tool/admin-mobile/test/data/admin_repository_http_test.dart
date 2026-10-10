@@ -1,6 +1,7 @@
 import 'package:admin_mobile/data/admin_repository_http.dart';
 import 'package:admin_mobile/data/admin_transport.dart';
 import 'package:admin_mobile/domain/admin_repository.dart';
+import 'package:admin_mobile/domain/models.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 void main() {
@@ -21,7 +22,12 @@ void main() {
         planoDias: 30,
       );
       await repository.ativarUsuario(7, ativo: false);
-      await repository.atualizarUsuario(7, nome: 'Ana Atualizada', ativo: true);
+      await repository.atualizarUsuario(
+        7,
+        nome: 'Ana Atualizada',
+        planoDias: null,
+        ativo: true,
+      );
       await repository.liberarDispositivo(7);
       await repository.enviarNotificacaoEdital(7, editalId: 'edital-1');
       await repository.lerConfiguracoes();
@@ -53,6 +59,8 @@ void main() {
       );
       expect(transport.calls[5].body['ativo'], isFalse);
       expect(transport.calls[6].body['ativo'], isTrue);
+      // Plano ausente vira vitalício no servidor; o vitalício vai explícito.
+      expect(transport.calls[6].body, containsPair('planoDias', null));
       expect(transport.calls[8].body, <String, Object?>{
         'editalId': 'edital-1',
       });
@@ -89,6 +97,62 @@ void main() {
       );
     },
   );
+
+  test('treats 401 on login as invalid credentials', () async {
+    final repository = AdminRepositoryHttp(
+      RecordingTransport(
+        error: const AdminTransportException(
+          statusCode: 401,
+          category: AdminErrorCategory.unauthenticated,
+        ),
+      ),
+    );
+
+    expect(
+      await repository.login(email: 'admin@example.com', senha: 'errada'),
+      isNull,
+    );
+  });
+
+  test('keeps the server validation message on remote failures', () async {
+    final repository = AdminRepositoryHttp(
+      RecordingTransport(
+        error: const AdminTransportException(
+          statusCode: 400,
+          category: AdminErrorCategory.remote,
+          message: 'Plano inválido.',
+        ),
+      ),
+    );
+
+    await expectLater(
+      repository.listarUsuarios(),
+      throwsA(
+        isA<FalhaAdministrativa>().having(
+          (error) => error.mensagem,
+          'mensagem',
+          'Plano inválido.',
+        ),
+      ),
+    );
+  });
+
+  test('reads role and plan from login and user listing', () {
+    final fromLogin = AdminUser.fromJson(<String, Object?>{
+      'id': 1,
+      'papel': 'ADMIN',
+      'planoDias': null,
+    });
+    final fromList = AdminUser.fromJson(<String, Object?>{
+      'id': 2,
+      'papel': 'USUARIO',
+      'plano_dias': 90,
+    });
+
+    expect(fromLogin.isAdmin, isTrue);
+    expect(fromList.isAdmin, isFalse);
+    expect(fromList.planoDias, 90);
+  });
 }
 
 class Call {

@@ -49,6 +49,7 @@
 - The badge on the home screen listens to `NotificacoesEditaisService.instance.naoLidas` (a `ValueNotifier<int>`); no screen polls. Lifecycle sync lives in `_CronosEditalAppState`, a `WidgetsBindingObserver` that syncs on `resumed`, with the first load in `_inicializarAplicacao()` after the license resolves. Without an active license the service makes no network call.
 - Coverage: `test/banco_licencas_test.dart` (real TLS PostgreSQL), `test/politica_rotas_test.dart`, `test/painel_notificacoes_editais_test.dart`, `test/notificacoes_editais_service_test.dart`, `test/tela_notificacoes_editais_test.dart`, plus a badge assertion in `test/tela_inicial_simulados_test.dart`.
 - Not yet done: no production deploy and no post-deploy check of `/catalog.json` or the protected routes. Everything was validated against a disposable TLS PostgreSQL and test credentials only.
+- The standalone admin Flutter app routes operational delivery through `tool/admin-mobile/lib/ui/premium_editais_page.dart`: it loads `GET /api/meus-editais-premium`, presents an edital-first delivery sheet, and only offers recipients with an active user, released device, active license and future validity. `UsersPage` deliberately has no delivery action; it keeps registration, editing, activation and device release. Coverage: `test/ui/premium_editais_page_test.dart` and `test/ui/admin_app_test.dart`.
 
 ## Subscription configuration and issue #7
 

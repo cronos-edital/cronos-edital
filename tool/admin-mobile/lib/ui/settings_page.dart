@@ -84,6 +84,13 @@ class _SettingsPageState extends State<SettingsPage> {
                   'tempoSessaoHoras',
                   'Duração da sessão (horas)',
                   numeric: true,
+                  // Mesma faixa de `ConfiguracoesSite` na licenciadora.
+                  validator: (value) {
+                    final hours = int.tryParse(value?.trim() ?? '');
+                    return hours == null || hours < 1 || hours > 168
+                        ? 'Informe de 1 a 168 horas.'
+                        : null;
+                  },
                 ),
                 _activePlans(),
                 _defaultPlan(),
@@ -112,6 +119,7 @@ class _SettingsPageState extends State<SettingsPage> {
     String label, {
     bool numeric = false,
     int maxLines = 1,
+    FormFieldValidator<String>? validator,
   }) {
     final initial = _values[key];
     return Padding(
@@ -124,6 +132,7 @@ class _SettingsPageState extends State<SettingsPage> {
           labelText: label,
           border: const OutlineInputBorder(),
         ),
+        validator: validator,
         onChanged: (value) =>
             _values[key] = numeric ? (int.tryParse(value) ?? 0) : value,
       ),

@@ -11,9 +11,16 @@ class AdminRepositoryHttp implements AdminRepository {
   Future<AdminUser?> login({
     required String email,
     required String senha,
-  }) async => _user(
-    await _send('POST', '/api/login', {'email': email, 'senha': senha}),
-  );
+  }) async {
+    try {
+      return _user(
+        await _send('POST', '/api/login', {'email': email, 'senha': senha}),
+      );
+    } on SessaoInvalida {
+      // No login, 401 é credencial errada, não sessão expirada.
+      return null;
+    }
+  }
 
   @override
   Future<AdminUser?> verificarSessao() async =>
@@ -56,14 +63,13 @@ class AdminRepositoryHttp implements AdminRepository {
     String? nome,
     String? email,
     String? senha,
-    int? planoDias,
+    required int? planoDias,
     bool? ativo,
   }) async {
-    final body = <String, Object?>{};
+    final body = <String, Object?>{'planoDias': planoDias};
     if (nome != null) body['nome'] = nome;
     if (email != null) body['email'] = email;
     if (senha != null) body['senha'] = senha;
-    if (planoDias != null) body['planoDias'] = planoDias;
     if (ativo != null) body['ativo'] = ativo;
     return _user(await _send('PUT', '/api/admin/usuarios/$id', body));
   }
@@ -126,7 +132,7 @@ class AdminRepositoryHttp implements AdminRepository {
         case AdminErrorCategory.forbidden:
           throw const AcessoNegado();
         case AdminErrorCategory.remote || AdminErrorCategory.network:
-          throw const FalhaAdministrativa();
+          throw FalhaAdministrativa(error.message);
       }
     }
   }

@@ -24,6 +24,7 @@ void main() {
       id: 1,
       nome: 'Admin',
       email: 'admin@example.com',
+      papel: 'ADMIN',
       ativo: true,
     );
     repository.loginResult = admin;
@@ -49,6 +50,7 @@ void main() {
         id: 1,
         nome: 'Admin',
         email: 'admin@example.com',
+        papel: 'ADMIN',
         ativo: true,
       );
       await viewModel.initialize();
@@ -75,6 +77,7 @@ void main() {
       id: 1,
       nome: 'Admin',
       email: 'admin@example.com',
+      papel: 'ADMIN',
       ativo: true,
     );
     await viewModel.initialize();
@@ -107,7 +110,12 @@ void main() {
       senha: 'senha',
       planoDias: 30,
     );
-    await viewModel.atualizarUsuario(1, nome: 'Ana Atualizada', ativo: false);
+    await viewModel.atualizarUsuario(
+      1,
+      nome: 'Ana Atualizada',
+      planoDias: 30,
+      ativo: false,
+    );
     await viewModel.ativarUsuario(1, ativo: true);
     await viewModel.liberarDispositivo(1);
     await viewModel.enviarNotificacaoEdital(1, editalId: 'edital-1');
@@ -130,9 +138,85 @@ void main() {
     expect(repository.releaseCalls, 1);
     expect(repository.notificationCalls, 1);
   });
+
+  test('shows invalid credentials when login is refused', () async {
+    await viewModel.login(email: 'admin@example.com', senha: 'errada');
+
+    expect(viewModel.state.status, isNot(AdminSessionStatus.authenticated));
+    expect(viewModel.state.errorMessage, 'Credenciais inválidas.');
+  });
+
+  test('refuses a subscriber login and ends its server session', () async {
+    repository.loginResult = const AdminUser(
+      id: 9,
+      nome: 'Assinante',
+      email: 'assinante@example.com',
+      ativo: true,
+      papel: 'USUARIO',
+    );
+
+    await viewModel.login(email: 'assinante@example.com', senha: 'senha');
+
+    expect(viewModel.state.status, AdminSessionStatus.unauthenticated);
+    expect(viewModel.state.user, isNull);
+    expect(
+      viewModel.state.errorMessage,
+      'Esta conta não tem acesso administrativo.',
+    );
+    expect(repository.logoutCalls, 1);
+    expect(repository.listCalls, 0);
+  });
+
+  test('refuses a stored subscriber session on startup', () async {
+    repository.sessionResult = const AdminUser(
+      id: 9,
+      nome: 'Assinante',
+      email: 'assinante@example.com',
+      ativo: true,
+      papel: 'USUARIO',
+    );
+
+    await viewModel.initialize();
+
+    expect(viewModel.state.status, AdminSessionStatus.unauthenticated);
+    expect(repository.logoutCalls, 1);
+  });
+
+  test(
+    'leaves the loading screen when startup cannot reach the server',
+    () async {
+      repository.sessionError = const FalhaAdministrativa();
+
+      await viewModel.initialize();
+
+      expect(viewModel.state.status, AdminSessionStatus.unauthenticated);
+      expect(viewModel.state.errorMessage, isNotNull);
+    },
+  );
+
+  test('shows the server validation message', () async {
+    repository.usersError = const FalhaAdministrativa('Plano inválido.');
+
+    await viewModel.loadUsers();
+
+    expect(viewModel.state.errorMessage, 'Plano inválido.');
+  });
+
+  test('falls back to the generic message without server text', () async {
+    repository.usersError = const FalhaAdministrativa();
+
+    await viewModel.loadUsers();
+
+    expect(
+      viewModel.state.errorMessage,
+      'Não foi possível concluir a operação.',
+    );
+  });
 }
 
 class FakeAdminRepository implements AdminRepository {
+  Object? sessionError;
+  int listCalls = 0;
   AdminUser? loginResult;
   AdminUser? sessionResult;
   List<AdminUser> users = <AdminUser>[];
@@ -239,6 +323,7 @@ class FakeAdminRepository implements AdminRepository {
 
   @override
   Future<List<AdminUser>> listarUsuarios() async {
+    listCalls++;
     if (usersError != null) throw usersError!;
     return users;
   }
@@ -263,5 +348,8 @@ class FakeAdminRepository implements AdminRepository {
   }
 
   @override
-  Future<AdminUser?> verificarSessao() async => sessionResult;
+  Future<AdminUser?> verificarSessao() async {
+    if (sessionError != null) throw sessionError!;
+    return sessionResult;
+  }
 }

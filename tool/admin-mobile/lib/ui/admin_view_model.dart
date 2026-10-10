@@ -69,12 +69,21 @@ class AdminViewModel extends ChangeNotifier {
         _resetToLogin();
         return;
       }
+      if (!user.isAdmin) {
+        await _rejectNonAdmin();
+        return;
+      }
       _set(
         _state.copyWith(status: AdminSessionStatus.authenticated, user: user),
       );
       await loadDashboard();
     } on Object catch (error) {
       _handle(error);
+      // Sem isso, uma falha de rede na abertura deixa o app girando para
+      // sempre: o erro fica no estado, mas a tela de carregamento não o mostra.
+      if (_state.status == AdminSessionStatus.loading) {
+        _set(_state.copyWith(status: AdminSessionStatus.unauthenticated));
+      }
     }
   }
 
@@ -89,6 +98,10 @@ class AdminViewModel extends ChangeNotifier {
             clearNotice: true,
           ),
         );
+        return;
+      }
+      if (!user.isAdmin) {
+        await _rejectNonAdmin();
         return;
       }
       _set(
@@ -192,7 +205,7 @@ class AdminViewModel extends ChangeNotifier {
     String? nome,
     String? email,
     String? senha,
-    int? planoDias,
+    required int? planoDias,
     bool? ativo,
   }) async {
     try {
@@ -288,10 +301,29 @@ class AdminViewModel extends ChangeNotifier {
     }
     _set(
       _state.copyWith(
-        errorMessage: error is AcessoNegado
-            ? 'Acesso negado.'
-            : 'Não foi possível concluir a operação.',
+        errorMessage: switch (error) {
+          AcessoNegado() => 'Acesso negado.',
+          FalhaAdministrativa(:final String mensagem) => mensagem,
+          _ => 'Não foi possível concluir a operação.',
+        },
         clearNotice: true,
+      ),
+    );
+  }
+
+  /// A Vercel roda em modo `combined` e aceita login de assinante. A sessão
+  /// criada é encerrada no servidor para não ficar um cookie válido guardado.
+  Future<void> _rejectNonAdmin() async {
+    try {
+      await _repository.logout();
+    } on Object {
+      // Se o logout falhar, a sessão guardada continua sendo recusada aqui
+      // na próxima abertura.
+    }
+    _set(
+      const AdminUiState(
+        status: AdminSessionStatus.unauthenticated,
+        errorMessage: 'Esta conta não tem acesso administrativo.',
       ),
     );
   }

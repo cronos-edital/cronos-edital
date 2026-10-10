@@ -12,12 +12,15 @@ abstract interface class AdminRepository {
     required int? planoDias,
   });
   Future<void> ativarUsuario(int id, {required bool ativo});
+
+  /// O servidor sempre grava `planoDias` (ausente vira vitalício), por isso o
+  /// plano é obrigatório aqui: quem edita só o nome reenvia o plano atual.
   Future<AdminUser?> atualizarUsuario(
     int id, {
     String? nome,
     String? email,
     String? senha,
-    int? planoDias,
+    required int? planoDias,
     bool? ativo,
   });
   Future<Map<String, Object?>?> liberarDispositivo(int id);
@@ -42,5 +45,8 @@ class AcessoNegado implements Exception {
 }
 
 class FalhaAdministrativa implements Exception {
-  const FalhaAdministrativa();
+  const FalhaAdministrativa([this.mensagem]);
+
+  /// Motivo de validação vindo do servidor, quando houver.
+  final String? mensagem;
 }

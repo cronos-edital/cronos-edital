@@ -80,7 +80,7 @@ class _EditaisPageState extends State<EditaisPage> {
                 _field('cargo', 'Cargo'),
                 _field('ano', 'Ano', numeric: true),
                 _field('descricao', 'Descrição', maxLines: 3),
-                _field('pasta', 'Pasta'),
+                _field('pasta', 'Pasta', required: true),
                 _field('arquivo', 'Arquivo'),
                 _field('imagem', 'Imagem'),
                 SwitchListTile(

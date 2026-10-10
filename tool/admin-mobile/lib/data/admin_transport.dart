@@ -11,10 +11,16 @@ class AdminTransportException implements Exception {
   const AdminTransportException({
     required this.statusCode,
     required this.category,
+    this.message,
   });
 
   final int? statusCode;
   final AdminErrorCategory category;
+
+  /// Texto de validação do servidor, presente só em 400 e 409. Nesses casos a
+  /// licenciadora devolve mensagens escritas para o usuário ("A pasta do
+  /// edital é obrigatória."); falhas internas já chegam como texto genérico.
+  final String? message;
 }
 
 class AdminTransportResponse {
@@ -100,13 +106,33 @@ class AdminTransport implements AdminApiTransport {
       throw AdminTransportException(
         statusCode: response.statusCode,
         category: AdminErrorCategory.remote,
+        message: response.statusCode == 400 || response.statusCode == 409
+            ? _validationMessage(_utf8Body(response))
+            : null,
       );
     }
 
     return AdminTransportResponse(
       statusCode: response.statusCode,
-      body: response.body.isEmpty ? null : jsonDecode(response.body),
+      body: response.bodyBytes.isEmpty ? null : jsonDecode(_utf8Body(response)),
     );
+  }
+
+  /// JSON é sempre UTF-8; `response.body` cairia em Latin-1 se o cabeçalho
+  /// viesse sem `charset`, trocando "é" por "Ã©".
+  String _utf8Body(http.Response response) =>
+      utf8.decode(response.bodyBytes, allowMalformed: true);
+
+  String? _validationMessage(String body) {
+    try {
+      final decoded = jsonDecode(body);
+      final message = decoded is Map ? decoded['erro'] : null;
+      if (message is! String) return null;
+      final trimmed = message.trim();
+      return trimmed.isEmpty || trimmed.length > 200 ? null : trimmed;
+    } on FormatException {
+      return null;
+    }
   }
 
   String? _sessionFromSetCookie(String? header) {

@@ -210,77 +210,144 @@ Future<void> _editUser(
   BuildContext context,
   AdminUser user,
   AdminViewModel viewModel,
-) async {
-  final name = TextEditingController(text: user.nome);
-  final email = TextEditingController(text: user.email);
-  final password = TextEditingController();
-  final planDays = TextEditingController();
-  var active = user.ativo;
-  await showDialog<void>(
-    context: context,
-    builder: (context) => StatefulBuilder(
-      builder: (context, setState) => AlertDialog(
-        title: const Text('Editar usuário'),
-        content: SingleChildScrollView(
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: <Widget>[
-              TextField(
-                controller: name,
-                decoration: const InputDecoration(labelText: 'Nome'),
+) => showDialog<void>(
+  context: context,
+  builder: (context) => _EditUserDialog(user: user, viewModel: viewModel),
+);
+
+/// Diálogo de edição. Os controladores pertencem ao `State` e são descartados
+/// no `dispose`, depois da animação de saída; descartá-los logo que o
+/// `showDialog` retorna derruba os campos que ainda estão sendo desenhados.
+class _EditUserDialog extends StatefulWidget {
+  const _EditUserDialog({required this.user, required this.viewModel});
+
+  final AdminUser user;
+  final AdminViewModel viewModel;
+
+  @override
+  State<_EditUserDialog> createState() => _EditUserDialogState();
+}
+
+class _EditUserDialogState extends State<_EditUserDialog> {
+  static const _vitalicio = 'vitalicio';
+
+  late final _name = TextEditingController(text: widget.user.nome);
+  late final _email = TextEditingController(text: widget.user.email);
+  final _password = TextEditingController();
+  late var _plan = _planKey(widget.user.planoDias);
+  late var _active = widget.user.ativo;
+  var _saving = false;
+  String? _error;
+
+  @override
+  void dispose() {
+    _name.dispose();
+    _email.dispose();
+    _password.dispose();
+    super.dispose();
+  }
+
+  static String _planKey(int? days) => days?.toString() ?? _vitalicio;
+
+  static String _planLabel(String key) =>
+      key == _vitalicio ? 'Vitalício' : '$key dias';
+
+  Future<void> _save() async {
+    setState(() {
+      _saving = true;
+      _error = null;
+    });
+    await widget.viewModel.atualizarUsuario(
+      widget.user.id,
+      nome: _name.text.trim(),
+      email: _email.text.trim(),
+      senha: _password.text.isEmpty ? null : _password.text,
+      // Sempre enviado: o servidor grava vitalício quando o plano falta.
+      planoDias: _plan == _vitalicio ? null : int.parse(_plan),
+      ativo: _active,
+    );
+    if (!mounted) return;
+    final error = widget.viewModel.state.errorMessage;
+    if (error == null) {
+      Navigator.pop(context);
+      return;
+    }
+    setState(() {
+      _saving = false;
+      _error = error;
+    });
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    // Um plano antigo fora da lista atual continua visível como opção, para
+    // salvar outros campos sem trocar o plano do assinante sem querer.
+    final plans = <String>{
+      ...planosPermitidos.map(_planKey),
+      _planKey(widget.user.planoDias),
+    };
+    return AlertDialog(
+      title: const Text('Editar usuário'),
+      content: SingleChildScrollView(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: <Widget>[
+            TextField(
+              controller: _name,
+              decoration: const InputDecoration(labelText: 'Nome'),
+            ),
+            TextField(
+              controller: _email,
+              keyboardType: TextInputType.emailAddress,
+              decoration: const InputDecoration(labelText: 'E-mail'),
+            ),
+            TextField(
+              controller: _password,
+              obscureText: true,
+              decoration: const InputDecoration(
+                labelText: 'Nova senha (opcional)',
               ),
-              TextField(
-                controller: email,
-                decoration: const InputDecoration(labelText: 'E-mail'),
+            ),
+            const SizedBox(height: 8),
+            DropdownButtonFormField<String>(
+              initialValue: _plan,
+              decoration: const InputDecoration(labelText: 'Plano'),
+              items: plans
+                  .map(
+                    (key) => DropdownMenuItem<String>(
+                      value: key,
+                      child: Text(_planLabel(key)),
+                    ),
+                  )
+                  .toList(),
+              onChanged: _saving
+                  ? null
+                  : (value) => setState(() => _plan = value ?? _plan),
+            ),
+            SwitchListTile(
+              contentPadding: EdgeInsets.zero,
+              title: const Text('Ativo'),
+              value: _active,
+              onChanged: (value) => setState(() => _active = value),
+            ),
+            if (_error != null)
+              Text(
+                _error!,
+                style: TextStyle(color: Theme.of(context).colorScheme.error),
               ),
-              TextField(
-                controller: password,
-                obscureText: true,
-                decoration: const InputDecoration(
-                  labelText: 'Nova senha (opcional)',
-                ),
-              ),
-              TextField(
-                controller: planDays,
-                keyboardType: TextInputType.number,
-                decoration: const InputDecoration(
-                  labelText: 'Plano em dias (opcional)',
-                ),
-              ),
-              SwitchListTile(
-                contentPadding: EdgeInsets.zero,
-                title: const Text('Ativo'),
-                value: active,
-                onChanged: (value) => setState(() => active = value),
-              ),
-            ],
-          ),
+          ],
         ),
-        actions: <Widget>[
-          TextButton(
-            onPressed: () => Navigator.pop(context),
-            child: const Text('Cancelar'),
-          ),
-          FilledButton(
-            onPressed: () async {
-              await viewModel.atualizarUsuario(
-                user.id,
-                nome: name.text.trim(),
-                email: email.text.trim(),
-                senha: password.text.isEmpty ? null : password.text,
-                planoDias: int.tryParse(planDays.text.trim()),
-                ativo: active,
-              );
-              if (context.mounted) Navigator.pop(context);
-            },
-            child: const Text('Salvar'),
-          ),
-        ],
       ),
-    ),
-  );
-  name.dispose();
-  email.dispose();
-  password.dispose();
-  planDays.dispose();
+      actions: <Widget>[
+        TextButton(
+          onPressed: () => Navigator.pop(context),
+          child: const Text('Cancelar'),
+        ),
+        FilledButton(
+          onPressed: _saving ? null : _save,
+          child: Text(_saving ? 'Salvando...' : 'Salvar'),
+        ),
+      ],
+    );
+  }
 }
