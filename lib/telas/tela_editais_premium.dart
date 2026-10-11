@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 import 'dart:typed_data';
 
@@ -89,9 +90,15 @@ class _TelaEditaisPremiumState extends State<TelaEditaisPremium> {
   }
 
   Future<void> _iniciar() async {
-    // Roda a limpeza de concursos duplicados uma única vez por dispositivo
-    // (a flag interna do serviço garante isso). Se remover algo, avisa o
-    // usuário; se já rodou antes ou não havia nada, é transparente.
+    // A limpeza de concursos duplicados é uma migração pontual de uso único
+    // (a flag interna do serviço garante isso) e não deve atrasar a
+    // primeira renderização da lista (issue #23). Roda em paralelo: o aviso
+    // de remoção, se houver, chega depois que o catálogo já está na tela.
+    unawaited(_executarLimpezaDuplicados());
+    await _carregarCatalogo();
+  }
+
+  Future<void> _executarLimpezaDuplicados() async {
     final removidos = await LimpezaDuplicadosService.executar(
       removerDoSqlite: (id, materiaIds) =>
           DatabaseHelper.instance.excluirConcursoLocal(id, materiaIds),
@@ -106,7 +113,6 @@ class _TelaEditaisPremiumState extends State<TelaEditaisPremium> {
         ),
       );
     }
-    await _carregarCatalogo();
   }
 
   /// Carrega o catálogo: primeiro tenta usar o cache local (para exibição
@@ -230,11 +236,9 @@ class _TelaEditaisPremiumState extends State<TelaEditaisPremium> {
         .where((i) => (i['fileUrl'] ?? '').toString().isNotEmpty)
         .toList();
 
-    final concursosLocais = await DatabaseHelper.instance.getConcursos();
-    final instaladosAtivos = concursosLocais
-        .map((concurso) => concurso['id']?.toString())
-        .whereType<String>()
-        .toSet();
+    // Só os ids: nenhuma outra coluna é necessária para marcar o que já
+    // está instalado (issue #24).
+    final instaladosAtivos = await DatabaseHelper.instance.getConcursosIds();
 
     if (!mounted) return;
     setState(() {
@@ -317,9 +321,9 @@ class _TelaEditaisPremiumState extends State<TelaEditaisPremium> {
   /// com fallback para o cache local caso esteja offline.
   Future<void> _instalar(Map<String, dynamic> item) async {
     final id = item['id'].toString();
-    if ((await DatabaseHelper.instance.getConcursos()).any(
-      (concurso) => concurso['id']?.toString() == id,
-    )) {
+    // Só os ids: idem #24, nenhuma coluna pesada é necessária para checar
+    // se o edital já está instalado.
+    if ((await DatabaseHelper.instance.getConcursosIds()).contains(id)) {
       if (mounted) {
         setState(() => _instalados.add(id));
         ScaffoldMessenger.of(context).showSnackBar(
@@ -572,10 +576,10 @@ class _TelaEditaisPremiumState extends State<TelaEditaisPremium> {
       }
     }
 
-    final concursosAtuais = await DatabaseHelper.instance.getConcursos();
-    final eraReinstalacao = concursosAtuais.any(
-      (c) => c['id']?.toString() == concursoId,
-    );
+    // Só os ids: idem #24, essa checagem também não precisa da linha
+    // completa do concurso.
+    final eraReinstalacao = (await DatabaseHelper.instance.getConcursosIds())
+        .contains(concursoId);
 
     final excluidos = await ler('ct_excluidos_concursos');
     final excluidosFiltrados = excluidos.where((e) {
