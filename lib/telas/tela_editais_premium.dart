@@ -30,6 +30,12 @@ const String _kPrefixoMetadataEdital = 'premium_metadata_';
 /// sempre (issue #25).
 Uri uriCatalogoPremium() => Uri.parse(_kCatalogUrl);
 
+/// URI de requisição de um arquivo de edital premium. Deliberadamente sem
+/// parâmetro de cache-busting (issue #25): o arquivo é versionado pelo
+/// próprio catálogo, e um `?t=<timestamp>` aqui anularia o cache do CDN do
+/// jeito que anulava no `catalog.json`.
+Uri uriDownloadPremium(String url) => Uri.parse(url);
+
 String normalizarUrlPremium(String? valor, {String baseUrl = _kCatalogUrl}) {
   final raw = (valor ?? '').trim();
   if (raw.isEmpty) return '';
@@ -343,13 +349,8 @@ class _TelaEditaisPremiumState extends State<TelaEditaisPremium> {
         }
 
         for (final url in urlsTentativas.where((u) => u.isNotEmpty)) {
-          final uriComTimestamp = Uri.parse(url).replace(
-            queryParameters: {
-              't': DateTime.now().millisecondsSinceEpoch.toString(),
-            },
-          );
           final resposta = await http
-              .get(uriComTimestamp)
+              .get(uriDownloadPremium(url))
               .timeout(const Duration(seconds: 20));
           if (resposta.statusCode == 200) {
             await _validarArquivoDoItem(item, resposta.bodyBytes);
