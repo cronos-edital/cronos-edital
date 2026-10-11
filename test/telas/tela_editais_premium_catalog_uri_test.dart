@@ -28,4 +28,28 @@ void main() {
       expect(primeira, segunda);
     });
   });
+
+  group('uriDownloadPremium', () {
+    test('não acrescenta parâmetro de cache-busting ao baixar um arquivo de '
+        'edital (issue #25)', () {
+      const url = 'https://cronoseditais.vercel.app/editais/edital-1.pdf';
+
+      final uri = uriDownloadPremium(url);
+
+      expect(uri.queryParameters, isEmpty);
+      expect(uri.toString(), url);
+    });
+
+    test('preserva querystring que já vem do próprio catálogo', () {
+      const url =
+          'https://cronoseditais.vercel.app/editais/edital-1.pdf'
+          '?versao=3';
+
+      final uri = uriDownloadPremium(url);
+
+      // uriDownloadPremium não deve remover nem adicionar parâmetros: só
+      // não deve injetar um timestamp de invalidação por conta própria.
+      expect(uri.toString(), url);
+    });
+  });
 }
