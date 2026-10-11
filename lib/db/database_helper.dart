@@ -701,6 +701,18 @@ class DatabaseHelper {
     return result.map(_concursoDoBanco).toList();
   }
 
+  /// Só os ids de concursos salvos localmente, sem trazer colunas pesadas
+  /// da tabela inteira. Para telas que só precisam decidir o que já está
+  /// instalado, como a de editais premium (issue #24).
+  Future<Set<String>> getConcursosIds() async {
+    final db = await instance.database;
+    final result = await db.query('concursos', columns: ['id']);
+    return result
+        .map((linha) => linha['id']?.toString())
+        .whereType<String>()
+        .toSet();
+  }
+
   Future<List<Map<String, dynamic>>> getMateriasPorConcurso(
     String concursoId,
   ) async {
