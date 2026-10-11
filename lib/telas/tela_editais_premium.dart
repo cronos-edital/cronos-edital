@@ -23,6 +23,13 @@ const String _kChaveCacheCatalogoAssinado = 'premium_catalogo_cache_signed';
 const String _kPrefixoCacheEdital = 'premium_edital_';
 const String _kPrefixoMetadataEdital = 'premium_metadata_';
 
+/// URI de requisição do catálogo premium. Deliberadamente sem parâmetro de
+/// cache-busting (`?t=...`): o painel único declara `Cache-Control: public,
+/// max-age=300` para `catalog.json`, e qualquer query dinâmica aqui anularia
+/// esse cache a cada abertura de tela, forçando o caminho frio da Vercel
+/// sempre (issue #25).
+Uri uriCatalogoPremium() => Uri.parse(_kCatalogUrl);
+
 String normalizarUrlPremium(String? valor, {String baseUrl = _kCatalogUrl}) {
   final raw = (valor ?? '').trim();
   if (raw.isEmpty) return '';
@@ -97,8 +104,11 @@ class _TelaEditaisPremiumState extends State<TelaEditaisPremium> {
   }
 
   /// Carrega o catálogo: primeiro tenta usar o cache local (para exibição
-  /// instantânea e funcionamento offline), depois busca na internet os editais
-  /// mais atuais utilizando um parâmetro para evitar cache obsoleto do servidor.
+  /// instantânea e funcionamento offline), depois busca na internet os
+  /// editais mais atuais. A requisição não recebe parâmetro de cache-busting:
+  /// o painel único já declara `Cache-Control: public, max-age=300` para
+  /// `catalog.json`, e um `?t=<timestamp>` aqui anularia esse cache a cada
+  /// abertura de tela, forçando o caminho frio da Vercel sempre (issue #25).
   Future<void> _carregarCatalogo() async {
     // Sem Premium verificado o catálogo nem é baixado: listar exige licença
     // válida para este dispositivo.
@@ -138,16 +148,12 @@ class _TelaEditaisPremiumState extends State<TelaEditaisPremium> {
       }
     }
 
-    // 2. Tenta atualizar da internet com timestamp para burlar cache de CDN
+    // 2. Tenta atualizar da internet. Sem parâmetro de cache-busting: deixa
+    // o CDN da Vercel responder do cache (max-age=300) em vez de pagar o
+    // caminho frio a cada abertura de tela.
     try {
-      final uriComTimestamp = Uri.parse(_kCatalogUrl).replace(
-        queryParameters: {
-          't': DateTime.now().millisecondsSinceEpoch.toString(),
-        },
-      );
-
       final resposta = await http
-          .get(uriComTimestamp)
+          .get(uriCatalogoPremium())
           .timeout(const Duration(seconds: 15));
       if (resposta.statusCode != 200) {
         throw Exception('HTTP ${resposta.statusCode}');
