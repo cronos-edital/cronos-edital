@@ -5,6 +5,7 @@ import '../db/app_storage.dart';
 import '../domain/models/concurso_resumo.dart';
 import '../servicos/premium_gate.dart';
 import '../servicos/streak_service.dart';
+import '../servicos/indicador_produtividade_service.dart';
 import '../servicos/recordes_pessoais_service.dart';
 import '../servicos/ranking_materias_service.dart';
 import '../servicos/notificacoes_editais_service.dart';
@@ -21,6 +22,7 @@ import '../widgets/paywall_sheet.dart';
 import '../widgets/tela_inicial/concurso_card.dart';
 import '../widgets/tela_inicial/destaques_card.dart';
 import '../widgets/tela_inicial/estatisticas_gerais_card.dart';
+import '../widgets/tela_inicial/indicador_produtividade_card.dart';
 import '../widgets/tela_inicial/ranking_materias_card.dart';
 import '../widgets/tela_inicial/selo_plano.dart';
 import '../widgets/tela_inicial/streak_card.dart';
@@ -47,6 +49,7 @@ class _TelaInicialMobileState extends State<TelaInicialMobile> {
   List<RecordePessoal> _destaques = [];
   SugestaoPreditiva? _sugestao;
   List<RankingMateria> _rankingMaterias = [];
+  IndicadorProdutividade? _indicadorProdutividade;
 
   @override
   void initState() {
@@ -69,6 +72,7 @@ class _TelaInicialMobileState extends State<TelaInicialMobile> {
       _destaques = dados.destaques;
       _sugestao = dados.sugestao;
       _rankingMaterias = dados.rankingMaterias;
+      _indicadorProdutividade = dados.indicadorProdutividade;
       _carregando = false;
     });
 
@@ -340,6 +344,7 @@ class _TelaInicialMobileState extends State<TelaInicialMobile> {
               totalAcertos: _totalAcertosGerais,
               totalConcursos: _totalConcursos,
             ),
+            IndicadorProdutividadeCard(indicador: _indicadorProdutividade),
             const SizedBox(height: 32),
             _cabecalhoConcursos(tema, onSurface),
             const SizedBox(height: 12),
