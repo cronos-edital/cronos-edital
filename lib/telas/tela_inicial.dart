@@ -8,6 +8,7 @@ import '../servicos/streak_service.dart';
 import '../servicos/indicador_produtividade_service.dart';
 import '../servicos/recordes_pessoais_service.dart';
 import '../servicos/ranking_materias_service.dart';
+import '../servicos/ciclo_estudos_service.dart';
 import '../servicos/notificacoes_editais_service.dart';
 import 'tela_edital.dart' as edital_tela;
 import 'tela_cadastro_edital.dart' as cadastro_tela;
@@ -20,6 +21,7 @@ import 'tela_notificacoes_editais.dart';
 import '../controllers/tela_inicial_controller.dart';
 import '../widgets/paywall_sheet.dart';
 import '../widgets/tela_inicial/concurso_card.dart';
+import '../widgets/tela_inicial/ciclo_estudos_card.dart';
 import '../widgets/tela_inicial/destaques_card.dart';
 import '../widgets/tela_inicial/estatisticas_gerais_card.dart';
 import '../widgets/tela_inicial/indicador_produtividade_card.dart';
@@ -51,6 +53,8 @@ class _TelaInicialMobileState extends State<TelaInicialMobile> {
   List<RankingMateria> _rankingMaterias = [];
   IndicadorProdutividade? _indicadorProdutividade;
   int _xpTotal = 0;
+  List<BlocoCiclo> _cicloEstudos = [];
+  int _minutosCicloEstudos = 120;
 
   @override
   void initState() {
@@ -75,6 +79,8 @@ class _TelaInicialMobileState extends State<TelaInicialMobile> {
       _rankingMaterias = dados.rankingMaterias;
       _indicadorProdutividade = dados.indicadorProdutividade;
       _xpTotal = dados.xpTotal;
+      _cicloEstudos = dados.cicloEstudos;
+      _minutosCicloEstudos = dados.minutosCicloEstudos;
       _carregando = false;
     });
 
@@ -342,6 +348,18 @@ class _TelaInicialMobileState extends State<TelaInicialMobile> {
                   _abrirCronometro(context, materiaIdInicial: materiaId),
             ),
             DestaquesCard(destaques: _destaques),
+            CicloEstudosCard(
+              blocos: _cicloEstudos,
+              minutosDisponiveisPorDia: _minutosCicloEstudos,
+              onEstudar: (materiaId) =>
+                  _abrirCronometro(context, materiaIdInicial: materiaId),
+              onAjustarMinutos: (minutos) async {
+                await TelaInicialController.atualizarMinutosCicloEstudos(
+                  minutos,
+                );
+                await _carregarDadosLocais();
+              },
+            ),
             RankingMateriasCard(ranking: _rankingMaterias),
             _atalhoTodosSimulados(),
             EstatisticasGeraisCard(
