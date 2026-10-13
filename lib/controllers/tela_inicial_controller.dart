@@ -1,3 +1,4 @@
+import '../db/app_storage.dart';
 import '../domain/models/concurso.dart';
 import '../domain/models/concurso_resumo.dart';
 import '../domain/models/simulado.dart';
@@ -7,6 +8,7 @@ import 'package:tracker_editais/servicos/recordes_pessoais_service.dart';
 import 'package:tracker_editais/servicos/ranking_materias_service.dart';
 import 'package:tracker_editais/servicos/indicador_produtividade_service.dart';
 import 'package:tracker_editais/servicos/xp_service.dart';
+import 'package:tracker_editais/servicos/ciclo_estudos_service.dart';
 
 class TelaInicialData {
   final List<ConcursoResumo> concursos;
@@ -19,6 +21,8 @@ class TelaInicialData {
   final List<RankingMateria> rankingMaterias;
   final IndicadorProdutividade? indicadorProdutividade;
   final int xpTotal;
+  final List<BlocoCiclo> cicloEstudos;
+  final int minutosCicloEstudos;
 
   const TelaInicialData({
     required this.concursos,
@@ -31,6 +35,8 @@ class TelaInicialData {
     required this.rankingMaterias,
     required this.indicadorProdutividade,
     required this.xpTotal,
+    required this.cicloEstudos,
+    required this.minutosCicloEstudos,
   });
 }
 
@@ -142,6 +148,14 @@ class TelaInicialController {
       sessoes,
     );
     final xpTotal = XpService.calcular(sessoes: sessoes, simulados: simulados);
+    final prefs = await AppStorage.getInstance();
+    final minutosCiclo =
+        prefs.getInt(_kMinutosCicloEstudos) ?? _minutosCicloPadrao;
+    final ciclo = CicloEstudosService.gerar(
+      materias: materias,
+      questoes: questoes,
+      minutosDisponiveisPorDia: minutosCiclo,
+    );
 
     return TelaInicialData(
       concursos: resumos,
@@ -154,7 +168,20 @@ class TelaInicialController {
       rankingMaterias: ranking,
       indicadorProdutividade: indicadorProdutividade,
       xpTotal: xpTotal,
+      cicloEstudos: ciclo,
+      minutosCicloEstudos: minutosCiclo,
     );
+  }
+
+  static const String _kMinutosCicloEstudos = 'ct_ciclo_estudos_minutos_dia';
+  static const int _minutosCicloPadrao = 120;
+
+  /// Atualiza o tempo diário disponível para o ciclo de estudos. Chamar de
+  /// novo [carregarDadosCompletos] depois regenera o ciclo com o novo
+  /// total (issue #32: "usuário pode regenerar o ciclo manualmente").
+  static Future<void> atualizarMinutosCicloEstudos(int minutos) async {
+    final prefs = await AppStorage.getInstance();
+    await prefs.setInt(_kMinutosCicloEstudos, minutos);
   }
 
   static Future<SimuladosAgrupadosData> carregarSimuladosAgrupados(
