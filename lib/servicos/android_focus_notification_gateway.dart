@@ -20,8 +20,7 @@ FocusNotificationGateway createFocusNotificationGateway({
 }
 
 class AndroidFocusNotificationGateway implements FocusNotificationGateway {
-  const AndroidFocusNotificationGateway({MethodChannel channel = _focusChannel})
-    : _channel = channel;
+  const AndroidFocusNotificationGateway({this._channel = _focusChannel});
 
   final MethodChannel _channel;
 
