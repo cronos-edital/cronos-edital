@@ -14,7 +14,8 @@ class SessaoFocoHost extends StatefulWidget {
   });
 
   static SessaoFocoController controllerOf(BuildContext context) {
-    final scope = context.dependOnInheritedWidgetOfExactType<_SessaoFocoScope>();
+    final scope = context
+        .dependOnInheritedWidgetOfExactType<_SessaoFocoScope>();
     assert(scope != null, 'SessaoFocoHost não encontrado no contexto');
     return scope!.controller;
   }
@@ -109,19 +110,15 @@ class _SessaoFocoHostState extends State<SessaoFocoHost>
   }
 
   @override
-  Widget build(BuildContext context) => _SessaoFocoScope(
-    controller: widget.controller,
-    child: widget.child,
-  );
+  Widget build(BuildContext context) =>
+      _SessaoFocoScope(controller: widget.controller, child: widget.child);
 }
 
 class _SessaoFocoScope extends InheritedNotifier<SessaoFocoController> {
   final SessaoFocoController controller;
 
-  const _SessaoFocoScope({
-    required this.controller,
-    required super.child,
-  }) : super(notifier: controller);
+  const _SessaoFocoScope({required this.controller, required super.child})
+    : super(notifier: controller);
 }
 
 enum _RecoveryAction { continueSession, finishAndSave }
