@@ -33,15 +33,12 @@ class AppStorageSessaoHistoricoWriter implements SessaoHistoricoWriter {
 
 class SessaoFocoController extends ChangeNotifier {
   SessaoFocoController({
-    required SessaoFocoRepository repository,
-    required SessaoHistoricoWriter historicoWriter,
-    required FocusNotificationGateway notificationGateway,
+    required this._repository,
+    required this._historicoWriter,
+    required this._notificationGateway,
     DateTime Function()? agora,
     String Function()? gerarId,
-  }) : _repository = repository,
-       _historicoWriter = historicoWriter,
-       _notificationGateway = notificationGateway,
-       _agora = agora ?? DateTime.now,
+  }) : _agora = agora ?? DateTime.now,
        _gerarId =
            gerarId ?? (() => 'foco_${DateTime.now().microsecondsSinceEpoch}');
 
