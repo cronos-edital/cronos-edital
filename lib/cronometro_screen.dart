@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'db/app_storage.dart';
 import 'db/database_helper.dart';
 import 'log_utils.dart';
+import 'widgets/sessao_foco_host.dart';
 
 enum ModoCronometro { livre, pomodoroFoco, pomodoroPausa, pomodoroLonga }
 
@@ -44,6 +45,11 @@ class _CronometroScreenState extends State<CronometroScreen> {
   int _segundosDisplay = 0;
   int _segundosTotaisEstudados = 0; // Vai para o banco (Livre e Foco)
   int _segundosPomodoroRestantes = 25 * 60;
+
+  // Modo foco assistido: espelha a sessão numa notificação Android que
+  // sobrevive ao app fechado. Opcional — o cronômetro local funciona
+  // independentemente dele.
+  bool _modoFocoAtivo = false;
 
   // Cores do Tema
   final Color bgColor = const Color(0xFF141721);
@@ -220,6 +226,32 @@ class _CronometroScreenState extends State<CronometroScreen> {
             if (diff > 0) _processarTick(diff);
           }
         });
+
+        if (_modoFocoAtivo) {
+          final controller = SessaoFocoHost.controllerOf(context);
+          final nomeConcurso = _concursos.firstWhere(
+            (c) => c['id'] == _selectedConcursoId,
+            orElse: () => const {},
+          )['nome'];
+          final nomeMateria = _materias.firstWhere(
+            (m) => m['id'] == _selectedMateriaId,
+            orElse: () => const {},
+          )['nome'];
+          if (controller.sessaoAtual != null) {
+            unawaited(controller.retomar());
+          } else {
+            unawaited(
+              controller.iniciar(
+                concursoId: _selectedConcursoId!,
+                concursoNome: nomeConcurso ?? '',
+                materiaId: _selectedMateriaId!,
+                materiaNome: nomeMateria ?? '',
+                topicoId: _selectedTopicoId,
+                modoFocoAtivo: true,
+              ),
+            );
+          }
+        }
       } else {
         if (_horaUltimoTick != null) {
           final diff = DateTime.now().difference(_horaUltimoTick!).inSeconds;
@@ -228,6 +260,13 @@ class _CronometroScreenState extends State<CronometroScreen> {
         _isPaused = true;
         _horaUltimoTick = null;
         _timer?.cancel();
+
+        if (_modoFocoAtivo) {
+          final controller = SessaoFocoHost.controllerOf(context);
+          if (controller.sessaoAtual != null) {
+            unawaited(controller.pausar());
+          }
+        }
       }
     });
   }
@@ -260,6 +299,10 @@ class _CronometroScreenState extends State<CronometroScreen> {
   }
 
   Future<void> _pararESalvar() async {
+    final sessaoFocoController = _modoFocoAtivo
+        ? SessaoFocoHost.controllerOf(context)
+        : null;
+
     if (!_isPaused) {
       _pausarOuContinuar(); // Garante que contabilizou o último segundo
     }
@@ -292,6 +335,14 @@ class _CronometroScreenState extends State<CronometroScreen> {
 
     final storage = await AppStorage.getInstance();
     await storage.registrarSessaoLocal(sessao);
+
+    if (_modoFocoAtivo && sessaoFocoController != null) {
+      // O histórico já foi gravado pelo fluxo local acima (ID próprio da
+      // tela); aqui só limpamos o snapshot/notificação do modo foco.
+      if (sessaoFocoController.sessaoAtual != null) {
+        await sessaoFocoController.descartar();
+      }
+    }
 
     if (mounted) {
       ScaffoldMessenger.of(context).showSnackBar(
@@ -479,7 +530,42 @@ class _CronometroScreenState extends State<CronometroScreen> {
                                       ),
                               ),
 
-                        const SizedBox(height: 40),
+                        const SizedBox(height: 20),
+
+                        // MODO FOCO ASSISTIDO: espelha a sessão em uma
+                        // notificação Android persistente (sobrevive ao app
+                        // fechado) e oferece atalho ao Bem-estar Digital.
+                        SwitchListTile(
+                          value: _modoFocoAtivo,
+                          onChanged: !_isPaused
+                              ? null
+                              : (ativo) =>
+                                    setState(() => _modoFocoAtivo = ativo),
+                          title: const Text('Modo foco assistido'),
+                          subtitle: const Text(
+                            'Mostra uma notificação com pausar/retomar/encerrar '
+                            'e ajuda a bloquear distrações.',
+                          ),
+                          activeThumbColor: const Color(0xFF27ae60),
+                        ),
+                        if (_modoFocoAtivo &&
+                            SessaoFocoHost.controllerOf(
+                              context,
+                            ).notificacaoSuportada)
+                          Align(
+                            alignment: Alignment.centerLeft,
+                            child: TextButton.icon(
+                              onPressed: () => SessaoFocoHost.controllerOf(
+                                context,
+                              ).abrirBemEstarDigital(),
+                              icon: const Icon(Icons.shield_outlined),
+                              label: const Text(
+                                'Configurar bloqueio no Bem-estar Digital',
+                              ),
+                            ),
+                          ),
+
+                        const SizedBox(height: 20),
 
                         // CICLO POMODORO
                         if (!isLivre) ...[
