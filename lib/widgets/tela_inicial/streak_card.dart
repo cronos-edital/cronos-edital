@@ -4,8 +4,14 @@ import '../../servicos/streak_service.dart';
 class StreakCard extends StatelessWidget {
   final StreakInfo? streak;
   final VoidCallback onTap;
+  final int xpTotal;
 
-  const StreakCard({super.key, required this.streak, required this.onTap});
+  const StreakCard({
+    super.key,
+    required this.streak,
+    required this.onTap,
+    required this.xpTotal,
+  });
 
   @override
   Widget build(BuildContext context) {
@@ -14,7 +20,8 @@ class StreakCard extends StatelessWidget {
 
     final onSurface = Theme.of(context).colorScheme.onSurface;
     final corFogo = info.diasSeguidos > 0 ? Colors.deepOrange : Colors.grey;
-    final noRecorde = info.diasSeguidos > 0 && info.diasSeguidos >= info.recorde;
+    final noRecorde =
+        info.diasSeguidos > 0 && info.diasSeguidos >= info.recorde;
 
     return InkWell(
       borderRadius: BorderRadius.circular(12),
@@ -53,7 +60,11 @@ class StreakCard extends StatelessWidget {
                         info.diasSeguidos > 0
                             ? '${info.diasSeguidos} dia(s) seguidos'
                             : 'Comece sua sequência hoje',
-                        style: TextStyle(fontSize: 15, fontWeight: FontWeight.bold, color: onSurface),
+                        style: TextStyle(
+                          fontSize: 15,
+                          fontWeight: FontWeight.bold,
+                          color: onSurface,
+                        ),
                       ),
                       if (noRecorde) ...[
                         const SizedBox(width: 6),
@@ -75,6 +86,23 @@ class StreakCard extends StatelessWidget {
                       style: const TextStyle(fontSize: 10, color: Colors.grey),
                     ),
                   ],
+                  if (xpTotal > 0) ...[
+                    const SizedBox(height: 4),
+                    Row(
+                      children: [
+                        const Icon(Icons.star, size: 13, color: Colors.amber),
+                        const SizedBox(width: 3),
+                        Text(
+                          '$xpTotal XP',
+                          style: const TextStyle(
+                            fontSize: 11,
+                            fontWeight: FontWeight.bold,
+                            color: Colors.amber,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ],
                 ],
               ),
             ),
@@ -82,21 +110,34 @@ class StreakCard extends StatelessWidget {
               mainAxisSize: MainAxisSize.min,
               children: [
                 Tooltip(
-                  message: '${info.congelamentosDisponiveis} congelamento(s) disponível(is)\nProtegem sua sequência se você faltar um dia.',
+                  message:
+                      '${info.congelamentosDisponiveis} congelamento(s) disponível(is)\nProtegem sua sequência se você faltar um dia.',
                   child: Column(
                     mainAxisSize: MainAxisSize.min,
                     children: [
-                      const Icon(Icons.ac_unit, size: 18, color: Colors.lightBlue),
+                      const Icon(
+                        Icons.ac_unit,
+                        size: 18,
+                        color: Colors.lightBlue,
+                      ),
                       const SizedBox(height: 2),
                       Text(
                         '${info.congelamentosDisponiveis}',
-                        style: const TextStyle(fontSize: 12, fontWeight: FontWeight.bold, color: Colors.lightBlue),
+                        style: const TextStyle(
+                          fontSize: 12,
+                          fontWeight: FontWeight.bold,
+                          color: Colors.lightBlue,
+                        ),
                       ),
                     ],
                   ),
                 ),
                 const SizedBox(height: 4),
-                const Icon(Icons.calendar_month_outlined, size: 14, color: Colors.grey),
+                const Icon(
+                  Icons.calendar_month_outlined,
+                  size: 14,
+                  color: Colors.grey,
+                ),
               ],
             ),
           ],
