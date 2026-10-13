@@ -5,6 +5,7 @@ import '../domain/repositories/domain_repository.dart';
 import 'package:tracker_editais/servicos/streak_service.dart';
 import 'package:tracker_editais/servicos/recordes_pessoais_service.dart';
 import 'package:tracker_editais/servicos/ranking_materias_service.dart';
+import 'package:tracker_editais/servicos/indicador_produtividade_service.dart';
 
 class TelaInicialData {
   final List<ConcursoResumo> concursos;
@@ -15,6 +16,7 @@ class TelaInicialData {
   final List<RecordePessoal> destaques;
   final SugestaoPreditiva? sugestao;
   final List<RankingMateria> rankingMaterias;
+  final IndicadorProdutividade? indicadorProdutividade;
 
   const TelaInicialData({
     required this.concursos,
@@ -25,6 +27,7 @@ class TelaInicialData {
     required this.destaques,
     required this.sugestao,
     required this.rankingMaterias,
+    required this.indicadorProdutividade,
   });
 }
 
@@ -131,6 +134,9 @@ class TelaInicialController {
     final destaques = await RecordesPessoaisService.obterDestaques();
     final sugestao = await RecordesPessoaisService.obterSugestaoHoje();
     final ranking = await RankingMateriasService.obterTop(limite: 5);
+    final indicadorProdutividade = IndicadorProdutividadeService.calcular(
+      sessoes,
+    );
 
     return TelaInicialData(
       concursos: resumos,
@@ -141,6 +147,7 @@ class TelaInicialController {
       destaques: destaques,
       sugestao: sugestao,
       rankingMaterias: ranking,
+      indicadorProdutividade: indicadorProdutividade,
     );
   }
 
