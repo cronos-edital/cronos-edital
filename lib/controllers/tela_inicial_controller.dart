@@ -6,6 +6,7 @@ import 'package:tracker_editais/servicos/streak_service.dart';
 import 'package:tracker_editais/servicos/recordes_pessoais_service.dart';
 import 'package:tracker_editais/servicos/ranking_materias_service.dart';
 import 'package:tracker_editais/servicos/indicador_produtividade_service.dart';
+import 'package:tracker_editais/servicos/xp_service.dart';
 
 class TelaInicialData {
   final List<ConcursoResumo> concursos;
@@ -17,6 +18,7 @@ class TelaInicialData {
   final SugestaoPreditiva? sugestao;
   final List<RankingMateria> rankingMaterias;
   final IndicadorProdutividade? indicadorProdutividade;
+  final int xpTotal;
 
   const TelaInicialData({
     required this.concursos,
@@ -28,6 +30,7 @@ class TelaInicialData {
     required this.sugestao,
     required this.rankingMaterias,
     required this.indicadorProdutividade,
+    required this.xpTotal,
   });
 }
 
@@ -51,6 +54,7 @@ class TelaInicialController {
     final sessoes = await repository.listarSessoes();
     final questoes = await repository.listarQuestoes();
     final topicos = await repository.listarTopicos();
+    final simulados = await repository.listarSimulados();
 
     final materiasPorConcurso = <String, int>{};
     final concursoPorMateria = <String, String>{};
@@ -137,6 +141,7 @@ class TelaInicialController {
     final indicadorProdutividade = IndicadorProdutividadeService.calcular(
       sessoes,
     );
+    final xpTotal = XpService.calcular(sessoes: sessoes, simulados: simulados);
 
     return TelaInicialData(
       concursos: resumos,
@@ -148,6 +153,7 @@ class TelaInicialController {
       sugestao: sugestao,
       rankingMaterias: ranking,
       indicadorProdutividade: indicadorProdutividade,
+      xpTotal: xpTotal,
     );
   }
 
