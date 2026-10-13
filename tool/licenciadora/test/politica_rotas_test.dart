@@ -202,4 +202,32 @@ void main() {
       isTrue,
     );
   });
+
+  test('aceita cadastro de lead anonimamente em qualquer modo', () {
+    for (final modo in ServiceMode.values) {
+      final acesso = routeAccessFor(modo, 'POST', '/api/leads');
+
+      expect(acesso.isDenied, isFalse, reason: '$modo deveria aceitar leads');
+      expect(acesso.requiresSession, isFalse);
+    }
+  });
+
+  test('exige ADMIN para consultar ou exportar leads', () {
+    for (final rota in <(String, String)>[
+      ('GET', '/api/admin/leads'),
+      ('GET', '/api/admin/leads.csv'),
+    ]) {
+      final admin = routeAccessFor(ServiceMode.combined, rota.$1, rota.$2);
+      final publico = routeAccessFor(ServiceMode.public, rota.$1, rota.$2);
+
+      expect(admin.requiresSession, isTrue, reason: '$rota requer sessão');
+      expect(admin.allowsRole('ADMIN'), isTrue, reason: '$rota permite admin');
+      expect(
+        admin.allowsRole('USUARIO'),
+        isFalse,
+        reason: '$rota bloqueia assinante',
+      );
+      expect(publico.isDenied, isTrue, reason: '$rota bloqueada no público');
+    }
+  });
 }

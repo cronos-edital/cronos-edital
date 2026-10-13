@@ -76,6 +76,9 @@ RouteAccess routeAccessFor(ServiceMode mode, String method, String path) {
   if (method == 'GET' && path == '/api/me') {
     return const RouteAccess.anonymous();
   }
+  if (method == 'POST' && path == '/api/leads') {
+    return const RouteAccess.anonymous();
+  }
 
   if (mode == ServiceMode.public || mode == ServiceMode.combined) {
     if (method == 'GET' && !path.startsWith('/api/')) {
@@ -134,6 +137,10 @@ RouteAccess routeAccessFor(ServiceMode mode, String method, String path) {
     return const RouteAccess.authenticated({'ADMIN'});
   }
   if (method == 'GET' && path == '/api/meus-editais-premium') {
+    return const RouteAccess.authenticated({'ADMIN'});
+  }
+  if (method == 'GET' &&
+      (path == '/api/admin/leads' || path == '/api/admin/leads.csv')) {
     return const RouteAccess.authenticated({'ADMIN'});
   }
   return const RouteAccess.denied();

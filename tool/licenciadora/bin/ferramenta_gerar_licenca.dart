@@ -11,6 +11,14 @@ import 'package:ferramenta_gerar_licenca/notificacoes_editais_api.dart';
 import 'package:ferramenta_gerar_licenca/politica_rotas.dart';
 import 'package:ferramenta_gerar_licenca/registro_dispositivo.dart';
 
+/// Origens autorizadas a enviar cadastros via `POST /api/leads`. A landing
+/// page pública é um projeto Vercel separado deste painel.
+const Set<String> _origensLeadsPermitidas = {
+  'https://cronos-edital.vercel.app',
+};
+
+final _emailValido = RegExp(r'^[^@\s]+@[^@\s]+\.[^@\s]+$');
+
 final _catalogoPremiumCache = _CatalogoPremiumCache();
 
 /// Catálogo publicado pelo repositório oficial, com cache curto.
@@ -90,6 +98,9 @@ Future<void> _responder(
       "default-src 'self'; img-src 'self' data:; style-src 'self'; script-src 'self'; frame-ancestors 'none'",
     );
   try {
+    if (request.method == 'OPTIONS' && request.uri.path == '/api/leads') {
+      return await _cors(request);
+    }
     final access = routeAccessFor(
       configuracao.mode,
       request.method,
@@ -99,6 +110,31 @@ Future<void> _responder(
       return await _jsonResponse(request, 403, {
         'erro': 'Acesso não permitido.',
       });
+    }
+    if (request.method == 'POST' && request.uri.path == '/api/leads') {
+      _setCorsHeader(request);
+      final data = await _json(request);
+      final nome = (data['nome'] as String? ?? '').trim();
+      final email = (data['email'] as String? ?? '').trim();
+      final whatsapp = (data['whatsapp'] as String? ?? '').trim();
+      final origem = (data['origem'] as String? ?? '').trim();
+      if (nome.isEmpty || nome.length > 120) {
+        throw const FormatException('Informe o nome.');
+      }
+      if (!_emailValido.hasMatch(email) || email.length > 160) {
+        throw const FormatException('Informe um e-mail válido.');
+      }
+      final digitos = whatsapp.replaceAll(RegExp(r'[^0-9]'), '');
+      if (digitos.length < 10 || digitos.length > 13) {
+        throw const FormatException('Informe um WhatsApp válido.');
+      }
+      await banco.criarLead(
+        nome: nome,
+        email: email,
+        whatsapp: whatsapp,
+        origem: origem.length > 80 ? origem.substring(0, 80) : origem,
+      );
+      return await _jsonResponse(request, 201, {'ok': true});
     }
     if (request.method == 'POST' && request.uri.path == '/api/login') {
       final data = await _json(request);
@@ -371,6 +407,12 @@ Future<void> _responder(
         request.uri.path == '/api/meus-editais-premium') {
       return await _jsonResponse(request, 200, await _listarEditaisPremium());
     }
+    if (request.method == 'GET' && request.uri.path == '/api/admin/leads') {
+      return await _jsonResponse(request, 200, await banco.listarLeads());
+    }
+    if (request.method == 'GET' && request.uri.path == '/api/admin/leads.csv') {
+      return await _csvResponse(request, await banco.listarLeads());
+    }
     return await _jsonResponse(request, 403, {'erro': 'Acesso não permitido.'});
   } on FormatException catch (error) {
     return await _jsonResponse(request, 400, {'erro': error.message});
@@ -610,3 +652,49 @@ String _contentType(String path) => switch (path.split('.').last) {
   'js' => 'application/javascript; charset=utf-8',
   _ => 'text/html; charset=utf-8',
 };
+
+/// Responde ao preflight CORS de `/api/leads`. Só a origem conhecida da
+/// landing page recebe o cabeçalho; qualquer outra origem é ignorada e o
+/// navegador bloqueia a chamada por conta própria.
+Future<void> _cors(HttpRequest request) async {
+  _setCorsHeader(request);
+  request.response.headers.set('Access-Control-Allow-Methods', 'POST');
+  request.response.headers.set('Access-Control-Allow-Headers', 'Content-Type');
+  request.response.statusCode = 204;
+  await request.response.close();
+}
+
+void _setCorsHeader(HttpRequest request) {
+  final origem = request.headers.value('Origin');
+  if (origem != null && _origensLeadsPermitidas.contains(origem)) {
+    request.response.headers.set('Access-Control-Allow-Origin', origem);
+  }
+}
+
+/// CSV simples para exportação manual pelo admin. Cada campo é escapado com
+/// aspas duplas para proteger contra vírgulas e quebras de linha no nome.
+Future<void> _csvResponse(
+  HttpRequest request,
+  List<Map<String, Object?>> linhas,
+) async {
+  final buffer = StringBuffer('nome,email,whatsapp,origem,criado_em\n');
+  for (final linha in linhas) {
+    buffer.writeln(
+      [
+        linha['nome'],
+        linha['email'],
+        linha['whatsapp'],
+        linha['origem'],
+        linha['criado_em'],
+      ].map(_csvCampo).join(','),
+    );
+  }
+  request.response.headers
+    ..set('Content-Type', 'text/csv; charset=utf-8')
+    ..set('Content-Disposition', 'attachment; filename="leads-marketing.csv"');
+  request.response.write(buffer.toString());
+  await request.response.close();
+}
+
+String _csvCampo(Object? valor) =>
+    '"${(valor ?? '').toString().replaceAll('"', '""')}"';
