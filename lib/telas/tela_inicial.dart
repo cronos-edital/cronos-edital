@@ -50,6 +50,7 @@ class _TelaInicialMobileState extends State<TelaInicialMobile> {
   SugestaoPreditiva? _sugestao;
   List<RankingMateria> _rankingMaterias = [];
   IndicadorProdutividade? _indicadorProdutividade;
+  int _xpTotal = 0;
 
   @override
   void initState() {
@@ -73,6 +74,7 @@ class _TelaInicialMobileState extends State<TelaInicialMobile> {
       _sugestao = dados.sugestao;
       _rankingMaterias = dados.rankingMaterias;
       _indicadorProdutividade = dados.indicadorProdutividade;
+      _xpTotal = dados.xpTotal;
       _carregando = false;
     });
 
@@ -328,7 +330,11 @@ class _TelaInicialMobileState extends State<TelaInicialMobile> {
             _atalhosTopo(tema),
             _cabecalhoMural(onSurface),
             const SizedBox(height: 24),
-            StreakCard(streak: _streak, onTap: _abrirMiniCalendarioStreak),
+            StreakCard(
+              streak: _streak,
+              onTap: _abrirMiniCalendarioStreak,
+              xpTotal: _xpTotal,
+            ),
             SugestaoCard(
               sugestao: _sugestao,
               onConfigurar: _abrirConfiguracaoPeriodoSugestao,
