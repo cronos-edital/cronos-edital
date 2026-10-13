@@ -135,6 +135,16 @@ class BancoLicencas {
       'CREATE INDEX IF NOT EXISTS editais_premium_idx ON editais(premium)',
       'CREATE INDEX IF NOT EXISTS notificacoes_editais_dispositivo_criado_idx ON notificacoes_editais(dispositivo_id, criado_em DESC)',
       'CREATE INDEX IF NOT EXISTS notificacoes_editais_nao_lidas_idx ON notificacoes_editais(dispositivo_id) WHERE lido_em IS NULL',
+      '''
+    CREATE TABLE IF NOT EXISTS leads_marketing (
+      id BIGSERIAL PRIMARY KEY,
+      nome TEXT NOT NULL,
+      email TEXT NOT NULL,
+      whatsapp TEXT NOT NULL,
+      origem TEXT NOT NULL DEFAULT '',
+      criado_em TIMESTAMPTZ NOT NULL DEFAULT NOW()
+    )''',
+      'CREATE INDEX IF NOT EXISTS leads_marketing_criado_em_idx ON leads_marketing(criado_em DESC)',
     ];
     for (final statement in statements) {
       await _pool.execute(statement);
@@ -516,6 +526,34 @@ class BancoLicencas {
     Sql.named('DELETE FROM editais WHERE id = @id'),
     parameters: {'id': id},
   );
+
+  /// Grava um cadastro vindo da landing page pública. `origem` identifica a
+  /// seção do formulário, útil para medir conversão por campanha depois.
+  Future<Map<String, Object?>> criarLead({
+    required String nome,
+    required String email,
+    required String whatsapp,
+    String origem = '',
+  }) async {
+    final rows = await _rows(
+      '''INSERT INTO leads_marketing (nome, email, whatsapp, origem)
+        VALUES (@nome, @email, @whatsapp, @origem)
+        RETURNING id, nome, email, whatsapp, origem, criado_em''',
+      {
+        'nome': nome.trim(),
+        'email': _normalizarEmail(email),
+        'whatsapp': whatsapp.trim(),
+        'origem': origem.trim(),
+      },
+    );
+    return rows.single;
+  }
+
+  Future<List<Map<String, Object?>>> listarLeads() => _rows('''
+    SELECT id, nome, email, whatsapp, origem, criado_em
+    FROM leads_marketing
+    ORDER BY criado_em DESC
+  ''');
 
   Future<List<Map<String, Object?>>> listarDestinatariosDeNotificacao() =>
       _rows('''SELECT u.id, u.nome, u.email, d.device_hash

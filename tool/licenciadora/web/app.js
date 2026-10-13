@@ -8,6 +8,7 @@ const PAGINAS = {
   '#/admin/editais': {titulo: 'Editais Premium', eyebrow: 'ADMINISTRAÇÃO', papeis: ['ADMIN']},
   '#/admin/cadastro-editais': {titulo: 'Cadastrar edital', eyebrow: 'ADMINISTRAÇÃO', papeis: ['ADMIN']},
   '#/admin/configuracoes': {titulo: 'Configurações', eyebrow: 'ADMINISTRAÇÃO', papeis: ['ADMIN']},
+  '#/admin/leads': {titulo: 'Leads de Marketing', eyebrow: 'ADMINISTRAÇÃO', papeis: ['ADMIN']},
   '#/user/licenca': {titulo: 'Minha licença', eyebrow: 'MINHA CONTA', papeis: ['USUARIO']},
   '#/user/editais': {titulo: 'Editais Premium', eyebrow: 'MINHA CONTA', papeis: ['USUARIO']},
 };
@@ -81,6 +82,7 @@ function aplicarRota() {
   if (rotaAtual() === '#/admin/editais') loadPremiumEditais('#admin-premium-editais', '#admin-premium-message', true);
   if (rotaAtual() === '#/admin/cadastro-editais') loadEditaisCadastrados();
   if (rotaAtual() === '#/admin/configuracoes') loadConfiguracoes();
+  if (rotaAtual() === '#/admin/leads') loadLeads();
   if (rotaAtual() === '#/user/licenca') loadLicense();
   if (rotaAtual() === '#/user/editais') loadPremiumEditais('#premium-editais', '#premium-message');
 }
@@ -595,6 +597,53 @@ function rotuloEdital(edital) {
 }
 
 window.addEventListener('hashchange', aplicarRota);
+
+// Leads de Marketing -------------------------------------------------------
+
+async function loadLeads() {
+  const container = $('#leads');
+  message('#leads-message', 'Carregando leads...');
+  try {
+    const leads = await api('/api/admin/leads');
+    container.replaceChildren();
+    if (!leads.length) {
+      container.innerHTML = '<p class="history-empty">Nenhum cadastro ainda.</p>';
+      message('#leads-message', '');
+      return;
+    }
+    leads.forEach((lead) => container.append(cartaoLead(lead)));
+    message('#leads-message', `${leads.length} cadastro(s).`);
+  } catch (error) {
+    message('#leads-message', error.message, true);
+  }
+}
+
+function cartaoLead(lead) {
+  const item = document.createElement('article');
+  item.className = 'card user-card mb-3';
+  const body = document.createElement('div');
+  body.className = 'card-body';
+  const header = document.createElement('div');
+  header.className = 'd-flex justify-content-between align-items-start gap-3';
+  const identity = document.createElement('div');
+  const name = document.createElement('h2');
+  name.className = 'card-title h6 mb-1';
+  name.textContent = lead.nome;
+  identity.append(name);
+  const email = document.createElement('small');
+  email.className = 'text-body-secondary';
+  email.textContent = lead.email;
+  identity.append(email);
+  header.append(identity, badge(new Date(lead.criado_em).toLocaleDateString('pt-BR')));
+  body.append(header);
+  const meta = document.createElement('div');
+  meta.className = 'user-meta mt-3';
+  meta.append(badge(lead.whatsapp));
+  if (lead.origem) meta.append(badge(lead.origem));
+  body.append(meta);
+  item.append(body);
+  return item;
+}
 
 (async () => {
   try {

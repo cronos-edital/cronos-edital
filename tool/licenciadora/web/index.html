@@ -98,6 +98,12 @@
                     <p>Configurações</p>
                   </a>
                 </li>
+                <li class="nav-item">
+                  <a href="#/admin/leads" class="nav-link" data-route="#/admin/leads">
+                    <i class="nav-icon bi bi-megaphone" aria-hidden="true"></i>
+                    <p>Leads de Marketing</p>
+                  </a>
+                </li>
               </ul>
             </li>
             <li class="nav-item" id="menu-user" hidden>
@@ -393,6 +399,20 @@
               <div class="card-body">
                 <div id="admin-premium-editais" class="premium-grid" aria-live="polite"></div>
                 <p id="admin-premium-message" class="form-message" role="status"></p>
+              </div>
+            </div>
+          </section>
+
+          <section id="view-admin-leads" class="view" data-view="#/admin/leads" hidden>
+            <div class="card mb-4">
+              <div class="card-header">
+                <h2 class="card-title">Leads de Marketing</h2>
+                <p class="card-subtitle">Cadastros feitos na landing page pública (cronos-edital.vercel.app). Use para campanhas de e-mail/WhatsApp.</p>
+              </div>
+              <div class="card-body">
+                <a id="leads-exportar-csv" class="btn btn-outline-secondary mb-3" href="/api/admin/leads.csv">Exportar CSV</a>
+                <div id="leads" class="user-list" aria-live="polite"></div>
+                <p id="leads-message" class="form-message" role="status"></p>
               </div>
             </div>
           </section>
