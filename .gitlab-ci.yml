@@ -2,6 +2,7 @@ include:
   - local: ".gitlab/ci/quality.yml"
   - local: ".gitlab/ci/dependency-review.yml"
   - local: ".gitlab/ci/release.yml"
+  - local: ".gitlab/ci/release-admin-mobile.yml"
 
 workflow:
   rules:

@@ -1,0 +1,186 @@
+build-admin-mobile:
+  stage: build
+  timeout: 15m
+  needs:
+    - job: admin-mobile
+      artifacts: false
+  rules:
+    - if: '$CI_COMMIT_BRANCH == $CI_DEFAULT_BRANCH && $CI_PIPELINE_SOURCE == "push"'
+      changes:
+        - tool/admin-mobile/**/*
+        - .gitlab/ci/release-admin-mobile.yml
+      when: manual
+      allow_failure: true
+    - when: never
+  environment:
+    name: admin-mobile-release
+  before_script:
+    - flutter --version
+    - java -version
+    - cd tool/admin-mobile
+  script:
+    - |
+      set -euo pipefail
+
+      required=(
+        ADMIN_ANDROID_KEYSTORE_BASE64
+        ADMIN_ANDROID_KEYSTORE_PASSWORD
+        ADMIN_ANDROID_KEY_ALIAS
+        ADMIN_ANDROID_KEY_PASSWORD
+        ADMIN_ANDROID_RELEASE_CERT_SHA256
+      )
+
+      for variable in "${required[@]}"; do
+        if [[ -z "${!variable:-}" ]]; then
+          echo "ERRO: configuração obrigatória ausente: ${variable}"
+          exit 1
+        fi
+      done
+
+      normalized="$(printf '%s' "$ADMIN_ANDROID_KEYSTORE_BASE64" | tr -d '[:space:]')"
+
+      if ! printf '%s' "$normalized" | base64 --decode > android/app/upload-keystore.jks; then
+        echo "ERRO: ADMIN_ANDROID_KEYSTORE_BASE64 não contém um keystore Base64 válido."
+        exit 1
+      fi
+
+      test -s android/app/upload-keystore.jks
+      chmod 600 android/app/upload-keystore.jks
+
+      expected="$(printf '%s' "$ADMIN_ANDROID_RELEASE_CERT_SHA256" | tr -d ':[:space:]' | tr '[:lower:]' '[:upper:]')"
+
+      echo "Validando certificado e alias do keystore."
+
+      if ! actual="$(
+        keytool -list -v \
+          -keystore android/app/upload-keystore.jks \
+          -alias "$ADMIN_ANDROID_KEY_ALIAS" \
+          -storepass "$ADMIN_ANDROID_KEYSTORE_PASSWORD" \
+          | sed -n 's/.*SHA256: //p' \
+          | tr -d ':[:space:]' \
+          | tr '[:lower:]' '[:upper:]'
+      )"; then
+        echo "ERRO: não foi possível abrir o keystore com ADMIN_ANDROID_KEYSTORE_PASSWORD e ADMIN_ANDROID_KEY_ALIAS."
+        exit 1
+      fi
+
+      if [[ -z "$actual" || "$actual" != "$expected" ]]; then
+        echo "ERRO: certificado do keystore não corresponde ao certificado esperado."
+        exit 1
+      fi
+
+      export ANDROID_KEYSTORE_PATH="upload-keystore.jks"
+      export ANDROID_KEYSTORE_PASSWORD="$ADMIN_ANDROID_KEYSTORE_PASSWORD"
+      export ANDROID_KEY_ALIAS="$ADMIN_ANDROID_KEY_ALIAS"
+      export ANDROID_KEY_PASSWORD="$ADMIN_ANDROID_KEY_PASSWORD"
+
+      flutter pub get
+
+      version="$(grep '^version:' pubspec.yaml | sed 's/version: *//; s/+.*//')"
+      tag="admin-v${version}"
+
+      flutter build apk --release \
+        --build-name="$version" \
+        --build-number="$CI_PIPELINE_IID"
+
+      android_sdk="${ANDROID_HOME:-${ANDROID_SDK_ROOT:-}}"
+      test -n "$android_sdk"
+
+      apksigner="$(find "$android_sdk/build-tools" -type f -name apksigner | sort -V | tail -n 1)"
+      test -n "$apksigner"
+
+      "$apksigner" verify --verbose --print-certs \
+        build/app/outputs/flutter-apk/app-release.apk \
+        | tee /tmp/apksigner.txt
+
+      actual_sha="$(
+        sed -n 's/.*certificate SHA-256 digest: //p' /tmp/apksigner.txt \
+          | head -n 1 \
+          | tr -d ':[:space:]' \
+          | tr '[:lower:]' '[:upper:]'
+      )"
+
+      if [[ -z "$actual_sha" || "$actual_sha" != "$expected" ]]; then
+        echo "ERRO: APK não foi assinado com o certificado esperado."
+        exit 1
+      fi
+
+      mkdir -p release-assets
+      cp build/app/outputs/flutter-apk/app-release.apk release-assets/cronoseditais-admin.apk
+      sha256sum release-assets/cronoseditais-admin.apk > release-assets/SHA256SUMS.txt
+
+      api="${GITLAB_INTERNAL_API_URL:-$CI_API_V4_URL}"
+      package_name="android-admin-mobile"
+
+      for file in release-assets/*; do
+        filename="$(basename "$file")"
+        echo "Publicando package: ${filename}"
+        curl --fail --show-error --silent --location \
+          --header "JOB-TOKEN: ${CI_JOB_TOKEN}" \
+          --upload-file "$file" \
+          "${api}/projects/${CI_PROJECT_ID}/packages/generic/${package_name}/${version}/${filename}"
+      done
+
+      python3 - <<PY > /tmp/release.json
+      import json
+      import os
+
+      api_url = os.environ["CI_API_V4_URL"]
+      project_id = os.environ["CI_PROJECT_ID"]
+      version = "${version}"
+      tag = "${tag}"
+      sha = os.environ["CI_COMMIT_SHA"]
+      package = "${package_name}"
+
+      names = ["cronoseditais-admin.apk", "SHA256SUMS.txt"]
+      links = [
+          {
+              "name": name,
+              "url": f"{api_url}/projects/{project_id}/packages/generic/{package}/{version}/{name}",
+              "link_type": "package",
+          }
+          for name in names
+      ]
+
+      payload = {
+          "name": f"Cronos Edital Admin {tag}",
+          "tag_name": tag,
+          "ref": sha,
+          "description": (
+              f"APK interno do painel administrativo (uso apenas da equipe).\n\n"
+              f"Fala só com https://cronoseditais.vercel.app -- precisa de login ADMIN.\n\n"
+              f"Pipeline: {os.environ['CI_PIPELINE_URL']}\n"
+              f"Commit: \`{sha}\`"
+          ),
+          "assets": {"links": links},
+      }
+
+      print(json.dumps(payload))
+      PY
+
+      release_status="$(
+        curl --silent --show-error --output /tmp/release-response.json --write-out '%{http_code}' \
+          --request POST \
+          --header "JOB-TOKEN: ${CI_JOB_TOKEN}" \
+          --header "Content-Type: application/json" \
+          --data-binary @/tmp/release.json \
+          "${api}/projects/${CI_PROJECT_ID}/releases"
+      )"
+
+      if [[ "$release_status" == "409" ]]; then
+        echo "Release ${tag} já existe. Atualizando..."
+        curl --fail --show-error --silent --request PUT \
+          --header "JOB-TOKEN: ${CI_JOB_TOKEN}" \
+          --header "Content-Type: application/json" \
+          --data-binary @/tmp/release.json \
+          "${api}/projects/${CI_PROJECT_ID}/releases/${tag}" \
+          >/dev/null
+      elif [[ "$release_status" != "201" ]]; then
+        echo "ERRO criando release. HTTP ${release_status}"
+        cat /tmp/release-response.json
+        exit 1
+      fi
+
+      echo "Release criada/atualizada: ${CI_PROJECT_URL}/-/releases/${tag}"
+  after_script:
+    - rm -f tool/admin-mobile/android/app/upload-keystore.jks
