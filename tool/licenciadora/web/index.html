@@ -104,6 +104,12 @@
                     <p>Leads de Marketing</p>
                   </a>
                 </li>
+                <li class="nav-item">
+                  <a href="#/admin/editais-candidatos" class="nav-link" data-route="#/admin/editais-candidatos">
+                    <i class="nav-icon bi bi-inboxes" aria-hidden="true"></i>
+                    <p>Fila de Editais</p>
+                  </a>
+                </li>
               </ul>
             </li>
             <li class="nav-item" id="menu-user" hidden>
@@ -413,6 +419,19 @@
                 <a id="leads-exportar-csv" class="btn btn-outline-secondary mb-3" href="/api/admin/leads.csv">Exportar CSV</a>
                 <div id="leads" class="user-list" aria-live="polite"></div>
                 <p id="leads-message" class="form-message" role="status"></p>
+              </div>
+            </div>
+          </section>
+
+          <section id="view-admin-editais-candidatos" class="view" data-view="#/admin/editais-candidatos" hidden>
+            <div class="card mb-4">
+              <div class="card-header">
+                <h2 class="card-title">Fila de Editais</h2>
+                <p class="card-subtitle">Candidatos achados pelo buscador automático (PCI Concursos, Folha Dirigida, Gran Cursos, Diário Oficial). Aprove para publicar no catálogo Premium -- ainda será preciso anexar o arquivo pela tela de Editais Premium.</p>
+              </div>
+              <div class="card-body">
+                <div id="editais-candidatos" class="user-list" aria-live="polite"></div>
+                <p id="editais-candidatos-message" class="form-message" role="status"></p>
               </div>
             </div>
           </section>
