@@ -257,9 +257,9 @@ $('#editar-salvar').addEventListener('click', async () => {
   }
 });
 
-function badge(texto) {
+function badge(texto, classeExtra = '') {
   const element = document.createElement('span');
-  element.className = 'badge text-bg-secondary';
+  element.className = `badge text-bg-secondary${classeExtra ? ` ${classeExtra}` : ''}`;
   element.textContent = texto;
   return element;
 }
@@ -651,10 +651,12 @@ function cartaoLead(lead) {
 
 async function loadEditaisCandidatos() {
   const container = $('#editais-candidatos');
+  const stats = $('#editais-candidatos-stats');
   message('#editais-candidatos-message', 'Carregando fila...');
   try {
     const candidatos = await api('/api/admin/editais-candidatos');
     container.replaceChildren();
+    renderEstatisticasCandidatos(stats, candidatos);
     if (!candidatos.length) {
       container.innerHTML = '<p class="history-empty">Nenhum candidato pendente. O buscador roda a cada poucas horas.</p>';
       message('#editais-candidatos-message', '');
@@ -667,9 +669,37 @@ async function loadEditaisCandidatos() {
   }
 }
 
+function renderEstatisticasCandidatos(container, candidatos) {
+  const porFonte = {};
+  candidatos.forEach((c) => {
+    porFonte[c.fonte] = (porFonte[c.fonte] || 0) + 1;
+  });
+  const cores = ['bg-navy', 'bg-orange', 'bg-slate', 'bg-teal'];
+  const caixas = [
+    {valor: candidatos.length, rotulo: 'Pendentes', icone: 'bi-inboxes', cor: 'bg-orange'},
+    ...Object.entries(porFonte).map(([fonte, total], i) => ({
+      valor: total,
+      rotulo: fonte.replace(/_/g, ' '),
+      icone: 'bi-rss',
+      cor: cores[(i + 1) % cores.length],
+    })),
+  ];
+  container.replaceChildren();
+  caixas.forEach((c) => {
+    const box = document.createElement('div');
+    box.className = `small-box ${c.cor}`;
+    box.innerHTML = `
+      <i class="bi ${c.icone} small-box-icon" aria-hidden="true"></i>
+      <div class="small-box-value">${c.valor}</div>
+      <div class="small-box-label">${c.rotulo}</div>
+    `;
+    container.append(box);
+  });
+}
+
 function cartaoCandidatoEdital(candidato) {
   const item = document.createElement('article');
-  item.className = 'card user-card mb-3';
+  item.className = 'card user-card candidate-card mb-3';
   const body = document.createElement('div');
   body.className = 'card-body';
 
@@ -689,7 +719,7 @@ function cartaoCandidatoEdital(candidato) {
     resumo.textContent = candidato.resumo;
     identity.append(resumo);
   }
-  header.append(identity, badge(candidato.fonte));
+  header.append(identity, badge(candidato.fonte, 'badge-fonte'));
   body.append(header);
 
   const meta = document.createElement('div');
