@@ -3,6 +3,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:sqflite_common_ffi/sqflite_ffi.dart';
 import 'package:tracker_editais/servicos/notificacoes_editais_service.dart';
+import 'package:tracker_editais/servicos/premium_gate.dart';
 
 import 'package:tracker_editais/telas/tela_editais_premium.dart';
 import 'package:tracker_editais/telas/tela_notificacoes_editais.dart';
@@ -28,6 +29,10 @@ void main() {
 
   setUp(() {
     SharedPreferences.setMockInitialValues(<String, Object>{});
+    // Estas telas só verificam a navegação/glue com TelaEditaisPremium, não
+    // o carregamento do catálogo em si -- marcar Premium evita que o teste
+    // dispare chamadas de rede reais da cota Free (sem HttpClient mockado).
+    PremiumGate.instance.premiumNotifier.value = true;
   });
 
   testWidgets('mostra estado vazio quando não há entregas', (
@@ -121,7 +126,12 @@ void main() {
 
     await tester.tap(find.text('Edital do TCE'));
     await tester.pump();
-    await tester.pumpAndSettle();
+    // Depois da navegação, TelaEditaisPremium sempre tenta buscar o
+    // catálogo/cota na rede (issue da cota Free); sem HttpClient mockado
+    // isso nunca resolve neste ambiente de teste -- pumpAndSettle ficaria
+    // esperando pra sempre. Pumps limitados bastam pra validar a navegação.
+    await tester.pump(const Duration(milliseconds: 300));
+    await tester.pump(const Duration(milliseconds: 300));
 
     expect(servico.marcados.single.id, 9);
     expect(find.byType(TelaEditaisPremium), findsOneWidget);
@@ -149,14 +159,17 @@ void main() {
     await tester.pumpAndSettle();
 
     await tester.tap(find.text('Edital removido'));
-    await tester.pumpAndSettle();
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 300));
+    await tester.pump(const Duration(milliseconds: 300));
 
     // O catálogo não tem o edital, mas a entrega não some: o usuário é levado
     // à biblioteca e volta com o histórico intacto.
     expect(find.byType(TelaEditaisPremium), findsOneWidget);
 
     await tester.pageBack();
-    await tester.pumpAndSettle();
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 300));
 
     expect(find.text('Edital removido'), findsOneWidget);
   });
