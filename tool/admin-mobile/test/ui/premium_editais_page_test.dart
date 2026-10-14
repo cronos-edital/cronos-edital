@@ -130,4 +130,18 @@ class _PremiumRepository implements AdminRepository {
 
   @override
   Future<AdminUser?> verificarSessao() async => null;
+
+  @override
+  Future<List<Map<String, Object?>>> listarCandidatosEdital() async =>
+      <Map<String, Object?>>[];
+
+  @override
+  Future<void> aprovarCandidatoEdital(
+    int id, {
+    required String titulo,
+    required String orgao,
+  }) async {}
+
+  @override
+  Future<void> rejeitarCandidatoEdital(int id) async {}
 }

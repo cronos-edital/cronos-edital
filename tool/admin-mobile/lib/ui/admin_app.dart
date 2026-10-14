@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import 'admin_view_model.dart';
+import 'editais_candidatos_page.dart';
 import 'editais_page.dart';
 import 'login_page.dart';
 import 'premium_editais_page.dart';
@@ -64,7 +65,12 @@ class _AdminHome extends StatefulWidget {
 class _AdminHomeState extends State<_AdminHome> {
   var _selectedIndex = 0;
 
-  static const _titles = <String>['Usuários', 'Premium', 'Configurações'];
+  static const _titles = <String>[
+    'Usuários',
+    'Fila de Editais',
+    'Premium',
+    'Configurações',
+  ];
 
   void _openEditaisManagement() {
     Navigator.of(context).push(
@@ -82,6 +88,7 @@ class _AdminHomeState extends State<_AdminHome> {
     final state = widget.viewModel.state;
     final pages = <Widget>[
       UsersPage(viewModel: widget.viewModel),
+      EditaisCandidatosPage(viewModel: widget.viewModel),
       PremiumEditaisPage(viewModel: widget.viewModel),
       SettingsPage(viewModel: widget.viewModel),
     ];
@@ -90,6 +97,12 @@ class _AdminHomeState extends State<_AdminHome> {
         title: Text(_titles[_selectedIndex]),
         actions: <Widget>[
           if (_selectedIndex == 1)
+            IconButton(
+              tooltip: 'Atualizar fila',
+              onPressed: widget.viewModel.loadEditaisCandidatos,
+              icon: const Icon(Icons.refresh),
+            ),
+          if (_selectedIndex == 2)
             IconButton(
               tooltip: 'Gerenciar editais',
               onPressed: _openEditaisManagement,
@@ -122,6 +135,11 @@ class _AdminHomeState extends State<_AdminHome> {
             icon: Icon(Icons.people_outline),
             selectedIcon: Icon(Icons.people),
             label: 'Usuários',
+          ),
+          NavigationDestination(
+            icon: Icon(Icons.inbox_outlined),
+            selectedIcon: Icon(Icons.inbox),
+            label: 'Fila',
           ),
           NavigationDestination(
             icon: Icon(Icons.workspace_premium_outlined),

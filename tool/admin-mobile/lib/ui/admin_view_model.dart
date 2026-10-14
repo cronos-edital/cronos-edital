@@ -16,6 +16,7 @@ class AdminUiState {
     this.settings = const <String, Object?>{},
     this.editais = const <Map<String, Object?>>[],
     this.editaisPremium = const <Map<String, Object?>>[],
+    this.editaisCandidatos = const <Map<String, Object?>>[],
     this.errorMessage,
     this.noticeMessage,
   });
@@ -26,6 +27,7 @@ class AdminUiState {
   final Map<String, Object?> settings;
   final List<Map<String, Object?>> editais;
   final List<Map<String, Object?>> editaisPremium;
+  final List<Map<String, Object?>> editaisCandidatos;
   final String? errorMessage;
   final String? noticeMessage;
 
@@ -37,6 +39,7 @@ class AdminUiState {
     Map<String, Object?>? settings,
     List<Map<String, Object?>>? editais,
     List<Map<String, Object?>>? editaisPremium,
+    List<Map<String, Object?>>? editaisCandidatos,
     String? errorMessage,
     bool clearError = false,
     String? noticeMessage,
@@ -48,6 +51,7 @@ class AdminUiState {
     settings: settings ?? this.settings,
     editais: editais ?? this.editais,
     editaisPremium: editaisPremium ?? this.editaisPremium,
+    editaisCandidatos: editaisCandidatos ?? this.editaisCandidatos,
     errorMessage: clearError ? null : errorMessage ?? this.errorMessage,
     noticeMessage: clearNotice ? null : noticeMessage ?? this.noticeMessage,
   );
@@ -130,6 +134,8 @@ class AdminViewModel extends ChangeNotifier {
     await loadEditais();
     if (_state.status != AdminSessionStatus.authenticated) return;
     await loadPremiumEditais();
+    if (_state.status != AdminSessionStatus.authenticated) return;
+    await loadEditaisCandidatos();
   }
 
   Future<void> loadUsers() async {
@@ -286,6 +292,48 @@ class AdminViewModel extends ChangeNotifier {
       await _repository.excluirEdital(id);
       await loadEditais();
       _notice('Edital excluído.');
+    } on Object catch (error) {
+      _handle(error);
+    }
+  }
+
+  Future<void> loadEditaisCandidatos() async {
+    try {
+      final candidatos = await _repository.listarCandidatosEdital();
+      _set(
+        _state.copyWith(
+          editaisCandidatos: List.unmodifiable(candidatos),
+          clearError: true,
+        ),
+      );
+    } on Object catch (error) {
+      _handle(error);
+    }
+  }
+
+  Future<void> aprovarCandidatoEdital(
+    int id, {
+    required String titulo,
+    required String orgao,
+  }) async {
+    try {
+      await _repository.aprovarCandidatoEdital(
+        id,
+        titulo: titulo,
+        orgao: orgao,
+      );
+      await loadEditaisCandidatos();
+      _notice('Edital aprovado para o catálogo Premium.');
+    } on Object catch (error) {
+      _handle(error);
+    }
+  }
+
+  Future<void> rejeitarCandidatoEdital(int id) async {
+    try {
+      await _repository.rejeitarCandidatoEdital(id);
+      await loadEditaisCandidatos();
+      _notice('Candidato rejeitado.');
     } on Object catch (error) {
       _handle(error);
     }

@@ -36,6 +36,13 @@ void main() {
       await repository.listarEditaisPremium();
       await repository.salvarEdital({'id': 'edital-1', 'titulo': 'Edital'});
       await repository.excluirEdital('edital-1');
+      await repository.listarCandidatosEdital();
+      await repository.aprovarCandidatoEdital(
+        9,
+        titulo: 'Concurso Sefaz MA',
+        orgao: 'Sefaz MA',
+      );
+      await repository.rejeitarCandidatoEdital(9);
 
       expect(
         transport.calls.map((call) => '${call.method} ${call.path}'),
@@ -55,6 +62,9 @@ void main() {
           'GET /api/meus-editais-premium',
           'POST /api/admin/editais',
           'DELETE /api/admin/editais/edital-1',
+          'GET /api/admin/editais-candidatos',
+          'POST /api/admin/editais-candidatos/9/aprovar',
+          'POST /api/admin/editais-candidatos/9/rejeitar',
         ],
       );
       expect(transport.calls[5].body['ativo'], isFalse);
@@ -63,6 +73,10 @@ void main() {
       expect(transport.calls[6].body, containsPair('planoDias', null));
       expect(transport.calls[8].body, <String, Object?>{
         'editalId': 'edital-1',
+      });
+      expect(transport.calls[16].body, <String, Object?>{
+        'titulo': 'Concurso Sefaz MA',
+        'orgao': 'Sefaz MA',
       });
     },
   );
