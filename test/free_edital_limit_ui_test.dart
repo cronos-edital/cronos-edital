@@ -3,7 +3,7 @@ import 'dart:io';
 import 'package:flutter_test/flutter_test.dart';
 
 void main() {
-  group('limite de editais Free na tela inicial', () {
+  group('cadastro manual de edital na tela inicial', () {
     late String telaInicialSource;
 
     setUpAll(() {
@@ -12,26 +12,15 @@ void main() {
       ).readAsStringSync();
     });
 
-    test('bloqueia cadastro no limite e abre o paywall', () {
+    test('nunca bloqueia o cadastro manual por cota -- sem paywall aqui', () {
+      // Decisão de produto: cadastro manual de edital não é limitado, nem
+      // pelo plano Free. Só o acesso ao catálogo Premium tem cota.
       expect(
         telaInicialSource,
-        contains('PremiumGate.instance.canAddEdital(_totalConcursos)'),
+        isNot(contains('PremiumGate.instance.canAddEdital')),
       );
-      expect(telaInicialSource, contains('PaywallSheet.show(context)'));
-    });
-
-    test('exibe contador do plano Free', () {
-      expect(telaInicialSource, contains(').freeEditalUsage('));
-      expect(
-        telaInicialSource,
-        contains(
-          "import 'package:tracker_editais/l10n/app_localizations.dart'",
-        ),
-      );
-      expect(
-        telaInicialSource,
-        contains('PremiumGate.instance.premiumNotifier'),
-      );
+      expect(telaInicialSource, isNot(contains('PaywallSheet')));
+      expect(telaInicialSource, isNot(contains('freeEditalUsage')));
     });
 
     test('não permite abrir cadastro enquanto a contagem carrega', () {

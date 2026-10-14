@@ -2,39 +2,42 @@ import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
 
-/// Guarda de segurança do catálogo premium.
+/// Guarda de segurança da cota Premium gratuita.
 ///
-/// Os editais premium só podem ser carregados com Premium verificado por
-/// assinatura Ed25519. Este teste protege a ordem das condições na tela: o
-/// bloqueio precisa vir antes de qualquer carregamento de catálogo.
+/// Desde a introdução do plano Free com 3 editais Premium/mês, o catálogo é
+/// visível para todo mundo -- o bloqueio deixou de ser "tudo ou nada" e
+/// passou a ser por cota, verificada no servidor antes de cada instalação.
 void main() {
   const fonte = 'lib/telas/tela_editais_premium.dart';
   final texto = File(fonte).readAsStringSync();
 
-  test('a tela exige Premium antes de listar os editais', () {
-    final bloqueio = texto.indexOf('!PremiumGate.instance.currentValue');
-    final carregamento = texto.indexOf('Future<void> _carregarCatalogo()');
+  test(
+    'o catálogo é carregado mesmo sem Premium (cota Free cobre o resto)',
+    () {
+      expect(
+        texto.contains('if (!PremiumGate.instance.currentValue) return;'),
+        isFalse,
+        reason:
+            'listar o catálogo não pode mais ser bloqueado -- é a cota '
+            'de instalação que limita o plano Free, não a listagem',
+      );
+    },
+  );
 
-    expect(bloqueio, greaterThanOrEqualTo(0));
-    expect(carregamento, greaterThanOrEqualTo(0));
-    expect(
-      bloqueio,
-      lessThan(texto.indexOf('body:')),
-      reason: 'o portão precisa abrir o corpo da tela',
-    );
-    expect(
-      texto.contains('_buildAvisoAssinante'),
-      isTrue,
-      reason: 'usuário sem Premium precisa de uma saída, não de uma tela vazia',
-    );
-    expect(texto.contains('TelaLoginAssinante.show(context)'), isTrue);
+  test('instalar checa a cota gratuita no servidor antes de baixar', () {
+    expect(texto.contains('_consumirCotaGratuita'), isTrue);
+    expect(texto.contains('/api/premium/cota'), isTrue);
+    expect(texto.contains('PaywallSheet.show(context)'), isTrue);
   });
 
-  test('o catálogo não é carregado enquanto não há Premium', () {
+  test('assinante nunca consome cota', () {
+    final funcao = texto.substring(
+      texto.indexOf('Future<bool> _consumirCotaGratuita'),
+      texto.indexOf('Future<void> _instalar'),
+    );
     expect(
-      texto.contains('if (!PremiumGate.instance.currentValue) return;'),
+      funcao.contains('if (PremiumGate.instance.currentValue) return true;'),
       isTrue,
-      reason: 'a carga do catálogo precisa ser abortada para usuário Free',
     );
   });
 }
