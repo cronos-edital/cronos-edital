@@ -265,7 +265,7 @@ Future<void> _responder(
       if (editalId is! String || !RegExp(r'^[a-z0-9-]+$').hasMatch(editalId)) {
         throw const FormatException('editalId inválido.');
       }
-      final editais = await _listarEditaisPremium();
+      final editais = await _listarEditaisPremium(banco);
       final edital = editais
           .where((item) => item['id'] == editalId)
           .firstOrNull;
@@ -405,7 +405,11 @@ Future<void> _responder(
     }
     if (request.method == 'GET' &&
         request.uri.path == '/api/meus-editais-premium') {
-      return await _jsonResponse(request, 200, await _listarEditaisPremium());
+      return await _jsonResponse(
+        request,
+        200,
+        await _listarEditaisPremium(banco),
+      );
     }
     if (request.method == 'GET' && request.uri.path == '/api/admin/leads') {
       return await _jsonResponse(request, 200, await banco.listarLeads());
@@ -457,14 +461,28 @@ Future<void> _responder(
   }
 }
 
-Future<List<Map<String, Object?>>> _listarEditaisPremium() async {
+Future<List<Map<String, Object?>>> _listarEditaisPremium(
+  BancoLicencas banco,
+) async {
   final catalogo = await _catalogoPremiumCache.obter();
   final editais = catalogoPremiumPayload(catalogo)['editais']! as List;
-  return editais
+  final doCatalogoExterno = editais
       .whereType<Map>()
       .map((edital) => catalogoPremiumResumo(Map<String, dynamic>.from(edital)))
-      .where((edital) => (edital['id'] as String).isNotEmpty)
-      .toList();
+      .where((edital) => (edital['id'] as String).isNotEmpty);
+
+  // Editais aprovados pela fila de revisão (buscador automático) ficam na
+  // nossa tabela, não no catálogo externo -- sem isso, aprovar um candidato
+  // nunca aparecia pra ninguém.
+  final idsDoCatalogoExterno = doCatalogoExterno
+      .map((edital) => edital['id'] as String)
+      .toSet();
+  final locaisPremium = (await banco.listarEditais(somentePremium: true))
+      .map(EditalRegistro.fromMapa)
+      .map((edital) => edital.paraResumo())
+      .where((edital) => !idsDoCatalogoExterno.contains(edital['id']));
+
+  return <Map<String, Object?>>[...doCatalogoExterno, ...locaisPremium];
 }
 
 /// Resposta da API de configurações, com nomes em camelCase.
