@@ -19,6 +19,15 @@ const Set<String> _origensLeadsPermitidas = {
 
 final _emailValido = RegExp(r'^[^@\s]+@[^@\s]+\.[^@\s]+$');
 
+/// Editais Premium gratuitos por mês no plano Free, por dispositivo.
+const int _limitePremiumGratuitoMensal = 3;
+
+/// `AAAA-MM` em UTC -- usado como chave de "mês" pra zerar a cota.
+String _mesReferenciaAtual() {
+  final agora = DateTime.now().toUtc();
+  return '${agora.year}-${agora.month.toString().padLeft(2, '0')}';
+}
+
 final _catalogoPremiumCache = _CatalogoPremiumCache();
 
 /// Catálogo publicado pelo repositório oficial, com cache curto.
@@ -101,6 +110,10 @@ Future<void> _responder(
     if (request.method == 'OPTIONS' && request.uri.path == '/api/leads') {
       return await _cors(request);
     }
+    if (request.method == 'OPTIONS' &&
+        request.uri.path == '/api/premium/cota') {
+      return await _cors(request);
+    }
     final access = routeAccessFor(
       configuracao.mode,
       request.method,
@@ -135,6 +148,66 @@ Future<void> _responder(
         origem: origem.length > 80 ? origem.substring(0, 80) : origem,
       );
       return await _jsonResponse(request, 201, {'ok': true});
+    }
+    if (request.method == 'GET' &&
+        request.uri.path == '/api/editais-premium-gratis') {
+      _setCorsHeader(request);
+      return await _jsonResponse(
+        request,
+        200,
+        await _listarEditaisPremium(banco),
+      );
+    }
+    if (request.method == 'GET' && request.uri.path == '/api/premium/cota') {
+      _setCorsHeader(request);
+      final deviceCode = (request.uri.queryParameters['deviceCode'] ?? '')
+          .trim();
+      if (deviceCode.isEmpty) {
+        throw const FormatException('Informe o deviceCode.');
+      }
+      final mes = _mesReferenciaAtual();
+      final usados = await banco.contarUsoPremiumGratuito(
+        deviceCode: deviceCode,
+        mesReferencia: mes,
+      );
+      return await _jsonResponse(request, 200, {
+        'mes': mes,
+        'usados': usados,
+        'limite': _limitePremiumGratuitoMensal,
+        'restantes': (_limitePremiumGratuitoMensal - usados).clamp(
+          0,
+          _limitePremiumGratuitoMensal,
+        ),
+      });
+    }
+    if (request.method == 'POST' && request.uri.path == '/api/premium/cota') {
+      _setCorsHeader(request);
+      final data = await _json(request);
+      final deviceCode = (data['deviceCode'] as String? ?? '').trim();
+      final editalId = (data['editalId'] as String? ?? '').trim();
+      if (deviceCode.isEmpty || editalId.isEmpty) {
+        throw const FormatException('Informe deviceCode e editalId.');
+      }
+      final mes = _mesReferenciaAtual();
+      final permitido = await banco.registrarUsoPremiumGratuito(
+        deviceCode: deviceCode,
+        editalId: editalId,
+        mesReferencia: mes,
+        limiteMensal: _limitePremiumGratuitoMensal,
+      );
+      final usados = await banco.contarUsoPremiumGratuito(
+        deviceCode: deviceCode,
+        mesReferencia: mes,
+      );
+      return await _jsonResponse(request, permitido ? 200 : 403, {
+        'permitido': permitido,
+        'mes': mes,
+        'usados': usados,
+        'restantes': (_limitePremiumGratuitoMensal - usados).clamp(
+          0,
+          _limitePremiumGratuitoMensal,
+        ),
+      });
     }
     if (request.method == 'POST' && request.uri.path == '/api/login') {
       final data = await _json(request);

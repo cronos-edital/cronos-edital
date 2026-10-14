@@ -259,4 +259,22 @@ void main() {
       isTrue,
     );
   });
+
+  test('cota premium gratuita é anônima em qualquer modo', () {
+    for (final modo in ServiceMode.values) {
+      final listagem = routeAccessFor(
+        modo,
+        'GET',
+        '/api/editais-premium-gratis',
+      );
+      final consultaCota = routeAccessFor(modo, 'GET', '/api/premium/cota');
+      final consumirCota = routeAccessFor(modo, 'POST', '/api/premium/cota');
+
+      for (final acesso in [listagem, consultaCota, consumirCota]) {
+        expect(acesso.isDenied, isFalse, reason: '$modo não deveria bloquear');
+        expect(acesso.requiresSession, isFalse, reason: '$modo é anônimo');
+        expect(acesso.isPublicResource, isFalse);
+      }
+    }
+  });
 }

@@ -9,9 +9,15 @@ import '../db/app_storage.dart';
 import '../db/database_helper.dart';
 import '../servicos/limpeza_duplicados_service.dart';
 import '../servicos/catalogo_premium_security.dart';
+import '../servicos/offline_license.dart';
 import '../servicos/premium_gate.dart';
+import '../widgets/paywall_sheet.dart';
 import '../log_utils.dart';
 import 'tela_login_assinante.dart';
+
+/// Base do painel único que também recebe as rotas de cota Premium
+/// gratuita (plano Free, 3 editais/mês por dispositivo).
+const String _kPainelBaseUrl = 'https://cronoseditais.vercel.app';
 
 /// Catálogo servido pelo painel único do Cronos Edital. Os caminhos
 /// `arquivo` e `imagem` são relativos a esta URL e encaminhados pelo painel
@@ -82,6 +88,11 @@ class _TelaEditaisPremiumState extends State<TelaEditaisPremium> {
   String _busca = '';
   String? _instalandoId;
 
+  // Cota Premium gratuita (plano Free, 3 editais/mês por dispositivo).
+  // null enquanto não carregou; só é consultada pra quem não é assinante.
+  int? _cotaRestante;
+  int _cotaLimite = 3;
+
   @override
   void initState() {
     super.initState();
@@ -95,7 +106,66 @@ class _TelaEditaisPremiumState extends State<TelaEditaisPremium> {
     // primeira renderização da lista (issue #23). Roda em paralelo: o aviso
     // de remoção, se houver, chega depois que o catálogo já está na tela.
     unawaited(_executarLimpezaDuplicados());
+    if (!PremiumGate.instance.currentValue) {
+      unawaited(_atualizarCotaGratuita());
+    }
     await _carregarCatalogo();
+  }
+
+  /// Consulta quanto da cota Premium gratuita do mês este dispositivo já
+  /// usou. Só chamada pra quem não é assinante -- assinante não tem cota.
+  Future<void> _atualizarCotaGratuita() async {
+    try {
+      final deviceCode = await OfflineLicenseService.instance.deviceCode();
+      final resposta = await http
+          .get(
+            Uri.parse(
+              '$_kPainelBaseUrl/api/premium/cota?deviceCode=$deviceCode',
+            ),
+          )
+          .timeout(const Duration(seconds: 10));
+      if (resposta.statusCode != 200) return;
+      final dados = jsonDecode(utf8.decode(resposta.bodyBytes)) as Map;
+      if (!mounted) return;
+      setState(() {
+        _cotaRestante = dados['restantes'] as int?;
+        _cotaLimite = (dados['limite'] as int?) ?? _cotaLimite;
+      });
+    } catch (e) {
+      // Sem cota confirmada: a checagem real acontece de novo na instalação,
+      // então uma falha aqui só atrasa o banner informativo, não bloqueia.
+      logErroTratado('TelaEditaisPremium._atualizarCotaGratuita', e);
+    }
+  }
+
+  /// Tenta consumir 1 edital da cota Premium gratuita deste dispositivo.
+  /// Retorna `true` quando autorizado (assinante sempre é autorizado sem
+  /// consumir nada). Atualiza `_cotaRestante` com o valor confirmado pelo
+  /// servidor, que é a fonte da verdade (nunca o contador local).
+  Future<bool> _consumirCotaGratuita(String editalId) async {
+    if (PremiumGate.instance.currentValue) return true;
+    try {
+      final deviceCode = await OfflineLicenseService.instance.deviceCode();
+      final resposta = await http
+          .post(
+            Uri.parse('$_kPainelBaseUrl/api/premium/cota'),
+            headers: {'Content-Type': 'application/json'},
+            body: jsonEncode({'deviceCode': deviceCode, 'editalId': editalId}),
+          )
+          .timeout(const Duration(seconds: 10));
+      final dados = jsonDecode(utf8.decode(resposta.bodyBytes)) as Map;
+      if (mounted) {
+        setState(() {
+          _cotaRestante = dados['restantes'] as int?;
+        });
+      }
+      return dados['permitido'] == true;
+    } catch (e) {
+      // Sem confirmação do servidor, não libera: evita burlar a cota
+      // offline reinstalando o app ou desligando a internet na hora certa.
+      logErroTratado('TelaEditaisPremium._consumirCotaGratuita', e);
+      return false;
+    }
   }
 
   Future<void> _executarLimpezaDuplicados() async {
@@ -122,9 +192,6 @@ class _TelaEditaisPremiumState extends State<TelaEditaisPremium> {
   /// `catalog.json`, e um `?t=<timestamp>` aqui anularia esse cache a cada
   /// abertura de tela, forçando o caminho frio da Vercel sempre (issue #25).
   Future<void> _carregarCatalogo() async {
-    // Sem Premium verificado o catálogo nem é baixado: listar exige licença
-    // válida para este dispositivo.
-    if (!PremiumGate.instance.currentValue) return;
     setState(() {
       // Só mostra o spinner de tela cheia se ainda não temos nada exibido
       _carregando = _itens.isEmpty;
@@ -331,6 +398,15 @@ class _TelaEditaisPremiumState extends State<TelaEditaisPremium> {
         );
       }
       return;
+    }
+    if (!PremiumGate.instance.currentValue) {
+      final autorizado = await _consumirCotaGratuita(id);
+      if (!autorizado) {
+        if (mounted) {
+          await PaywallSheet.show(context);
+        }
+        return;
+      }
     }
     setState(() => _instalandoId = id);
     final prefs = await AppStorage.getInstance();
@@ -650,9 +726,7 @@ class _TelaEditaisPremiumState extends State<TelaEditaisPremium> {
           ),
         ],
       ),
-      body: !PremiumGate.instance.currentValue
-          ? _buildAvisoAssinante(context)
-          : _carregando
+      body: _carregando
           ? const Center(child: CircularProgressIndicator())
           : _erro != null
           ? Center(
@@ -677,6 +751,43 @@ class _TelaEditaisPremiumState extends State<TelaEditaisPremium> {
             )
           : Column(
               children: [
+                if (!PremiumGate.instance.currentValue && _cotaRestante != null)
+                  Container(
+                    width: double.infinity,
+                    color: Colors.amber.withValues(alpha: 0.15),
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 12,
+                      vertical: 6,
+                    ),
+                    child: Row(
+                      children: [
+                        const Icon(
+                          Icons.workspace_premium_outlined,
+                          size: 14,
+                          color: Colors.amber,
+                        ),
+                        const SizedBox(width: 6),
+                        Expanded(
+                          child: Text(
+                            _cotaRestante! > 0
+                                ? '${_cotaRestante!}/$_cotaLimite editais Premium grátis restantes este mês'
+                                : 'Cota de $_cotaLimite editais Premium grátis do mês esgotada.',
+                            style: const TextStyle(
+                              fontSize: 11,
+                              color: Colors.brown,
+                            ),
+                          ),
+                        ),
+                        TextButton(
+                          onPressed: () => _abrirLoginAssinante(context),
+                          child: const Text(
+                            'Ser assinante',
+                            style: TextStyle(fontSize: 11),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
                 if (_offline)
                   Container(
                     width: double.infinity,
@@ -733,47 +844,6 @@ class _TelaEditaisPremiumState extends State<TelaEditaisPremium> {
                 ),
               ],
             ),
-    );
-  }
-
-  /// Sem Premium verificado, os editais premium não são carregados nem
-  /// listados. O caminho correto é a entrada da conta de assinante.
-  Widget _buildAvisoAssinante(BuildContext context) {
-    return Center(
-      child: Padding(
-        padding: const EdgeInsets.all(24),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Icon(
-              Icons.lock_outline,
-              size: 40,
-              color: Theme.of(context).colorScheme.primary,
-            ),
-            const SizedBox(height: 12),
-            Text(
-              'Editais Premium são exclusivos para assinantes',
-              textAlign: TextAlign.center,
-              style: Theme.of(context).textTheme.titleMedium,
-            ),
-            const SizedBox(height: 8),
-            const Text(
-              'Entre na sua conta de assinante para liberar a biblioteca completa.',
-              textAlign: TextAlign.center,
-            ),
-            const SizedBox(height: 16),
-            FilledButton(
-              onPressed: () => _abrirLoginAssinante(context),
-              child: const Text('Entrar como assinante'),
-            ),
-            const SizedBox(height: 8),
-            TextButton(
-              onPressed: () => Navigator.of(context).pop(),
-              child: const Text('Voltar'),
-            ),
-          ],
-        ),
-      ),
     );
   }
 

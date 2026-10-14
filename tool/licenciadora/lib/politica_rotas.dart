@@ -79,6 +79,12 @@ RouteAccess routeAccessFor(ServiceMode mode, String method, String path) {
   if (method == 'POST' && path == '/api/leads') {
     return const RouteAccess.anonymous();
   }
+  if (method == 'GET' && path == '/api/editais-premium-gratis') {
+    return const RouteAccess.anonymous();
+  }
+  if ((method == 'GET' || method == 'POST') && path == '/api/premium/cota') {
+    return const RouteAccess.anonymous();
+  }
 
   if (mode == ServiceMode.public || mode == ServiceMode.combined) {
     if (method == 'GET' && !path.startsWith('/api/')) {

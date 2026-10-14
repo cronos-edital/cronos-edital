@@ -160,6 +160,14 @@ class BancoLicencas {
       UNIQUE (link_fonte)
     )''',
       "CREATE INDEX IF NOT EXISTS editais_candidatos_status_idx ON editais_candidatos(status, criado_em DESC)",
+      '''
+    CREATE TABLE IF NOT EXISTS uso_premium_gratuito (
+      device_code TEXT NOT NULL,
+      mes_referencia TEXT NOT NULL,
+      edital_id TEXT NOT NULL,
+      criado_em TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+      PRIMARY KEY (device_code, mes_referencia, edital_id)
+    )''',
     ];
     for (final statement in statements) {
       await _pool.execute(statement);
@@ -661,6 +669,59 @@ class BancoLicencas {
       parameters: {'id': id, 'editalId': editalId},
     );
     return edital;
+  }
+
+  /// Consulta quantos editais Premium distintos este aparelho já usou da
+  /// cota gratuita no mês de referência (formato `AAAA-MM`, calculado em
+  /// UTC pra bater com `criado_em`).
+  Future<int> contarUsoPremiumGratuito({
+    required String deviceCode,
+    required String mesReferencia,
+  }) async {
+    final rows = await _rows(
+      '''SELECT COUNT(*) AS total FROM uso_premium_gratuito
+        WHERE device_code = @deviceCode AND mes_referencia = @mes''',
+      {'deviceCode': deviceCode, 'mes': mesReferencia},
+    );
+    return (rows.single['total'] as int?) ?? 0;
+  }
+
+  /// Registra o consumo de um edital Premium pela cota gratuita, se ainda
+  /// houver cota disponível no mês. `ON CONFLICT DO NOTHING` torna reabrir
+  /// o mesmo edital um no-op -- não consome a cota de novo.
+  ///
+  /// Retorna `true` quando o consumo foi permitido (cota livre ou edital já
+  /// usado antes), `false` quando a cota do mês já foi esgotada.
+  Future<bool> registrarUsoPremiumGratuito({
+    required String deviceCode,
+    required String editalId,
+    required String mesReferencia,
+    required int limiteMensal,
+  }) async {
+    final usados = await contarUsoPremiumGratuito(
+      deviceCode: deviceCode,
+      mesReferencia: mesReferencia,
+    );
+    final jaUsado = await _rows(
+      '''SELECT 1 FROM uso_premium_gratuito
+        WHERE device_code = @deviceCode AND mes_referencia = @mes
+          AND edital_id = @editalId''',
+      {'deviceCode': deviceCode, 'mes': mesReferencia, 'editalId': editalId},
+    );
+    if (jaUsado.isEmpty && usados >= limiteMensal) return false;
+
+    await _pool.execute(
+      Sql.named('''INSERT INTO uso_premium_gratuito
+        (device_code, mes_referencia, edital_id)
+        VALUES (@deviceCode, @mes, @editalId)
+        ON CONFLICT (device_code, mes_referencia, edital_id) DO NOTHING'''),
+      parameters: {
+        'deviceCode': deviceCode,
+        'mes': mesReferencia,
+        'editalId': editalId,
+      },
+    );
+    return true;
   }
 
   Future<List<Map<String, Object?>>> listarDestinatariosDeNotificacao() =>
