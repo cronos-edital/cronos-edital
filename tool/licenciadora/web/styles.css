@@ -1,21 +1,29 @@
 /* Identidade visual do Cronos Edital sobre o layout do AdminLTE 4.
    Bootstrap e AdminLTE já fornecem grid, cards, formulários e menu; aqui ficam
-   apenas as cores e os poucos ajustes que nenhum dos dois define. */
+   apenas as cores e os poucos ajustes que nenhum dos dois define.
+   Paleta igual à do site/app: navy escuro + laranja de destaque. */
 
 :root {
-  --ce-ink: #12231e;
-  --ce-green: #167052;
-  --ce-green-dark: #0f2922;
-  --ce-mint: #d4f69a;
-  --ce-line: #dce7e1;
+  --ce-ink: #141a2e;
+  --ce-navy: #0f1b33;
+  --ce-navy-dark: #0b1427;
+  --ce-orange: #fb7a24;
+  --ce-orange-dark: #e4650f;
+  --ce-line: #e3e7f0;
+  --ce-muted: #64748b;
 }
 
 body {
   color: var(--ce-ink);
+  background-color: #f4f6fb;
 }
 
 .app-sidebar {
-  background-color: var(--ce-green-dark) !important;
+  background-color: var(--ce-navy) !important;
+}
+
+.app-header {
+  border-bottom: 1px solid var(--ce-line);
 }
 
 .sidebar-brand .brand-link {
@@ -33,36 +41,37 @@ body {
   width: 2rem;
   height: 2rem;
   border-radius: 0.5rem;
-  background: var(--ce-mint);
-  color: var(--ce-green-dark);
+  background: var(--ce-orange);
+  color: var(--ce-navy-dark);
   font: 700 1.1rem Georgia, serif;
 }
 
 .app-sidebar .sidebar-menu .nav-link {
-  color: rgba(255, 255, 255, 0.78);
+  color: rgba(255, 255, 255, 0.75);
 }
 
 .app-sidebar .sidebar-menu .nav-link:hover {
   color: #fff;
-  background-color: rgba(212, 246, 154, 0.12);
+  background-color: rgba(251, 122, 36, 0.14);
 }
 
 .app-sidebar .sidebar-menu .nav-link.active {
-  color: var(--ce-green-dark);
-  background-color: var(--ce-mint);
+  color: #fff;
+  background-color: var(--ce-orange);
 }
 
 .app-sidebar .sidebar-menu .nav-treeview {
-  background-color: rgba(0, 0, 0, 0.18);
+  background-color: rgba(0, 0, 0, 0.22);
 }
 
 .app-sidebar .sidebar-menu .nav-treeview .nav-link {
-  color: rgba(255, 255, 255, 0.68);
+  color: rgba(255, 255, 255, 0.65);
 }
 
 .app-sidebar .sidebar-menu .nav-treeview .nav-link.active {
-  color: var(--ce-mint);
+  color: var(--ce-orange);
   background-color: transparent;
+  font-weight: 600;
 }
 
 .app-content-header .eyebrow {
@@ -70,33 +79,47 @@ body {
   font-weight: 600;
   letter-spacing: 0.14em;
   text-transform: uppercase;
-  color: var(--ce-green);
+  color: var(--ce-orange-dark);
 }
 
 .app-content-header h1 {
   font-weight: 700;
   letter-spacing: -0.02em;
+  color: var(--ce-navy-dark);
 }
 
 .btn-primary {
-  --bs-btn-bg: var(--ce-green);
-  --bs-btn-border-color: var(--ce-green);
-  --bs-btn-hover-bg: var(--ce-green-dark);
-  --bs-btn-hover-border-color: var(--ce-green-dark);
-  --bs-btn-active-bg: var(--ce-green-dark);
-  --bs-btn-active-border-color: var(--ce-green-dark);
+  --bs-btn-bg: var(--ce-orange);
+  --bs-btn-border-color: var(--ce-orange);
+  --bs-btn-hover-bg: var(--ce-orange-dark);
+  --bs-btn-hover-border-color: var(--ce-orange-dark);
+  --bs-btn-active-bg: var(--ce-orange-dark);
+  --bs-btn-active-border-color: var(--ce-orange-dark);
 }
 
 .card {
-  border-color: var(--ce-line);
+  border: 1px solid var(--ce-line);
+  border-radius: 0.6rem;
+  box-shadow: 0 1px 2px rgba(15, 27, 51, 0.04);
 }
 
 .card-title {
+  float: none;
   font-weight: 700;
+  color: var(--ce-navy-dark);
+}
+
+.card-header {
+  display: block;
+}
+
+.card-header .card-title {
+  display: block;
+  margin-bottom: 0.25rem;
 }
 
 .card-subtitle {
-  color: #6b7d76;
+  color: var(--ce-muted);
 }
 
 .user-meta {
@@ -108,7 +131,7 @@ body {
 
 .history-empty {
   margin: 0;
-  color: #6b7d76;
+  color: var(--ce-muted);
 }
 
 .form-message {
@@ -122,7 +145,7 @@ body {
 }
 
 .form-message.is-success {
-  color: var(--ce-green);
+  color: var(--ce-orange-dark);
 }
 
 .premium-grid {
@@ -134,11 +157,67 @@ body {
 .edital-fallback {
   height: 8rem;
   border-bottom: 1px solid var(--ce-line);
-  color: #6b7d76;
+  color: var(--ce-muted);
   font-weight: 600;
 }
 
 .edital-card,
 .user-card {
   overflow: hidden;
+}
+
+/* Cartões de estatística no topo da Fila de Editais (padrão AdminLTE "small-box") */
+.stat-row {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(10rem, 1fr));
+  gap: 0.75rem;
+  margin-bottom: 1.5rem;
+}
+
+.small-box {
+  position: relative;
+  border-radius: 0.6rem;
+  padding: 1rem 1.1rem;
+  color: #fff;
+  overflow: hidden;
+  box-shadow: 0 2px 6px rgba(15, 27, 51, 0.12);
+}
+
+.small-box .small-box-icon {
+  position: absolute;
+  top: 0.6rem;
+  right: 0.8rem;
+  font-size: 1.8rem;
+  opacity: 0.35;
+}
+
+.small-box .small-box-value {
+  font-size: 1.75rem;
+  font-weight: 700;
+  line-height: 1.1;
+}
+
+.small-box .small-box-label {
+  font-size: 0.75rem;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  opacity: 0.9;
+}
+
+.small-box.bg-navy { background: var(--ce-navy); }
+.small-box.bg-orange { background: var(--ce-orange); }
+.small-box.bg-slate { background: #475569; }
+.small-box.bg-teal { background: #0d9488; }
+
+/* Cartão de candidato a edital: título + resumo + badge de fonte à direita,
+   campos de revisão e botões aprovar/rejeitar na mesma linha. */
+.candidate-card {
+  border-left: 3px solid var(--ce-orange);
+}
+
+.candidate-card .badge-fonte {
+  background-color: var(--ce-navy);
+  color: #fff;
+  font-weight: 600;
+  text-transform: capitalize;
 }
