@@ -413,6 +413,34 @@ Future<void> _responder(
     if (request.method == 'GET' && request.uri.path == '/api/admin/leads.csv') {
       return await _csvResponse(request, await banco.listarLeads());
     }
+    if (request.method == 'GET' &&
+        request.uri.path == '/api/admin/editais-candidatos') {
+      return await _jsonResponse(
+        request,
+        200,
+        await banco.listarCandidatosEdital(),
+      );
+    }
+    final acaoCandidato = _acaoCandidatoId(request.uri.path);
+    if (request.method == 'POST' && acaoCandidato != null) {
+      final (id, acao) = acaoCandidato;
+      if (acao == 'rejeitar') {
+        await banco.rejeitarCandidatoEdital(id);
+        return await _jsonResponse(request, 200, {'ok': true});
+      }
+      final data = await _json(request);
+      final titulo = (data['titulo'] as String? ?? '').trim();
+      final orgao = (data['orgao'] as String? ?? '').trim();
+      if (titulo.isEmpty) {
+        throw const FormatException('Informe o título do edital.');
+      }
+      final edital = await banco.aprovarCandidatoEdital(
+        id,
+        tituloFinal: titulo,
+        orgao: orgao,
+      );
+      return await _jsonResponse(request, 200, edital);
+    }
     return await _jsonResponse(request, 403, {'erro': 'Acesso não permitido.'});
   } on FormatException catch (error) {
     return await _jsonResponse(request, 400, {'erro': error.message});
@@ -652,6 +680,17 @@ String _contentType(String path) => switch (path.split('.').last) {
   'js' => 'application/javascript; charset=utf-8',
   _ => 'text/html; charset=utf-8',
 };
+
+/// Extrai `(id, aprovar|rejeitar)` de
+/// `/api/admin/editais-candidatos/<id>/<acao>`, ou `null` se o caminho não
+/// casar com esse padrão.
+(int, String)? _acaoCandidatoId(String path) {
+  final match = RegExp(
+    r'^/api/admin/editais-candidatos/([0-9]+)/(aprovar|rejeitar)$',
+  ).firstMatch(path);
+  if (match == null) return null;
+  return (int.parse(match.group(1)!), match.group(2)!);
+}
 
 /// Responde ao preflight CORS de `/api/leads`. Só a origem conhecida da
 /// landing page recebe o cabeçalho; qualquer outra origem é ignorada e o

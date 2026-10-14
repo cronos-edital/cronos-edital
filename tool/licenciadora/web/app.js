@@ -9,6 +9,7 @@ const PAGINAS = {
   '#/admin/cadastro-editais': {titulo: 'Cadastrar edital', eyebrow: 'ADMINISTRAÇÃO', papeis: ['ADMIN']},
   '#/admin/configuracoes': {titulo: 'Configurações', eyebrow: 'ADMINISTRAÇÃO', papeis: ['ADMIN']},
   '#/admin/leads': {titulo: 'Leads de Marketing', eyebrow: 'ADMINISTRAÇÃO', papeis: ['ADMIN']},
+  '#/admin/editais-candidatos': {titulo: 'Fila de Editais', eyebrow: 'ADMINISTRAÇÃO', papeis: ['ADMIN']},
   '#/user/licenca': {titulo: 'Minha licença', eyebrow: 'MINHA CONTA', papeis: ['USUARIO']},
   '#/user/editais': {titulo: 'Editais Premium', eyebrow: 'MINHA CONTA', papeis: ['USUARIO']},
 };
@@ -83,6 +84,7 @@ function aplicarRota() {
   if (rotaAtual() === '#/admin/cadastro-editais') loadEditaisCadastrados();
   if (rotaAtual() === '#/admin/configuracoes') loadConfiguracoes();
   if (rotaAtual() === '#/admin/leads') loadLeads();
+  if (rotaAtual() === '#/admin/editais-candidatos') loadEditaisCandidatos();
   if (rotaAtual() === '#/user/licenca') loadLicense();
   if (rotaAtual() === '#/user/editais') loadPremiumEditais('#premium-editais', '#premium-message');
 }
@@ -643,6 +645,100 @@ function cartaoLead(lead) {
   body.append(meta);
   item.append(body);
   return item;
+}
+
+// Fila de editais candidatos -------------------------------------------
+
+async function loadEditaisCandidatos() {
+  const container = $('#editais-candidatos');
+  message('#editais-candidatos-message', 'Carregando fila...');
+  try {
+    const candidatos = await api('/api/admin/editais-candidatos');
+    container.replaceChildren();
+    if (!candidatos.length) {
+      container.innerHTML = '<p class="history-empty">Nenhum candidato pendente. O buscador roda a cada poucas horas.</p>';
+      message('#editais-candidatos-message', '');
+      return;
+    }
+    candidatos.forEach((c) => container.append(cartaoCandidatoEdital(c)));
+    message('#editais-candidatos-message', `${candidatos.length} pendente(s).`);
+  } catch (error) {
+    message('#editais-candidatos-message', error.message, true);
+  }
+}
+
+function cartaoCandidatoEdital(candidato) {
+  const item = document.createElement('article');
+  item.className = 'card user-card mb-3';
+  const body = document.createElement('div');
+  body.className = 'card-body';
+
+  const header = document.createElement('div');
+  header.className = 'd-flex justify-content-between align-items-start gap-3';
+  const identity = document.createElement('div');
+  const titulo = document.createElement('a');
+  titulo.className = 'card-title h6 mb-1 d-block';
+  titulo.href = candidato.link_fonte;
+  titulo.target = '_blank';
+  titulo.rel = 'noopener noreferrer';
+  titulo.textContent = candidato.titulo;
+  identity.append(titulo);
+  if (candidato.resumo) {
+    const resumo = document.createElement('small');
+    resumo.className = 'text-body-secondary';
+    resumo.textContent = candidato.resumo;
+    identity.append(resumo);
+  }
+  header.append(identity, badge(candidato.fonte));
+  body.append(header);
+
+  const meta = document.createElement('div');
+  meta.className = 'user-meta mt-3';
+  if (candidato.publicado_em) meta.append(badge(candidato.publicado_em));
+  meta.append(badge(new Date(candidato.criado_em).toLocaleDateString('pt-BR')));
+  body.append(meta);
+
+  const form = document.createElement('div');
+  form.className = 'd-flex gap-2 mt-3 flex-wrap';
+  const tituloInput = document.createElement('input');
+  tituloInput.className = 'form-control form-control-sm';
+  tituloInput.placeholder = 'Título final do edital';
+  tituloInput.value = candidato.titulo;
+  tituloInput.style.flex = '1 1 240px';
+  const orgaoInput = document.createElement('input');
+  orgaoInput.className = 'form-control form-control-sm';
+  orgaoInput.placeholder = 'Órgão';
+  orgaoInput.style.flex = '1 1 160px';
+  form.append(tituloInput, orgaoInput);
+  body.append(form);
+
+  const acoes = document.createElement('div');
+  acoes.className = 'd-flex gap-2 mt-3';
+  const aprovar = document.createElement('button');
+  aprovar.className = 'btn btn-sm btn-success';
+  aprovar.textContent = 'Aprovar';
+  aprovar.addEventListener('click', () => acaoCandidatoEdital(candidato.id, 'aprovar', {
+    titulo: tituloInput.value.trim(),
+    orgao: orgaoInput.value.trim(),
+  }));
+  const rejeitar = document.createElement('button');
+  rejeitar.className = 'btn btn-sm btn-outline-danger';
+  rejeitar.textContent = 'Rejeitar';
+  rejeitar.addEventListener('click', () => acaoCandidatoEdital(candidato.id, 'rejeitar'));
+  acoes.append(aprovar, rejeitar);
+  body.append(acoes);
+
+  item.append(body);
+  return item;
+}
+
+async function acaoCandidatoEdital(id, acao, corpo = {}) {
+  try {
+    await api(`/api/admin/editais-candidatos/${id}/${acao}`, {method: 'POST', body: JSON.stringify(corpo)});
+    await loadEditaisCandidatos();
+  } catch (error) {
+    message('#editais-candidatos-message', error.message, true);
+  }
 }
 
 (async () => {

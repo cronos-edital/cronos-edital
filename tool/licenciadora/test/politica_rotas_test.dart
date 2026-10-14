@@ -230,4 +230,33 @@ void main() {
       expect(publico.isDenied, isTrue, reason: '$rota bloqueada no público');
     }
   });
+
+  test('exige ADMIN para a fila de editais candidatos', () {
+    for (final rota in <(String, String)>[
+      ('GET', '/api/admin/editais-candidatos'),
+      ('POST', '/api/admin/editais-candidatos/42/aprovar'),
+      ('POST', '/api/admin/editais-candidatos/42/rejeitar'),
+    ]) {
+      final admin = routeAccessFor(ServiceMode.combined, rota.$1, rota.$2);
+      final publico = routeAccessFor(ServiceMode.public, rota.$1, rota.$2);
+
+      expect(admin.requiresSession, isTrue, reason: '$rota requer sessão');
+      expect(admin.allowsRole('ADMIN'), isTrue, reason: '$rota permite admin');
+      expect(
+        admin.allowsRole('USUARIO'),
+        isFalse,
+        reason: '$rota bloqueia assinante',
+      );
+      expect(publico.isDenied, isTrue, reason: '$rota bloqueada no público');
+    }
+    // Sem dígitos no id não deve casar com a rota de ação.
+    expect(
+      routeAccessFor(
+        ServiceMode.combined,
+        'POST',
+        '/api/admin/editais-candidatos/abc/aprovar',
+      ).isDenied,
+      isTrue,
+    );
+  });
 }

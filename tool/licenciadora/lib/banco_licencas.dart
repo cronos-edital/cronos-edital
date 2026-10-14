@@ -145,6 +145,21 @@ class BancoLicencas {
       criado_em TIMESTAMPTZ NOT NULL DEFAULT NOW()
     )''',
       'CREATE INDEX IF NOT EXISTS leads_marketing_criado_em_idx ON leads_marketing(criado_em DESC)',
+      '''
+    CREATE TABLE IF NOT EXISTS editais_candidatos (
+      id BIGSERIAL PRIMARY KEY,
+      titulo TEXT NOT NULL,
+      resumo TEXT NOT NULL DEFAULT '',
+      link_fonte TEXT NOT NULL,
+      fonte TEXT NOT NULL,
+      publicado_em TEXT NOT NULL DEFAULT '',
+      status TEXT NOT NULL DEFAULT 'pendente',
+      edital_id TEXT REFERENCES editais(id),
+      criado_em TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+      revisado_em TIMESTAMPTZ,
+      UNIQUE (link_fonte)
+    )''',
+      "CREATE INDEX IF NOT EXISTS editais_candidatos_status_idx ON editais_candidatos(status, criado_em DESC)",
     ];
     for (final statement in statements) {
       await _pool.execute(statement);
@@ -554,6 +569,99 @@ class BancoLicencas {
     FROM leads_marketing
     ORDER BY criado_em DESC
   ''');
+
+  /// Insere um candidato achado pelo buscador de editais. Ignora
+  /// silenciosamente duplicatas pelo mesmo link_fonte (`ON CONFLICT DO
+  /// NOTHING`) -- o buscador roda a cada poucas horas e vai re-achar os
+  /// mesmos itens enquanto estiverem em cartaz na fonte.
+  /// Retorna true quando um registro novo foi de fato inserido.
+  Future<bool> registrarCandidatoEdital({
+    required String titulo,
+    required String resumo,
+    required String linkFonte,
+    required String fonte,
+    required String publicadoEm,
+  }) async {
+    final rows = await _rows(
+      '''INSERT INTO editais_candidatos
+        (titulo, resumo, link_fonte, fonte, publicado_em)
+        VALUES (@titulo, @resumo, @linkFonte, @fonte, @publicadoEm)
+        ON CONFLICT (link_fonte) DO NOTHING
+        RETURNING id''',
+      {
+        'titulo': titulo.trim(),
+        'resumo': resumo.trim(),
+        'linkFonte': linkFonte.trim(),
+        'fonte': fonte,
+        'publicadoEm': publicadoEm.trim(),
+      },
+    );
+    return rows.isNotEmpty;
+  }
+
+  Future<List<Map<String, Object?>>> listarCandidatosEdital({
+    String status = 'pendente',
+  }) => _rows(
+    '''SELECT id, titulo, resumo, link_fonte, fonte, publicado_em, status,
+        criado_em
+      FROM editais_candidatos
+      WHERE status = @status
+      ORDER BY criado_em DESC''',
+    {'status': status},
+  );
+
+  /// Marca um candidato como rejeitado. Não some da tabela -- mantém
+  /// histórico para o link não ser re-sugerido indefinidamente (o buscador
+  /// não insere de novo porque `link_fonte` já existe).
+  Future<void> rejeitarCandidatoEdital(int id) => _pool.execute(
+    Sql.named('''UPDATE editais_candidatos
+      SET status = 'rejeitado', revisado_em = NOW()
+      WHERE id = @id'''),
+    parameters: {'id': id},
+  );
+
+  /// Aprova um candidato: cria o registro em `editais` (sem arquivo/imagem
+  /// ainda -- o admin completa esses campos depois pela tela de cadastro,
+  /// usando o link_fonte como referência) e amarra o candidato ao edital
+  /// criado para auditoria.
+  Future<Map<String, Object?>> aprovarCandidatoEdital(
+    int id, {
+    required String tituloFinal,
+    required String orgao,
+  }) async {
+    final candidatoRows = await _rows(
+      'SELECT link_fonte FROM editais_candidatos WHERE id = @id',
+      {'id': id},
+    );
+    if (candidatoRows.isEmpty) {
+      throw StateError('Candidato $id não encontrado.');
+    }
+    final linkFonte = candidatoRows.single['link_fonte'] as String;
+    final editalId = 'candidato-$id';
+    final edital = await salvarEdital(
+      {
+        'titulo': tituloFinal,
+        'orgao': orgao,
+        'banca': '',
+        'cargo': '',
+        'ano': DateTime.now().year,
+        'descricao': 'Fonte: $linkFonte',
+        'pasta': '',
+        'arquivo': '',
+        'imagem': '',
+        'premium': true,
+      },
+      id: editalId,
+      criadoEm: DateTime.now().toUtc(),
+    );
+    await _pool.execute(
+      Sql.named('''UPDATE editais_candidatos
+        SET status = 'aprovado', revisado_em = NOW(), edital_id = @editalId
+        WHERE id = @id'''),
+      parameters: {'id': id, 'editalId': editalId},
+    );
+    return edital;
+  }
 
   Future<List<Map<String, Object?>>> listarDestinatariosDeNotificacao() =>
       _rows('''SELECT u.id, u.nome, u.email, d.device_hash

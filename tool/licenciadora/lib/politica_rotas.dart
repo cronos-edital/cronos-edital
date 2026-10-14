@@ -143,6 +143,12 @@ RouteAccess routeAccessFor(ServiceMode mode, String method, String path) {
       (path == '/api/admin/leads' || path == '/api/admin/leads.csv')) {
     return const RouteAccess.authenticated({'ADMIN'});
   }
+  if (method == 'GET' && path == '/api/admin/editais-candidatos') {
+    return const RouteAccess.authenticated({'ADMIN'});
+  }
+  if (method == 'POST' && _acaoCandidato(path)) {
+    return const RouteAccess.authenticated({'ADMIN'});
+  }
   return const RouteAccess.denied();
 }
 
@@ -162,3 +168,8 @@ bool _leituraDeNotificacao(String path) => RegExp(
 /// `true` para `/api/admin/editais/<id>` com identificador de edital.
 bool _edital(String path) =>
     RegExp(r'^/api/admin/editais/[a-z0-9-]+$').hasMatch(path);
+
+/// `true` para `/api/admin/editais-candidatos/<id>/aprovar` ou `/rejeitar`.
+bool _acaoCandidato(String path) => RegExp(
+  r'^/api/admin/editais-candidatos/[0-9]+/(aprovar|rejeitar)$',
+).hasMatch(path);
