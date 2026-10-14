@@ -34,6 +34,16 @@ abstract interface class AdminRepository {
   Future<List<Map<String, Object?>>> listarEditaisPremium();
   Future<Map<String, Object?>?> salvarEdital(Map<String, Object?> edital);
   Future<void> excluirEdital(String id);
+
+  /// Candidatos achados pelo buscador automático, aguardando revisão manual
+  /// antes de entrar no catálogo Premium.
+  Future<List<Map<String, Object?>>> listarCandidatosEdital();
+  Future<void> aprovarCandidatoEdital(
+    int id, {
+    required String titulo,
+    required String orgao,
+  });
+  Future<void> rejeitarCandidatoEdital(int id);
 }
 
 class SessaoInvalida implements Exception {

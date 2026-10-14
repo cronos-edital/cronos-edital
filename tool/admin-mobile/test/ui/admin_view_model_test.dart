@@ -227,6 +227,9 @@ class FakeAdminRepository implements AdminRepository {
   int logoutCalls = 0;
   int releaseCalls = 0;
   int notificationCalls = 0;
+  List<Map<String, Object?>> candidatosEdital = <Map<String, Object?>>[];
+  final candidatosAprovados = <(int, String, String)>[];
+  final candidatosRejeitados = <int>[];
 
   @override
   Future<void> ativarUsuario(int id, {required bool ativo}) async {
@@ -351,5 +354,29 @@ class FakeAdminRepository implements AdminRepository {
   Future<AdminUser?> verificarSessao() async {
     if (sessionError != null) throw sessionError!;
     return sessionResult;
+  }
+
+  @override
+  Future<List<Map<String, Object?>>> listarCandidatosEdital() async =>
+      candidatosEdital;
+
+  @override
+  Future<void> aprovarCandidatoEdital(
+    int id, {
+    required String titulo,
+    required String orgao,
+  }) async {
+    candidatosAprovados.add((id, titulo, orgao));
+    candidatosEdital = candidatosEdital
+        .where((candidato) => candidato['id'] != id)
+        .toList();
+  }
+
+  @override
+  Future<void> rejeitarCandidatoEdital(int id) async {
+    candidatosRejeitados.add(id);
+    candidatosEdital = candidatosEdital
+        .where((candidato) => candidato['id'] != id)
+        .toList();
   }
 }

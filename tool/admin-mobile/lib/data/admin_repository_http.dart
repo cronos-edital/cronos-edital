@@ -114,6 +114,27 @@ class AdminRepositoryHttp implements AdminRepository {
     await _send('DELETE', '/api/admin/editais/$id');
   }
 
+  @override
+  Future<List<Map<String, Object?>>> listarCandidatosEdital() async =>
+      _list(await _send('GET', '/api/admin/editais-candidatos'));
+
+  @override
+  Future<void> aprovarCandidatoEdital(
+    int id, {
+    required String titulo,
+    required String orgao,
+  }) async {
+    await _send('POST', '/api/admin/editais-candidatos/$id/aprovar', {
+      'titulo': titulo,
+      'orgao': orgao,
+    });
+  }
+
+  @override
+  Future<void> rejeitarCandidatoEdital(int id) async {
+    await _send('POST', '/api/admin/editais-candidatos/$id/rejeitar');
+  }
+
   Future<Object?> _send(
     String method,
     String path, [

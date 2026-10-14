@@ -21,7 +21,7 @@ void main() {
   });
 
   testWidgets(
-    'shows Users, Premium and Settings after an administrative session',
+    'shows Users, Fila, Premium and Settings after an administrative session',
     (tester) async {
       final viewModel = AdminViewModel(
         _AppRepository(
@@ -39,6 +39,7 @@ void main() {
       await tester.pumpAndSettle();
 
       expect(find.text('Usuários'), findsWidgets);
+      expect(find.text('Fila'), findsOneWidget);
       expect(find.text('Premium'), findsOneWidget);
       expect(find.text('Configurações'), findsOneWidget);
       expect(find.textContaining('endpoint', findRichText: true), findsNothing);
@@ -184,4 +185,18 @@ class _AppRepository implements AdminRepository {
 
   @override
   Future<AdminUser?> verificarSessao() async => session;
+
+  @override
+  Future<List<Map<String, Object?>>> listarCandidatosEdital() async =>
+      <Map<String, Object?>>[];
+
+  @override
+  Future<void> aprovarCandidatoEdital(
+    int id, {
+    required String titulo,
+    required String orgao,
+  }) async {}
+
+  @override
+  Future<void> rejeitarCandidatoEdital(int id) async {}
 }
