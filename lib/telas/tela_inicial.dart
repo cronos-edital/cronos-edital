@@ -1,9 +1,7 @@
 import 'package:flutter/material.dart';
-import 'package:tracker_editais/l10n/app_localizations.dart';
 
 import '../db/app_storage.dart';
 import '../domain/models/concurso_resumo.dart';
-import '../servicos/premium_gate.dart';
 import '../servicos/streak_service.dart';
 import '../servicos/indicador_produtividade_service.dart';
 import '../servicos/recordes_pessoais_service.dart';
@@ -19,7 +17,6 @@ import '../theme_controller.dart';
 import 'tela_editais_premium.dart';
 import 'tela_notificacoes_editais.dart';
 import '../controllers/tela_inicial_controller.dart';
-import '../widgets/paywall_sheet.dart';
 import '../widgets/tela_inicial/concurso_card.dart';
 import '../widgets/tela_inicial/ciclo_estudos_card.dart';
 import '../widgets/tela_inicial/destaques_card.dart';
@@ -257,11 +254,8 @@ class _TelaInicialMobileState extends State<TelaInicialMobile> {
   Future<void> _abrirCadastroEdital(BuildContext context) async {
     if (_carregando) return;
 
-    if (!PremiumGate.instance.canAddEdital(_totalConcursos)) {
-      await PaywallSheet.show(context);
-      return;
-    }
-
+    // Cadastro manual de edital nunca é limitado -- só o acesso ao
+    // catálogo Premium tem cota (3 editais Premium/mês no plano Free).
     final resultado = await Navigator.push(
       context,
       MaterialPageRoute(
@@ -372,7 +366,6 @@ class _TelaInicialMobileState extends State<TelaInicialMobile> {
             const SizedBox(height: 32),
             _cabecalhoConcursos(tema, onSurface),
             const SizedBox(height: 12),
-            _contadorEditaisFree(tema),
             SizedBox(
               width: double.infinity,
               child: ElevatedButton.icon(
@@ -398,25 +391,6 @@ class _TelaInicialMobileState extends State<TelaInicialMobile> {
           ],
         ),
       ),
-    );
-  }
-
-  Widget _contadorEditaisFree(ThemeData tema) {
-    return ValueListenableBuilder<bool>(
-      valueListenable: PremiumGate.instance.premiumNotifier,
-      builder: (context, isPremium, _) {
-        if (_carregando || isPremium) return const SizedBox.shrink();
-
-        return Padding(
-          padding: const EdgeInsets.only(bottom: 8),
-          child: Text(
-            AppLocalizations.of(
-              context,
-            ).freeEditalUsage(_totalConcursos, PremiumGate.freeEditalLimit),
-            style: tema.textTheme.bodySmall?.copyWith(color: Colors.grey),
-          ),
-        );
-      },
     );
   }
 
