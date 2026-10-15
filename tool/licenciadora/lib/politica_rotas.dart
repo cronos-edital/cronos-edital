@@ -152,6 +152,9 @@ RouteAccess routeAccessFor(ServiceMode mode, String method, String path) {
   if (method == 'GET' && path == '/api/admin/editais-candidatos') {
     return const RouteAccess.authenticated({'ADMIN'});
   }
+  if (method == 'GET' && path == '/api/admin/editais-candidatos/estatisticas') {
+    return const RouteAccess.authenticated({'ADMIN'});
+  }
   if (method == 'POST' && _acaoCandidato(path)) {
     return const RouteAccess.authenticated({'ADMIN'});
   }

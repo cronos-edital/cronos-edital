@@ -618,6 +618,16 @@ class BancoLicencas {
     {'status': status},
   );
 
+  /// Quantos candidatos o buscador automático já capturou, agrupado por
+  /// status (pendente/aprovado/rejeitado) e fonte. Usado só pra relatório
+  /// administrativo -- não tem rota pública.
+  Future<List<Map<String, Object?>>> estatisticasCandidatosEdital() =>
+      _rows('''SELECT status, fonte, COUNT(*) AS total,
+        MIN(criado_em) AS primeiro_em, MAX(criado_em) AS ultimo_em
+      FROM editais_candidatos
+      GROUP BY status, fonte
+      ORDER BY status, total DESC''');
+
   /// Marca um candidato como rejeitado. Não some da tabela -- mantém
   /// histórico para o link não ser re-sugerido indefinidamente (o buscador
   /// não insere de novo porque `link_fonte` já existe).
