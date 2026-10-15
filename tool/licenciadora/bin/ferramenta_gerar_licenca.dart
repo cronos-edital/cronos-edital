@@ -498,6 +498,14 @@ Future<void> _responder(
         await banco.listarCandidatosEdital(),
       );
     }
+    if (request.method == 'GET' &&
+        request.uri.path == '/api/admin/editais-candidatos/estatisticas') {
+      return await _jsonResponse(
+        request,
+        200,
+        await banco.estatisticasCandidatosEdital(),
+      );
+    }
     final acaoCandidato = _acaoCandidatoId(request.uri.path);
     if (request.method == 'POST' && acaoCandidato != null) {
       final (id, acao) = acaoCandidato;

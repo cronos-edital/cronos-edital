@@ -234,6 +234,7 @@ void main() {
   test('exige ADMIN para a fila de editais candidatos', () {
     for (final rota in <(String, String)>[
       ('GET', '/api/admin/editais-candidatos'),
+      ('GET', '/api/admin/editais-candidatos/estatisticas'),
       ('POST', '/api/admin/editais-candidatos/42/aprovar'),
       ('POST', '/api/admin/editais-candidatos/42/rejeitar'),
     ]) {
