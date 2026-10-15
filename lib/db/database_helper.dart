@@ -49,7 +49,7 @@ class DatabaseHelper {
 
     return await openDatabase(
       path,
-      version: 9,
+      version: 10,
       onCreate: _createDB,
       onUpgrade: _upgradeDB,
       onConfigure: (db) async {
@@ -100,6 +100,10 @@ class DatabaseHelper {
     if (oldVersion < 9 && newVersion >= 9) {
       await db.execute('ALTER TABLE concursos ADD COLUMN payload TEXT');
     }
+    if (oldVersion < 10) {
+      await _createQuestoesTable(db);
+      await _createCadernosTable(db);
+    }
   }
 
   Future _createDB(Database db, int version) async {
@@ -146,6 +150,50 @@ class DatabaseHelper {
     await _createDomainRecordsTable(db);
     await _createSettingsTable(db);
     await _createSessionIndexes(db);
+    await _createQuestoesTable(db);
+    await _createCadernosTable(db);
+  }
+
+  /// Banco de questões de concursos cadastradas manualmente pelo usuário
+  /// (issue #34) -- não há fonte licenciada/gerada automaticamente; o
+  /// usuário importa/digita questões de onde já tem assinatura própria.
+  Future<void> _createQuestoesTable(DatabaseExecutor db) async {
+    await db.execute('''
+      CREATE TABLE IF NOT EXISTS questoes (
+        id TEXT PRIMARY KEY,
+        banca TEXT NOT NULL DEFAULT '',
+        ano TEXT NOT NULL DEFAULT '',
+        concurso TEXT NOT NULL DEFAULT '',
+        materia TEXT NOT NULL DEFAULT '',
+        topico TEXT NOT NULL DEFAULT '',
+        enunciado TEXT NOT NULL,
+        alternativas TEXT NOT NULL,
+        gabarito INTEGER NOT NULL,
+        comentario TEXT NOT NULL DEFAULT '',
+        createdAt TEXT
+      )
+    ''');
+    await db.execute(
+      'CREATE INDEX IF NOT EXISTS idx_questoes_filtro '
+      'ON questoes (banca, ano, concurso, materia, topico)',
+    );
+  }
+
+  /// Caderno salvo: um filtro nomeado (banca/ano/concurso/materia/topico)
+  /// que o usuário reabre depois sem reconfigurar os campos.
+  Future<void> _createCadernosTable(DatabaseExecutor db) async {
+    await db.execute('''
+      CREATE TABLE IF NOT EXISTS cadernos (
+        id TEXT PRIMARY KEY,
+        nome TEXT NOT NULL,
+        filtroBanca TEXT NOT NULL DEFAULT '',
+        filtroAno TEXT NOT NULL DEFAULT '',
+        filtroConcurso TEXT NOT NULL DEFAULT '',
+        filtroMateria TEXT NOT NULL DEFAULT '',
+        filtroTopico TEXT NOT NULL DEFAULT '',
+        createdAt TEXT
+      )
+    ''');
   }
 
   Future<void> _createDomainRecordsTable(DatabaseExecutor db) async {

@@ -1,0 +1,131 @@
+import 'dart:convert';
+import 'dart:io';
+
+import 'package:path/path.dart' as p;
+import 'package:path_provider/path_provider.dart';
+
+import '../db/database_helper.dart';
+import 'offline_license.dart';
+
+/// Backup local do banco de questões e cadernos salvos (issue #34),
+/// vinculado ao código do dispositivo/licença atual.
+///
+/// Não há integração direta com a API do Google Drive: isso exigiria um
+/// Client ID OAuth 2.0 registrado no Google Cloud Console (bloqueio de
+/// credenciais, mesma natureza da issue #16 -- ver comentário na #34).
+/// Em vez disso, o backup é gravado como arquivo local e o app oferece
+/// "Enviar para o Google Drive" através do share nativo do Android, que
+/// já inclui o Google Drive como destino quando o app está instalado --
+/// sem precisar de nenhuma credencial própria.
+class BackupLicencaService {
+  BackupLicencaService({
+    DatabaseHelper? db,
+    OfflineLicenseService? licenca,
+    Future<Directory> Function()? resolverDiretorio,
+  }) : _db = db ?? DatabaseHelper.instance,
+       _licenca = licenca ?? OfflineLicenseService.instance,
+       _resolverDiretorio =
+           resolverDiretorio ?? getApplicationDocumentsDirectory;
+
+  final DatabaseHelper _db;
+  final OfflineLicenseService _licenca;
+  final Future<Directory> Function() _resolverDiretorio;
+
+  static const int versaoFormato = 1;
+
+  /// Gera o backup e grava num arquivo local. Retorna o caminho do
+  /// arquivo criado, pronto para ser compartilhado (ex.: pro Google
+  /// Drive) pela tela que chamou este serviço.
+  Future<File> criarBackup() async {
+    final db = await _db.database;
+    final questoes = await db.query('questoes');
+    final cadernos = await db.query('cadernos');
+    final deviceCode = await _licenca.deviceCode();
+
+    final conteudo = <String, Object?>{
+      'versaoFormato': versaoFormato,
+      'deviceCode': deviceCode,
+      'criadoEm': DateTime.now().toUtc().toIso8601String(),
+      'questoes': questoes,
+      'cadernos': cadernos,
+    };
+
+    final diretorio = await _resolverDiretorio();
+    final carimbo = DateTime.now().toUtc().toIso8601String().replaceAll(
+      RegExp(r'[:.]'),
+      '-',
+    );
+    final nomeArquivo =
+        'backup-banco-questoes-${deviceCode.substring(0, 8)}-$carimbo.json';
+    final arquivo = File(p.join(diretorio.path, nomeArquivo));
+    await arquivo.writeAsString(jsonEncode(conteudo));
+    return arquivo;
+  }
+
+  /// Restaura questões e cadernos de um arquivo de backup. Ignora
+  /// silenciosamente registros com `id` já existente (mesma semântica de
+  /// idempotência usada no resto do app) -- restaurar duas vezes o mesmo
+  /// backup não duplica nada.
+  ///
+  /// Lança [FormatException] se o arquivo não for um backup reconhecido
+  /// (versão de formato ausente ou incompatível).
+  Future<ResultadoRestauracao> restaurarBackup(File arquivo) async {
+    final texto = await arquivo.readAsString();
+    final dados = jsonDecode(texto);
+    if (dados is! Map || dados['versaoFormato'] != versaoFormato) {
+      throw const FormatException(
+        'Arquivo não é um backup reconhecido do Banco de Questões.',
+      );
+    }
+
+    final db = await _db.database;
+    var questoesRestauradas = 0;
+    var cadernosRestaurados = 0;
+
+    final questoes = (dados['questoes'] as List?) ?? const [];
+    for (final linha in questoes) {
+      if (linha is! Map) continue;
+      final mapa = Map<String, Object?>.from(linha);
+      final existente = await db.query(
+        'questoes',
+        where: 'id = ?',
+        whereArgs: [mapa['id']],
+      );
+      if (existente.isNotEmpty) continue;
+      await db.insert('questoes', mapa);
+      questoesRestauradas++;
+    }
+
+    final cadernos = (dados['cadernos'] as List?) ?? const [];
+    for (final linha in cadernos) {
+      if (linha is! Map) continue;
+      final mapa = Map<String, Object?>.from(linha);
+      final existente = await db.query(
+        'cadernos',
+        where: 'id = ?',
+        whereArgs: [mapa['id']],
+      );
+      if (existente.isNotEmpty) continue;
+      await db.insert('cadernos', mapa);
+      cadernosRestaurados++;
+    }
+
+    return ResultadoRestauracao(
+      deviceCodeOrigem: dados['deviceCode'] as String? ?? '',
+      questoesRestauradas: questoesRestauradas,
+      cadernosRestaurados: cadernosRestaurados,
+    );
+  }
+}
+
+class ResultadoRestauracao {
+  const ResultadoRestauracao({
+    required this.deviceCodeOrigem,
+    required this.questoesRestauradas,
+    required this.cadernosRestaurados,
+  });
+
+  final String deviceCodeOrigem;
+  final int questoesRestauradas;
+  final int cadernosRestaurados;
+}
