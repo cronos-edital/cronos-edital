@@ -3,9 +3,11 @@
 // Varre fontes publicas (PCI Concursos, Folha Dirigida, Gran Cursos e o
 // Diario Oficial da Uniao) via HTTP simples + parse de HTML -- sem
 // navegador headless, sem JavaScript, baixo consumo de CPU/memoria e
-// execucao rapida. Candidatos novos caem na fila de revisao
-// (`editais_candidatos`, status `pendente`); um admin aprova ou rejeita
-// pelo painel antes de qualquer coisa entrar no catalogo Premium.
+// execucao rapida. Candidatos novos sao aprovados automaticamente pro
+// catalogo Premium (usando o titulo capturado como orgao, sem edicao
+// humana) -- decisao explicita do dono do produto. Duplicata pelo mesmo
+// link ou pelo mesmo titulo nos ultimos 30 dias (ex.: retificacao/
+// prorrogacao do mesmo concurso) e ignorada, nao aprovada de novo.
 //
 // Uso: dart run bin/buscar_editais.dart
 // Variaveis de ambiente: DATABASE_URL (Postgres/Neon, obrigatoria).
@@ -67,14 +69,34 @@ Future<void> main(List<String> args) async {
         totalEncontrados += candidatos.length;
         var novosDaFonte = 0;
         for (final candidato in candidatos) {
-          final inserido = await banco.registrarCandidatoEdital(
+          final idInserido = await banco.registrarCandidatoEdital(
             titulo: candidato.titulo,
             resumo: candidato.resumo,
             linkFonte: candidato.link,
             fonte: fonte,
             publicadoEm: candidato.publicadoEm,
           );
-          if (inserido) novosDaFonte++;
+          if (idInserido != null) {
+            novosDaFonte++;
+            // Aceite automático: sem revisão humana, o título capturado
+            // (hoje só o nome do órgão) também serve de "orgao" no
+            // catálogo. Isolado num try/catch próprio: se a aprovação
+            // falhar para um candidato, ele fica pendente na fila (pronto
+            // pra aprovação manual depois) em vez de travar os demais
+            // candidatos dessa fonte ou da execução inteira.
+            try {
+              await banco.aprovarCandidatoEdital(
+                idInserido,
+                tituloFinal: candidato.titulo,
+                orgao: candidato.titulo,
+              );
+            } on Object catch (error) {
+              stderr.writeln(
+                '$fonte: candidato $idInserido não foi aprovado '
+                'automaticamente ($error) -- segue pendente.',
+              );
+            }
+          }
         }
         totalNovos += novosDaFonte;
         stdout.writeln(
