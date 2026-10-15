@@ -350,6 +350,21 @@ class FakeAdminRepository implements AdminRepository {
     return edital;
   }
 
+  int editarEditalCalls = 0;
+
+  @override
+  Future<Map<String, Object?>?> editarEdital(
+    String id,
+    Map<String, Object?> edital,
+  ) async {
+    editarEditalCalls++;
+    editais = <Map<String, Object?>>[
+      for (final e in editais)
+        if (e['id'] == id) {...e, ...edital} else e,
+    ];
+    return edital;
+  }
+
   @override
   Future<AdminUser?> verificarSessao() async {
     if (sessionError != null) throw sessionError!;

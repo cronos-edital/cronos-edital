@@ -5,16 +5,39 @@ import 'admin_view_model.dart';
 /// Fila de revisão dos editais achados pelo buscador automático. Pensada
 /// pra ser usada no celular, com o administrador em trânsito: aprovar daqui
 /// já publica no catálogo Premium -- não precisa estar no computador.
-class EditaisCandidatosPage extends StatelessWidget {
+class EditaisCandidatosPage extends StatefulWidget {
   const EditaisCandidatosPage({super.key, required this.viewModel});
 
   final AdminViewModel viewModel;
 
   @override
+  State<EditaisCandidatosPage> createState() => _EditaisCandidatosPageState();
+}
+
+class _EditaisCandidatosPageState extends State<EditaisCandidatosPage> {
+  final _buscaController = TextEditingController();
+
+  @override
+  void dispose() {
+    _buscaController.dispose();
+    super.dispose();
+  }
+
+  @override
   Widget build(BuildContext context) {
-    final candidatos = viewModel.state.editaisCandidatos;
+    final busca = _buscaController.text.trim().toLowerCase();
+    final todos = widget.viewModel.state.editaisCandidatos;
+    final candidatos = busca.isEmpty
+        ? todos
+        : todos.where((candidato) {
+            return <String>['titulo', 'resumo'].any(
+              (campo) => ((candidato[campo] as String?) ?? '')
+                  .toLowerCase()
+                  .contains(busca),
+            );
+          }).toList();
     return RefreshIndicator(
-      onRefresh: viewModel.loadEditaisCandidatos,
+      onRefresh: widget.viewModel.loadEditaisCandidatos,
       child: ListView(
         padding: const EdgeInsets.fromLTRB(16, 20, 16, 96),
         children: <Widget>[
@@ -27,13 +50,25 @@ class EditaisCandidatosPage extends StatelessWidget {
             'Candidatos achados pelo buscador automático. Aprove para '
             'publicar no catálogo Premium.',
           ),
-          const SizedBox(height: 20),
+          const SizedBox(height: 16),
+          TextField(
+            controller: _buscaController,
+            decoration: const InputDecoration(
+              labelText: 'Buscar por título ou resumo',
+              prefixIcon: Icon(Icons.search),
+              border: OutlineInputBorder(),
+            ),
+            onChanged: (_) => setState(() {}),
+          ),
+          const SizedBox(height: 16),
           if (candidatos.isEmpty)
-            const _EmptyCandidatos()
+            _EmptyCandidatos(filtrado: busca.isNotEmpty)
           else
             ...candidatos.map(
-              (candidato) =>
-                  _CandidatoCard(candidato: candidato, viewModel: viewModel),
+              (candidato) => _CandidatoCard(
+                candidato: candidato,
+                viewModel: widget.viewModel,
+              ),
             ),
         ],
       ),
@@ -42,12 +77,20 @@ class EditaisCandidatosPage extends StatelessWidget {
 }
 
 class _EmptyCandidatos extends StatelessWidget {
-  const _EmptyCandidatos();
+  const _EmptyCandidatos({this.filtrado = false});
+
+  final bool filtrado;
 
   @override
-  Widget build(BuildContext context) => const Padding(
-    padding: EdgeInsets.symmetric(vertical: 48),
-    child: Center(child: Text('Nenhum candidato pendente no momento.')),
+  Widget build(BuildContext context) => Padding(
+    padding: const EdgeInsets.symmetric(vertical: 48),
+    child: Center(
+      child: Text(
+        filtrado
+            ? 'Nenhum candidato corresponde à busca.'
+            : 'Nenhum candidato pendente no momento.',
+      ),
+    ),
   );
 }
 
