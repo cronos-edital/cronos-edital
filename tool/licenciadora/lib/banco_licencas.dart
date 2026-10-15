@@ -582,14 +582,35 @@ class BancoLicencas {
   /// silenciosamente duplicatas pelo mesmo link_fonte (`ON CONFLICT DO
   /// NOTHING`) -- o buscador roda a cada poucas horas e vai re-achar os
   /// mesmos itens enquanto estiverem em cartaz na fonte.
-  /// Retorna true quando um registro novo foi de fato inserido.
-  Future<bool> registrarCandidatoEdital({
+  ///
+  /// Também ignora um candidato com o **mesmo título**, ainda não
+  /// rejeitado, capturado nos últimos 30 dias -- o buscador hoje só
+  /// captura o nome do órgão como título (sem cargo), então "abre
+  /// concurso" e "retifica concurso"/"prorroga concurso" do mesmo órgão
+  /// chegam como notícias (e links) diferentes, mas são o mesmo concurso
+  /// de verdade. Tratar como duplicata evita entrar 2x na fila e, pior,
+  /// virar 2 editais distintos no catálogo se for aprovado automaticamente.
+  ///
+  /// Retorna o `id` do registro novo, ou `null` se foi ignorado (link já
+  /// existia, ou título duplicado recente).
+  Future<int?> registrarCandidatoEdital({
     required String titulo,
     required String resumo,
     required String linkFonte,
     required String fonte,
     required String publicadoEm,
   }) async {
+    final tituloNormalizado = titulo.trim();
+    final duplicadoPorTitulo = await _rows(
+      '''SELECT id FROM editais_candidatos
+        WHERE status <> 'rejeitado'
+          AND LOWER(titulo) = LOWER(@titulo)
+          AND criado_em > NOW() - INTERVAL '30 days'
+        LIMIT 1''',
+      {'titulo': tituloNormalizado},
+    );
+    if (duplicadoPorTitulo.isNotEmpty) return null;
+
     final rows = await _rows(
       '''INSERT INTO editais_candidatos
         (titulo, resumo, link_fonte, fonte, publicado_em)
@@ -597,14 +618,14 @@ class BancoLicencas {
         ON CONFLICT (link_fonte) DO NOTHING
         RETURNING id''',
       {
-        'titulo': titulo.trim(),
+        'titulo': tituloNormalizado,
         'resumo': resumo.trim(),
         'linkFonte': linkFonte.trim(),
         'fonte': fonte,
         'publicadoEm': publicadoEm.trim(),
       },
     );
-    return rows.isNotEmpty;
+    return rows.isEmpty ? null : rows.single['id'] as int;
   }
 
   Future<List<Map<String, Object?>>> listarCandidatosEdital({
