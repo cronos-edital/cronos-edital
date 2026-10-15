@@ -8,3 +8,13 @@ void logErroTratado(String origem, Object erro, [StackTrace? stackTrace]) {
   debugPrint('[$origem] erro tratado: $erro');
   if (stackTrace != null) debugPrint('$stackTrace');
 }
+
+/// Log padronizado de tempo decorrido de uma etapa, em milissegundos.
+///
+/// Usado pra medir no aparelho real (não no host) etapas que historicamente
+/// já causaram lentidão percebida -- ex.: carregamento dos Editais Premium
+/// (issues #22, #26, #27). Visível via `flutter logs`/DevTools; não é
+/// telemetria remota, fica só no dispositivo.
+void logTempo(String etapa, Duration decorrido) {
+  debugPrint('[tempo] $etapa: ${decorrido.inMilliseconds}ms');
+}
