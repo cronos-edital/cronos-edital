@@ -69,21 +69,25 @@ Future<void> main(List<String> args) async {
         totalEncontrados += candidatos.length;
         var novosDaFonte = 0;
         for (final candidato in candidatos) {
+          final extraido = extrairCargoSalario(candidato.resumo);
           final idInserido = await banco.registrarCandidatoEdital(
             titulo: candidato.titulo,
             resumo: candidato.resumo,
             linkFonte: candidato.link,
             fonte: fonte,
             publicadoEm: candidato.publicadoEm,
+            cargo: extraido.cargo,
+            salario: extraido.salario,
           );
           if (idInserido != null) {
             novosDaFonte++;
             // Aceite automático: sem revisão humana, o título capturado
             // (hoje só o nome do órgão) também serve de "orgao" no
-            // catálogo. Isolado num try/catch próprio: se a aprovação
-            // falhar para um candidato, ele fica pendente na fila (pronto
-            // pra aprovação manual depois) em vez de travar os demais
-            // candidatos dessa fonte ou da execução inteira.
+            // catálogo; cargo/salário herdam o que foi extraído do resumo.
+            // Isolado num try/catch próprio: se a aprovação falhar para um
+            // candidato, ele fica pendente na fila (pronto pra aprovação
+            // manual depois) em vez de travar os demais candidatos dessa
+            // fonte ou da execução inteira.
             try {
               await banco.aprovarCandidatoEdital(
                 idInserido,

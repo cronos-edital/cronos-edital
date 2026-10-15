@@ -16,6 +16,8 @@ void main() {
         'arquivo': 'Analista de Sistemas (TJPI)/edital.json',
         'imagem': 'Analista de Sistemas (TJPI)/capa.png',
         'premium': 'true',
+        'salario': 'R\$ 9.000,00',
+        'materias': 'Português, Direito Administrativo',
       });
 
       expect(edital.id, isNotEmpty);
@@ -25,6 +27,31 @@ void main() {
       expect(edital.arquivoRelativo, 'Analista de Sistemas (TJPI)/edital.json');
       expect(edital.imagemRelativa, 'Analista de Sistemas (TJPI)/capa.png');
       expect(edital.paraMapa()['premium'], 'true');
+      expect(edital.salario, 'R\$ 9.000,00');
+      expect(edital.materias, 'Português, Direito Administrativo');
+    });
+
+    test('idExistente preserva o id ao editar, mesmo com o título mudando', () {
+      final original = EditalRegistro.fromMapa({
+        'titulo': 'Prefeitura de Exemplo',
+        'pasta': 'prefeitura-exemplo',
+      });
+
+      final editado = EditalRegistro.fromMapa({
+        'titulo': 'Prefeitura de Exemplo - Retificado',
+        'pasta': 'prefeitura-exemplo',
+      }, idExistente: original.id);
+
+      expect(editado.id, original.id);
+      expect(editado.titulo, 'Prefeitura de Exemplo - Retificado');
+
+      // Sem idExistente, o mesmo título novo geraria outro id --
+      // confirma que a preservação não é um acaso de hashing.
+      final semPreservar = EditalRegistro.fromMapa({
+        'titulo': 'Prefeitura de Exemplo - Retificado',
+        'pasta': 'prefeitura-exemplo',
+      });
+      expect(semPreservar.id, isNot(original.id));
     });
 
     test('normaliza e-mail ausente sem quebrar a leitura', () {

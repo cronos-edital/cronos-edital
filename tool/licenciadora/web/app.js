@@ -353,53 +353,96 @@ $('#config-recarregar').addEventListener('click', () => loadConfiguracoes());
 
 // Cadastro de editais -----------------------------------------------------
 
+let editalEmEdicao = null; // id do edital sendo editado, ou null (criação)
+let editaisCadastradosCache = [];
+
 $('#edital-form').addEventListener('submit', async (event) => {
   event.preventDefault();
   message('#edital-message', '');
-  const button = event.target.querySelector('button');
+  const button = event.target.querySelector('button[type="submit"]');
   button.disabled = true;
   try {
-    const criado = await api('/api/admin/editais', {
-      method: 'POST',
-      body: JSON.stringify({
-        titulo: $('#edital-titulo').value,
-        orgao: $('#edital-orgao').value,
-        banca: $('#edital-banca').value,
-        cargo: $('#edital-cargo').value,
-        ano: $('#edital-ano').value,
-        descricao: $('#edital-descricao').value,
-        pasta: $('#edital-pasta').value,
-        arquivo: $('#edital-arquivo').value,
-        imagem: $('#edital-imagem').value,
-        premium: $('#edital-premium').checked,
-      }),
+    const corpo = JSON.stringify({
+      titulo: $('#edital-titulo').value,
+      orgao: $('#edital-orgao').value,
+      banca: $('#edital-banca').value,
+      cargo: $('#edital-cargo').value,
+      ano: $('#edital-ano').value,
+      salario: $('#edital-salario').value,
+      materias: $('#edital-materias').value,
+      descricao: $('#edital-descricao').value,
+      pasta: $('#edital-pasta').value,
+      arquivo: $('#edital-arquivo').value,
+      imagem: $('#edital-imagem').value,
+      premium: $('#edital-premium').checked,
     });
-    event.target.reset();
-    $('#edital-premium').checked = false;
-    message('#edital-message', `Edital cadastrado: ${criado.id}`);
+    const salvo = editalEmEdicao
+      ? await api(`/api/admin/editais/${encodeURIComponent(editalEmEdicao)}`, {method: 'PUT', body: corpo})
+      : await api('/api/admin/editais', {method: 'POST', body: corpo});
+    cancelarEdicaoEdital();
+    message('#edital-message', `Edital salvo: ${salvo.id}`);
     await loadEditaisCadastrados();
   } catch (error) {
     message('#edital-message', error.message, true);
   } finally { button.disabled = false; }
 });
 
+$('#edital-form-cancelar').addEventListener('click', () => cancelarEdicaoEdital());
+
+function cancelarEdicaoEdital() {
+  editalEmEdicao = null;
+  $('#edital-form').reset();
+  $('#edital-premium').checked = false;
+  $('#edital-form-submit').textContent = 'Cadastrar edital';
+  $('#edital-form-cancelar').hidden = true;
+}
+
+function editarEdital(edital) {
+  editalEmEdicao = edital.id;
+  $('#edital-titulo').value = edital.titulo || '';
+  $('#edital-orgao').value = edital.orgao || '';
+  $('#edital-banca').value = edital.banca || '';
+  $('#edital-cargo').value = edital.cargo || '';
+  $('#edital-ano').value = edital.ano || '';
+  $('#edital-salario').value = edital.salario || '';
+  $('#edital-materias').value = edital.materias || '';
+  $('#edital-descricao').value = edital.descricao || '';
+  $('#edital-pasta').value = edital.pasta || '';
+  $('#edital-arquivo').value = edital.arquivo || '';
+  $('#edital-imagem').value = edital.imagem || '';
+  $('#edital-premium').checked = !!edital.premium;
+  $('#edital-form-submit').textContent = 'Salvar edição';
+  $('#edital-form-cancelar').hidden = false;
+  $('#edital-titulo').scrollIntoView({behavior: 'smooth', block: 'center'});
+}
+
 async function loadEditaisCadastrados() {
-  const container = $('#edital-cadastrados');
   message('#edital-list-message', 'Carregando editais...');
   try {
-    const editais = await api('/api/admin/editais');
-    container.replaceChildren();
-    if (!editais.length) {
-      container.innerHTML = '<p class="history-empty">Nenhum edital cadastrado.</p>';
-      message('#edital-list-message', '');
-      return;
-    }
-    editais.forEach((edital) => container.append(cartaoEditalCadastrado(edital)));
-    message('#edital-list-message', `${editais.length} edital(is) cadastrado(s).`);
+    editaisCadastradosCache = await api('/api/admin/editais');
+    renderEditaisCadastrados();
+    message('#edital-list-message', `${editaisCadastradosCache.length} edital(is) cadastrado(s).`);
   } catch (error) {
     message('#edital-list-message', error.message, true);
   }
 }
+
+function renderEditaisCadastrados() {
+  const container = $('#edital-cadastrados');
+  const termo = ($('#edital-busca').value || '').trim().toLowerCase();
+  const editais = termo
+    ? editaisCadastradosCache.filter((e) =>
+        [e.titulo, e.orgao, e.cargo].some((v) => (v || '').toLowerCase().includes(termo)))
+    : editaisCadastradosCache;
+  container.replaceChildren();
+  if (!editais.length) {
+    container.innerHTML = `<p class="history-empty">${termo ? 'Nenhum edital corresponde à busca.' : 'Nenhum edital cadastrado.'}</p>`;
+    return;
+  }
+  editais.forEach((edital) => container.append(cartaoEditalCadastrado(edital)));
+}
+
+$('#edital-busca').addEventListener('input', () => renderEditaisCadastrados());
 
 function cartaoEditalCadastrado(edital) {
   const item = document.createElement('article');
@@ -442,7 +485,12 @@ function cartaoEditalCadastrado(edital) {
       remover.disabled = false;
     }
   };
-  body.append(remover);
+  const editar = document.createElement('button');
+  editar.className = 'btn btn-sm btn-outline-secondary me-2';
+  editar.type = 'button';
+  editar.textContent = 'Editar';
+  editar.onclick = () => editarEdital(edital);
+  body.append(editar, remover);
   item.append(body);
   return item;
 }
@@ -649,25 +697,43 @@ function cartaoLead(lead) {
 
 // Fila de editais candidatos -------------------------------------------
 
+let editaisCandidatosCache = [];
+
 async function loadEditaisCandidatos() {
-  const container = $('#editais-candidatos');
   const stats = $('#editais-candidatos-stats');
   message('#editais-candidatos-message', 'Carregando fila...');
   try {
-    const candidatos = await api('/api/admin/editais-candidatos');
-    container.replaceChildren();
-    renderEstatisticasCandidatos(stats, candidatos);
-    if (!candidatos.length) {
-      container.innerHTML = '<p class="history-empty">Nenhum candidato pendente. O buscador roda a cada poucas horas.</p>';
-      message('#editais-candidatos-message', '');
-      return;
-    }
-    candidatos.forEach((c) => container.append(cartaoCandidatoEdital(c)));
-    message('#editais-candidatos-message', `${candidatos.length} pendente(s).`);
+    editaisCandidatosCache = await api('/api/admin/editais-candidatos');
+    renderEstatisticasCandidatos(stats, editaisCandidatosCache);
+    renderEditaisCandidatos();
   } catch (error) {
     message('#editais-candidatos-message', error.message, true);
   }
 }
+
+function renderEditaisCandidatos() {
+  const container = $('#editais-candidatos');
+  const termo = ($('#editais-candidatos-busca').value || '').trim().toLowerCase();
+  const candidatos = termo
+    ? editaisCandidatosCache.filter((c) =>
+        [c.titulo, c.resumo].some((v) => (v || '').toLowerCase().includes(termo)))
+    : editaisCandidatosCache;
+  container.replaceChildren();
+  if (!candidatos.length) {
+    container.innerHTML = `<p class="history-empty">${termo ? 'Nenhum candidato corresponde à busca.' : 'Nenhum candidato pendente. O buscador roda a cada poucas horas.'}</p>`;
+    message('#editais-candidatos-message', '');
+    return;
+  }
+  candidatos.forEach((c) => container.append(cartaoCandidatoEdital(c)));
+  message(
+    '#editais-candidatos-message',
+    termo
+      ? `${candidatos.length} de ${editaisCandidatosCache.length} pendente(s) (filtrado).`
+      : `${candidatos.length} pendente(s).`,
+  );
+}
+
+$('#editais-candidatos-busca').addEventListener('input', () => renderEditaisCandidatos());
 
 function renderEstatisticasCandidatos(container, candidatos) {
   const porFonte = {};

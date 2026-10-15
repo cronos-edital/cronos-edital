@@ -257,6 +257,15 @@
                         <label class="form-label" for="edital-ano">Ano</label>
                         <input id="edital-ano" type="text" class="form-control" inputmode="numeric" placeholder="2026">
                       </div>
+                      <div class="col-md-6">
+                        <label class="form-label" for="edital-salario">Salário</label>
+                        <input id="edital-salario" type="text" class="form-control" placeholder="até R$ 9.000,00">
+                      </div>
+                      <div class="col-12">
+                        <label class="form-label" for="edital-materias">Matérias / conteúdo programático</label>
+                        <textarea id="edital-materias" class="form-control" rows="3" placeholder="Português, Direito Administrativo, Raciocínio Lógico..."></textarea>
+                        <div class="form-text">Opcional, texto livre. Hoje só é preenchido manualmente -- o buscador não extrai isso das fontes.</div>
+                      </div>
                       <div class="col-12">
                         <label class="form-label" for="edital-descricao">Descrição</label>
                         <textarea id="edital-descricao" class="form-control" rows="2" placeholder="Edital 01/2026"></textarea>
@@ -282,8 +291,9 @@
                           <label class="form-check-label" for="edital-premium">Disponível na biblioteca Premium</label>
                         </div>
                       </div>
-                      <div class="col-12">
-                        <button class="btn btn-primary" type="submit">Cadastrar edital</button>
+                      <div class="col-12 d-flex gap-2">
+                        <button class="btn btn-primary" type="submit" id="edital-form-submit">Cadastrar edital</button>
+                        <button class="btn btn-outline-secondary" type="button" id="edital-form-cancelar" hidden>Cancelar edição</button>
                       </div>
                     </form>
                     <p id="edital-message" class="form-message" role="status"></p>
@@ -297,6 +307,7 @@
                     <p class="card-subtitle">Cadastrar o mesmo título e pasta atualiza o registro.</p>
                   </div>
                   <div class="card-body">
+                    <input id="edital-busca" type="search" class="form-control mb-3" placeholder="Buscar por título, órgão ou cargo...">
                     <div id="edital-cadastrados" class="user-list" aria-live="polite"></div>
                     <p id="edital-list-message" class="form-message" role="status"></p>
                   </div>
@@ -432,6 +443,7 @@
                 <p class="card-subtitle">Candidatos achados pelo buscador automático (PCI Concursos, Folha Dirigida, Gran Cursos, Diário Oficial). Aprove para publicar no catálogo Premium -- ainda será preciso anexar o arquivo pela tela de Editais Premium.</p>
               </div>
               <div class="card-body">
+                <input id="editais-candidatos-busca" type="search" class="form-control mb-3" placeholder="Buscar por título ou órgão...">
                 <div id="editais-candidatos" class="user-list" aria-live="polite"></div>
                 <p id="editais-candidatos-message" class="form-message" role="status"></p>
               </div>

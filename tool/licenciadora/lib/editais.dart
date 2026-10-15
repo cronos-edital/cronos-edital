@@ -28,6 +28,8 @@ class EditalRegistro {
     required this.imagemRelativa,
     required this.premium,
     required this.criadoEm,
+    this.salario = '',
+    this.materias = '',
   });
 
   final String id;
@@ -37,6 +39,12 @@ class EditalRegistro {
   final String cargo;
   final String ano;
   final String descricao;
+  final String salario;
+
+  /// Lista livre (um por linha, ou separada por vírgula) de matérias/
+  /// conteúdo programático. Hoje só é preenchido manualmente pelo admin --
+  /// o buscador não extrai isso das fontes que varre.
+  final String materias;
 
   /// Pasta do edital na origem oficial, sem barras nas pontas.
   final String pasta;
@@ -51,7 +59,16 @@ class EditalRegistro {
   final DateTime? criadoEm;
 
   /// Linhas lidas do banco ou recebidas pela API.
-  factory EditalRegistro.fromMapa(Map<String, Object?> linha) {
+  ///
+  /// Por padrão o `id` é derivado de título+pasta (cadastro novo). Ao
+  /// **editar** um edital já existente, passe `idExistente` para preservar
+  /// o id original mesmo que o título mude -- sem isso, mudar o título de
+  /// um edital aprovado criaria um registro duplicado em vez de atualizar
+  /// o existente.
+  factory EditalRegistro.fromMapa(
+    Map<String, Object?> linha, {
+    String? idExistente,
+  }) {
     final titulo = _texto(linha, 'titulo', max: 200);
     if (titulo.isEmpty) {
       throw ArgumentError('O título do edital é obrigatório.');
@@ -70,7 +87,9 @@ class EditalRegistro {
     // descartado como inválido, e não recusado por tamanho.
     final ano = (linha['ano'] ?? '').toString().trim();
     return EditalRegistro(
-      id: idDeEdital(titulo, pasta),
+      id: (idExistente != null && idExistente.trim().isNotEmpty)
+          ? idExistente.trim()
+          : idDeEdital(titulo, pasta),
       titulo: titulo,
       orgao: _texto(linha, 'orgao', max: 160),
       banca: _texto(linha, 'banca', max: 120),
@@ -82,6 +101,8 @@ class EditalRegistro {
       imagemRelativa: imagem,
       premium: _booleano(linha, 'premium'),
       criadoEm: _data(linha['criado_em']),
+      salario: _texto(linha, 'salario', max: 160),
+      materias: _texto(linha, 'materias', max: 4000),
     );
   }
 
@@ -107,6 +128,8 @@ class EditalRegistro {
     'arquivo': arquivoRelativo,
     'imagem': imagemRelativa,
     'premium': premium ? 'true' : 'false',
+    'salario': salario,
+    'materias': materias,
     if (criadoEm != null) 'criado_em': criadoEm!.toUtc().toIso8601String(),
   };
 
@@ -119,6 +142,8 @@ class EditalRegistro {
     'cargo': cargo,
     'ano': ano,
     'imagem': imagemRelativa.isEmpty ? '' : '/$imagemRelativa',
+    'salario': salario,
+    'materias': materias,
   };
 
   /// Registro completo para a API. `premium` é booleano, como o cliente

@@ -121,6 +121,40 @@ void main() {
     });
   });
 
+  group('extrairCargoSalario', () {
+    test('extrai cargo e salário de resumo concatenado do PCI', () {
+      expect(
+        extrairCargoSalario(
+          '15 vagas até R\$ 35.874,14Juiz SubstitutoSuperior',
+        ),
+        (cargo: 'Juiz Substituto', salario: '35.874,14'),
+      );
+    });
+
+    test('lida com cargo e escolaridade compostos', () {
+      final r = extrairCargoSalario(
+        '61 vagas até R\$ 3.242,00Vários CargosMédio / Técnico / Superior',
+      );
+      expect(r.cargo, 'Vários Cargos');
+      expect(r.salario, '3.242,00');
+    });
+
+    test('lida com cadastro de reserva', () {
+      final r = extrairCargoSalario(
+        'Cadastro de Reserva até R\$ 14.423,49Vários CargosFundamental',
+      );
+      expect(r.cargo, 'Vários Cargos');
+      expect(r.salario, '14.423,49');
+    });
+
+    test('retorna vazio quando não casa o formato', () {
+      expect(extrairCargoSalario('Resumo da portaria publicada.'), (
+        cargo: '',
+        salario: '',
+      ));
+    });
+  });
+
   test('termosDiarioOficial não está vazio e gera URLs válidas', () {
     expect(termosDiarioOficial, isNotEmpty);
     for (final termo in termosDiarioOficial) {
