@@ -117,8 +117,12 @@ class BancoLicencas {
       arquivo TEXT NOT NULL DEFAULT '',
       imagem TEXT NOT NULL DEFAULT '',
       premium BOOLEAN NOT NULL DEFAULT FALSE,
-      criado_em TIMESTAMPTZ NOT NULL DEFAULT NOW()
+      criado_em TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+      salario TEXT NOT NULL DEFAULT '',
+      materias TEXT NOT NULL DEFAULT ''
     )''',
+      "ALTER TABLE editais ADD COLUMN IF NOT EXISTS salario TEXT NOT NULL DEFAULT ''",
+      "ALTER TABLE editais ADD COLUMN IF NOT EXISTS materias TEXT NOT NULL DEFAULT ''",
       '''
     CREATE TABLE IF NOT EXISTS notificacoes_editais (
       id BIGSERIAL PRIMARY KEY,
@@ -157,9 +161,13 @@ class BancoLicencas {
       edital_id TEXT REFERENCES editais(id),
       criado_em TIMESTAMPTZ NOT NULL DEFAULT NOW(),
       revisado_em TIMESTAMPTZ,
+      cargo TEXT NOT NULL DEFAULT '',
+      salario TEXT NOT NULL DEFAULT '',
       UNIQUE (link_fonte)
     )''',
       "CREATE INDEX IF NOT EXISTS editais_candidatos_status_idx ON editais_candidatos(status, criado_em DESC)",
+      "ALTER TABLE editais_candidatos ADD COLUMN IF NOT EXISTS cargo TEXT NOT NULL DEFAULT ''",
+      "ALTER TABLE editais_candidatos ADD COLUMN IF NOT EXISTS salario TEXT NOT NULL DEFAULT ''",
       '''
     CREATE TABLE IF NOT EXISTS uso_premium_gratuito (
       device_code TEXT NOT NULL,
@@ -515,7 +523,7 @@ class BancoLicencas {
     bool somentePremium = false,
   }) => _rows('''
         SELECT id, titulo, orgao, banca, cargo, ano, descricao, pasta, arquivo,
-          imagem, premium, criado_em
+          imagem, premium, criado_em, salario, materias
         FROM editais
         ${somentePremium ? 'WHERE premium = TRUE' : ''}
         ORDER BY titulo
@@ -529,18 +537,25 @@ class BancoLicencas {
     final rows = await _rows(
       '''INSERT INTO editais
         (id, titulo, orgao, banca, cargo, ano, descricao, pasta, arquivo, imagem,
-          premium, criado_em)
+          premium, criado_em, salario, materias)
         VALUES (@id,@titulo,@orgao,@banca,@cargo,@ano,@descricao,@pasta,@arquivo,
-          @imagem,@premium,@criadoEm)
+          @imagem,@premium,@criadoEm,@salario,@materias)
         ON CONFLICT (id) DO UPDATE SET
           titulo = EXCLUDED.titulo, orgao = EXCLUDED.orgao,
           banca = EXCLUDED.banca, cargo = EXCLUDED.cargo, ano = EXCLUDED.ano,
           descricao = EXCLUDED.descricao, pasta = EXCLUDED.pasta,
           arquivo = EXCLUDED.arquivo, imagem = EXCLUDED.imagem,
-          premium = EXCLUDED.premium
+          premium = EXCLUDED.premium, salario = EXCLUDED.salario,
+          materias = EXCLUDED.materias
         RETURNING id, titulo, orgao, banca, cargo, ano, descricao, pasta, arquivo,
-          imagem, premium, criado_em''',
-      {...dados, 'id': id, 'criadoEm': criadoEm},
+          imagem, premium, criado_em, salario, materias''',
+      {
+        ...dados,
+        'id': id,
+        'criadoEm': criadoEm,
+        'salario': dados['salario'] ?? '',
+        'materias': dados['materias'] ?? '',
+      },
     );
     return rows.single;
   }
@@ -599,6 +614,8 @@ class BancoLicencas {
     required String linkFonte,
     required String fonte,
     required String publicadoEm,
+    String cargo = '',
+    String salario = '',
   }) async {
     final tituloNormalizado = titulo.trim();
     final duplicadoPorTitulo = await _rows(
@@ -613,8 +630,9 @@ class BancoLicencas {
 
     final rows = await _rows(
       '''INSERT INTO editais_candidatos
-        (titulo, resumo, link_fonte, fonte, publicado_em)
-        VALUES (@titulo, @resumo, @linkFonte, @fonte, @publicadoEm)
+        (titulo, resumo, link_fonte, fonte, publicado_em, cargo, salario)
+        VALUES (@titulo, @resumo, @linkFonte, @fonte, @publicadoEm, @cargo,
+          @salario)
         ON CONFLICT (link_fonte) DO NOTHING
         RETURNING id''',
       {
@@ -623,6 +641,8 @@ class BancoLicencas {
         'linkFonte': linkFonte.trim(),
         'fonte': fonte,
         'publicadoEm': publicadoEm.trim(),
+        'cargo': cargo.trim(),
+        'salario': salario.trim(),
       },
     );
     return rows.isEmpty ? null : rows.single['id'] as int;
@@ -632,7 +652,7 @@ class BancoLicencas {
     String status = 'pendente',
   }) => _rows(
     '''SELECT id, titulo, resumo, link_fonte, fonte, publicado_em, status,
-        criado_em
+        criado_em, cargo, salario
       FROM editais_candidatos
       WHERE status = @status
       ORDER BY criado_em DESC''',
@@ -662,14 +682,19 @@ class BancoLicencas {
   /// Aprova um candidato: cria o registro em `editais` (sem arquivo/imagem
   /// ainda -- o admin completa esses campos depois pela tela de cadastro,
   /// usando o link_fonte como referência) e amarra o candidato ao edital
-  /// criado para auditoria.
+  /// criado para auditoria. `cargo`/`salario`/`materias` são opcionais: se
+  /// omitidos, herdam o que o buscador já capturou (cargo/salario) ou ficam
+  /// vazios (materias, que hoje nunca é extraído automaticamente).
   Future<Map<String, Object?>> aprovarCandidatoEdital(
     int id, {
     required String tituloFinal,
     required String orgao,
+    String? cargo,
+    String? salario,
+    String materias = '',
   }) async {
     final candidatoRows = await _rows(
-      'SELECT link_fonte FROM editais_candidatos WHERE id = @id',
+      'SELECT link_fonte, cargo, salario FROM editais_candidatos WHERE id = @id',
       {'id': id},
     );
     if (candidatoRows.isEmpty) {
@@ -682,13 +707,16 @@ class BancoLicencas {
         'titulo': tituloFinal,
         'orgao': orgao,
         'banca': '',
-        'cargo': '',
+        'cargo': cargo ?? (candidatoRows.single['cargo'] as String? ?? ''),
         'ano': DateTime.now().year,
         'descricao': 'Fonte: $linkFonte',
         'pasta': '',
         'arquivo': '',
         'imagem': '',
         'premium': true,
+        'salario':
+            salario ?? (candidatoRows.single['salario'] as String? ?? ''),
+        'materias': materias,
       },
       id: editalId,
       criadoEm: DateTime.now().toUtc(),

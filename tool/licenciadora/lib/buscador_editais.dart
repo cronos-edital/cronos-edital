@@ -164,3 +164,21 @@ String urlBuscaDiarioOficial(String termo) =>
     'https://www.in.gov.br/consulta/-/buscar/dou'
     '?q=${Uri.encodeQueryComponent(termo)}'
     '&s=todos&exactDate=personalizado&sortType=0';
+
+/// Extrai cargo e salário do `resumo` bruto do PCI Concursos, que vem com
+/// vagas+salário+cargo+escolaridade concatenados sem espaço (ex.: "15 vagas
+/// até R$ 35.874,14Juiz SubstitutoSuperior"). Sem isso, o catálogo Premium
+/// não tinha cargo/salário nenhum -- o repositório antigo de terceiros
+/// tinha esses campos prontos, o nosso buscador não.
+///
+/// Retorna campos vazios quando o formato não casa (outras fontes não têm
+/// esse padrão, ou o HTML mudou).
+({String cargo, String salario}) extrairCargoSalario(String resumo) {
+  final match = RegExp(
+    r'R\$\s*([\d.,]+)(.*?)'
+    r'((?:Fundamental|Médio|Técnico|Superior)'
+    r'(?:\s*/\s*(?:Fundamental|Médio|Técnico|Superior))*)\s*$',
+  ).firstMatch(resumo);
+  if (match == null) return (cargo: '', salario: '');
+  return (cargo: match.group(2)!.trim(), salario: match.group(1)!.trim());
+}

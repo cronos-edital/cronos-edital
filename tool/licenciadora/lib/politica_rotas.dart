@@ -130,6 +130,9 @@ RouteAccess routeAccessFor(ServiceMode mode, String method, String path) {
   if (method == 'DELETE' && _edital(path)) {
     return const RouteAccess.authenticated({'ADMIN'});
   }
+  if (method == 'PUT' && _edital(path)) {
+    return const RouteAccess.authenticated({'ADMIN'});
+  }
   if (method == 'PATCH' && _idDeUsuario(path)) {
     return const RouteAccess.authenticated({'ADMIN'});
   }

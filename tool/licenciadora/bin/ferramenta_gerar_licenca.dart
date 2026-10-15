@@ -406,6 +406,22 @@ Future<void> _responder(
       await banco.excluirEdital(id);
       return await _jsonResponse(request, 200, {'ok': true});
     }
+    if (request.method == 'PUT' &&
+        request.uri.path.startsWith('/api/admin/editais/')) {
+      // Edição completa de um edital já cadastrado. Preserva o id original
+      // (passado na URL) mesmo que o título mude -- sem isso, o id seria
+      // recalculado a partir do novo título e a edição criaria um
+      // registro duplicado em vez de atualizar o existente.
+      final id = Uri.decodeComponent(request.uri.path.split('/').last);
+      final dados = await _json(request);
+      final registro = EditalRegistro.fromMapa(dados, idExistente: id);
+      final salvo = await banco.salvarEdital(
+        _editalParaGravacao(registro),
+        id: registro.id,
+        criadoEm: registro.criadoEm ?? DateTime.now().toUtc(),
+      );
+      return await _jsonResponse(request, 200, salvo);
+    }
     if (request.method == 'POST' && request.uri.path == '/api/admin/usuarios') {
       final data = await _json(request);
       final plano = data['planoDias'] == null
@@ -637,6 +653,8 @@ Map<String, Object?> _editalParaGravacao(EditalRegistro edital) => {
   'arquivo': edital.arquivoRelativo,
   'imagem': edital.imagemRelativa,
   'premium': edital.premium,
+  'salario': edital.salario,
+  'materias': edital.materias,
 };
 
 /// `true` quando o caminho é um arquivo de edital premium.

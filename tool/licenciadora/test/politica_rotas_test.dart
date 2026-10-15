@@ -152,6 +152,7 @@ void main() {
       ('GET', '/api/admin/editais'),
       ('POST', '/api/admin/editais'),
       ('DELETE', '/api/admin/editais/analista-de-sistemas-1a2b3c'),
+      ('PUT', '/api/admin/editais/analista-de-sistemas-1a2b3c'),
     ];
 
     for (final rota in rotas) {
