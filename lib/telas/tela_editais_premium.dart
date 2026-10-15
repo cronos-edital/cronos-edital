@@ -101,6 +101,7 @@ class _TelaEditaisPremiumState extends State<TelaEditaisPremium> {
   }
 
   Future<void> _iniciar() async {
+    final cronometroTotal = Stopwatch()..start();
     // A limpeza de concursos duplicados é uma migração pontual de uso único
     // (a flag interna do serviço garante isso) e não deve atrasar a
     // primeira renderização da lista (issue #23). Roda em paralelo: o aviso
@@ -110,6 +111,11 @@ class _TelaEditaisPremiumState extends State<TelaEditaisPremium> {
       unawaited(_atualizarCotaGratuita());
     }
     await _carregarCatalogo();
+    cronometroTotal.stop();
+    logTempo(
+      'TelaEditaisPremium._iniciar (até primeira pintura)',
+      cronometroTotal.elapsed,
+    );
   }
 
   /// Consulta quanto da cota Premium gratuita do mês este dispositivo já
@@ -203,6 +209,7 @@ class _TelaEditaisPremiumState extends State<TelaEditaisPremium> {
     // 1. Tenta usar o cache do catálogo primeiro para carregamento instantâneo
     final cacheJson = prefs.getString(_kChaveCacheCatalogo);
     if (cacheJson != null && cacheJson.isNotEmpty) {
+      final cronometroCache = Stopwatch()..start();
       try {
         final dadosCache = jsonDecode(cacheJson);
         final catalogo =
@@ -224,26 +231,42 @@ class _TelaEditaisPremiumState extends State<TelaEditaisPremium> {
       } catch (e) {
         // cache corrompido, ignora e segue para tentar a rede
         logErroTratado('TelaEditaisPremium._carregarCatalogo[cache]', e);
+      } finally {
+        cronometroCache.stop();
+        logTempo(
+          'TelaEditaisPremium._carregarCatalogo[cache] (validar+popular)',
+          cronometroCache.elapsed,
+        );
       }
     }
 
     // 2. Tenta atualizar da internet. Sem parâmetro de cache-busting: deixa
     // o CDN da Vercel responder do cache (max-age=300) em vez de pagar o
     // caminho frio a cada abertura de tela.
+    final cronometroRede = Stopwatch()..start();
     try {
       final resposta = await http
           .get(uriCatalogoPremium())
           .timeout(const Duration(seconds: 15));
+      logTempo(
+        'TelaEditaisPremium._carregarCatalogo[rede] (fetch http)',
+        cronometroRede.elapsed,
+      );
       if (resposta.statusCode != 200) {
         throw Exception('HTTP ${resposta.statusCode}');
       }
       final corpo = utf8.decode(resposta.bodyBytes);
       final dados = jsonDecode(corpo);
+      final cronometroValidacao = Stopwatch()..start();
       final catalogo =
           await CatalogoPremiumSecurity.validarCatalogoParaListagem(
             dados,
             tamanhoResposta: resposta.bodyBytes.length,
           );
+      logTempo(
+        'TelaEditaisPremium._carregarCatalogo[rede] (validarCatalogoParaListagem)',
+        cronometroValidacao.elapsed,
+      );
 
       await prefs.setString(_kChaveCacheCatalogo, corpo);
       final catalogoAssinado =
@@ -252,7 +275,12 @@ class _TelaEditaisPremiumState extends State<TelaEditaisPremium> {
           dados.containsKey('payload') &&
           dados.containsKey('signature');
       await prefs.setBool(_kChaveCacheCatalogoAssinado, catalogoAssinado);
+      final cronometroPopular = Stopwatch()..start();
       await _popularItens(catalogo, prefs, catalogoAssinado: catalogoAssinado);
+      logTempo(
+        'TelaEditaisPremium._carregarCatalogo[rede] (_popularItens)',
+        cronometroPopular.elapsed,
+      );
 
       setState(() {
         _carregando = false;
@@ -278,6 +306,12 @@ class _TelaEditaisPremiumState extends State<TelaEditaisPremium> {
           _offline = true;
         });
       }
+    } finally {
+      cronometroRede.stop();
+      logTempo(
+        'TelaEditaisPremium._carregarCatalogo[rede] (total, inclui timeout/erro)',
+        cronometroRede.elapsed,
+      );
     }
   }
 
