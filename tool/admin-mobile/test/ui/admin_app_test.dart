@@ -184,6 +184,12 @@ class _AppRepository implements AdminRepository {
   ) async => edital;
 
   @override
+  Future<Map<String, Object?>?> editarEdital(
+    String id,
+    Map<String, Object?> edital,
+  ) async => edital;
+
+  @override
   Future<AdminUser?> verificarSessao() async => session;
 
   @override

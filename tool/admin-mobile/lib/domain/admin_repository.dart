@@ -33,6 +33,14 @@ abstract interface class AdminRepository {
   Future<List<Map<String, Object?>>> listarEditais();
   Future<List<Map<String, Object?>>> listarEditaisPremium();
   Future<Map<String, Object?>?> salvarEdital(Map<String, Object?> edital);
+
+  /// Edita um edital já cadastrado, preservando o `id` original mesmo que
+  /// o título mude (ao contrário de `salvarEdital`, que recalcularia o id
+  /// a partir do novo título e criaria um registro duplicado).
+  Future<Map<String, Object?>?> editarEdital(
+    String id,
+    Map<String, Object?> edital,
+  );
   Future<void> excluirEdital(String id);
 
   /// Candidatos achados pelo buscador automático, aguardando revisão manual

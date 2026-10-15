@@ -20,6 +20,8 @@ class _EditaisPageState extends State<EditaisPage> {
       'banca',
       'cargo',
       'ano',
+      'salario',
+      'materias',
       'descricao',
       'pasta',
       'arquivo',
@@ -27,46 +29,86 @@ class _EditaisPageState extends State<EditaisPage> {
     ])
       key: TextEditingController(),
   };
+  final _buscaController = TextEditingController();
   bool _premium = false;
   bool _saving = false;
+
+  /// Id do edital em edição, ou `null` quando o formulário está em modo de
+  /// cadastro (criação). Editar preserva o id original via PUT, mesmo que
+  /// o título mude.
+  String? _editingId;
 
   @override
   void dispose() {
     for (final controller in _controllers.values) {
       controller.dispose();
     }
+    _buscaController.dispose();
     super.dispose();
   }
 
   Future<void> _save() async {
     if (!_formKey.currentState!.validate()) return;
     setState(() => _saving = true);
-    await widget.viewModel.salvarEdital(<String, Object?>{
+    final dados = <String, Object?>{
       for (final entry in _controllers.entries)
         entry.key: entry.value.text.trim(),
       'premium': _premium,
-    });
+    };
+    final editingId = _editingId;
+    if (editingId != null) {
+      await widget.viewModel.editarEdital(editingId, dados);
+    } else {
+      await widget.viewModel.salvarEdital(dados);
+    }
     if (!mounted) return;
     setState(() => _saving = false);
     if (widget.viewModel.state.errorMessage == null) {
-      _formKey.currentState!.reset();
-      for (final controller in _controllers.values) {
-        controller.clear();
-      }
-      setState(() => _premium = false);
+      _cancelarEdicao();
     }
+  }
+
+  void _cancelarEdicao() {
+    _formKey.currentState?.reset();
+    for (final controller in _controllers.values) {
+      controller.clear();
+    }
+    setState(() {
+      _premium = false;
+      _editingId = null;
+    });
+  }
+
+  void _editar(Map<String, Object?> edital) {
+    for (final entry in _controllers.entries) {
+      entry.value.text = (edital[entry.key] as String?) ?? '';
+    }
+    setState(() {
+      _premium = edital['premium'] == true;
+      _editingId = edital['id'] as String?;
+    });
   }
 
   @override
   Widget build(BuildContext context) {
-    final editais = widget.viewModel.state.editais;
+    final busca = _buscaController.text.trim().toLowerCase();
+    final editais = busca.isEmpty
+        ? widget.viewModel.state.editais
+        : widget.viewModel.state.editais.where((edital) {
+            return <String>['titulo', 'orgao', 'cargo'].any(
+              (campo) => ((edital[campo] as String?) ?? '')
+                  .toLowerCase()
+                  .contains(busca),
+            );
+          }).toList();
+    final editando = _editingId != null;
     return RefreshIndicator(
       onRefresh: widget.viewModel.loadEditais,
       child: ListView(
         padding: const EdgeInsets.all(16),
         children: <Widget>[
           Text(
-            'Cadastrar edital',
+            editando ? 'Editar edital' : 'Cadastrar edital',
             style: Theme.of(context).textTheme.titleLarge,
           ),
           const SizedBox(height: 12),
@@ -79,6 +121,12 @@ class _EditaisPageState extends State<EditaisPage> {
                 _field('banca', 'Banca'),
                 _field('cargo', 'Cargo'),
                 _field('ano', 'Ano', numeric: true),
+                _field('salario', 'Salário'),
+                _field(
+                  'materias',
+                  'Matérias / conteúdo programático',
+                  maxLines: 3,
+                ),
                 _field('descricao', 'Descrição', maxLines: 3),
                 _field('pasta', 'Pasta', required: true),
                 _field('arquivo', 'Arquivo'),
@@ -89,15 +137,29 @@ class _EditaisPageState extends State<EditaisPage> {
                   value: _premium,
                   onChanged: (value) => setState(() => _premium = value),
                 ),
-                Align(
-                  alignment: Alignment.centerRight,
-                  child: FilledButton.icon(
-                    onPressed: _saving ? null : _save,
-                    icon: const Icon(Icons.add_circle_outline),
-                    label: Text(
-                      _saving ? 'Cadastrando...' : 'Cadastrar edital',
+                Row(
+                  mainAxisAlignment: MainAxisAlignment.end,
+                  children: <Widget>[
+                    if (editando)
+                      TextButton(
+                        onPressed: _saving ? null : _cancelarEdicao,
+                        child: const Text('Cancelar edição'),
+                      ),
+                    const SizedBox(width: 8),
+                    FilledButton.icon(
+                      onPressed: _saving ? null : _save,
+                      icon: Icon(
+                        editando
+                            ? Icons.save_outlined
+                            : Icons.add_circle_outline,
+                      ),
+                      label: Text(
+                        _saving
+                            ? 'Salvando...'
+                            : (editando ? 'Salvar edição' : 'Cadastrar edital'),
+                      ),
                     ),
-                  ),
+                  ],
                 ),
               ],
             ),
@@ -117,15 +179,33 @@ class _EditaisPageState extends State<EditaisPage> {
               ),
             ],
           ),
+          const SizedBox(height: 8),
+          TextField(
+            controller: _buscaController,
+            decoration: const InputDecoration(
+              labelText: 'Buscar por título, órgão ou cargo',
+              prefixIcon: Icon(Icons.search),
+              border: OutlineInputBorder(),
+            ),
+            onChanged: (_) => setState(() {}),
+          ),
+          const SizedBox(height: 8),
           if (editais.isEmpty)
-            const Padding(
-              padding: EdgeInsets.symmetric(vertical: 24),
-              child: Text('Nenhum edital cadastrado.'),
+            Padding(
+              padding: const EdgeInsets.symmetric(vertical: 24),
+              child: Text(
+                busca.isEmpty
+                    ? 'Nenhum edital cadastrado.'
+                    : 'Nenhum edital corresponde à busca.',
+              ),
             )
           else
             ...editais.map(
-              (edital) =>
-                  _EditalCard(edital: edital, viewModel: widget.viewModel),
+              (edital) => _EditalCard(
+                edital: edital,
+                viewModel: widget.viewModel,
+                onEditar: () => _editar(edital),
+              ),
             ),
         ],
       ),
@@ -157,10 +237,15 @@ class _EditaisPageState extends State<EditaisPage> {
 }
 
 class _EditalCard extends StatelessWidget {
-  const _EditalCard({required this.edital, required this.viewModel});
+  const _EditalCard({
+    required this.edital,
+    required this.viewModel,
+    required this.onEditar,
+  });
 
   final Map<String, Object?> edital;
   final AdminViewModel viewModel;
+  final VoidCallback onEditar;
 
   @override
   Widget build(BuildContext context) {
@@ -169,10 +254,20 @@ class _EditalCard extends StatelessWidget {
       child: ListTile(
         title: Text((edital['titulo'] as String?) ?? 'Edital sem título'),
         subtitle: Text(id ?? ''),
-        trailing: IconButton(
-          tooltip: 'Excluir edital',
-          onPressed: id == null ? null : () => _confirmDelete(context, id),
-          icon: const Icon(Icons.delete_outline),
+        trailing: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: <Widget>[
+            IconButton(
+              tooltip: 'Editar edital',
+              onPressed: onEditar,
+              icon: const Icon(Icons.edit_outlined),
+            ),
+            IconButton(
+              tooltip: 'Excluir edital',
+              onPressed: id == null ? null : () => _confirmDelete(context, id),
+              icon: const Icon(Icons.delete_outline),
+            ),
+          ],
         ),
       ),
     );

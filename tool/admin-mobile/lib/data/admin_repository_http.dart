@@ -110,6 +110,12 @@ class AdminRepositoryHttp implements AdminRepository {
       _mapOrNull(_send('POST', '/api/admin/editais', edital));
 
   @override
+  Future<Map<String, Object?>?> editarEdital(
+    String id,
+    Map<String, Object?> edital,
+  ) => _mapOrNull(_send('PUT', '/api/admin/editais/$id', edital));
+
+  @override
   Future<void> excluirEdital(String id) async {
     await _send('DELETE', '/api/admin/editais/$id');
   }

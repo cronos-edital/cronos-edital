@@ -17,7 +17,9 @@ void main() {
     await viewModel.loadEditaisCandidatos();
 
     await tester.pumpWidget(
-      MaterialApp(home: EditaisCandidatosPage(viewModel: viewModel)),
+      MaterialApp(
+        home: Scaffold(body: EditaisCandidatosPage(viewModel: viewModel)),
+      ),
     );
     await tester.pumpAndSettle();
 
@@ -45,7 +47,9 @@ void main() {
     await viewModel.loadEditaisCandidatos();
 
     await tester.pumpWidget(
-      MaterialApp(home: EditaisCandidatosPage(viewModel: viewModel)),
+      MaterialApp(
+        home: Scaffold(body: EditaisCandidatosPage(viewModel: viewModel)),
+      ),
     );
     await tester.pumpAndSettle();
 
@@ -134,6 +138,12 @@ class _CandidatosRepository implements AdminRepository {
 
   @override
   Future<Map<String, Object?>?> salvarEdital(
+    Map<String, Object?> edital,
+  ) async => edital;
+
+  @override
+  Future<Map<String, Object?>?> editarEdital(
+    String id,
     Map<String, Object?> edital,
   ) async => edital;
 

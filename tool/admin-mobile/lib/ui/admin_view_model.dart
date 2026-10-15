@@ -287,6 +287,16 @@ class AdminViewModel extends ChangeNotifier {
     }
   }
 
+  Future<void> editarEdital(String id, Map<String, Object?> edital) async {
+    try {
+      await _repository.editarEdital(id, edital);
+      await loadEditais();
+      _notice('Edital atualizado.');
+    } on Object catch (error) {
+      _handle(error);
+    }
+  }
+
   Future<void> excluirEdital(String id) async {
     try {
       await _repository.excluirEdital(id);
