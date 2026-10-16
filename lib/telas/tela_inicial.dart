@@ -443,10 +443,7 @@ class _TelaInicialMobileState extends State<TelaInicialMobile> {
             ).then((_) => _carregarDadosLocais()),
           ),
           IconButton(
-            icon: const Icon(
-              Icons.quiz_outlined,
-              color: Colors.deepPurple,
-            ),
+            icon: const Icon(Icons.quiz_outlined, color: Colors.deepPurple),
             tooltip: 'Banco de Questões',
             onPressed: () => Navigator.push(
               context,
