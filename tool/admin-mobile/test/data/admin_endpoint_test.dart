@@ -2,6 +2,28 @@ import 'package:admin_mobile/data/admin_endpoint.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 void main() {
+  test('accepts an explicitly configured HTTPS hosting origin', () {
+    final endpoint = AdminEndpoint.validar(
+      'https://admin.cronosedital.com.br',
+      canonicalOrigin: 'https://admin.cronosedital.com.br',
+    );
+    expect(endpoint.toString(), 'https://admin.cronosedital.com.br');
+    expect(
+      () => AdminEndpoint.validar(
+        'https://evil.example',
+        canonicalOrigin: 'https://admin.cronosedital.com.br',
+      ),
+      throwsFormatException,
+    );
+    expect(
+      () => AdminEndpoint.validar(
+        'http://admin.cronosedital.com.br',
+        canonicalOrigin: 'http://admin.cronosedital.com.br',
+      ),
+      throwsFormatException,
+    );
+  });
+
   test('accepts only the canonical Vercel origin', () {
     final endpoint = AdminEndpoint.validar('https://cronoseditais.vercel.app');
 
