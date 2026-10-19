@@ -4,13 +4,23 @@ namespace App\Http\Controllers\Api;
 
 use App\Http\Controllers\Controller;
 use App\Services\Catalog;
+use App\Services\LegacyAuth;
 use Illuminate\Http\Request;
 use InvalidArgumentException;
 use RuntimeException;
 
 class CatalogController extends Controller
 {
-    public function __construct(private readonly Catalog $catalog) {}
+    public function __construct(private readonly Catalog $catalog, private readonly LegacyAuth $auth) {}
+
+    public function myEditais(Request $request)
+    {
+        $user = $this->auth->currentUser($request->cookie('sessao'));
+        if (! $user) return response()->json(['erro'=>'Faça login para continuar.'], 401);
+        $role = $request->getHost() === config('cronos.admin_host') ? 'ADMIN' : 'USUARIO';
+        if ($user['papel'] !== $role) return response()->json(['erro'=>'Acesso não permitido.'], 403);
+        return $this->index();
+    }
 
     public function index()
     {

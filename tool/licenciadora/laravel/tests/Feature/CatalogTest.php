@@ -20,11 +20,18 @@ class CatalogTest extends TestCase
             $t->string('banca'); $t->string('ano'); $t->string('imagem'); $t->string('salario');
             $t->string('materias'); $t->boolean('premium');
         });
+        Schema::create('usuarios', function (Blueprint $t) {
+            $t->id(); $t->string('nome'); $t->string('email'); $t->string('papel');
+            $t->integer('plano_dias')->nullable(); $t->boolean('ativo');
+        });
+        Schema::create('sessoes', function (Blueprint $t) {
+            $t->string('token_hash')->primary(); $t->unsignedBigInteger('usuario_id'); $t->dateTime('expira_em');
+        });
     }
 
     protected function tearDown(): void
     {
-        Schema::dropIfExists('editais'); parent::tearDown();
+        Schema::dropIfExists('sessoes'); Schema::dropIfExists('usuarios'); Schema::dropIfExists('editais'); parent::tearDown();
     }
 
     public function test_external_catalog_wins_over_local_duplicate_and_public_api_lists_it(): void
@@ -54,5 +61,21 @@ class CatalogTest extends TestCase
             catch (InvalidArgumentException) { $this->assertTrue(true); }
         }
         $this->assertSame('orgao/edital.json', Catalog::safePath('orgao/edital.json'));
+    }
+
+    public function test_my_premium_editais_requires_correct_role_and_session(): void
+    {
+        $url='https://api.tapiocageek.com.br/api/meus-editais-premium';
+        $this->getJson($url)->assertUnauthorized();
+        DB::table('usuarios')->insert(['id'=>1,'nome'=>'Pessoa','email'=>'p@example.com',
+            'papel'=>'USUARIO','ativo'=>true]);
+        DB::table('sessoes')->insert(['token_hash'=>hash('sha256','test-token'),
+            'usuario_id'=>1,'expira_em'=>gmdate('Y-m-d H:i:s',time()+3600)]);
+        Http::fake(['https://raw.githubusercontent.com/michel-softwares/Editais-Premium/main/catalog.json'
+            => Http::response(['editais'=>[['id'=>'e1','arquivo'=>'folder/edital.json']]], 200)]);
+        $this->call('GET', $url, [], ['sessao'=>'test-token'])
+            ->assertOk()->assertJsonPath('0.id','e1');
+        DB::table('usuarios')->where('id',1)->update(['papel'=>'ADMIN']);
+        $this->call('GET', $url, [], ['sessao'=>'test-token'])->assertForbidden();
     }
 }

@@ -1,11 +1,14 @@
 <?php
 
+use App\Http\Controllers\Admin\UsersController;
 use App\Http\Controllers\Api\AuthController;
 use App\Http\Controllers\Api\CatalogController;
 use App\Http\Controllers\Api\DeviceNotificationController;
+use App\Http\Controllers\Api\LeadController;
 use App\Http\Controllers\Api\LicenseController;
 use App\Http\Controllers\Api\QuotaController;
 use App\Http\Middleware\LegacyRequestPolicy;
+use App\Http\Middleware\RequireAdmin;
 use Illuminate\Support\Facades\Route;
 
 $authRoutes = static function (): void {
@@ -22,6 +25,8 @@ Route::domain(config('cronos.api_host'))->group(function () use ($authRoutes): v
     Route::get('/premium/{path}', [CatalogController::class, 'asset'])->where('path', '.*');
     $authRoutes();
     Route::middleware(LegacyRequestPolicy::class)->group(function (): void {
+        Route::post('/api/leads', [LeadController::class, 'store']);
+        Route::get('/api/meus-editais-premium', [CatalogController::class, 'myEditais']);
         Route::get('/api/premium/cota', [QuotaController::class, 'status']);
         Route::post('/api/premium/cota', [QuotaController::class, 'consume']);
         Route::get('/api/minha-licenca', [LicenseController::class, 'show']);
@@ -34,6 +39,13 @@ Route::domain(config('cronos.api_host'))->group(function () use ($authRoutes): v
 
 Route::domain(config('cronos.admin_host'))->group(function () use ($authRoutes): void {
     $authRoutes();
+    Route::get('/api/meus-editais-premium', [CatalogController::class, 'myEditais']);
+    Route::middleware([LegacyRequestPolicy::class, RequireAdmin::class])->group(function (): void {
+        Route::get('/api/admin/usuarios', [UsersController::class, 'index']);
+        Route::post('/api/admin/usuarios', [UsersController::class, 'store']);
+        Route::put('/api/admin/usuarios/{id}', [UsersController::class, 'update'])->whereNumber('id');
+        Route::post('/api/admin/usuarios/{id}/liberar', [UsersController::class, 'grant'])->whereNumber('id');
+    });
     Route::get('/', fn () => response()->file(resource_path('admin/index.html'), [
         'Content-Type' => 'text/html; charset=utf-8',
         'X-Content-Type-Options' => 'nosniff',
