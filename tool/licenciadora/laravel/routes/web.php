@@ -1,7 +1,10 @@
 <?php
 
 use App\Http\Controllers\Api\AuthController;
+use App\Http\Controllers\Api\CatalogController;
+use App\Http\Controllers\Api\DeviceNotificationController;
 use App\Http\Controllers\Api\LicenseController;
+use App\Http\Controllers\Api\QuotaController;
 use App\Http\Middleware\LegacyRequestPolicy;
 use Illuminate\Support\Facades\Route;
 
@@ -15,10 +18,17 @@ $authRoutes = static function (): void {
 
 Route::domain(config('cronos.api_host'))->group(function () use ($authRoutes): void {
     Route::get('/api/health', fn () => response()->json(['ok' => true]));
+    Route::get('/api/editais-premium-gratis', [CatalogController::class, 'index']);
+    Route::get('/premium/{path}', [CatalogController::class, 'asset'])->where('path', '.*');
     $authRoutes();
     Route::middleware(LegacyRequestPolicy::class)->group(function (): void {
+        Route::get('/api/premium/cota', [QuotaController::class, 'status']);
+        Route::post('/api/premium/cota', [QuotaController::class, 'consume']);
         Route::get('/api/minha-licenca', [LicenseController::class, 'show']);
         Route::post('/api/minha-licenca', [LicenseController::class, 'register']);
+        Route::get('/api/dispositivo/notificacoes-editais', [DeviceNotificationController::class, 'index']);
+        Route::patch('/api/dispositivo/notificacoes-editais/{id}/lida', [DeviceNotificationController::class, 'read'])
+            ->whereNumber('id');
     });
 });
 

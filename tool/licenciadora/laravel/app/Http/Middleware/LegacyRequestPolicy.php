@@ -17,7 +17,8 @@ class LegacyRequestPolicy
             if (strlen($request->getContent()) > 65536) {
                 return response()->json(['erro' => 'Requisição muito grande.'], 413);
             }
-            if (! str_starts_with(strtolower($request->header('Content-Type', '')), 'application/json')) {
+            if ($request->path() !== 'api/logout' && ! preg_match('~^api/dispositivo/notificacoes-editais/[1-9][0-9]*/lida$~D', $request->path())
+                && ! str_starts_with(strtolower($request->header('Content-Type', '')), 'application/json')) {
                 return response()->json(['erro' => 'Content-Type inválido.'], 400);
             }
         }
