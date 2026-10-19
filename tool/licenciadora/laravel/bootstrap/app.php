@@ -10,7 +10,8 @@ return Application::configure(basePath: dirname(__DIR__))
         commands: __DIR__.'/../routes/console.php',
     )
     ->withMiddleware(function (Middleware $middleware): void {
-        //
+        $middleware->validateCsrfTokens(except: ['api/*']);
+        $middleware->encryptCookies(except: ['sessao']);
     })
     ->withExceptions(function (Exceptions $exceptions): void {
         //

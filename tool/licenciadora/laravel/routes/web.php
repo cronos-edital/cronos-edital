@@ -1,12 +1,29 @@
 <?php
 
+use App\Http\Controllers\Api\AuthController;
+use App\Http\Controllers\Api\LicenseController;
+use App\Http\Middleware\LegacyRequestPolicy;
 use Illuminate\Support\Facades\Route;
 
-Route::domain(config('cronos.api_host'))->group(function (): void {
+$authRoutes = static function (): void {
+    Route::middleware(LegacyRequestPolicy::class)->group(function (): void {
+        Route::post('/api/login', [AuthController::class, 'login']);
+        Route::get('/api/me', [AuthController::class, 'me']);
+        Route::post('/api/logout', [AuthController::class, 'logout']);
+    });
+};
+
+Route::domain(config('cronos.api_host'))->group(function () use ($authRoutes): void {
     Route::get('/api/health', fn () => response()->json(['ok' => true]));
+    $authRoutes();
+    Route::middleware(LegacyRequestPolicy::class)->group(function (): void {
+        Route::get('/api/minha-licenca', [LicenseController::class, 'show']);
+        Route::post('/api/minha-licenca', [LicenseController::class, 'register']);
+    });
 });
 
-Route::domain(config('cronos.admin_host'))->group(function (): void {
+Route::domain(config('cronos.admin_host'))->group(function () use ($authRoutes): void {
+    $authRoutes();
     Route::get('/', fn () => response()->file(resource_path('admin/index.html'), [
         'Content-Type' => 'text/html; charset=utf-8',
         'X-Content-Type-Options' => 'nosniff',

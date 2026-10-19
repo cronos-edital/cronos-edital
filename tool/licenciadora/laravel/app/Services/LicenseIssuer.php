@@ -1,0 +1,110 @@
+<?php
+
+namespace App\Services;
+
+use DomainException;
+use Illuminate\Support\Facades\DB;
+use InvalidArgumentException;
+use RuntimeException;
+
+class LicenseIssuer
+{
+    private const PRODUCTION_PUBLIC_KEY = 'vll3LLtqqKYvVy0rc1N9ib0j5T4LvunkIi-mooOH0XU=';
+
+    public function __construct(private readonly ?string $privateSeed = null, private readonly string $publicKey = self::PRODUCTION_PUBLIC_KEY) {}
+
+    private static function base64url(string $bytes): string
+    {
+        return strtr(base64_encode($bytes), '+/', '-_');
+    }
+
+    private static function decode(string $encoded): string|false
+    {
+        return base64_decode(strtr($encoded, '-_', '+/'), true);
+    }
+
+    public function register(int $userId, string $rawCode): array
+    {
+        $code = strtoupper(trim($rawCode));
+        if (! preg_match('/^[A-Z0-9_-]{22}$/D', $code)) {
+            throw new InvalidArgumentException('Código do dispositivo inválido.');
+        }
+        return DB::transaction(function () use ($userId, $code): array {
+            $user = DB::table('usuarios')->where('id', $userId)->where('papel', 'USUARIO')
+                ->where('ativo', true)->lockForUpdate()->first();
+            if (! $user) throw new DomainException('Usuário não encontrado.');
+            $owner = DB::table('dispositivos')->where('device_hash', $code)->first();
+            if ($owner) return (int) $owner->usuario_id === $userId
+                ? [200, ['deviceCode'=>$code, 'status'=>'ja_registrado']]
+                : [409, ['erro'=>'Este dispositivo já está vinculado a outra conta.',
+                    'codigo'=>'dispositivo_de_outro_usuario']];
+            if (DB::table('dispositivos')->where('usuario_id', $userId)->exists()) {
+                throw new DomainException('Esta conta já está vinculada a outro dispositivo.');
+            }
+            DB::table('dispositivos')->insert(['usuario_id'=>$userId, 'device_hash'=>$code,
+                'criado_em'=>gmdate('Y-m-d H:i:s.u')]);
+            return [201, ['deviceCode'=>$code, 'status'=>'pendente']];
+        });
+    }
+
+    public function issue(int $userId): array
+    {
+        $seed = self::decode($this->privateSeed ?? (string) config('cronos.license_private_key'));
+        $expected = self::decode($this->publicKey);
+        if ($seed === false || strlen($seed) !== SODIUM_CRYPTO_SIGN_SEEDBYTES
+            || $expected === false || strlen($expected) !== SODIUM_CRYPTO_SIGN_PUBLICKEYBYTES) {
+            throw new RuntimeException('Chave privada de licença não configurada.');
+        }
+        $keypair = sodium_crypto_sign_seed_keypair($seed);
+        if (! hash_equals($expected, sodium_crypto_sign_publickey($keypair))) {
+            throw new RuntimeException('Chave de licença incompatível com o aplicativo.');
+        }
+        return DB::transaction(function () use ($userId, $keypair): array {
+            $row = DB::table('usuarios as u')->join('dispositivos as d', 'd.usuario_id', '=', 'u.id')
+                ->where('u.id', $userId)->where('u.papel', 'USUARIO')->where('u.ativo', true)
+                ->select('u.plano_dias', 'd.id as dispositivo_id', 'd.device_hash', 'd.liberado')
+                ->lockForUpdate()->first();
+            if (! $row) throw new DomainException('Usuário ou dispositivo não encontrado.');
+            if ($row->liberado) throw new DomainException('Este dispositivo já foi liberado.');
+            $days = $row->plano_dias === null ? 365 : (int) $row->plano_dias;
+            if ($days < 1 || $days > 3650) throw new InvalidArgumentException('Validade da licença inválida.');
+            $issued = new \DateTimeImmutable('now', new \DateTimeZone('UTC'));
+            $expires = $issued->modify('+'.$days.' days');
+            $products = [$days >= 365 ? 'premium_yearly' : 'premium_monthly'];
+            $payload = json_encode(['deviceCode'=>$row->device_hash,
+                'expiresAt'=>$expires->format('Y-m-d\TH:i:s.u\Z'), 'products'=>$products],
+                JSON_UNESCAPED_SLASHES | JSON_THROW_ON_ERROR);
+            $signature = sodium_crypto_sign_detached($payload, sodium_crypto_sign_secretkey($keypair));
+            $code = self::base64url($payload).'.'.self::base64url($signature);
+            DB::table('dispositivos')->where('id', $row->dispositivo_id)->update(['liberado'=>true]);
+            DB::table('licencas')->insert(['usuario_id'=>$userId, 'dispositivo_id'=>$row->dispositivo_id,
+                'codigo'=>$code, 'plano_dias'=>$row->plano_dias,
+                'emitido_em'=>$issued->format('Y-m-d H:i:s.u'),
+                'valido_ate'=>$expires->format('Y-m-d H:i:s.u')]);
+            return ['codigo'=>$code, 'deviceCode'=>$row->device_hash,
+                'emitidoEm'=>$issued->format('Y-m-d\TH:i:s.u\Z'),
+                'validoAte'=>$expires->format('Y-m-d\TH:i:s.u\Z'), 'products'=>$products];
+        });
+    }
+
+    public function myLicense(int $userId): array
+    {
+        $row = DB::table('usuarios as u')->leftJoin('dispositivos as d', 'd.usuario_id', '=', 'u.id')
+            ->leftJoin('licencas as l', function ($join): void {
+                $join->on('l.usuario_id', '=', 'u.id')->where('l.ativa', '=', 1);
+            })->where('u.id', $userId)->select('u.id', 'u.nome', 'u.email', 'u.plano_dias',
+                'd.device_hash', 'l.codigo', 'l.emitido_em', 'l.valido_ate', 'l.ativa')->first();
+        if (! $row) return [];
+        $data = (array) $row;
+        foreach (['emitido_em', 'valido_ate'] as $field) {
+            if ($data[$field] !== null) {
+                $data[$field] = (new \DateTimeImmutable($data[$field], new \DateTimeZone('UTC')))
+                    ->format('Y-m-d\TH:i:s.u\Z');
+            }
+        }
+        $data['id'] = (int) $data['id'];
+        $data['plano_dias'] = $data['plano_dias'] === null ? null : (int) $data['plano_dias'];
+        $data['ativa'] = $data['ativa'] === null ? null : (bool) $data['ativa'];
+        return $data;
+    }
+}
