@@ -1,5 +1,9 @@
 <?php
 
+use App\Http\Controllers\Admin\CandidatesController;
+use App\Http\Controllers\Admin\EditaisController;
+use App\Http\Controllers\Admin\LeadsController;
+use App\Http\Controllers\Admin\SettingsController;
 use App\Http\Controllers\Admin\UsersController;
 use App\Http\Controllers\Api\AuthController;
 use App\Http\Controllers\Api\CatalogController;
@@ -41,6 +45,16 @@ Route::domain(config('cronos.admin_host'))->group(function () use ($authRoutes):
     $authRoutes();
     Route::get('/api/meus-editais-premium', [CatalogController::class, 'myEditais']);
     Route::middleware([LegacyRequestPolicy::class, RequireAdmin::class])->group(function (): void {
+        Route::get('/api/admin/configuracoes', [SettingsController::class, 'index']);
+        Route::put('/api/admin/configuracoes', [SettingsController::class, 'update']);
+        Route::get('/api/admin/leads', [LeadsController::class, 'index']);
+        Route::get('/api/admin/editais-candidatos', [CandidatesController::class, 'index']);
+        Route::post('/api/admin/editais-candidatos/{id}/{action}', [CandidatesController::class, 'review'])
+            ->where(['id'=>'[1-9][0-9]*','action'=>'aprovar|rejeitar']);
+        Route::get('/api/admin/editais', [EditaisController::class, 'index']);
+        Route::post('/api/admin/editais', [EditaisController::class, 'store']);
+        Route::put('/api/admin/editais/{id}', [EditaisController::class, 'update'])->where('id', '[a-z0-9-]+');
+        Route::delete('/api/admin/editais/{id}', [EditaisController::class, 'destroy'])->where('id', '[a-z0-9-]+');
         Route::get('/api/admin/usuarios', [UsersController::class, 'index']);
         Route::post('/api/admin/usuarios', [UsersController::class, 'store']);
         Route::put('/api/admin/usuarios/{id}', [UsersController::class, 'update'])->whereNumber('id');
