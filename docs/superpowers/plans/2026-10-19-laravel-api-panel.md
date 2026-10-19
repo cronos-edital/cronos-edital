@@ -6,7 +6,7 @@
 
 **Architecture:** Create `tool/licenciadora/laravel/` as a standalone Laravel app. Routes are explicitly bound to the two hosts; focused services handle legacy authentication, licensing, catalog, quota and administrative mutations. Port the published Dart contracts, using the existing unmerged PHP prototype only as a comparison fixture, not as runtime code. Data migration and production cutover have a separate plan after this app passes its contract suite.
 
-**Tech Stack:** Laravel 11, PHP 8.3, MySQL 8/MariaDB-compatible SQL, PHPUnit, libsodium, Docker for repeatable local tests.
+**Tech Stack:** Laravel 12, PHP 8.3, MySQL 8/MariaDB-compatible SQL, PHPUnit, libsodium, Docker for repeatable local tests. Composer security advisories block all currently resolvable Laravel 11 versions; do not bypass them. The Laravel 11 skeleton already installed on HostGator must be replaced or upgraded during deployment, after staging validation.
 
 **Spec:** `docs/superpowers/specs/2026-10-19-laravel-hostgator-migration-design.md`
 
@@ -37,7 +37,7 @@
 
 - [ ] Write `HostRoutingTest`: `GET /api/health` on api host returns `{ok:true}`; `GET /api/admin/usuarios` on api host and `GET /` on api host never render admin SPA; unknown host does not match either route; `GET /` on admin host serves SPA shell only there.
 - [ ] Run `php artisan test --filter=HostRoutingTest`; expect failure before routes.
-- [ ] Scaffold Laravel 11 with Composer and only route-bound skeleton, package a dev container with PHP 8.3 extensions (`pdo_mysql`, `sodium`, `mbstring`, `xml`), use cached `vendor` in tests, and serve existing `tool/licenciadora/web` assets under the admin host only (copy/build path documented).
+- [ ] Scaffold Laravel 12 with Composer and only route-bound skeleton, package a dev container with PHP 8.3 extensions (`pdo_mysql`, `sodium`, `mbstring`, `xml`), use cached `vendor` in tests, and serve existing `tool/licenciadora/web` assets under the admin host only (copy/build path documented).
 - [ ] Run `php artisan test --filter=HostRoutingTest` in the container; expect pass. Run `composer validate --strict`.
 - [ ] Commit scaffold, host tests, and dependency lockfile.
 
