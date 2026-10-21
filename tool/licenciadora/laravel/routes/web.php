@@ -27,7 +27,10 @@ $authRoutes = static function (): void {
 Route::domain(config('cronos.api_host'))->group(function () use ($authRoutes): void {
     Route::get('/api/health', fn () => response()->json(['ok' => true]));
     Route::get('/api/editais-premium-gratis', [CatalogController::class, 'index']);
+    Route::get('/catalog.json', [CatalogController::class, 'asset'])->defaults('path','catalog.json');
     Route::get('/premium/{path}', [CatalogController::class, 'asset'])->where('path', '.*');
+    Route::get('/{path}', [CatalogController::class, 'asset'])
+        ->where('path', '(?!(?:api|premium)/)[a-zA-Z0-9._/-]+\\.(?:json|png|jpe?g)');
     $authRoutes();
     Route::middleware(LegacyRequestPolicy::class)->group(function (): void {
         Route::post('/api/leads', [LeadController::class, 'store']);

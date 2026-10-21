@@ -63,6 +63,20 @@ class CatalogTest extends TestCase
         $this->assertSame('orgao/edital.json', Catalog::safePath('orgao/edital.json'));
     }
 
+    public function test_mobile_catalog_paths_are_served_on_api_host(): void
+    {
+        Http::fake([
+            'https://raw.githubusercontent.com/michel-softwares/Editais-Premium/main/catalog.json'
+                => Http::response(['payload'=>['editais'=>[['id'=>'one','arquivo'=>'folder/edital.json']]]],200),
+            'https://raw.githubusercontent.com/michel-softwares/Editais-Premium/main/folder/edital.json'
+                => Http::response('{"ok":true}',200),
+        ]);
+        $this->get('https://api.tapiocageek.com.br/catalog.json')->assertOk()
+            ->assertHeader('Content-Type','application/json; charset=utf-8');
+        $this->get('https://api.tapiocageek.com.br/folder/edital.json')->assertOk();
+        $this->get('https://admin.tapiocageek.com.br/catalog.json')->assertNotFound();
+    }
+
     public function test_my_premium_editais_requires_correct_role_and_session(): void
     {
         $url='https://api.tapiocageek.com.br/api/meus-editais-premium';
