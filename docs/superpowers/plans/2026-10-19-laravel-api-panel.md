@@ -47,7 +47,7 @@
 
 **Interfaces:** `LegacyAuth::authenticate(string $email, string $password): ?array`; `LegacyAuth::currentUser(?string $cookie): ?array`; `LegacyAuth::createSession(int $userId): array{token:string,hours:int}`; `LegacyAuth::logout(?string $cookie): void`. Preserve `usuarios.senha_hash/senha_salt`, `sessoes.token_hash/expira_em` per `origin/main:tool/licenciadora/lib/banco_licencas.dart` and `auth.php` in prototype; new sessions set Secure, HttpOnly, SameSite Strict host-only `sessao`.
 
-- [ ] Write tests for POST `/api/login`, GET `/api/me`, POST `/api/logout` on each host: USUARIO only on api; ADMIN only on admin; migrated hash accepted; expired token rejected; wrong role forbidden; invalid JSON 400, body over 65536 bytes 413, wrong content type 400 and foreign Origin mutation 403 with no stack trace.
+- [ ] Write tests for POST `/api/login`, GET `/api/me`, POST `/api/logout` on each host: USUARIO only on api; USUARIO and ADMIN on admin (with `/api/admin/*` denied to USUARIO); migrated hash accepted; expired token rejected; wrong role forbidden; invalid JSON 400, body over 65536 bytes 413, wrong content type 400 and foreign Origin mutation 403 with no stack trace.
 - [ ] Run `php artisan test --filter='LegacyAuthTest|RequestPolicyTest'`; expect failing cases.
 - [ ] Implement credential/session service and middleware using DB query builder, exact legacy hashing and token algorithm verified against Dart and PHP fixtures. Explicitly disable Laravel CSRF only for machine API routes while enforcing origin/cookie policy; keep admin SPA and API protections distinct.
 - [ ] Run focused tests, then `php artisan test`; expect pass.

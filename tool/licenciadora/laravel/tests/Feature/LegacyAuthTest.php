@@ -88,6 +88,18 @@ class LegacyAuthTest extends TestCase
             ->assertUnauthorized();
     }
 
+    public function test_subscriber_can_use_panel_without_admin_permissions(): void
+    {
+        $this->user('USUARIO');
+        $login=$this->postJson(self::ADMIN.'/api/login',
+            ['email'=>'teste@example.com','senha'=>'senha-correta'])->assertOk();
+        $cookie=collect($login->headers->getCookies())->first(fn ($c)=>$c->getName()==='sessao');
+        $this->call('GET',self::ADMIN.'/api/me',[],['sessao'=>$cookie->getValue()])
+            ->assertOk()->assertJsonPath('papel','USUARIO');
+        $this->call('GET',self::ADMIN.'/api/admin/usuarios',[],['sessao'=>$cookie->getValue()])
+            ->assertForbidden();
+    }
+
     public function test_malformed_requests_and_foreign_origin_are_rejected(): void
     {
         $this->call('POST', self::API.'/api/login', [], [], [], ['CONTENT_TYPE' => 'application/json'], '{')

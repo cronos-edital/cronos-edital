@@ -3,6 +3,7 @@
 use App\Http\Controllers\Admin\CandidatesController;
 use App\Http\Controllers\Admin\EditaisController;
 use App\Http\Controllers\Admin\LeadsController;
+use App\Http\Controllers\Admin\NotificationsController;
 use App\Http\Controllers\Admin\SettingsController;
 use App\Http\Controllers\Admin\UsersController;
 use App\Http\Controllers\Api\AuthController;
@@ -44,6 +45,10 @@ Route::domain(config('cronos.api_host'))->group(function () use ($authRoutes): v
 Route::domain(config('cronos.admin_host'))->group(function () use ($authRoutes): void {
     $authRoutes();
     Route::get('/api/meus-editais-premium', [CatalogController::class, 'myEditais']);
+    Route::middleware(LegacyRequestPolicy::class)->group(function (): void {
+        Route::get('/api/minha-licenca', [LicenseController::class, 'show']);
+        Route::post('/api/minha-licenca', [LicenseController::class, 'register']);
+    });
     Route::middleware([LegacyRequestPolicy::class, RequireAdmin::class])->group(function (): void {
         Route::get('/api/admin/configuracoes', [SettingsController::class, 'index']);
         Route::put('/api/admin/configuracoes', [SettingsController::class, 'update']);
@@ -59,6 +64,8 @@ Route::domain(config('cronos.admin_host'))->group(function () use ($authRoutes):
         Route::post('/api/admin/usuarios', [UsersController::class, 'store']);
         Route::put('/api/admin/usuarios/{id}', [UsersController::class, 'update'])->whereNumber('id');
         Route::post('/api/admin/usuarios/{id}/liberar', [UsersController::class, 'grant'])->whereNumber('id');
+        Route::post('/api/admin/usuarios/{id}/notificacoes-editais', [NotificationsController::class, 'store'])
+            ->whereNumber('id');
     });
     Route::get('/', fn () => response()->file(resource_path('admin/index.html'), [
         'Content-Type' => 'text/html; charset=utf-8',

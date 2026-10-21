@@ -40,7 +40,9 @@ check($quota->consume('device-one', 'one')[0] === 200, 'quota idempotency');
 check(DB::table('uso_premium_gratuito')->count() === 3, 'quota count');
 check(DB::table('licencas')->count() === 1, 'license count');
 $schema=DB::select('SELECT table_name FROM information_schema.tables WHERE table_schema=DATABASE()');
-if (count($schema)!==10) throw new RuntimeException('Expected 10 tables; found '.count($schema));
+$names=array_column($schema,'TABLE_NAME');
+$businessTables=array_diff($names,['migrations']);
+if (count($businessTables)!==10) throw new RuntimeException('Expected 10 Cronos tables; found '.count($businessTables));
 $keys=DB::select('SELECT constraint_name FROM information_schema.referential_constraints WHERE constraint_schema=DATABASE()');
 if (count($keys)!==7) throw new RuntimeException('Expected 7 foreign keys; found '.count($keys));
 $required=['usuarios'=>['email','papel','senha_hash','senha_salt'],

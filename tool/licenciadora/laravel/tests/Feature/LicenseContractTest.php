@@ -84,6 +84,10 @@ class LicenseContractTest extends TestCase
             ->assertStatus(201)->assertJsonPath('status', 'pendente');
         $this->call('GET', $url, [], $cookie)->assertOk()
             ->assertJsonPath('device_hash', 'ABCDEFGHIJKLMNOPQRSTUV');
-        $this->postJson('https://admin.tapiocageek.com.br/api/minha-licenca', [])->assertNotFound();
+        $this->call('GET', 'https://admin.tapiocageek.com.br/api/minha-licenca', [], $cookie)
+            ->assertOk()->assertJsonPath('device_hash', 'ABCDEFGHIJKLMNOPQRSTUV');
+        $this->call('POST', 'https://admin.tapiocageek.com.br/api/minha-licenca', [], $cookie, [],
+            ['CONTENT_TYPE'=>'application/json'], json_encode(['deviceCode'=>'ABCDEFGHIJKLMNOPQRSTUV']))
+            ->assertOk()->assertJsonPath('status','ja_registrado');
     }
 }
