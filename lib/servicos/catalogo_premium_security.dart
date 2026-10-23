@@ -27,14 +27,25 @@ class CatalogoPremiumSecurity {
   // Chave pública de distribuição do catálogo. A chave privada nunca deve
   // entrar no aplicativo ou no repositório.
   static const String chavePublicaBase64Url =
-      'sBIHJPgT0mEUgCw-PSzNKexT8Zgq-WaeYVQCPxEq6zs=';
+      'q8t-tIwyrORdIrrKbA-HN3rei2J3Bi-D_bCL4G2k7ks=';
 
   static final _algoritmo = Ed25519();
 
   static Future<Map<String, dynamic>> validarCatalogo(
     dynamic envelope, {
     int? tamanhoResposta,
+    SimplePublicKey? chavePublicaTeste,
   }) async {
+    // A chave de teste só pode substituir a chave fixa com asserts ativos.
+    // Builds de release rejeitam a substituição mesmo se algum caller a pedir.
+    var modoTeste = false;
+    assert(() {
+      modoTeste = true;
+      return true;
+    }());
+    if (chavePublicaTeste != null && !modoTeste) {
+      throw StateError('Chave de teste proibida em release.');
+    }
     if (tamanhoResposta != null && tamanhoResposta > tamanhoMaximoCatalogo) {
       throw const FormatException(
         'O catálogo premium excede o limite permitido.',
@@ -63,10 +74,12 @@ class CatalogoPremiumSecurity {
     }
 
     final assinatura = _decodificar(raiz['signature'] as String);
-    final chave = SimplePublicKey(
-      _decodificar(chavePublicaBase64Url),
-      type: KeyPairType.ed25519,
-    );
+    final chave =
+        chavePublicaTeste ??
+        SimplePublicKey(
+          _decodificar(chavePublicaBase64Url),
+          type: KeyPairType.ed25519,
+        );
     final valido = await _algoritmo.verify(
       utf8.encode(_canonicalJson(payload)),
       signature: Signature(assinatura, publicKey: chave),
@@ -75,8 +88,12 @@ class CatalogoPremiumSecurity {
       throw const FormatException('Assinatura do catálogo premium inválida.');
     }
 
+    final ids = <String>{};
     for (final edital in editais) {
       _validarEdital(edital);
+      if (!ids.add((edital as Map)['id'] as String)) {
+        throw const FormatException('ID duplicado no catálogo premium.');
+      }
     }
     return payload;
   }
@@ -131,12 +148,26 @@ class CatalogoPremiumSecurity {
     }
     final item = Map<String, dynamic>.from(valor);
     final id = item['id'];
+    final estado = item['estado'];
+    if (id is! String || id.trim().isEmpty) {
+      throw const FormatException('Edital premium sem ID.');
+    }
+    if (estado == 'pendente') {
+      if (item.containsKey('arquivo') ||
+          item.containsKey('sha256') ||
+          item.containsKey('tamanhoBytes') ||
+          item.containsKey('imagem')) {
+        throw const FormatException('Edital pendente contém arquivo.');
+      }
+      return;
+    }
+    if (estado != 'disponivel') {
+      throw const FormatException('Estado do edital premium inválido.');
+    }
     final arquivo = item['arquivo'];
     final hash = item['sha256'];
     final tamanho = item['tamanhoBytes'];
-    if (id is! String ||
-        id.trim().isEmpty ||
-        arquivo is! String ||
+    if (arquivo is! String ||
         arquivo.trim().isEmpty ||
         hash is! String ||
         !RegExp(r'^[0-9a-fA-F]{64}$').hasMatch(hash) ||
@@ -148,6 +179,56 @@ class CatalogoPremiumSecurity {
     if (!_origemPermitida(arquivo)) {
       throw const FormatException('Origem do arquivo premium não permitida.');
     }
+  }
+
+  /// A instalação exige envelope assinado; catálogo legado só pode ser listado.
+  /// Revalida o envelope inclusive quando ele veio do cache local.
+  static Future<Map<String, dynamic>> validarItemParaInstalacao(
+    dynamic envelope, {
+    required String id,
+    SimplePublicKey? chavePublicaTeste,
+  }) async {
+    final catalogo = await validarCatalogo(
+      envelope,
+      chavePublicaTeste: chavePublicaTeste,
+    );
+    final editais = catalogo['editais'] as List;
+    final correspondentes = editais.where(
+      (edital) => edital is Map && edital['id'] == id,
+    );
+    if (correspondentes.length != 1) {
+      throw const FormatException(
+        'Edital não encontrado no catálogo assinado.',
+      );
+    }
+    final item = Map<String, dynamic>.from(correspondentes.single as Map);
+    if (item['estado'] != 'disponivel') {
+      throw const FormatException('Edital premium ainda não disponível.');
+    }
+    return item;
+  }
+
+  static Future<Map<String, dynamic>> validarArquivoDoCatalogo(
+    dynamic envelope, {
+    required String id,
+    required Uint8List bytes,
+    SimplePublicKey? chavePublicaTeste,
+  }) async {
+    final edital = await validarItemParaInstalacao(
+      envelope,
+      id: id,
+      chavePublicaTeste: chavePublicaTeste,
+    );
+    await validarArquivo(
+      bytes,
+      sha256Esperado: edital['sha256'] as String,
+      tamanhoEsperado: edital['tamanhoBytes'] as int,
+    );
+    final dados = jsonDecode(utf8.decode(bytes));
+    if (dados is! Map<String, dynamic>) {
+      throw const FormatException('Schema do arquivo premium inválido.');
+    }
+    return dados;
   }
 
   static Future<void> validarArquivo(
@@ -167,47 +248,6 @@ class CatalogoPremiumSecurity {
         'Hash SHA-256 do arquivo premium divergente.',
       );
     }
-  }
-
-  static Future<Map<String, dynamic>> validarArquivoLegado(
-    Uint8List bytes, {
-    int? tamanhoResposta,
-  }) async {
-    final tamanho = tamanhoResposta ?? bytes.length;
-    if (tamanho > tamanhoMaximoArquivo || bytes.length > tamanhoMaximoArquivo) {
-      throw const FormatException('Arquivo premium excede o limite permitido.');
-    }
-
-    dynamic decodificado;
-    try {
-      decodificado = jsonDecode(utf8.decode(bytes));
-    } on FormatException {
-      throw const FormatException('Arquivo premium não contém JSON válido.');
-    }
-    if (decodificado is! Map) {
-      throw const FormatException('Schema do arquivo premium inválido.');
-    }
-    final dados = Map<String, dynamic>.from(decodificado);
-    const tiposAceitos = {
-      'concursotrack_single_export',
-      'track_concursos_single_export',
-      'track_concursos_template_export',
-    };
-    final concurso =
-        dados['concurso'] ?? dados['edital'] ?? dados['concursoPublico'];
-    final materias = dados['materias'] ?? dados['disciplinas'];
-    if (!tiposAceitos.contains(dados['type']) ||
-        concurso is! Map ||
-        materias is! List ||
-        materias.isEmpty ||
-        materias.any(
-          (materia) =>
-              materia is! Map ||
-              (materia['nome']?.toString().trim().isEmpty ?? true),
-        )) {
-      throw const FormatException('Schema do arquivo premium inválido.');
-    }
-    return dados;
   }
 
   /// Limpa os campos residuais que o catálogo legado carrega.

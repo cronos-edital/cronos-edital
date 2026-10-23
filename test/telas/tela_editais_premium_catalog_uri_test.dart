@@ -3,18 +3,16 @@ import 'package:tracker_editais/telas/tela_editais_premium.dart';
 
 void main() {
   group('uriCatalogoPremium', () {
-    test('não envia parâmetro de cache-busting (issue #25): CDN deve poder '
-        'responder do cache em vez de pagar o caminho frio da Vercel a cada '
-        'abertura de tela', () {
+    test('não envia parâmetro de cache-busting (issue #25): resposta '
+        'da HostGator pode ser reutilizada pelo cache HTTP', () {
       final uri = uriCatalogoPremium();
 
       expect(
         uri.queryParameters,
         isEmpty,
         reason:
-            'um ?t=<timestamp> aqui anula o Cache-Control: '
-            'public, max-age=300 declarado pelo painel único para '
-            'catalog.json',
+            'um ?t=<timestamp> aqui anula o cache HTTP da HostGator '
+            'para catalog.json',
       );
       expect(uri.toString(), 'https://api.tapiocageek.com.br/catalog.json');
     });
@@ -32,7 +30,7 @@ void main() {
   group('uriDownloadPremium', () {
     test('não acrescenta parâmetro de cache-busting ao baixar um arquivo de '
         'edital (issue #25)', () {
-      const url = 'https://cronoseditais.vercel.app/editais/edital-1.pdf';
+      const url = 'https://api.tapiocageek.com.br/editais/edital-1.pdf';
 
       final uri = uriDownloadPremium(url);
 
@@ -42,7 +40,7 @@ void main() {
 
     test('preserva querystring que já vem do próprio catálogo', () {
       const url =
-          'https://cronoseditais.vercel.app/editais/edital-1.pdf'
+          'https://api.tapiocageek.com.br/editais/edital-1.pdf'
           '?versao=3';
 
       final uri = uriDownloadPremium(url);
