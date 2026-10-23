@@ -17,24 +17,21 @@ import 'tela_login_assinante.dart';
 
 /// Base do painel único que também recebe as rotas de cota Premium
 /// gratuita (plano Free, 3 editais/mês por dispositivo).
-const String _kPainelBaseUrl = 'https://cronoseditais.vercel.app';
+const String _kPainelBaseUrl = 'https://api.tapiocageek.com.br';
 
 /// Catálogo servido pelo painel único do Cronos Edital. Os caminhos
 /// `arquivo` e `imagem` são relativos a esta URL e encaminhados pelo painel
 /// para o repositório oficial de distribuição.
-const String _kCatalogUrl = 'https://cronoseditais.vercel.app/catalog.json';
+const String _kCatalogUrl = 'https://api.tapiocageek.com.br/catalog.json';
 
 // Chaves usadas para cache local (offline-first)
 const String _kChaveCacheCatalogo = 'premium_catalogo_cache';
-const String _kChaveCacheCatalogoAssinado = 'premium_catalogo_cache_signed';
 const String _kPrefixoCacheEdital = 'premium_edital_';
 const String _kPrefixoMetadataEdital = 'premium_metadata_';
 
 /// URI de requisição do catálogo premium. Deliberadamente sem parâmetro de
-/// cache-busting (`?t=...`): o painel único declara `Cache-Control: public,
-/// max-age=300` para `catalog.json`, e qualquer query dinâmica aqui anularia
-/// esse cache a cada abertura de tela, forçando o caminho frio da Vercel
-/// sempre (issue #25).
+/// cache-busting (`?t=...`): a URL estável preserva o cache HTTP configurado
+/// pela HostGator para `catalog.json` (issue #25).
 Uri uriCatalogoPremium() => Uri.parse(_kCatalogUrl);
 
 /// URI de requisição de um arquivo de edital premium. Deliberadamente sem
@@ -221,7 +218,10 @@ class _TelaEditaisPremiumState extends State<TelaEditaisPremium> {
           catalogo,
           prefs,
           catalogoAssinado:
-              prefs.getBool(_kChaveCacheCatalogoAssinado) ?? false,
+              dadosCache is Map &&
+              dadosCache.containsKey('version') &&
+              dadosCache.containsKey('payload') &&
+              dadosCache.containsKey('signature'),
         );
         setState(() {
           _carregando = false;
@@ -274,7 +274,6 @@ class _TelaEditaisPremiumState extends State<TelaEditaisPremium> {
           dados.containsKey('version') &&
           dados.containsKey('payload') &&
           dados.containsKey('signature');
-      await prefs.setBool(_kChaveCacheCatalogoAssinado, catalogoAssinado);
       final cronometroPopular = Stopwatch()..start();
       await _popularItens(catalogo, prefs, catalogoAssinado: catalogoAssinado);
       logTempo(
@@ -334,7 +333,11 @@ class _TelaEditaisPremiumState extends State<TelaEditaisPremium> {
           normalizado['catalogoAssinado'] = catalogoAssinado;
           return _normalizarItem(normalizado);
         })
-        .where((i) => (i['fileUrl'] ?? '').toString().isNotEmpty)
+        .where(
+          (i) =>
+              i['estado'] == 'pendente' ||
+              (i['fileUrl'] ?? '').toString().isNotEmpty,
+        )
         .toList();
 
     // Só os ids: nenhuma outra coluna é necessária para marcar o que já
@@ -350,6 +353,19 @@ class _TelaEditaisPremiumState extends State<TelaEditaisPremium> {
 
   String _resolverUrl(String? valor) =>
       normalizarUrlPremium(valor, baseUrl: _kCatalogUrl);
+
+  String _resolverImagemUrl(String? valor) {
+    final url = _resolverUrl(valor);
+    final uri = Uri.tryParse(url);
+    if (uri == null ||
+        uri.scheme != 'https' ||
+        uri.host != Uri.parse(_kPainelBaseUrl).host ||
+        uri.userInfo.isNotEmpty ||
+        uri.hasPort) {
+      return '';
+    }
+    return url;
+  }
 
   Map<String, dynamic> _normalizarItem(Map<String, dynamic> item) {
     // O catálogo é publicado por um repositório de terceiro e 10 editais ainda
@@ -394,13 +410,14 @@ class _TelaEditaisPremiumState extends State<TelaEditaisPremium> {
       'dataProva': dataProva,
       'salario': salario,
       'tags': tags,
-      'imageUrl': _resolverUrl(limpo['imagem']?.toString()),
+      'imageUrl': _resolverImagemUrl(limpo['imagem']?.toString()),
       'fileUrl': _resolverUrl(limpo['arquivo']?.toString()),
       'sha256': (limpo['sha256'] ?? '').toString().toLowerCase(),
       'tamanhoBytes': limpo['tamanhoBytes'],
       'catalogVersion':
           limpo['catalogVersion'] ?? CatalogoPremiumSecurity.versaoSchema,
       'catalogoAssinado': limpo['catalogoAssinado'] == true,
+      'estado': limpo['estado'] ?? 'legado',
     };
   }
 
@@ -433,31 +450,47 @@ class _TelaEditaisPremiumState extends State<TelaEditaisPremium> {
       }
       return;
     }
-    if (!PremiumGate.instance.currentValue) {
-      final autorizado = await _consumirCotaGratuita(id);
-      if (!autorizado) {
-        if (mounted) {
-          await PaywallSheet.show(context);
-        }
-        return;
-      }
-    }
     setState(() => _instalandoId = id);
     final prefs = await AppStorage.getInstance();
     final chaveCacheEdital = '$_kPrefixoCacheEdital$id';
 
     try {
+      final cacheCatalogo = prefs.getString(_kChaveCacheCatalogo);
+      if (cacheCatalogo == null) {
+        throw const FormatException(
+          'Catálogo assinado indisponível para instalação.',
+        );
+      }
+      final editalAssinado =
+          await CatalogoPremiumSecurity.validarItemParaInstalacao(
+            jsonDecode(cacheCatalogo),
+            id: id,
+          );
+      final urlAssinada = _resolverUrl(editalAssinado['arquivo'] as String);
+      if (item['fileUrl'] != urlAssinada) {
+        throw const FormatException(
+          'Arquivo não corresponde ao catálogo assinado.',
+        );
+      }
+      if (!PremiumGate.instance.currentValue) {
+        final autorizado = await _consumirCotaGratuita(id);
+        if (!autorizado) {
+          if (mounted) {
+            setState(() => _instalandoId = null);
+            await PaywallSheet.show(context);
+          }
+          return;
+        }
+      }
       String conteudo = '';
       bool baixouComSucesso = false;
 
       // Tenta baixar a versão mais atualizada da internet primeiro.
       // Se o upstream vier em HTTP, converte para HTTPS e tenta uma segunda chance.
       try {
-        final urlsTentativas = <String>{
-          normalizarUrlPremium(item['fileUrl'], baseUrl: _kCatalogUrl),
-        };
+        final urlsTentativas = <String>{urlAssinada};
 
-        final urlOriginal = (item['fileUrl'] ?? '').toString().trim();
+        final urlOriginal = (editalAssinado['arquivo'] as String).trim();
         if (urlOriginal.startsWith('http://')) {
           urlsTentativas.add(urlOriginal.replaceFirst('http://', 'https://'));
         }
@@ -498,9 +531,9 @@ class _TelaEditaisPremiumState extends State<TelaEditaisPremium> {
       await prefs.setString(
         '$_kPrefixoMetadataEdital$id',
         jsonEncode({
-          'catalogVersion': item['catalogVersion'],
-          'sha256': item['sha256'],
-          'tamanhoBytes': item['tamanhoBytes'],
+          'catalogVersion': CatalogoPremiumSecurity.versaoSchema,
+          'sha256': editalAssinado['sha256'],
+          'tamanhoBytes': editalAssinado['tamanhoBytes'],
         }),
       );
 
@@ -541,27 +574,19 @@ class _TelaEditaisPremiumState extends State<TelaEditaisPremium> {
     Map<String, dynamic> item,
     Uint8List bytes,
   ) async {
-    if (item['catalogoAssinado'] == true) {
-      final tamanhoEsperado = item['tamanhoBytes'];
-      final hashEsperado = item['sha256']?.toString() ?? '';
-      if (tamanhoEsperado is! int ||
-          !RegExp(r'^[0-9a-f]{64}$').hasMatch(hashEsperado)) {
-        throw const FormatException(
-          'Metadados de integridade do edital ausentes.',
-        );
-      }
-      await CatalogoPremiumSecurity.validarArquivo(
-        bytes,
-        sha256Esperado: hashEsperado,
-        tamanhoEsperado: tamanhoEsperado,
+    final cacheCatalogo = (await AppStorage.getInstance()).getString(
+      _kChaveCacheCatalogo,
+    );
+    if (cacheCatalogo == null) {
+      throw const FormatException(
+        'Catálogo assinado indisponível para instalação.',
       );
-      final dados = jsonDecode(utf8.decode(bytes));
-      if (dados is! Map<String, dynamic>) {
-        throw const FormatException('Schema do arquivo premium inválido.');
-      }
-      return dados;
     }
-    return CatalogoPremiumSecurity.validarArquivoLegado(bytes);
+    return CatalogoPremiumSecurity.validarArquivoDoCatalogo(
+      jsonDecode(cacheCatalogo),
+      id: item['id'].toString(),
+      bytes: bytes,
+    );
   }
 
   Future<void> _importarConcursoCompleto(
@@ -952,6 +977,18 @@ class _TelaEditaisPremiumState extends State<TelaEditaisPremium> {
                             onPressed: null,
                             icon: const Icon(Icons.check, size: 16),
                             label: const Text('Instalado'),
+                          )
+                        : item['estado'] == 'pendente'
+                        ? OutlinedButton.icon(
+                            onPressed: null,
+                            icon: const Icon(Icons.hourglass_empty, size: 16),
+                            label: const Text('Arquivo pendente'),
+                          )
+                        : item['catalogoAssinado'] != true
+                        ? OutlinedButton.icon(
+                            onPressed: null,
+                            icon: const Icon(Icons.lock_outline, size: 16),
+                            label: const Text('Aguardando catálogo assinado'),
                           )
                         : ElevatedButton.icon(
                             onPressed: instalandoAgora

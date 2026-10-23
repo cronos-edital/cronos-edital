@@ -69,6 +69,11 @@
 
 ## Signed premium catalog and issue #17
 
+- Issue #41's client-side boundary: unsigned legacy catalogs remain listable but cannot install or update an edital. On installation, revalidate the cached Ed25519 envelope with the pinned production public key, select the signed item by ID, and check signed SHA-256 and byte length for both cached and downloaded files. The old `premium_catalogo_cache_signed` preference is not an authorization source. The test-only public-key override is rejected when assertions are disabled (release). Remove legacy *listing* only after every production publisher/proxy serves signed envelopes and clients have migrated; do not restore unsigned import as a compatibility workaround.
+- The app's catalog, premium quota, subscriber login/license and notification calls now target `https://api.tapiocageek.com.br`; only the HostGator host may serve Premium card images. The HostGator `/catalog.json` endpoint returned HTTP 200 with a legacy (`atualizadoEm`/`editais`) catalog during verification; the old Vercel endpoint is not an app data source. A signed production catalog served by HostGator is a deployment prerequisite for Premium installations after issue #41. Do not distribute the new APK until publisher/proxy signature and file hashes are verified end-to-end on HostGator.
+
+## Historical catalog architecture (superseded by HostGator routing above)
+
 - Issue #17 owns the signed-catalog publisher work that used to be the P3 item of #16. The public catalog is served by the licensing panel at `https://cronoseditais.vercel.app/catalog.json`, which forwards to the official repository; signed production publication remains pending.
 - Decision: the app reads the catalog from the licensing panel, which forwards to `raw.githubusercontent.com/michel-softwares/Editais-Premium/`. The panel is the single Vercel project for Cronos Edital and also proxies edital files and card images, always with TLS and a restrictive extension allowlist. GitHub Pages is out.
 - `CatalogoPremiumSecurity._origemPermitida` accepts relative URLs, absolute URLs on the panel host `cronoseditais.vercel.app`, and absolute URLs under `raw.githubusercontent.com/michel-softwares/Editais-Premium/`. Any other host is rejected.
