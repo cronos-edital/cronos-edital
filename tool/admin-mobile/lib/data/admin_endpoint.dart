@@ -1,7 +1,7 @@
 class AdminEndpoint {
   AdminEndpoint._();
 
-  static final Uri canonical = Uri.parse('https://cronoseditais.vercel.app');
+  static final Uri canonical = Uri.parse('https://admin.tapiocageek.com.br');
 
   static Uri validar(String value) {
     if (value != canonical.toString()) {

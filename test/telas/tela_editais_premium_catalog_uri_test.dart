@@ -16,7 +16,7 @@ void main() {
             'public, max-age=300 declarado pelo painel único para '
             'catalog.json',
       );
-      expect(uri.toString(), 'https://cronoseditais.vercel.app/catalog.json');
+      expect(uri.toString(), 'https://api.tapiocageek.com.br/catalog.json');
     });
 
     test('chamadas sucessivas retornam a mesma URI estável', () {
@@ -32,7 +32,7 @@ void main() {
   group('uriDownloadPremium', () {
     test('não acrescenta parâmetro de cache-busting ao baixar um arquivo de '
         'edital (issue #25)', () {
-      const url = 'https://cronoseditais.vercel.app/editais/edital-1.pdf';
+      const url = 'https://api.tapiocageek.com.br/editais/edital-1.pdf';
 
       final uri = uriDownloadPremium(url);
 
@@ -42,7 +42,7 @@ void main() {
 
     test('preserva querystring que já vem do próprio catálogo', () {
       const url =
-          'https://cronoseditais.vercel.app/editais/edital-1.pdf'
+          'https://api.tapiocageek.com.br/editais/edital-1.pdf'
           '?versao=3';
 
       final uri = uriDownloadPremium(url);

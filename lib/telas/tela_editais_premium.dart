@@ -17,12 +17,12 @@ import 'tela_login_assinante.dart';
 
 /// Base do painel único que também recebe as rotas de cota Premium
 /// gratuita (plano Free, 3 editais/mês por dispositivo).
-const String _kPainelBaseUrl = 'https://cronoseditais.vercel.app';
+const String _kPainelBaseUrl = 'https://api.tapiocageek.com.br';
 
 /// Catálogo servido pelo painel único do Cronos Edital. Os caminhos
 /// `arquivo` e `imagem` são relativos a esta URL e encaminhados pelo painel
 /// para o repositório oficial de distribuição.
-const String _kCatalogUrl = 'https://cronoseditais.vercel.app/catalog.json';
+const String _kCatalogUrl = 'https://api.tapiocageek.com.br/catalog.json';
 
 // Chaves usadas para cache local (offline-first)
 const String _kChaveCacheCatalogo = 'premium_catalogo_cache';
