@@ -262,7 +262,7 @@ AssinanteService assinanteServicePara({required String baseUrl}) {
 }
 
 /// Base do painel usada pelo aplicativo.
-const String kPainelAssinanteUrl = 'https://cronoseditais.vercel.app';
+const String kPainelAssinanteUrl = 'https://api.tapiocageek.com.br';
 
 AssinanteService criarAssinanteService() =>
     assinanteServicePara(baseUrl: kPainelAssinanteUrl);

@@ -20,12 +20,16 @@ void main() {
     );
   });
 
-  test('aceita apenas a origem canônica da Vercel', () {
+  test('usa apenas a API canônica da HostGator', () {
     final servico = assinanteServicePara(baseUrl: kPainelAssinanteUrl);
-    expect(servico.rotaLogin, 'https://cronoseditais.vercel.app/api/login');
+    expect(servico.rotaLogin, 'https://api.tapiocageek.com.br/api/login');
     expect(
       servico.rotaLicenca,
-      'https://cronoseditais.vercel.app/api/minha-licenca',
+      'https://api.tapiocageek.com.br/api/minha-licenca',
+    );
+    expect(
+      () => assinanteServicePara(baseUrl: 'https://cronoseditais.vercel.app'),
+      throwsArgumentError,
     );
   });
 
