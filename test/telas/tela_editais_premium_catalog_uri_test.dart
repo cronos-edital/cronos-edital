@@ -16,7 +16,7 @@ void main() {
             'public, max-age=300 declarado pelo painel único para '
             'catalog.json',
       );
-      expect(uri.toString(), 'https://cronoseditais.vercel.app/catalog.json');
+      expect(uri.toString(), 'https://api.tapiocageek.com.br/catalog.json');
     });
 
     test('chamadas sucessivas retornam a mesma URI estável', () {
