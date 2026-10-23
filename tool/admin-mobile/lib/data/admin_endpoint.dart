@@ -5,7 +5,7 @@ class AdminEndpoint {
   // Sem configuração explícita, preserva o destino de produção atual.
   static const String _configuredOrigin = String.fromEnvironment(
     'CRONOS_ADMIN_ORIGIN',
-    defaultValue: 'https://cronoseditais.vercel.app',
+    defaultValue: 'https://admin.tapiocageek.com.br',
   );
 
   static Uri get canonical =>
