@@ -24,10 +24,14 @@ void main() {
     );
   });
 
-  test('accepts only the canonical Vercel origin', () {
-    final endpoint = AdminEndpoint.validar('https://cronoseditais.vercel.app');
+  test('accepts only the canonical HostGator origin', () {
+    final endpoint = AdminEndpoint.validar('https://admin.tapiocageek.com.br');
 
     expect(endpoint, AdminEndpoint.canonical);
+    expect(
+      () => AdminEndpoint.validar('https://cronoseditais.vercel.app'),
+      throwsFormatException,
+    );
   });
 
   test('rejects every non-canonical endpoint variant', () {

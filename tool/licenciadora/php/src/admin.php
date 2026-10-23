@@ -82,7 +82,7 @@ function config_values(PDO $pdo): array
         'descricao' => 'Concursos públicos com foco em editais e estudos.',
         'contatoEmail' => 'contato@cronosedital.app', 'whatsapp' => '',
         'rodape' => 'Licenciamento seguro', 'aviso' => '',
-        'catalogoUrl' => CATALOG_ORIGIN . 'catalog.json',
+        'catalogoUrl' => CATALOG_BASE_URL . 'catalog.json',
         'planosAtivos' => PLANS, 'diasPadraoPlano' => 30,
         'tempoSessaoHoras' => 12, 'liberacaoAutomatica' => false,
         'manutencao' => false, 'permitirAutoCadastro' => false,
@@ -125,7 +125,7 @@ function save_config(PDO $pdo, array $data): array
         } elseif (in_array($name, ['liberacaoAutomatica','manutencao','permitirAutoCadastro'], true)) {
             if (!is_bool($value)) throw new InvalidArgumentException("Configuração $name inválida.");
         } elseif ($name === 'catalogoUrl') {
-            if (!is_string($value) || $value !== CATALOG_ORIGIN . 'catalog.json') {
+            if (!is_string($value) || $value !== CATALOG_BASE_URL . 'catalog.json') {
                 throw new InvalidArgumentException('Origem do catálogo inválida.');
             }
         } elseif (!is_string($value) || mb_strlen($value) > 500) {

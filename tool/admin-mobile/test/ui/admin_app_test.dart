@@ -1,4 +1,6 @@
+import 'package:admin_mobile/data/remembered_login_store.dart';
 import 'package:admin_mobile/domain/admin_repository.dart';
+import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:admin_mobile/domain/models.dart';
 import 'package:admin_mobile/ui/admin_app.dart';
 import 'package:admin_mobile/ui/admin_view_model.dart';
@@ -7,6 +9,78 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 void main() {
+  testWidgets(
+    'remembering saves only successful admin login and restores on logout',
+    (tester) async {
+      FlutterSecureStorage.setMockInitialValues({});
+      final store = RememberedLoginStore(const FlutterSecureStorage());
+      final viewModel = AdminViewModel(
+        _AppRepository(
+          loginUser: const AdminUser(
+            id: 1,
+            nome: 'Admin',
+            email: 'admin@example.com',
+            papel: 'ADMIN',
+            ativo: true,
+          ),
+        ),
+      );
+      await tester.pumpWidget(
+        AdminApp(viewModel: viewModel, rememberedLoginStore: store),
+      );
+      await tester.pumpAndSettle();
+      await tester.enterText(
+        find.byType(TextFormField).at(0),
+        'admin@example.com',
+      );
+      await tester.enterText(find.byType(TextFormField).at(1), 'segredo');
+      await tester.tap(find.text('Lembrar-me'));
+      await tester.tap(find.text('Entrar'));
+      await tester.pumpAndSettle();
+      expect((await store.read())?.password, 'segredo');
+      await viewModel.logout();
+      await tester.pumpAndSettle();
+      expect(
+        tester
+            .widget<TextFormField>(find.byType(TextFormField).at(0))
+            .controller
+            ?.text,
+        'admin@example.com',
+      );
+      expect(
+        tester
+            .widget<TextFormField>(find.byType(TextFormField).at(1))
+            .controller
+            ?.text,
+        'segredo',
+      );
+      await tester.tap(find.text('Lembrar-me'));
+      await tester.pumpAndSettle();
+      expect(await store.read(), isNull);
+    },
+  );
+
+  testWidgets('failed login does not save credentials', (tester) async {
+    FlutterSecureStorage.setMockInitialValues({});
+    final store = RememberedLoginStore(const FlutterSecureStorage());
+    await tester.pumpWidget(
+      AdminApp(
+        viewModel: AdminViewModel(_AppRepository()),
+        rememberedLoginStore: store,
+      ),
+    );
+    await tester.pumpAndSettle();
+    await tester.enterText(
+      find.byType(TextFormField).at(0),
+      'admin@example.com',
+    );
+    await tester.enterText(find.byType(TextFormField).at(1), 'errada');
+    await tester.tap(find.text('Lembrar-me'));
+    await tester.tap(find.text('Entrar'));
+    await tester.pumpAndSettle();
+    expect(await store.read(), isNull);
+  });
+
   testWidgets('shows administrative login when there is no session', (
     tester,
   ) async {
@@ -112,9 +186,14 @@ void main() {
 }
 
 class _AppRepository implements AdminRepository {
-  _AppRepository({this.session, this.users = const <AdminUser>[]});
+  _AppRepository({
+    this.session,
+    this.loginUser,
+    this.users = const <AdminUser>[],
+  });
 
   final AdminUser? session;
+  final AdminUser? loginUser;
   final List<AdminUser> users;
 
   @override
@@ -173,7 +252,7 @@ class _AppRepository implements AdminRepository {
   Future<AdminUser?> login({
     required String email,
     required String senha,
-  }) async => session;
+  }) async => loginUser ?? session;
 
   @override
   Future<void> logout() async {}

@@ -96,7 +96,7 @@ void main() {
         {
           'id': 'edital-painel',
           'titulo': 'Edital do painel',
-          'arquivo': 'https://cronoseditais.vercel.app/Pasta/edital.json',
+          'arquivo': 'https://api.tapiocageek.com.br/Pasta/edital.json',
         },
       ],
     });

@@ -5,6 +5,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 import 'data/admin_repository_http.dart';
 import 'data/admin_transport.dart';
+import 'data/remembered_login_store.dart';
 import 'data/session_store.dart';
 import 'ui/admin_app.dart';
 import 'ui/admin_view_model.dart';
@@ -23,18 +24,27 @@ Future<void> main() async {
     ),
   );
   runApp(
-    AdminMobileApp(viewModel: AdminViewModel(AdminRepositoryHttp(transport))),
+    AdminMobileApp(
+      viewModel: AdminViewModel(AdminRepositoryHttp(transport)),
+      rememberedLoginStore: RememberedLoginStore(const FlutterSecureStorage()),
+    ),
   );
 }
 
 class AdminMobileApp extends StatelessWidget {
-  const AdminMobileApp({super.key, this.viewModel});
+  const AdminMobileApp({super.key, this.viewModel, this.rememberedLoginStore});
 
   final AdminViewModel? viewModel;
+  final RememberedLoginStore? rememberedLoginStore;
 
   @override
   Widget build(BuildContext context) {
-    if (viewModel != null) return AdminApp(viewModel: viewModel!);
+    if (viewModel != null) {
+      return AdminApp(
+        viewModel: viewModel!,
+        rememberedLoginStore: rememberedLoginStore,
+      );
+    }
     return MaterialApp(
       title: adminAppTitle,
       theme: ThemeData(

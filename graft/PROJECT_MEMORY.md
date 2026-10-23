@@ -1,5 +1,10 @@
 # Project memory
 
+## Distribuição dos aplicativos
+
+- O APK administrativo (`tool/admin-mobile/`, pacote `com.cronoseditais.admin`) é exclusivamente interno: nunca publicar em GitHub Releases, repositórios públicos de downloads ou canais públicos. Pode ser compilado e instalado diretamente em dispositivos autorizados.
+- Apenas o APK do app de concursos (`com.cronosedital.app`) deve ser publicado para download no GitHub. Não confundir a build interna do admin com a release pública do app principal.
+
 ## Free/Premium access
 
 - The app opens as Free. `PremiumGate` is in-memory only; a persisted boolean never authorizes Premium.

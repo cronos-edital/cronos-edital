@@ -236,13 +236,13 @@ function serve(string $mode = 'public'): void
     $path = parse_url($_SERVER['REQUEST_URI'] ?? '/', PHP_URL_PATH);
     $method = $_SERVER['REQUEST_METHOD'] ?? 'GET';
     if (in_array($mode, ['public', 'admin'], true) && $method === 'GET' && is_string($path) &&
-        ($path === '/catalog.json' || ($path !== '/' && !str_starts_with($path, '/api/')))) {
+        ($path === '/catalog.json' || str_starts_with($path, '/arquivos/'))) {
         try {
             $safe = catalog_path(ltrim($path, '/'));
-            $body = catalog_fetch($safe);
             if ($safe === 'catalog.json') {
-                $decoded = json_decode($body, true, 32, JSON_THROW_ON_ERROR);
-                catalog_payload($decoded);
+                $body = json_encode(catalog_source(), JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES | JSON_THROW_ON_ERROR);
+            } else {
+                $body = catalog_fetch($safe);
             }
             $extension = strtolower(strrchr($safe, '.') ?: '');
             header('Content-Type: ' . match ($extension) {

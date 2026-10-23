@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import '../data/remembered_login_store.dart';
 import 'admin_view_model.dart';
 import 'editais_candidatos_page.dart';
 import 'editais_page.dart';
@@ -9,9 +10,14 @@ import 'settings_page.dart';
 import 'users_page.dart';
 
 class AdminApp extends StatefulWidget {
-  const AdminApp({super.key, required this.viewModel});
+  const AdminApp({
+    super.key,
+    required this.viewModel,
+    this.rememberedLoginStore,
+  });
 
   final AdminViewModel viewModel;
+  final RememberedLoginStore? rememberedLoginStore;
 
   @override
   State<AdminApp> createState() => _AdminAppState();
@@ -42,6 +48,7 @@ class _AdminAppState extends State<AdminApp> {
             ),
             AdminSessionStatus.unauthenticated => LoginPage(
               viewModel: widget.viewModel,
+              rememberedLoginStore: widget.rememberedLoginStore,
             ),
             AdminSessionStatus.authenticated => _AdminHome(
               viewModel: widget.viewModel,

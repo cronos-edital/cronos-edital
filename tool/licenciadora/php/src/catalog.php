@@ -8,7 +8,7 @@ use InvalidArgumentException;
 use PDO;
 use RuntimeException;
 
-const CATALOG_ORIGIN = 'https://raw.githubusercontent.com/michel-softwares/Editais-Premium/main/';
+const CATALOG_BASE_URL = 'https://api.tapiocageek.com.br/';
 
 function catalog_path(string $raw): string
 {
@@ -29,35 +29,46 @@ function catalog_path(string $raw): string
     return $path;
 }
 
-/** Fetch only from the fixed HTTPS origin, with no redirects or alternate hosts. */
+/** Read only the locally published manifest and immutable assets. */
 function catalog_fetch(string $path): string
 {
     $safe = catalog_path($path);
-    $url = CATALOG_ORIGIN . implode('/', array_map('rawurlencode', explode('/', $safe)));
-    $body = '';
-    $handle = curl_init($url);
-    curl_setopt_array($handle, [
-        CURLOPT_FOLLOWLOCATION => false,
-        CURLOPT_CONNECTTIMEOUT => 5,
-        CURLOPT_TIMEOUT => 15,
-        CURLOPT_SSL_VERIFYPEER => true,
-        CURLOPT_SSL_VERIFYHOST => 2,
-        CURLOPT_WRITEFUNCTION => static function ($handle, string $chunk) use (&$body): int {
-            if (strlen($body) + strlen($chunk) > 4 * 1024 * 1024) {
-                return 0;
-            }
-            $body .= $chunk;
-            return strlen($chunk);
-        },
-    ]);
-    try {
-        if (curl_exec($handle) === false || curl_getinfo($handle, CURLINFO_HTTP_CODE) !== 200) {
-            throw new RuntimeException('Origem do catálogo indisponível.');
-        }
-        return $body;
-    } finally {
-        curl_close($handle);
+    if ($safe !== 'catalog.json' && !preg_match('~^arquivos/[a-f0-9]{64}\.json$~D', $safe)) {
+        throw new InvalidArgumentException('Arquivo fora do catálogo publicado.');
     }
+    $root = getenv('CRONOS_CATALOG_DIR');
+    if (!is_string($root) || $root === '' || !is_dir($root)) {
+        throw new RuntimeException('Diretório do catálogo não configurado.');
+    }
+    $base = realpath($root);
+    $file = realpath($base . '/' . $safe);
+    if ($file === false || !str_starts_with($file, $base . DIRECTORY_SEPARATOR) || !is_file($file)) {
+        throw new RuntimeException('Arquivo do catálogo indisponível.');
+    }
+    $size = filesize($file);
+    if ($size === false || $size < 1 || $size > ($safe === 'catalog.json' ? 2 * 1024 * 1024 : 100 * 1024 * 1024)) {
+        throw new RuntimeException('Tamanho de arquivo inválido.');
+    }
+    $data = file_get_contents($file);
+    if ($data === false || strlen($data) !== $size) {
+        throw new RuntimeException('Falha ao ler catálogo local.');
+    }
+    if ($safe !== 'catalog.json') {
+        $published = catalog_payload(catalog_source());
+        $matched = false;
+        foreach ($published['editais'] as $entry) {
+            if (($entry['estado'] ?? '') === 'disponivel' && ($entry['arquivo'] ?? '') === $safe &&
+                ($entry['sha256'] ?? '') === hash('sha256', $data) &&
+                ($entry['tamanhoBytes'] ?? null) === $size) {
+                $matched = true;
+                break;
+            }
+        }
+        if (!$matched) {
+            throw new RuntimeException('Arquivo não corresponde ao manifesto.');
+        }
+    }
+    return $data;
 }
 
 /** @return array<string, mixed> */
@@ -75,10 +86,44 @@ function catalog_payload(array $catalog): array
 function catalog_source(): array
 {
     $decoded = json_decode(catalog_fetch('catalog.json'), true, 32, JSON_THROW_ON_ERROR);
-    if (!is_array($decoded)) {
-        throw new InvalidArgumentException('Catálogo premium inválido.');
+    if (!is_array($decoded) || ($decoded['version'] ?? null) !== 1 ||
+        !is_array($decoded['payload'] ?? null) || ($decoded['payload']['version'] ?? null) !== 1 ||
+        !is_string($decoded['signature'] ?? null)) {
+        throw new InvalidArgumentException('Envelope assinado inválido.');
     }
-    catalog_payload($decoded);
+    $payload = catalog_payload($decoded);
+    $ids = [];
+    foreach ($payload['editais'] as $item) {
+        if (!is_array($item) || !is_string($item['id'] ?? null) ||
+            trim($item['id']) === '' || isset($ids[$item['id']])) {
+            throw new InvalidArgumentException('ID de edital inválido ou duplicado.');
+        }
+        $ids[$item['id']] = true;
+        if (($item['estado'] ?? null) === 'pendente') {
+            if (array_intersect(['arquivo', 'imagem', 'sha256', 'tamanhoBytes'], array_keys($item))) {
+                throw new InvalidArgumentException('Item pendente com arquivo.');
+            }
+        } elseif (($item['estado'] ?? null) !== 'disponivel' ||
+            !is_string($item['arquivo'] ?? null) ||
+            !preg_match('~^arquivos/[a-f0-9]{64}\.json$~D', $item['arquivo']) ||
+            !is_string($item['sha256'] ?? null) ||
+            !preg_match('/^[a-f0-9]{64}$/D', $item['sha256']) ||
+            !is_int($item['tamanhoBytes'] ?? null) || $item['tamanhoBytes'] < 1 ||
+            $item['tamanhoBytes'] > 100 * 1024 * 1024 ||
+            $item['arquivo'] !== 'arquivos/' . $item['sha256'] . '.json') {
+            throw new InvalidArgumentException('Item disponível inválido.');
+        }
+    }
+    $public = base64_decode((string) getenv('CRONOS_CATALOG_PUBLIC_KEY'), true);
+    $signature = base64_decode(strtr($decoded['signature'], '-_', '+/'), true);
+    if ($public === false || strlen($public) !== SODIUM_CRYPTO_SIGN_PUBLICKEYBYTES ||
+        $signature === false || strlen($signature) !== SODIUM_CRYPTO_SIGN_BYTES) {
+        throw new InvalidArgumentException('Chave pública ou assinatura inválida.');
+    }
+    require_once __DIR__ . '/signed_catalog.php';
+    if (!sodium_crypto_sign_verify_detached($signature, canonical_json($payload), $public)) {
+        throw new InvalidArgumentException('Assinatura do catálogo inválida.');
+    }
     return $decoded;
 }
 
@@ -94,7 +139,8 @@ function catalog_list(PDO $pdo, ?array $catalog = null): array
 {
     $items = [];
     $ids = [];
-    foreach (catalog_payload($catalog ?? catalog_source())['editais'] as $entry) {
+    $source = $catalog ?? catalog_source();
+    foreach (catalog_payload($source)['editais'] as $entry) {
         if (!is_array($entry)) {
             continue;
         }
@@ -120,8 +166,12 @@ function catalog_list(PDO $pdo, ?array $catalog = null): array
         $image = trim((string) ($entry['imagem'] ?? ''));
         $items[] = ['id' => $id, 'titulo' => $title, 'cargo' => catalog_clean($entry['cargo'] ?? null),
             'orgao' => $agency, 'banca' => catalog_clean($entry['banca'] ?? null), 'ano' => $year,
-            'imagem' => $image === '' ? '' : '/' . $image];
+            'imagem' => $image === '' ? '' : '/' . $image,
+            'estado' => $entry['estado'] ?? 'legado'];
         $ids[$id] = true;
+    }
+    if (($source['version'] ?? null) === 1) {
+        return $items;
     }
     $rows = $pdo->query('SELECT id,titulo,cargo,orgao,banca,ano,imagem,salario,materias '
         . 'FROM editais WHERE premium = 1 ORDER BY titulo')->fetchAll();
