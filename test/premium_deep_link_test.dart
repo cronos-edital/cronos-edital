@@ -12,7 +12,7 @@ void main() {
   test('rejeita link fora do esquema e identificador inválido', () {
     expect(
       editalPremiumDoLink(
-        Uri.parse('https://cronoseditais.vercel.app/premium?id=x'),
+        Uri.parse('https://api.tapiocageek.com.br/premium?id=x'),
       ),
       isNull,
     );

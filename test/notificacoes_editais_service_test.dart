@@ -54,7 +54,7 @@ void main() {
       expect(cliente.pedidos.single.method, 'GET');
       expect(
         cliente.pedidos.single.url.toString(),
-        'https://cronoseditais.vercel.app/api/dispositivo/notificacoes-editais',
+        'https://api.tapiocageek.com.br/api/dispositivo/notificacoes-editais',
       );
       expect(
         cliente.pedidos.single.headers['Authorization'],
@@ -187,7 +187,7 @@ void main() {
     expect(cliente.pedidos.last.method, 'PATCH');
     expect(
       cliente.pedidos.last.url.toString(),
-      'https://cronoseditais.vercel.app/api/dispositivo/notificacoes-editais/9/lida',
+      'https://api.tapiocageek.com.br/api/dispositivo/notificacoes-editais/9/lida',
     );
     expect(cliente.pedidos.last.headers['Authorization'], 'Bearer token-ativo');
     expect(cliente.pedidos.last.headers['X-Device-Code'], 'ABC123');

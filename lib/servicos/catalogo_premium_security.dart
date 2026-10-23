@@ -17,7 +17,7 @@ class CatalogoPremiumSecurity {
 
   /// Painel único do Cronos Edital, que serve o catálogo e encaminha os
   /// arquivos do repositório oficial.
-  static const String _hostPainel = 'cronoseditais.vercel.app';
+  static const String _hostPainel = 'api.tapiocageek.com.br';
 
   /// Origem oficial de distribuição, mantida para compatibilidade.
   static const String _hostOrigem = 'raw.githubusercontent.com';
