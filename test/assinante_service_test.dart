@@ -7,7 +7,7 @@ import 'package:tracker_editais/servicos/assinante_service.dart';
 void main() {
   test('rejeita base que não é HTTPS', () {
     expect(
-      () => assinanteServicePara(baseUrl: 'http://cronoseditais.vercel.app'),
+      () => assinanteServicePara(baseUrl: 'http://api.tapiocageek.com.br'),
       throwsArgumentError,
     );
   });
@@ -20,16 +20,12 @@ void main() {
     );
   });
 
-  test('usa apenas a API canônica da HostGator', () {
+  test('aceita apenas a origem canônica do HostGator', () {
     final servico = assinanteServicePara(baseUrl: kPainelAssinanteUrl);
     expect(servico.rotaLogin, 'https://api.tapiocageek.com.br/api/login');
     expect(
       servico.rotaLicenca,
       'https://api.tapiocageek.com.br/api/minha-licenca',
-    );
-    expect(
-      () => assinanteServicePara(baseUrl: 'https://cronoseditais.vercel.app'),
-      throwsArgumentError,
     );
   });
 
@@ -39,6 +35,7 @@ void main() {
       'https://100.115.100.80:8787',
       'https://fedora.tail14818a.ts.net',
       'https://exemplo.app',
+      'https://cronoseditais.vercel.app',
     ]) {
       expect(() => assinanteServicePara(baseUrl: baseUrl), throwsArgumentError);
     }
