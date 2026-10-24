@@ -12,7 +12,6 @@ dependencies:
   cryptography: ^2.9.0
   postgres: ^3.5.18
   http: ^1.2.2
-  html: ^0.15.4
 dev_dependencies:
   lints: ^6.0.0
   test: ^1.25.0
