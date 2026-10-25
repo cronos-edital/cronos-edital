@@ -9,6 +9,7 @@ import '../db/app_storage.dart';
 import '../db/database_helper.dart';
 import '../servicos/limpeza_duplicados_service.dart';
 import '../servicos/catalogo_premium_security.dart';
+import '../servicos/premium_download.dart';
 import '../servicos/offline_license.dart';
 import '../servicos/premium_gate.dart';
 import '../widgets/paywall_sheet.dart';
@@ -245,23 +246,23 @@ class _TelaEditaisPremiumState extends State<TelaEditaisPremium> {
     // caminho frio a cada abertura de tela.
     final cronometroRede = Stopwatch()..start();
     try {
-      final resposta = await http
-          .get(uriCatalogoPremium())
-          .timeout(const Duration(seconds: 15));
+      final bytes = await baixarPremiumLimitado(
+        uriCatalogoPremium(),
+        limiteBytes: CatalogoPremiumSecurity.tamanhoMaximoCatalogo,
+        timeoutTotal: const Duration(seconds: 15),
+        timeoutInatividade: const Duration(seconds: 5),
+      );
       logTempo(
         'TelaEditaisPremium._carregarCatalogo[rede] (fetch http)',
         cronometroRede.elapsed,
       );
-      if (resposta.statusCode != 200) {
-        throw Exception('HTTP ${resposta.statusCode}');
-      }
-      final corpo = utf8.decode(resposta.bodyBytes);
+      final corpo = utf8.decode(bytes);
       final dados = jsonDecode(corpo);
       final cronometroValidacao = Stopwatch()..start();
       final catalogo =
           await CatalogoPremiumSecurity.validarCatalogoParaListagem(
             dados,
-            tamanhoResposta: resposta.bodyBytes.length,
+            tamanhoResposta: bytes.length,
           );
       logTempo(
         'TelaEditaisPremium._carregarCatalogo[rede] (validarCatalogoParaListagem)',
@@ -496,16 +497,17 @@ class _TelaEditaisPremiumState extends State<TelaEditaisPremium> {
         }
 
         for (final url in urlsTentativas.where((u) => u.isNotEmpty)) {
-          final resposta = await http
-              .get(uriDownloadPremium(url))
-              .timeout(const Duration(seconds: 20));
-          if (resposta.statusCode == 200) {
-            await _validarArquivoDoItem(item, resposta.bodyBytes);
-            conteudo = utf8.decode(resposta.bodyBytes);
-            await prefs.setString(chaveCacheEdital, conteudo);
-            baixouComSucesso = true;
-            break;
-          }
+          final bytes = await baixarPremiumLimitado(
+            uriDownloadPremium(url),
+            limiteBytes: CatalogoPremiumSecurity.tamanhoMaximoArquivo,
+            timeoutTotal: const Duration(seconds: 20),
+            timeoutInatividade: const Duration(seconds: 5),
+          );
+          await _validarArquivoDoItem(item, bytes);
+          conteudo = utf8.decode(bytes);
+          await prefs.setString(chaveCacheEdital, conteudo);
+          baixouComSucesso = true;
+          break;
         }
       } catch (e) {
         // Falha na rede, tentará usar o cache logo abaixo
