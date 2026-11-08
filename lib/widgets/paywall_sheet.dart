@@ -120,72 +120,93 @@ class _PaywallSheetState extends State<PaywallSheet> {
           const SizedBox(height: 8),
           const _BenefitRow(icon: Icons.block, text: 'Sem anúncios'),
           const SizedBox(height: 20),
-          Row(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Expanded(
-                child: _PlanCard(
-                  title: 'Mensal',
-                  price: monthly?.price,
-                  selected:
-                      selectedProductId == SubscriptionService.monthlyProductId,
-                  enabled: !busy && monthly != null,
-                  onTap: () => setState(
-                    () => _selectedProductId =
+          if (products.isEmpty && loadingProducts)
+            const Center(child: CircularProgressIndicator())
+          else if (products.isEmpty)
+            const Text(
+              'A compra pelo Google Play não está disponível nesta instalação. '
+              'Se você já recebeu uma licença do Cronos Edital, ative-a abaixo '
+              'usando o código deste aparelho.',
+              key: Key('paywall_sem_play'),
+              textAlign: TextAlign.center,
+            )
+          else ...[
+            Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Expanded(
+                  child: _PlanCard(
+                    title: 'Mensal',
+                    price: monthly?.price,
+                    selected:
+                        selectedProductId ==
                         SubscriptionService.monthlyProductId,
+                    enabled: !busy && monthly != null,
+                    onTap: () => setState(
+                      () => _selectedProductId =
+                          SubscriptionService.monthlyProductId,
+                    ),
                   ),
                 ),
-              ),
-              const SizedBox(width: 12),
-              Expanded(
-                child: _PlanCard(
-                  title: 'Anual',
-                  price: yearly?.price,
-                  selected:
-                      selectedProductId == SubscriptionService.yearlyProductId,
-                  enabled: !busy && yearly != null,
-                  badge: 'Melhor valor',
-                  onTap: () => setState(
-                    () => _selectedProductId =
+                const SizedBox(width: 12),
+                Expanded(
+                  child: _PlanCard(
+                    title: 'Anual',
+                    price: yearly?.price,
+                    selected:
+                        selectedProductId ==
                         SubscriptionService.yearlyProductId,
+                    enabled: !busy && yearly != null,
+                    badge: 'Melhor valor',
+                    onTap: () => setState(
+                      () => _selectedProductId =
+                          SubscriptionService.yearlyProductId,
+                    ),
                   ),
                 ),
+              ],
+            ),
+            if (error != null) ...[
+              const SizedBox(height: 14),
+              Text(
+                error,
+                textAlign: TextAlign.center,
+                style: TextStyle(color: Theme.of(context).colorScheme.error),
               ),
             ],
-          ),
-          if (error != null) ...[
-            const SizedBox(height: 14),
-            Text(
-              error,
-              textAlign: TextAlign.center,
-              style: TextStyle(color: Theme.of(context).colorScheme.error),
+            const SizedBox(height: 20),
+            FilledButton(
+              onPressed: !busy && selected != null
+                  ? () => _purchase(selected.id)
+                  : null,
+              child: _purchaseStarting
+                  ? const SizedBox(
+                      width: 20,
+                      height: 20,
+                      child: CircularProgressIndicator(strokeWidth: 2),
+                    )
+                  : Text(
+                      selected == null
+                          ? 'Plano indisponível'
+                          : 'Assinar por ${selected.price}',
+                    ),
+            ),
+            TextButton(
+              onPressed: busy ? null : _restorePurchases,
+              child: const Text('Restaurar compras'),
             ),
           ],
-          const SizedBox(height: 20),
-          FilledButton(
-            onPressed: !busy && selected != null
-                ? () => _purchase(selected.id)
-                : null,
-            child: _purchaseStarting
-                ? const SizedBox(
-                    width: 20,
-                    height: 20,
-                    child: CircularProgressIndicator(strokeWidth: 2),
-                  )
-                : Text(
-                    selected == null
-                        ? 'Plano indisponível'
-                        : 'Assinar por ${selected.price}',
-                  ),
-          ),
-          TextButton(
-            onPressed: busy ? null : _restorePurchases,
-            child: const Text('Restaurar compras'),
-          ),
-          TextButton(
-            onPressed: busy ? null : () => OfflineLicenseSheet.show(context),
-            child: const Text('Ativar licença offline'),
-          ),
+          if (products.isEmpty) ...[
+            const SizedBox(height: 20),
+            FilledButton(
+              onPressed: busy ? null : () => OfflineLicenseSheet.show(context),
+              child: const Text('Ativar licença offline'),
+            ),
+          ] else
+            TextButton(
+              onPressed: busy ? null : () => OfflineLicenseSheet.show(context),
+              child: const Text('Ativar licença offline'),
+            ),
           TextButton(
             onPressed: busy ? null : () => Navigator.of(context).pop(),
             child: const Text('Agora não'),
