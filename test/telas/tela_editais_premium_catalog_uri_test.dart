@@ -50,4 +50,9 @@ void main() {
       expect(uri.toString(), url);
     });
   });
+
+  test('capa decodifica no tamanho exibido, não na largura da tela', () {
+    expect(larguraDecodificacaoCapa(1), 56);
+    expect(larguraDecodificacaoCapa(2.75), 154);
+  });
 }
