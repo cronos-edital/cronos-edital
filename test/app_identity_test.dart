@@ -44,7 +44,6 @@ void main() {
       'android/app/build.gradle.kts',
       'android/app/proguard-rules.pro',
       'tool/verify_android_artifact.sh',
-      'DOCS/ADMOB_SETUP.md',
     ];
 
     for (final path in files) {

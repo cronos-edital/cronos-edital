@@ -26,7 +26,6 @@ void main() {
 
     test('explica os benefícios Premium', () {
       expect(paywallSource, contains("text: 'Editais ilimitados'"));
-      expect(paywallSource, contains("text: 'Sem anúncios'"));
     });
 
     test('compra sem sair da tela e fecha apenas após Premium confirmado', () {
