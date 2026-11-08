@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:io';
 import 'dart:typed_data';
 
 import 'package:flutter_test/flutter_test.dart';
@@ -166,6 +167,65 @@ void main() {
 
     await expectLater(baixar(client), throwsException);
     expect(chunksLidos, 0);
+  });
+
+  group('servidor HTTP local', () {
+    late HttpServer autorizado;
+    late HttpServer proibido;
+    var pedidosProibidos = 0;
+
+    setUp(() async {
+      pedidosProibidos = 0;
+      proibido = await HttpServer.bind(InternetAddress.loopbackIPv4, 0);
+      proibido.listen((pedido) {
+        pedidosProibidos++;
+        pedido.response.write('segredo');
+        pedido.response.close();
+      });
+      autorizado = await HttpServer.bind(InternetAddress.loopbackIPv4, 0);
+      autorizado.listen((pedido) {
+        final resposta = pedido.response;
+        switch (pedido.uri.path) {
+          case '/interno':
+            resposta.statusCode = 302;
+            resposta.headers.set('location', '/final');
+          case '/externo':
+            resposta.statusCode = 307;
+            resposta.headers.set(
+              'location',
+              'http://127.0.0.1:${proibido.port}/a',
+            );
+          default:
+            resposta.write('ok');
+        }
+        resposta.close();
+      });
+    });
+
+    tearDown(() async {
+      await autorizado.close(force: true);
+      await proibido.close(force: true);
+    });
+
+    Future<Uint8List> baixarLocal(String caminho) => baixarPremiumLimitado(
+      Uri.parse('http://127.0.0.1:${autorizado.port}$caminho'),
+      limiteBytes: 16,
+      timeoutTotal: const Duration(seconds: 5),
+      timeoutInatividade: const Duration(seconds: 2),
+      destinoPermitido: (destino) => destino.port == autorizado.port,
+    );
+
+    test('segue 302 autorizado', () async {
+      expect(await baixarLocal('/interno'), 'ok'.codeUnits);
+    });
+
+    test('não contata o destino proibido em 307', () async {
+      await expectLater(
+        baixarLocal('/externo'),
+        throwsA(isA<FormatException>()),
+      );
+      expect(pedidosProibidos, 0);
+    });
   });
 
   group('redirecionamentos', () {
