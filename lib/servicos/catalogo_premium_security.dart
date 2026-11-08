@@ -386,9 +386,19 @@ class CatalogoPremiumSecurity {
       return !valor.startsWith('/') &&
           !valor.split('/').any((segmento) => segmento == '..');
     }
-    if (uri.scheme != 'https') return false;
+    return destinoDownloadPermitido(uri);
+  }
+
+  /// Política de um destino absoluto de download: HTTPS na porta padrão, sem
+  /// credenciais na URL, apenas no painel ou no caminho oficial de
+  /// distribuição. Vale para a URL do catálogo e para cada redirecionamento.
+  static bool destinoDownloadPermitido(Uri uri) {
+    if (uri.scheme != 'https' || uri.userInfo.isNotEmpty) return false;
+    if (uri.port != 443) return false;
     final host = uri.host.toLowerCase();
     if (host == _hostPainel) return true;
+    final caminho = uri.path.toLowerCase();
+    if (caminho.contains('%2e') || caminho.contains('%2f')) return false;
     return host == _hostOrigem && uri.path.startsWith(_caminhoDistribuicao);
   }
 

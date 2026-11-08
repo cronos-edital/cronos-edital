@@ -167,4 +167,122 @@ void main() {
     await expectLater(baixar(client), throwsException);
     expect(chunksLidos, 0);
   });
+
+  group('redirecionamentos', () {
+    final painel = Uri.parse('https://api.tapiocageek.com.br/arquivo.json');
+    const origem =
+        'https://raw.githubusercontent.com/michel-softwares/Editais-Premium/main/a.json';
+
+    http.StreamedResponse redirecionar(String destino, {int status = 302}) =>
+        http.StreamedResponse(
+          const Stream.empty(),
+          status,
+          headers: {'location': destino},
+        );
+
+    http.StreamedResponse corpoOk() => http.StreamedResponse(
+      Stream.fromIterable([
+        [1, 2],
+      ]),
+      200,
+    );
+
+    Future<Uint8List> baixarDoPainel(_ClienteRoteado client) =>
+        baixarPremiumLimitado(
+          painel,
+          limiteBytes: 4,
+          timeoutTotal: total,
+          timeoutInatividade: inatividade,
+          client: client,
+        );
+
+    test('segue redirecionamento dentro da allowlist', () async {
+      final client = _ClienteRoteado({
+        painel.toString(): () => redirecionar(origem, status: 307),
+        origem: corpoOk,
+      });
+
+      expect(await baixarDoPainel(client), [1, 2]);
+      expect(client.pedidos, [painel.toString(), origem]);
+      expect(client.seguiuSozinho, isFalse);
+    });
+
+    test('resolve Location relativa contra a URL atual', () async {
+      final client = _ClienteRoteado({
+        painel.toString(): () => redirecionar('/outro.json'),
+        'https://api.tapiocageek.com.br/outro.json': corpoOk,
+      });
+
+      expect(await baixarDoPainel(client), [1, 2]);
+    });
+
+    for (final destino in [
+      'https://evil.example/a.json',
+      'http://api.tapiocageek.com.br/a.json',
+      'https://api.tapiocageek.com.br:8443/a.json',
+      'https://user:senha@api.tapiocageek.com.br/a.json',
+      '//evil.example/a.json',
+      'https://raw.githubusercontent.com/outro/repo/a.json',
+    ]) {
+      test('não requisita destino proibido: $destino', () async {
+        final client = _ClienteRoteado({
+          painel.toString(): () => redirecionar(destino),
+        });
+
+        await expectLater(
+          baixarDoPainel(client),
+          throwsA(isA<FormatException>()),
+        );
+        expect(client.pedidos, [painel.toString()]);
+        expect(client.fechado, isTrue);
+      });
+    }
+
+    test('rejeita Location ausente', () async {
+      final client = _ClienteRoteado({
+        painel.toString(): () =>
+            http.StreamedResponse(const Stream.empty(), 302),
+      });
+
+      await expectLater(
+        baixarDoPainel(client),
+        throwsA(isA<FormatException>()),
+      );
+    });
+
+    test('interrompe cadeia acima do limite de saltos', () async {
+      final client = _ClienteRoteado({
+        painel.toString(): () => redirecionar(painel.toString()),
+      });
+
+      await expectLater(
+        baixarDoPainel(client),
+        throwsA(isA<FormatException>()),
+      );
+      expect(client.pedidos, hasLength(maximoRedirecionamentosPremium + 1));
+    });
+  });
+}
+
+class _ClienteRoteado extends http.BaseClient {
+  _ClienteRoteado(this.rotas);
+
+  final Map<String, http.StreamedResponse Function()> rotas;
+  final List<String> pedidos = [];
+  bool seguiuSozinho = false;
+  bool fechado = false;
+
+  @override
+  Future<http.StreamedResponse> send(http.BaseRequest request) async {
+    pedidos.add(request.url.toString());
+    if (request.followRedirects) seguiuSozinho = true;
+    final rota = rotas[request.url.toString()];
+    if (rota == null) throw StateError('Rota inesperada: ${request.url}');
+    return rota();
+  }
+
+  @override
+  void close() {
+    fechado = true;
+  }
 }
