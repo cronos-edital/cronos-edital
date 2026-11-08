@@ -44,9 +44,6 @@ val missingReleaseSigningValues = releaseSigningValues
 val releaseSigningConfigured = missingReleaseSigningValues.isEmpty() &&
     releaseStorePath?.exists() == true
 
-val debugAdMobAppId = "ca-app-pub-3940256099942544~3347511713"
-val releaseAdMobAppId = projectOrEnvironmentValue("ADMOB_APP_ID")
-
 gradle.taskGraph.whenReady {
     val releaseTaskPresent = allTasks.any { task ->
         task.name.contains("Release", ignoreCase = true)
@@ -64,11 +61,6 @@ gradle.taskGraph.whenReady {
             "Keystore de release nao encontrado em: $releaseStoreFile"
         }
 
-        check(!releaseAdMobAppId.isNullOrBlank()) {
-            "ADMOB_APP_ID nao configurado para build release. " +
-                "Use o App ID Android obtido no AdMob e configure a propriedade Gradle " +
-                "-PADMOB_APP_ID ou a variavel de ambiente ADMOB_APP_ID."
-        }
     }
 }
 
@@ -89,7 +81,6 @@ android {
         targetSdk = flutter.targetSdkVersion
         versionCode = flutter.versionCode
         versionName = flutter.versionName
-        manifestPlaceholders["ADMOB_APP_ID"] = debugAdMobAppId
     }
 
     signingConfigs {
@@ -106,13 +97,11 @@ android {
     buildTypes {
         getByName("debug") {
             applicationIdSuffix = ".umpvalidation"
-            manifestPlaceholders["ADMOB_APP_ID"] = debugAdMobAppId
         }
 
         release {
             isMinifyEnabled = true
             isShrinkResources = true
-            manifestPlaceholders["ADMOB_APP_ID"] = releaseAdMobAppId ?: debugAdMobAppId
             proguardFiles(
                 getDefaultProguardFile("proguard-android-optimize.txt"),
                 "proguard-rules.pro",

@@ -109,7 +109,7 @@ class _PaywallSheetState extends State<PaywallSheet> {
           ),
           const SizedBox(height: 8),
           const Text(
-            'Estude sem anúncios e cadastre quantos editais precisar.',
+            'Cadastre quantos editais precisar.',
             textAlign: TextAlign.center,
           ),
           const SizedBox(height: 20),
@@ -117,8 +117,6 @@ class _PaywallSheetState extends State<PaywallSheet> {
             icon: Icons.all_inclusive,
             text: 'Editais ilimitados',
           ),
-          const SizedBox(height: 8),
-          const _BenefitRow(icon: Icons.block, text: 'Sem anúncios'),
           const SizedBox(height: 20),
           if (products.isEmpty && loadingProducts)
             const Center(child: CircularProgressIndicator())
