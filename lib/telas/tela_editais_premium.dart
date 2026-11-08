@@ -41,6 +41,10 @@ Uri uriCatalogoPremium() => Uri.parse(_kCatalogUrl);
 /// jeito que anulava no `catalog.json`.
 Uri uriDownloadPremium(String url) => Uri.parse(url);
 
+/// Largura em pixels físicos para decodificar a capa exibida com 56 dp.
+int larguraDecodificacaoCapa(double devicePixelRatio) =>
+    (56 * devicePixelRatio).ceil();
+
 String normalizarUrlPremium(String? valor, {String baseUrl = _kCatalogUrl}) {
   final raw = (valor ?? '').trim();
   if (raw.isEmpty) return '';
@@ -485,6 +489,7 @@ class _TelaEditaisPremiumState extends State<TelaEditaisPremium> {
       }
       String conteudo = '';
       bool baixouComSucesso = false;
+      Map<String, dynamic>? dadosValidados;
 
       // Tenta baixar a versão mais atualizada da internet primeiro.
       // Se o upstream vier em HTTP, converte para HTTPS e tenta uma segunda chance.
@@ -503,7 +508,7 @@ class _TelaEditaisPremiumState extends State<TelaEditaisPremium> {
             timeoutTotal: const Duration(seconds: 20),
             timeoutInatividade: const Duration(seconds: 5),
           );
-          await _validarArquivoDoItem(item, bytes);
+          dadosValidados = await _validarArquivoDoItem(item, bytes);
           conteudo = utf8.decode(bytes);
           await prefs.setString(chaveCacheEdital, conteudo);
           baixouComSucesso = true;
@@ -526,8 +531,13 @@ class _TelaEditaisPremiumState extends State<TelaEditaisPremium> {
         }
       }
 
-      final bytes = Uint8List.fromList(utf8.encode(conteudo));
-      final dados = await _validarArquivoDoItem(item, bytes);
+      // O download já foi validado acima; só o cache local ainda precisa.
+      final dados =
+          dadosValidados ??
+          await _validarArquivoDoItem(
+            item,
+            Uint8List.fromList(utf8.encode(conteudo)),
+          );
 
       await _importarConcursoCompleto(dados, idCatalogo: id);
       await prefs.setString(
@@ -934,6 +944,9 @@ class _TelaEditaisPremiumState extends State<TelaEditaisPremium> {
                       item['imageUrl'],
                       width: 56,
                       height: 56,
+                      cacheWidth: larguraDecodificacaoCapa(
+                        MediaQuery.devicePixelRatioOf(context),
+                      ),
                       fit: BoxFit.cover,
                       errorBuilder: (_, _, _) => _placeholderLogo(item),
                     )
