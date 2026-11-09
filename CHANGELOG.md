@@ -8,6 +8,10 @@ O formato segue [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/) e o 
 
 Alterações ainda não publicadas.
 
+### Removido
+
+- Anúncios, Google Mobile Ads e consentimento UMP. A monetização passa a ser exclusivamente por assinatura.
+
 ## [1.0.3] - 2026-09-23
 
 ### Corrigido

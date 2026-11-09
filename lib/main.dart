@@ -7,7 +7,6 @@ import 'package:tracker_editais/l10n/app_localizations.dart';
 import 'app_theme.dart';
 import 'db/app_storage.dart';
 import 'domain/models/sessao_foco.dart';
-import 'servicos/ad_service.dart';
 import 'servicos/android_focus_notification_gateway.dart';
 import 'servicos/legacy_license_cleanup.dart';
 import 'servicos/offline_license.dart';
@@ -21,8 +20,6 @@ import 'servicos/subscription_service.dart';
 import 'telas/tela_editais_premium.dart';
 import 'telas/tela_inicial.dart';
 import 'theme_controller.dart';
-import 'widgets/banner_ad_host.dart';
-import 'widgets/interstitial_ad_host.dart';
 import 'widgets/sessao_foco_host.dart';
 
 /// Instância do controller de sessão de foco. Antes de `main()` rodar (ex.:
@@ -64,7 +61,6 @@ Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
   await _inicializarAplicacao();
   unawaited(SubscriptionService.instance.initialize());
-  unawaited(AdService.instance.initialize());
   runApp(const CronosEditalApp());
 }
 
@@ -148,9 +144,7 @@ class _CronosEditalAppState extends State<CronosEditalApp>
           darkTheme: AppTheme.dark,
           builder: (context, child) => SessaoFocoHost(
             controller: _sessaoFocoController,
-            child: InterstitialAdHost(
-              child: BannerAdHost(child: child ?? const SizedBox.shrink()),
-            ),
+            child: child ?? const SizedBox.shrink(),
           ),
           home: const TelaInicialMobile(),
         );
