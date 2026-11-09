@@ -1,0 +1,42 @@
+{
+  "formato": "cronos-questoes",
+  "versao": 1,
+  "questoes": [
+    {
+      "banca": "CEBRASPE",
+      "ano": "2024",
+      "concurso": "Exemplo Tribunal",
+      "materia": "Língua Portuguesa",
+      "topico": "Crase",
+      "enunciado": "Em \"Entregou o relatório à diretora\", o acento grave é obrigatório.",
+      "alternativas": ["Certo", "Errado"],
+      "gabarito": "A",
+      "comentario": "Regência de entregar (a alguém) + artigo feminino a."
+    },
+    {
+      "banca": "FGV",
+      "ano": "2023",
+      "concurso": "Exemplo Prefeitura",
+      "materia": "Raciocínio Lógico",
+      "enunciado": "Se todo A é B e nenhum B é C, então:",
+      "alternativas": [
+        "algum A é C",
+        "nenhum A é C",
+        "todo C é A",
+        "algum C é B",
+        "todo B é A"
+      ],
+      "gabarito": 1
+    },
+    {
+      "id": "minha-questao-001",
+      "banca": "FCC",
+      "ano": "2022",
+      "materia": "Direito Constitucional",
+      "topico": "Direitos fundamentais",
+      "enunciado": "O habeas data assegura o conhecimento de informações relativas à pessoa do impetrante.",
+      "alternativas": ["Certo", "Errado"],
+      "gabarito": 0
+    }
+  ]
+}
