@@ -87,6 +87,33 @@ class LicenseIssuer
         });
     }
 
+    /** @return 'ativa'|'revogada'|'expirada'|'desconhecida' */
+    public function status(string $token): string
+    {
+        if (strlen($token) > 8192 || ! preg_match('/^[A-Za-z0-9_-]+={0,2}\.[A-Za-z0-9_-]+={0,2}$/D', $token)) {
+            throw new InvalidArgumentException('Token inválido.');
+        }
+        $payload = self::decode(explode('.', $token)[0]);
+        $data = $payload === false ? null : json_decode($payload, true);
+        if (! is_array($data) || ! is_string($data['deviceCode'] ?? null)) {
+            throw new InvalidArgumentException('Token inválido.');
+        }
+        $rows = DB::table('licencas as l')->join('dispositivos as d', 'd.id', '=', 'l.dispositivo_id')
+            ->join('usuarios as u', 'u.id', '=', 'l.usuario_id')->where('d.device_hash', $data['deviceCode'])
+            ->get(['l.codigo', 'l.valido_ate', 'l.ativa', 'u.ativo']);
+        foreach ($rows as $row) {
+            if (! hash_equals($row->codigo, $token)) continue;
+            if (! $row->ativa || ! $row->ativo) return 'revogada';
+            $utc = new \DateTimeZone('UTC');
+            if ($row->valido_ate !== null
+                && new \DateTimeImmutable($row->valido_ate, $utc) <= new \DateTimeImmutable('now', $utc)) {
+                return 'expirada';
+            }
+            return 'ativa';
+        }
+        return 'desconhecida';
+    }
+
     public function myLicense(int $userId): array
     {
         $row = DB::table('usuarios as u')->leftJoin('dispositivos as d', 'd.usuario_id', '=', 'u.id')
