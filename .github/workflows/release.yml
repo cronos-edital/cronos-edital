@@ -212,6 +212,9 @@ jobs:
           ./tool/verify_android_artifact.sh \
             build/app/outputs/flutter-apk/app-release.apk \
             "$(find build/app/outputs/bundle/release -type f -name '*.aab' -print -quit)"
+          python3 tool/scan_apk_secrets.py \
+            build/app/outputs/flutter-apk/app-release.apk \
+            "$(find build/app/outputs/bundle/release -type f -name '*.aab' -print -quit)"
 
       - name: Verify APK signature
         if: steps.version.outputs.publish == 'true'
