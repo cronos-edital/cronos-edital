@@ -5,6 +5,7 @@ import 'package:path/path.dart' as p;
 import 'package:path_provider/path_provider.dart';
 
 import '../db/database_helper.dart';
+import '../modelos/questao.dart';
 import 'offline_license.dart';
 
 /// Backup local do banco de questões e cadernos salvos (issue #34),
@@ -81,40 +82,80 @@ class BackupLicencaService {
     final db = await _db.database;
     var questoesRestauradas = 0;
     var cadernosRestaurados = 0;
+    var registrosInvalidos = 0;
 
-    final questoes = (dados['questoes'] as List?) ?? const [];
-    for (final linha in questoes) {
-      if (linha is! Map) continue;
-      final mapa = Map<String, Object?>.from(linha);
-      final existente = await db.query(
-        'questoes',
-        where: 'id = ?',
-        whereArgs: [mapa['id']],
-      );
-      if (existente.isNotEmpty) continue;
-      await db.insert('questoes', mapa);
-      questoesRestauradas++;
-    }
+    // O arquivo vem de fora do app (Drive, e-mail, outro aparelho): cada
+    // linha passa pelo modelo e só as colunas conhecidas chegam ao SQL.
+    await db.transaction((txn) async {
+      final questoes = dados['questoes'];
+      for (final linha in questoes is List ? questoes : const []) {
+        final questao = _questaoValida(linha);
+        if (questao == null) {
+          registrosInvalidos++;
+          continue;
+        }
+        final existente = await txn.query(
+          'questoes',
+          where: 'id = ?',
+          whereArgs: [questao.id],
+        );
+        if (existente.isNotEmpty) continue;
+        await txn.insert('questoes', questao.paraMapa());
+        questoesRestauradas++;
+      }
 
-    final cadernos = (dados['cadernos'] as List?) ?? const [];
-    for (final linha in cadernos) {
-      if (linha is! Map) continue;
-      final mapa = Map<String, Object?>.from(linha);
-      final existente = await db.query(
-        'cadernos',
-        where: 'id = ?',
-        whereArgs: [mapa['id']],
-      );
-      if (existente.isNotEmpty) continue;
-      await db.insert('cadernos', mapa);
-      cadernosRestaurados++;
-    }
+      final cadernos = dados['cadernos'];
+      for (final linha in cadernos is List ? cadernos : const []) {
+        final caderno = _cadernoValido(linha);
+        if (caderno == null) {
+          registrosInvalidos++;
+          continue;
+        }
+        final existente = await txn.query(
+          'cadernos',
+          where: 'id = ?',
+          whereArgs: [caderno.id],
+        );
+        if (existente.isNotEmpty) continue;
+        await txn.insert('cadernos', caderno.paraMapa());
+        cadernosRestaurados++;
+      }
+    });
 
     return ResultadoRestauracao(
       deviceCodeOrigem: dados['deviceCode'] as String? ?? '',
       questoesRestauradas: questoesRestauradas,
       cadernosRestaurados: cadernosRestaurados,
+      registrosInvalidos: registrosInvalidos,
     );
+  }
+
+  static Questao? _questaoValida(Object? linha) {
+    if (linha is! Map) return null;
+    try {
+      final questao = Questao.fromMapa(Map<String, Object?>.from(linha));
+      if (questao.id.isEmpty ||
+          questao.enunciado.trim().isEmpty ||
+          !questao.alternativaGabaritoValida) {
+        return null;
+      }
+      return questao;
+    } on TypeError {
+      return null;
+    } on FormatException {
+      return null;
+    }
+  }
+
+  static Caderno? _cadernoValido(Object? linha) {
+    if (linha is! Map) return null;
+    try {
+      final caderno = Caderno.fromMapa(Map<String, Object?>.from(linha));
+      if (caderno.id.isEmpty || caderno.nome.trim().isEmpty) return null;
+      return caderno;
+    } on TypeError {
+      return null;
+    }
   }
 }
 
@@ -123,9 +164,14 @@ class ResultadoRestauracao {
     required this.deviceCodeOrigem,
     required this.questoesRestauradas,
     required this.cadernosRestaurados,
+    this.registrosInvalidos = 0,
   });
 
   final String deviceCodeOrigem;
   final int questoesRestauradas;
   final int cadernosRestaurados;
+
+  /// Linhas do arquivo descartadas por tipo, campo obrigatório ou gabarito
+  /// inválido.
+  final int registrosInvalidos;
 }
