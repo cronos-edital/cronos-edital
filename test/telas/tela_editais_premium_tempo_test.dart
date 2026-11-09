@@ -49,6 +49,17 @@ void main() {
     });
   });
 
+  test('issue #27 — logTempo não emite no APK de release', () {
+    final logUtils = File('lib/log_utils.dart').readAsStringSync();
+    final inicio = logUtils.indexOf('void logTempo(');
+    final guarda = logUtils.indexOf('if (kReleaseMode) return;', inicio);
+    final emissao = logUtils.indexOf('debugPrint(', inicio);
+
+    expect(inicio, greaterThanOrEqualTo(0));
+    expect(guarda, greaterThan(inicio));
+    expect(guarda, lessThan(emissao));
+  });
+
   group('issue #26 — catálogo legado não paga a tentativa de assinatura', () {
     final fonteSeguranca = 'lib/servicos/catalogo_premium_security.dart';
     final textoSeguranca = File(fonteSeguranca).readAsStringSync();
