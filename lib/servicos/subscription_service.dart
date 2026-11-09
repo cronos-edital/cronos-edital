@@ -17,7 +17,7 @@ class SubscriptionService {
     yearlyProductId,
   };
 
-  final InAppPurchase _store = InAppPurchase.instance;
+  late final InAppPurchase _store = InAppPurchase.instance;
 
   final ValueNotifier<bool> loadingNotifier = ValueNotifier<bool>(false);
   final ValueNotifier<String?> errorNotifier = ValueNotifier<String?>(null);

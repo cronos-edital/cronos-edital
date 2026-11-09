@@ -126,9 +126,6 @@ release-android:
         ANDROID_KEY_ALIAS
         ANDROID_KEY_PASSWORD
         ANDROID_RELEASE_CERT_SHA256
-        ADMOB_APP_ID
-        ADMOB_BANNER_AD_UNIT_ID
-        ADMOB_INTERSTITIAL_AD_UNIT_ID
       )
 
       for variable in "${required[@]}"; do
@@ -214,16 +211,12 @@ release-android:
       run_with_heartbeat \
         flutter build apk --release \
         --build-name="$RELEASE_VERSION" \
-        --build-number="$CI_PIPELINE_IID" \
-        --dart-define=ADMOB_BANNER_AD_UNIT_ID="$ADMOB_BANNER_AD_UNIT_ID" \
-        --dart-define=ADMOB_INTERSTITIAL_AD_UNIT_ID="$ADMOB_INTERSTITIAL_AD_UNIT_ID"
+        --build-number="$CI_PIPELINE_IID"
 
       run_with_heartbeat \
         flutter build appbundle --release \
         --build-name="$RELEASE_VERSION" \
-        --build-number="$CI_PIPELINE_IID" \
-        --dart-define=ADMOB_BANNER_AD_UNIT_ID="$ADMOB_BANNER_AD_UNIT_ID" \
-        --dart-define=ADMOB_INTERSTITIAL_AD_UNIT_ID="$ADMOB_INTERSTITIAL_AD_UNIT_ID"
+        --build-number="$CI_PIPELINE_IID"
 
       bash ./tool/generate_dependency_reports.sh
 

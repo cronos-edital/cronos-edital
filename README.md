@@ -11,7 +11,7 @@ Transforma edital em matérias, tópicos, cronograma, sessões de estudo, revis�
 simulados e indicadores de desempenho. O projeto usa Flutter e mantém os dados
 do usuário em SQLite no dispositivo.
 
-O repositório também contém fluxos de monetização com AdMob e compras no app,
+O repositório também contém fluxos de monetização por assinatura,
 controle de acesso por dispositivo, testes de regressão e CI/CD no GitLab para
 análise, testes, builds web/Android e publicação de releases Android assinadas.
 
@@ -43,7 +43,7 @@ O projeto foi pensado para transformar o edital em um plano de estudo prático e
 - **SQLite / sqflite**
 - **SharedPreferences**
 - **Material 3**
-- **AdMob e in-app purchases**
+- **In-app purchases**
 - **GitLab CI/CD**
 
 ## Estrutura principal
@@ -112,13 +112,9 @@ flutter build apk --release
 
 O APK será gerado na pasta padrão de saída do Flutter em `build/app/outputs/flutter-apk/`.
 
-Builds Android de release com monetização exigem a configuração de `ADMOB_APP_ID`. Consulte [`DOCS/ADMOB_SETUP.md`](DOCS/ADMOB_SETUP.md) antes de gerar ou publicar uma versão.
-
 ## Documentação operacional
 
 - [`DOCS/ANDROID_RELEASE_SIGNING.md`](DOCS/ANDROID_RELEASE_SIGNING.md): assinatura e variáveis da release Android;
-- [`DOCS/ADMOB_SETUP.md`](DOCS/ADMOB_SETUP.md): configuração de anúncios;
-- [`DOCS/ADS_PRIVACY_CONSENT.md`](DOCS/ADS_PRIVACY_CONSENT.md): consentimento de anúncios;
 - [`DOCS/ISSUE_44_PROCESSO_RELEASE.md`](DOCS/ISSUE_44_PROCESSO_RELEASE.md): processo de release e rollback;
 - [`CHANGELOG.md`](CHANGELOG.md): histórico de mudanças.
 
