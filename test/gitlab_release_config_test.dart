@@ -17,6 +17,20 @@ void main() {
     expect(dockerfile, contains('"cmake;3.22.1"'));
   });
 
+  test('release só começa depois dos testes do backend Laravel', () {
+    final release = File('.gitlab/ci/release.yml').readAsStringSync();
+    final quality = File('.gitlab/ci/quality.yml').readAsStringSync();
+    final prepare = release.substring(
+      release.indexOf('prepare-android-release:'),
+      release.indexOf('  rules:'),
+    );
+    final job = quality.substring(quality.indexOf('licenciadora-laravel:'));
+
+    expect(prepare, contains('- job: licenciadora-laravel'));
+    expect(job, contains('php vendor/bin/phpunit'));
+    expect(job.split('\n\n\n').first, isNot(contains('allow_failure')));
+  });
+
   test('release valida a senha da chave antes do build Android', () {
     final pipeline = File('.gitlab/ci/release.yml').readAsStringSync();
     final validator = File(
