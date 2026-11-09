@@ -37,11 +37,21 @@ default:
    - flutter
 
 
+# Dois caches: mudar o pubspec.lock (ex.: um plugin novo) só esfria o cache
+# do pub. Com uma chave única, o Gradle também começava do zero e o
+# build-android-debug estourava o tempo ao salvar o cache (pipeline 213).
 cache:
-  key:
-    files:
-      - pubspec.lock
-  paths:
-    - .pub-cache/
-    - .gradle/caches/
-    - .gradle/wrapper/
+  - key:
+      prefix: pub
+      files:
+        - pubspec.lock
+    paths:
+      - .pub-cache/
+  - key:
+      prefix: gradle
+      files:
+        - android/settings.gradle.kts
+        - android/gradle/wrapper/gradle-wrapper.properties
+    paths:
+      - .gradle/caches/
+      - .gradle/wrapper/
