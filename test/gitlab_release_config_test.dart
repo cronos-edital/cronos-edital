@@ -26,7 +26,7 @@ void main() {
     );
     final job = quality.substring(quality.indexOf('licenciadora-laravel:'));
 
-    expect(prepare, contains('- job: licenciadora-laravel'));
+    expect(prepare, contains('- job: licenciadora-laravel\n'));
     expect(job, contains('php vendor/bin/phpunit'));
     expect(job.split('\n\n\n').first, isNot(contains('allow_failure')));
   });
