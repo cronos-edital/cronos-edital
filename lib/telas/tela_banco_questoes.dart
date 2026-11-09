@@ -45,6 +45,21 @@ class _TelaBancoQuestoesState extends State<TelaBancoQuestoes> {
   @override
   void initState() {
     super.initState();
+    PremiumGate.instance.premiumNotifier.addListener(_premiumMudou);
+    if (_premium) _carregar();
+  }
+
+  @override
+  void dispose() {
+    PremiumGate.instance.premiumNotifier.removeListener(_premiumMudou);
+    super.dispose();
+  }
+
+  /// Quem ativa a licença pelo botão da tela bloqueada vê o banco sem
+  /// precisar sair e voltar.
+  void _premiumMudou() {
+    if (!mounted) return;
+    setState(() {});
     if (_premium) _carregar();
   }
 
