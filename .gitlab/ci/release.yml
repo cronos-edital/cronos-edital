@@ -235,6 +235,10 @@ release-android:
         build/app/outputs/flutter-apk/app-release.apk \
         "$aab"
 
+      python3 tool/scan_apk_secrets.py \
+        build/app/outputs/flutter-apk/app-release.apk \
+        "$aab"
+
       android_sdk="${ANDROID_HOME:-${ANDROID_SDK_ROOT:-}}"
 
       if [[ -z "$android_sdk" ]]; then
