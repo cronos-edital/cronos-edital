@@ -407,6 +407,7 @@ class _TelaSimuladosState extends State<TelaSimulados> {
     return Scaffold(
       appBar: AppBar(title: const Text('Simulados')),
       floatingActionButton: FloatingActionButton(
+        heroTag: null,
         onPressed: () => _abrirFormulario(),
         child: const Icon(Icons.add),
       ),

@@ -317,6 +317,7 @@ class _TelaInicialMobileState extends State<TelaInicialMobile> {
         actions: const [SeloPlano()],
       ),
       floatingActionButton: FloatingActionButton.extended(
+        heroTag: null,
         onPressed: () => _abrirCronometro(context),
         backgroundColor: const Color(0xFF27ae60),
         icon: const Icon(Icons.timer_outlined),

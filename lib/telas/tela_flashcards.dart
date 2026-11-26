@@ -890,6 +890,7 @@ class _TelaFlashcardsMobileState extends State<TelaFlashcardsMobile> {
               ),
             ),
       floatingActionButton: FloatingActionButton.extended(
+        heroTag: null,
         onPressed: () => _estudar(deckNode: null, escopo: 'due'),
         icon: const Icon(Icons.style),
         label: const Text('Revisar pendentes'),
