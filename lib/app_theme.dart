@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
 
+import 'ui/transicao_profundidade.dart';
+
 class AppBrand {
   AppBrand._();
 
@@ -55,6 +57,12 @@ class AppTheme {
       colorScheme: colorScheme,
       scaffoldBackgroundColor: claro ? AppBrand.mist : const Color(0xFF071030),
       primaryColor: colorScheme.primary,
+      pageTransitionsTheme: PageTransitionsTheme(
+        builders: {
+          for (final plataforma in TargetPlatform.values)
+            plataforma: const TransicaoProfundidade(),
+        },
+      ),
       appBarTheme: const AppBarTheme(
         backgroundColor: AppBrand.deep,
         foregroundColor: Colors.white,
