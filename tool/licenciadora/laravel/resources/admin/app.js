@@ -201,6 +201,21 @@ function cartaoUsuario(user) {
     meta.append(release);
   } else if (user.liberado) {
     meta.append(badge('Liberada'));
+    if (user.valido_ate) {
+      const vencida = new Date(user.valido_ate) <= new Date();
+      meta.append(badge(`${vencida ? 'Expirada em' : 'Válida até'} ${new Date(user.valido_ate).toLocaleDateString('pt-BR')}`));
+    }
+    meta.append(botaoAcaoUsuario('Renovar licença', () => {
+      if (!window.confirm(`Emitir uma nova licença para ${user.nome}?`)) return null;
+      return api(`/api/admin/usuarios/${user.id}/renovar`, {method: 'POST', body: '{}'});
+    }, 'Licença renovada.'));
+  }
+  if (user.device_hash) {
+    meta.append(botaoAcaoUsuario('Trocar dispositivo', () => {
+      const deviceCode = window.prompt('Novo código do dispositivo (22 caracteres). A licença do aparelho antigo continua válida offline até expirar.');
+      if (!deviceCode) return null;
+      return api(`/api/admin/usuarios/${user.id}/dispositivo`, {method: 'PUT', body: JSON.stringify({deviceCode})});
+    }, 'Dispositivo trocado. Libere a nova licença.'));
   }
   const edit = document.createElement('button');
   edit.className = 'btn btn-sm btn-outline-secondary';
@@ -211,6 +226,32 @@ function cartaoUsuario(user) {
   body.append(meta);
   item.append(body);
   return item;
+}
+
+/** Botão de ação do cartão; `executar` retorna `null` quando o admin desiste. */
+function botaoAcaoUsuario(rotulo, executar, sucesso) {
+  const botao = document.createElement('button');
+  botao.className = 'btn btn-sm btn-outline-primary';
+  botao.type = 'button';
+  botao.textContent = rotulo;
+  botao.onclick = async () => {
+    botao.disabled = true;
+    try {
+      const pedido = executar();
+      if (pedido === null) {
+        botao.disabled = false;
+        return;
+      }
+      await pedido;
+      // A mensagem vem depois do recarregamento, que a limparia.
+      await loadUsers();
+      message('#admin-list-message', sucesso);
+    } catch (error) {
+      message('#admin-list-message', error.message, true);
+      botao.disabled = false;
+    }
+  };
+  return botao;
 }
 
 // Edição dos dados gerais do assinante -----------------------------------

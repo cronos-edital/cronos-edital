@@ -47,7 +47,35 @@ class LicenseIssuer
         });
     }
 
-    public function issue(int $userId): array
+    /**
+     * Troca o dispositivo da conta. A licença já entregue é offline e continua
+     * válida no aparelho antigo até expirar; aqui ela só deixa de ser a ativa.
+     */
+    public function replaceDevice(int $userId, string $rawCode): void
+    {
+        $code = strtoupper(trim($rawCode));
+        if (! preg_match('/^[A-Z0-9_-]{22}$/D', $code)) {
+            throw new InvalidArgumentException('Código do dispositivo inválido.');
+        }
+        DB::transaction(function () use ($userId, $code): void {
+            $device = DB::table('dispositivos')->where('usuario_id', $userId)->lockForUpdate()->first();
+            if (! $device) throw new DomainException('Usuário sem dispositivo registrado.');
+            if ($device->device_hash === $code) return;
+            if (DB::table('dispositivos')->where('device_hash', $code)->exists()) {
+                throw new DomainException('Este dispositivo já está vinculado a outra conta.');
+            }
+            DB::table('dispositivos')->where('id', $device->id)
+                ->update(['device_hash'=>$code, 'liberado'=>false]);
+            $this->deactivate($userId);
+        });
+    }
+
+    private function deactivate(int $userId): void
+    {
+        DB::table('licencas')->where('usuario_id', $userId)->where('ativa', true)->update(['ativa'=>false]);
+    }
+
+    public function issue(int $userId, bool $renew = false): array
     {
         $seed = self::decode($this->privateSeed ?? (string) config('cronos.license_private_key'));
         $expected = self::decode($this->publicKey);
@@ -59,13 +87,14 @@ class LicenseIssuer
         if (! hash_equals($expected, sodium_crypto_sign_publickey($keypair))) {
             throw new RuntimeException('Chave de licença incompatível com o aplicativo.');
         }
-        return DB::transaction(function () use ($userId, $keypair): array {
+        return DB::transaction(function () use ($userId, $keypair, $renew): array {
             $row = DB::table('usuarios as u')->join('dispositivos as d', 'd.usuario_id', '=', 'u.id')
                 ->where('u.id', $userId)->where('u.papel', 'USUARIO')->where('u.ativo', true)
                 ->select('u.plano_dias', 'd.id as dispositivo_id', 'd.device_hash', 'd.liberado')
                 ->lockForUpdate()->first();
             if (! $row) throw new DomainException('Usuário ou dispositivo não encontrado.');
-            if ($row->liberado) throw new DomainException('Este dispositivo já foi liberado.');
+            if (! $renew && $row->liberado) throw new DomainException('Este dispositivo já foi liberado.');
+            if ($renew && ! $row->liberado) throw new DomainException('Libere o dispositivo antes de renovar.');
             $days = $row->plano_dias === null ? 365 : (int) $row->plano_dias;
             if ($days < 1 || $days > 3650) throw new InvalidArgumentException('Validade da licença inválida.');
             $issued = new \DateTimeImmutable('now', new \DateTimeZone('UTC'));
@@ -77,6 +106,7 @@ class LicenseIssuer
             $signature = sodium_crypto_sign_detached($payload, sodium_crypto_sign_secretkey($keypair));
             $code = self::base64url($payload).'.'.self::base64url($signature);
             DB::table('dispositivos')->where('id', $row->dispositivo_id)->update(['liberado'=>true]);
+            $this->deactivate($userId);
             DB::table('licencas')->insert(['usuario_id'=>$userId, 'dispositivo_id'=>$row->dispositivo_id,
                 'codigo'=>$code, 'plano_dias'=>$row->plano_dias,
                 'emitido_em'=>$issued->format('Y-m-d H:i:s.u'),
