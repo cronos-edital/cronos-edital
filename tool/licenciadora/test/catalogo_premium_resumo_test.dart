@@ -9,7 +9,7 @@ void main() {
       'orgao': '',
       'banca':
           '================================================================================',
-      'cargo': 'FICHA INFORMATIVA - EDITAL PREMIUM TRACK',
+      'cargo': 'FICHA INFORMATIVA - EDITAL PREMIUM',
       'ano': 2026,
       'descricao':
           'POLÍCIA MILITAR DO ESTADO DA BAHIA (PMBA) - EDITAL SAEB/05/2022',

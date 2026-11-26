@@ -131,9 +131,29 @@ class UsersController extends Controller
         }
     }
 
-    public function grant(int $id)
+    public function grant(int $id) { return $this->emit($id, false); }
+
+    public function renew(int $id) { return $this->emit($id, true); }
+
+    public function device(Request $request, int $id)
     {
-        try { return response()->json($this->licenses->issue($id)); }
+        try {
+            $data=json_decode($request->getContent(), true, 32, JSON_THROW_ON_ERROR);
+            if (! is_array($data) || ! is_string($data['deviceCode'] ?? null)) {
+                throw new InvalidArgumentException('Informe o deviceCode.');
+            }
+            $this->licenses->replaceDevice($id, $data['deviceCode']);
+            return response()->json($this->one($id));
+        } catch (JsonException|InvalidArgumentException $error) {
+            return response()->json(['erro'=>$error->getMessage()], 400);
+        } catch (DomainException $error) {
+            return response()->json(['erro'=>$error->getMessage()], 409);
+        }
+    }
+
+    private function emit(int $id, bool $renew)
+    {
+        try { return response()->json($this->licenses->issue($id, $renew)); }
         catch (DomainException $error) { return response()->json(['erro'=>$error->getMessage()],409); }
         catch (RuntimeException $error) {
             report($error);

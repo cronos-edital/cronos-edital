@@ -24,7 +24,9 @@ class DatabaseHelper {
 
   static Future<String> resolverNomeBancoParaCompatibilidade() async {
     final dbPath = await getDatabasesPath();
-    final nomes = ['track_concursos.db', 'editais_pro.db'];
+    // Nomes de versões anteriores: não remover, ou quem já instalou o app
+    // abre um banco vazio e deixa de ver os próprios dados.
+    final nomes = ['cronos_edital.db', 'track_concursos.db', 'editais_pro.db'];
 
     for (final nome in nomes) {
       final arquivo = join(dbPath, nome);
@@ -32,7 +34,7 @@ class DatabaseHelper {
       if (exists) return nome;
     }
 
-    return 'track_concursos.db';
+    return 'cronos_edital.db';
   }
 
   Future<Database> get database async {

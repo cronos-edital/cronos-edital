@@ -1,5 +1,5 @@
 name: ferramenta_gerar_licenca
-description: Central de emissão de licenças Ed25519 do Track Concursos.
+description: Central de emissão de licenças Ed25519 do Cronos Edital.
 version: 1.1.0
 
 environment:

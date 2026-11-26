@@ -111,4 +111,30 @@ class LegacyAuthTest extends TestCase
         $this->postJson(self::ADMIN.'/api/login', [], ['Origin' => 'https://evil.example'])
             ->assertForbidden();
     }
+
+    public function test_login_is_throttled_after_repeated_failures(): void
+    {
+        $this->user();
+        $wrong = ['email' => 'teste@example.com', 'senha' => 'errada'];
+        for ($i = 0; $i < 5; ++$i) {
+            $this->postJson(self::API.'/api/login', $wrong)->assertUnauthorized();
+        }
+        $this->postJson(self::API.'/api/login', ['email' => ' TESTE@example.com ', 'senha' => 'senha-correta'])
+            ->assertTooManyRequests()->assertHeader('Retry-After');
+        $this->travel(61)->seconds();
+        $this->postJson(self::API.'/api/login', ['email' => 'teste@example.com', 'senha' => 'senha-correta'])->assertOk();
+    }
+
+    public function test_login_is_throttled_per_account_across_addresses(): void
+    {
+        $this->user();
+        for ($i = 0; $i < 20; ++$i) {
+            $this->withServerVariables(['REMOTE_ADDR' => "10.0.0.$i"])
+                ->postJson(self::API.'/api/login', ['email' => 'teste@example.com', 'senha' => 'errada'])
+                ->assertUnauthorized();
+        }
+        $this->withServerVariables(['REMOTE_ADDR' => '10.0.1.1'])
+            ->postJson(self::API.'/api/login', ['email' => 'teste@example.com', 'senha' => 'errada'])
+            ->assertTooManyRequests();
+    }
 }

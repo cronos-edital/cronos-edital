@@ -5,6 +5,7 @@ namespace App\Http\Controllers\Api;
 use App\Http\Controllers\Controller;
 use App\Services\LegacyAuth;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\RateLimiter;
 use JsonException;
 
 class AuthController extends Controller
@@ -21,8 +22,21 @@ class AuthController extends Controller
         if (! is_array($input) || ! is_string($input['email'] ?? null) || ! is_string($input['senha'] ?? null)) {
             return response()->json(['erro' => 'Dados inválidos.'], 400);
         }
+        // Só falhas contam: [chave => [máximo, janela em segundos]].
+        $account = hash('sha256', mb_strtolower(trim($input['email'])));
+        $limits = ["login:$account:{$request->ip()}" => [5, 60], "login:$account" => [20, 900]];
+        foreach ($limits as $key => [$max]) {
+            if (RateLimiter::tooManyAttempts($key, $max)) {
+                return response()->json(['erro' => 'Muitas tentativas. Aguarde antes de tentar novamente.'], 429)
+                    ->header('Retry-After', (string) RateLimiter::availableIn($key));
+            }
+        }
         $user = $this->auth->authenticate($input['email'], $input['senha']);
-        if ($user === null) return response()->json(['erro' => 'E-mail ou senha inválidos.'], 401);
+        if ($user === null) {
+            foreach ($limits as $key => [, $seconds]) RateLimiter::hit($key, $seconds);
+            return response()->json(['erro' => 'E-mail ou senha inválidos.'], 401);
+        }
+        foreach (array_keys($limits) as $key) RateLimiter::clear($key);
         $role = $request->getHost() === config('cronos.admin_host') ? 'ADMIN' : 'USUARIO';
         if ($user['papel'] !== $role && ! ($role === 'ADMIN' && $user['papel'] === 'USUARIO')) {
             return response()->json(['erro' => 'Acesso não permitido.'], 403);

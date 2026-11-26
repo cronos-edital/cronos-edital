@@ -77,4 +77,17 @@ class AdminContentTest extends TestCase
         $this->request('DELETE',$url.'/'.$id)->assertOk()->assertExactJson(['ok'=>true]);
         $this->assertSame(0,DB::table('editais')->count());
     }
+
+    public function test_admin_exports_leads_as_private_csv_without_formulas(): void
+    {
+        DB::table('leads_marketing')->insert(['nome'=>'=HYPERLINK("x")','email'=>'p@example.com',
+            'whatsapp'=>'11999998888','origem'=>'a "b", c','criado_em'=>'2026-01-01 12:00:00']);
+        $this->getJson(self::HOST.'/api/admin/leads.csv')->assertUnauthorized();
+        $response=$this->request('GET','/api/admin/leads.csv')->assertOk()
+            ->assertHeader('Content-Type','text/csv; charset=utf-8')
+            ->assertHeader('Content-Disposition','attachment; filename="leads-marketing.csv"');
+        $this->assertSame("nome,email,whatsapp,origem,criado_em\n"
+            .'"\'=HYPERLINK(""x"")","p@example.com","11999998888","a ""b"", c","2026-01-01T12:00:00.000000Z"'."\n",
+            $response->getContent());
+    }
 }

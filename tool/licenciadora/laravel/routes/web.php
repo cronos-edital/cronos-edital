@@ -56,6 +56,7 @@ Route::domain(config('cronos.admin_host'))->group(function () use ($authRoutes):
         Route::get('/api/admin/configuracoes', [SettingsController::class, 'index']);
         Route::put('/api/admin/configuracoes', [SettingsController::class, 'update']);
         Route::get('/api/admin/leads', [LeadsController::class, 'index']);
+        Route::get('/api/admin/leads.csv', [LeadsController::class, 'export']);
         Route::get('/api/admin/editais-candidatos', [CandidatesController::class, 'index']);
         Route::post('/api/admin/editais-candidatos/{id}/{action}', [CandidatesController::class, 'review'])
             ->where(['id'=>'[1-9][0-9]*','action'=>'aprovar|rejeitar']);
@@ -67,6 +68,8 @@ Route::domain(config('cronos.admin_host'))->group(function () use ($authRoutes):
         Route::post('/api/admin/usuarios', [UsersController::class, 'store']);
         Route::put('/api/admin/usuarios/{id}', [UsersController::class, 'update'])->whereNumber('id');
         Route::post('/api/admin/usuarios/{id}/liberar', [UsersController::class, 'grant'])->whereNumber('id');
+        Route::post('/api/admin/usuarios/{id}/renovar', [UsersController::class, 'renew'])->whereNumber('id');
+        Route::put('/api/admin/usuarios/{id}/dispositivo', [UsersController::class, 'device'])->whereNumber('id');
         Route::post('/api/admin/usuarios/{id}/notificacoes-editais', [NotificationsController::class, 'store'])
             ->whereNumber('id');
     });
