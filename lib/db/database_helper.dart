@@ -73,9 +73,10 @@ class DatabaseHelper {
     int oldVersion,
     int newVersion,
   ) async {
+    // Cada passo precisa tolerar um banco que já o recebeu: voltar a um APK
+    // antigo regrava só o número da versão, sem desfazer o esquema.
     if (oldVersion < 2) {
-      await db.execute('ALTER TABLE sessoes ADD COLUMN concursoNome TEXT');
-      await db.execute('ALTER TABLE sessoes ADD COLUMN materiaNome TEXT');
+      await _adicionarColunas(db, 'sessoes', ['concursoNome', 'materiaNome']);
     }
     if (oldVersion < 3) {
       await _createDomainRecordsTable(db);
@@ -87,21 +88,54 @@ class DatabaseHelper {
       await _createSessionIndexes(db);
     }
     if (oldVersion < 6) {
-      await db.execute('ALTER TABLE concursos ADD COLUMN logoBase64 TEXT');
-      await db.execute('ALTER TABLE concursos ADD COLUMN logoEmoji TEXT');
+      await _adicionarColunas(db, 'concursos', ['logoBase64', 'logoEmoji']);
     }
     if (oldVersion < 7) {
-      await db.execute('ALTER TABLE concursos ADD COLUMN updatedAt TEXT');
-      await db.execute('ALTER TABLE materias ADD COLUMN updatedAt TEXT');
-      await db.execute('ALTER TABLE sessoes ADD COLUMN updatedAt TEXT');
+      for (final tabela in ['concursos', 'materias', 'sessoes']) {
+        await _adicionarColunas(db, tabela, ['updatedAt']);
+      }
     }
     if (oldVersion < 8) {
-      await _repararRegistrosOrfaos(db);
+      await _soltarReferenciasInvalidas(db);
       await _recriarTabelasComIntegridade(db);
     }
     if (oldVersion < 9 && newVersion >= 9) {
-      await db.execute('ALTER TABLE concursos ADD COLUMN payload TEXT');
+      await _adicionarColunas(db, 'concursos', ['payload']);
     }
+  }
+
+  Future<Set<String>> _colunas(DatabaseExecutor db, String tabela) async {
+    final linhas = await db.rawQuery('PRAGMA table_info($tabela)');
+    return linhas.map((linha) => linha['name']! as String).toSet();
+  }
+
+  Future<void> _adicionarColunas(
+    DatabaseExecutor db,
+    String tabela,
+    List<String> colunas,
+  ) async {
+    final existentes = await _colunas(db, tabela);
+    for (final coluna in colunas) {
+      if (existentes.contains(coluna)) continue;
+      await db.execute('ALTER TABLE $tabela ADD COLUMN $coluna TEXT');
+    }
+  }
+
+  /// Prepara dados antigos para as chaves estrangeiras da v8 sem apagar o
+  /// histórico de estudo: a sessão fica, só perde o vínculo inexistente.
+  Future<void> _soltarReferenciasInvalidas(DatabaseExecutor db) async {
+    await db.delete(
+      'materias',
+      where: '''
+      concursoId IS NULL OR concursoId = '' OR concursoId NOT IN (SELECT id FROM concursos)
+    ''',
+    );
+    await db.update('sessoes', {
+      'materiaId': null,
+    }, where: 'materiaId NOT IN (SELECT id FROM materias)');
+    await db.update('sessoes', {
+      'concursoId': null,
+    }, where: 'concursoId NOT IN (SELECT id FROM concursos)');
   }
 
   Future _createDB(Database db, int version) async {
@@ -883,7 +917,7 @@ class DatabaseHelper {
     await db.execute('''
       CREATE TABLE concursos_integrity (
         id TEXT PRIMARY KEY, nome TEXT, banca TEXT, logoBase64 TEXT,
-        logoEmoji TEXT, updatedAt TEXT
+        logoEmoji TEXT, updatedAt TEXT, payload TEXT
       )
     ''');
     await db.execute('''
@@ -902,9 +936,9 @@ class DatabaseHelper {
         FOREIGN KEY (materiaId) REFERENCES materias_integrity(id) ON DELETE CASCADE
       )
     ''');
-    await db.execute('INSERT INTO concursos_integrity SELECT * FROM concursos');
-    await db.execute('INSERT INTO materias_integrity SELECT * FROM materias');
-    await db.execute('INSERT INTO sessoes_integrity SELECT * FROM sessoes');
+    for (final tabela in ['concursos', 'materias', 'sessoes']) {
+      await _copiarPorNome(db, tabela, '${tabela}_integrity');
+    }
     await db.execute('DROP TABLE sessoes');
     await db.execute('DROP TABLE materias');
     await db.execute('DROP TABLE concursos');
@@ -912,6 +946,23 @@ class DatabaseHelper {
     await db.execute('ALTER TABLE materias_integrity RENAME TO materias');
     await db.execute('ALTER TABLE sessoes_integrity RENAME TO sessoes');
     await _createSessionIndexes(db);
+  }
+
+  /// Copia pelo NOME das colunas. A ordem física varia conforme a versão em
+  /// que o app foi instalado, então `SELECT *` embaralha os valores.
+  Future<void> _copiarPorNome(
+    DatabaseExecutor db,
+    String origem,
+    String destino,
+  ) async {
+    final disponiveis = await _colunas(db, origem);
+    final colunas = (await _colunas(
+      db,
+      destino,
+    )).where(disponiveis.contains).join(', ');
+    await db.execute(
+      'INSERT INTO $destino ($colunas) SELECT $colunas FROM $origem',
+    );
   }
 
   Future close() async {
