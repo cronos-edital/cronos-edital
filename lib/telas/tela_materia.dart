@@ -203,16 +203,14 @@ class _TelaMateriaDetalhesState extends State<TelaMateriaDetalhes> {
   }
 
   List<Map<String, dynamic>> _recursosDoTopico(String topicoId) {
-    return _recursosDaMateria
-        .where((r) {
-          final topicoIds = r['topicoIds'];
-          if (topicoIds is List) {
-            return topicoIds.map((id) => id.toString()).contains(topicoId);
-          }
-          // Compatibilidade com recursos salvos antes da migração para listas.
-          return (r['topicoId'] ?? '').toString() == topicoId;
-        })
-        .toList();
+    return _recursosDaMateria.where((r) {
+      final topicoIds = r['topicoIds'];
+      if (topicoIds is List) {
+        return topicoIds.map((id) => id.toString()).contains(topicoId);
+      }
+      // Compatibilidade com recursos salvos antes da migração para listas.
+      return (r['topicoId'] ?? '').toString() == topicoId;
+    }).toList();
   }
 
   Map<String, int> _statsDoTopico(String topicoId) {
@@ -289,6 +287,7 @@ class _TelaMateriaDetalhesState extends State<TelaMateriaDetalhes> {
           ),
         ),
         floatingActionButton: FloatingActionButton.extended(
+          heroTag: null,
           onPressed: () => _abrirCronometro(context),
           backgroundColor: const Color(0xFF27ae60),
           icon: const Icon(Icons.play_arrow),
