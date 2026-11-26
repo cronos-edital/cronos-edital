@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import '../../app_theme.dart';
 import '../../servicos/premium_gate.dart';
 import '../paywall_sheet.dart';
 
@@ -14,7 +15,8 @@ class SeloPlano extends StatelessWidget {
     return ValueListenableBuilder<bool>(
       valueListenable: PremiumGate.instance.premiumNotifier,
       builder: (context, isPremium, _) {
-        final color = isPremium ? Colors.amber.shade700 : Colors.grey.shade600;
+        // O selo fica sobre a barra azul, nos dois temas.
+        final color = isPremium ? Colors.amber.shade700 : AppBrand.slate;
         final label = isPremium ? 'Premium' : 'Free';
         final icon = isPremium
             ? Icons.workspace_premium_outlined

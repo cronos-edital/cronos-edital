@@ -69,6 +69,12 @@ class AppTheme {
         elevation: 0,
         surfaceTintColor: Colors.transparent,
       ),
+      // As abas do app ficam sobre a barra azul.
+      tabBarTheme: const TabBarThemeData(
+        labelColor: Colors.white,
+        unselectedLabelColor: Color(0xCCFFFFFF),
+        indicatorColor: AppBrand.gold,
+      ),
       cardTheme: CardThemeData(
         color: cartao,
         elevation: 0,
