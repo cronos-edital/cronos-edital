@@ -92,6 +92,7 @@ class _TelaMateriasAgrupadasState extends State<TelaMateriasAgrupadas>
               ],
             ),
       floatingActionButton: FloatingActionButton(
+        heroTag: null,
         onPressed: _carregarDados,
         tooltip: 'Recarregar',
         child: const Icon(Icons.refresh),

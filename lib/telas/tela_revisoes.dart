@@ -454,6 +454,7 @@ class _TelaRevisoesState extends State<TelaRevisoes>
         ),
       ),
       floatingActionButton: FloatingActionButton(
+        heroTag: null,
         onPressed: _abrirAgendarNova,
         child: const Icon(Icons.add),
       ),
