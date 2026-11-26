@@ -1,7 +1,7 @@
 # Os testes de integração usam DatabaseHelper.instance e, no desktop/FFI,
 # compartilham o mesmo arquivo SQLite. O package:test executa arquivos de
 # teste em paralelo por padrão, o que pode fazer duas transações BEGIN
-# IMMEDIATE disputarem track_concursos.db e gerar SQLITE_BUSY (code 5).
+# IMMEDIATE disputarem o banco e gerar SQLITE_BUSY (code 5).
 #
 # Serializar os arquivos mantém o comportamento de produção intacto e torna
 # a suíte determinística enquanto os testes ainda usam o banco compartilhado.

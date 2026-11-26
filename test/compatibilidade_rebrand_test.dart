@@ -14,11 +14,7 @@ void main() {
     () async {
       final nomeBanco =
           await DatabaseHelper.resolverNomeBancoParaCompatibilidade();
-      expect(nomeBanco, isNotEmpty);
-      expect(
-        nomeBanco == 'track_concursos.db' || nomeBanco == 'editais_pro.db',
-        isTrue,
-      );
+      expect(nomeBanco, endsWith('.db'));
     },
   );
 

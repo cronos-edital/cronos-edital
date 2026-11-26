@@ -7,6 +7,12 @@ import 'package:cryptography/cryptography.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:tracker_editais/servicos/catalogo_premium_security.dart';
 
+/// Chave efêmera que assinou a fixture; a privada foi descartada.
+final _chaveDaFixture = SimplePublicKey(
+  base64Url.decode('ShHCv8xVhV0RkETw_4mauzeCjK_21ZAUUIte8skYsgw='),
+  type: KeyPairType.ed25519,
+);
+
 void main() {
   test('rejeita catálogo sem envelope assinado e versionado', () async {
     expect(
@@ -249,33 +255,32 @@ void main() {
     );
   });
 
-  test(
-    'valida os 116 registros assinados offline em PHP com chave fixa',
-    () async {
-      final bytes = await File(
-        'test/fixtures/catalogo_premium_signed_fixture.json',
-      ).readAsBytes();
-      final catalogo = await CatalogoPremiumSecurity.validarCatalogo(
-        jsonDecode(utf8.decode(bytes)),
-        tamanhoResposta: bytes.length,
-      );
-      expect(catalogo['editais'], hasLength(116));
+  test('valida os 116 registros pendentes de um catálogo assinado', () async {
+    final bytes = await File(
+      'test/fixtures/catalogo_premium_signed_fixture.json',
+    ).readAsBytes();
+    final catalogo = await CatalogoPremiumSecurity.validarCatalogo(
+      jsonDecode(utf8.decode(bytes)),
+      tamanhoResposta: bytes.length,
+      chavePublicaTeste: _chaveDaFixture,
+    );
+    expect(catalogo['editais'], hasLength(116));
+    expect(
+      (catalogo['editais'] as List).map((item) => item['id']).toSet(),
+      hasLength(116),
+    );
+    for (final item in catalogo['editais'] as List) {
+      expect(item['estado'], 'pendente');
       expect(
-        (catalogo['editais'] as List).map((item) => item['id']).toSet(),
-        hasLength(116),
+        () => CatalogoPremiumSecurity.validarItemParaInstalacao(
+          jsonDecode(utf8.decode(bytes)),
+          id: item['id'] as String,
+          chavePublicaTeste: _chaveDaFixture,
+        ),
+        throwsA(isA<FormatException>()),
       );
-      for (final item in catalogo['editais'] as List) {
-        expect(item['estado'], 'pendente');
-        expect(
-          () => CatalogoPremiumSecurity.validarItemParaInstalacao(
-            jsonDecode(utf8.decode(bytes)),
-            id: item['id'] as String,
-          ),
-          throwsA(isA<FormatException>()),
-        );
-      }
-    },
-  );
+    }
+  });
 
   test('rejeita arquivo cujo hash não corresponde ao catálogo', () async {
     expect(
