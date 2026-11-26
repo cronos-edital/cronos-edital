@@ -70,7 +70,7 @@ void main() {
       'titulo': '',
       'orgao': '',
       'banca': '==============',
-      'cargo': 'FICHA INFORMATIVA - EDITAL PREMIUM TRACK',
+      'cargo': 'FICHA INFORMATIVA - EDITAL PREMIUM',
       'ano': 2026,
     });
     expect(resumo['titulo'], 'tjpi-01');

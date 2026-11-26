@@ -72,9 +72,9 @@ origem não faz sentido**; a verificação de integridade tem de ser por edital
   edital de 2022 na `descricao` (`TJPI - EDITAL Nº 01/2022`, `TJMG - EDITAL 01/2022`,
   `SEFAZ-BA - EDITAL 001/2022`). Mesmo default `new Date().getFullYear()`.
 - **`cargo` cheio de lixo nos mesmos itens**: `"FICHA INFORMATIVA - EDITAL PREMIUM
-  TRACK"`. `cargo` nunca está vazio no catálogo — está errado.
-- **103 de 113 itens com `descricao` idêntica**: `"baixe o arquivo .JSON importe no seu
-  Track Concursos e comece a estudar"`. Texto fixo, não descritivo.
+  <marca de terceiro>"`. `cargo` nunca está vazio no catálogo — está errado.
+- **103 de 113 itens com `descricao` idêntica**: texto fixo de chamada para
+  importação, com marca de terceiro. Não é descritivo.
 - **7 itens com `banca: "A definir"`** — placeholder de `parseInfo` quando não acha
   ano na linha de banca. Total de 17 sem banca útil depois da limpeza do painel.
 
@@ -84,12 +84,12 @@ origem não faz sentido**; a verificação de integridade tem de ser por edital
 exata:
 
 ```js
-const isPremiumFormat = text.includes("FICHA INFORMATIVA - EDITAL PREMIUM TRACK CONCURSOS");
+const isPremiumFormat = text.includes("FICHA INFORMATIVA - EDITAL PREMIUM <MARCA>");
 ```
 
 Os arquivos verificados (`Motorista Especializado (SETEC)/.txt`, os
 `Agente de Tributos Estaduais - */.txt`, `Agente de Suporte Técnico (SETEC)/.txt`)
-escrevem `FICHA INFORMATIVA - EDITAL PREMIUM TRACK` — **sem** `CONCURSOS`. O marcador
+escrevem o marcador incompleto, sem a última palavra. O marcador
 falha, o parser cai no ramo legado, e `lines[0]` é a linha de `====`. Daí
 `stripDecorativePrefix("====...")` devolve `""` e o item nasce com `titulo: ""`,
 `orgao: ""`, `banca` com a sobra da linha de `====` e `descricao` com a linha do
@@ -102,7 +102,7 @@ falha, o parser cai no ramo legado, e `lines[0]` é a linha de `====`. Daí
 `files.find((file) => file.name.toLowerCase().endsWith('.txt'))`, que devolve o
 primeiro da ordem de `readdir` — não determinístico entre execuções, e no catálogo
 atual o espúrio ganhou. O `.txt` espúrio usa o formato antigo
-(`🏛️ ÓRGÃO:` / `📋 BANCA EXAMINADORA:` / `🎯 CARGO:`), sem `CONCURSOS`, e produz o
+(`🏛️ ÓRGÃO:` / `📋 BANCA EXAMINADORA:` / `🎯 CARGO:`), sem o marcador, e produz o
 mesmo item vazio.
 
 Além disso, mesmo entrando no ramo premium, `parseInfo` compara rótulos literais
@@ -111,7 +111,7 @@ Além disso, mesmo entrando no ramo premium, `parseInfo` compara rótulos litera
 acidente escapam disso.
 
 **Correção no publicizador, não no app:** casar o marcador por regex tolerante
-(`FICHA INFORMATIVA - EDITAL PREMIUM TRACK` com `CONCURSOS` opcional), casar os campos
+(`FICHA INFORMATIVA - EDITAL PREMIUM`, com sufixo opcional), casar os campos
 por rótulo normalizado (emoji ignorado, `BANCA EXAMINADORA` como `BANCA`, `CARGO`
 com sufixo), escolher o `.txt` por nome explícito em vez de ordem de diretório, e
 falhar alto quando não achar órgão — em vez de emitir item vazio.
@@ -268,7 +268,7 @@ catálogo que ainda não existe.
 ### Fase A — Publicizador (repositório `michel-softwares/Editais-Premium`)
 
 1. Corrigir `scripts/build-catalog.mjs` no parser: casar o marcador premium por regex
-   tolerante (`FICHA INFORMATIVA - EDITAL PREMIUM TRACK` com `CONCURSOS` opcional);
+   tolerante (`FICHA INFORMATIVA - EDITAL PREMIUM`, com sufixo opcional);
    casar campos por rótulo normalizado, ignorando emoji e mapeando
    `BANCA EXAMINADORA` para `BANCA` e `CARGO <algo>` para `CARGO`; escolher o `.txt`
    por nome explícito (`Ficha Informativa*.txt`) em vez de ordem de `readdir`; e lançar

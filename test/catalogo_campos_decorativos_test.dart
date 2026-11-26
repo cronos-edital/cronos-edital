@@ -2,12 +2,12 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:tracker_editais/servicos/catalogo_premium_security.dart';
 
 /// Reproduz os 10 editais que o publicizador emite com o marcador premium
-/// sem `CONCURSOS` ou com o `.txt` espúrio escolhido por ordem de `readdir`.
+/// incompleto ou com o `.txt` espúrio escolhido por ordem de `readdir`.
 /// Neles `titulo` e `orgao` vêm vazios, `banca` traz a linha decorativa de
 /// `=` e `cargo` traz o rótulo da ficha informativa.
 const String _linhaDecorativa =
     '================================================================================';
-const String _rotuloFicha = 'FICHA INFORMATIVA - EDITAL PREMIUM TRACK';
+const String _rotuloFicha = 'FICHA INFORMATIVA - EDITAL PREMIUM';
 
 Map<String, dynamic> _editalQuebrado() => {
   'id': 'soldado-da-policia-militar-pmba',
