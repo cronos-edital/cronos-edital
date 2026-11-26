@@ -572,6 +572,7 @@ class _TelaBibliotecaState extends State<TelaBiblioteca>
           const PopupMenuItem(value: 'nota', child: Text('Importar Nota')),
         ],
         child: FloatingActionButton(
+          heroTag: null,
           onPressed: null,
           child: const Icon(Icons.add),
         ),

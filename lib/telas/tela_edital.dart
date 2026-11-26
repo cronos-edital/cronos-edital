@@ -262,6 +262,7 @@ class _TelaEditalState extends State<TelaEdital> {
         ],
       ),
       floatingActionButton: FloatingActionButton.extended(
+        heroTag: null,
         onPressed: () => _abrirCronometro(),
         backgroundColor: const Color(0xFF27ae60),
         icon: const Icon(Icons.play_arrow),

@@ -64,6 +64,34 @@ void main() {
     expect(esquerda(tester, 'inicio'), 0);
   });
 
+  testWidgets('ao voltar, a tela sai logo no começo do movimento', (
+    tester,
+  ) async {
+    await abrir(tester);
+    await tester.pumpAndSettle();
+    tester.state<NavigatorState>(find.byType(Navigator)).pop();
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 100));
+    expect(esquerda(tester, 'destino'), greaterThan(0.5 * 800));
+    await tester.pumpAndSettle();
+  });
+
+  testWidgets('só a tela que recua ganha fundo da cor do tema', (tester) async {
+    await abrir(tester);
+    await tester.pump(const Duration(milliseconds: 100));
+    final fundo = find.byKey(TransicaoProfundidade.chaveFundo);
+    expect(fundo, findsOneWidget);
+    expect(
+      tester.widget<ColoredBox>(fundo).color,
+      AppTheme.light.scaffoldBackgroundColor,
+    );
+    expect(
+      find.descendant(of: fundo, matching: find.byKey(const Key('inicio'))),
+      findsOneWidget,
+    );
+    await tester.pumpAndSettle();
+  });
+
   test('duração de 420 ms em todas as plataformas', () {
     for (final plataforma in TargetPlatform.values) {
       final builder = AppTheme.dark.pageTransitionsTheme.builders[plataforma];
