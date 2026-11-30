@@ -461,11 +461,14 @@ release-android:
 
       echo "Release criada/atualizada: ${CI_PROJECT_URL}/-/releases/${RELEASE_TAG}"
 
-      # Pacotes genéricos não expiram sozinhos. A limpeza nunca derruba uma
-      # release já publicada.
-      python3 tool/prune_release_packages.py \
-        "${api}/projects/${CI_PROJECT_ID}" "$RELEASE_VERSION" \
-        || echo "AVISO: não foi possível remover versões antigas do pacote."
+      # Pacotes genéricos não expiram sozinhos. Apagar é irreversível, então a
+      # limpeza só roda com a variável de CI PRUNE_RELEASE_PACKAGES=true, e
+      # nunca derruba uma release já publicada.
+      if [[ "${PRUNE_RELEASE_PACKAGES:-false}" == "true" ]]; then
+        python3 tool/prune_release_packages.py \
+          "${api}/projects/${CI_PROJECT_ID}" "$RELEASE_VERSION" \
+          || echo "AVISO: não foi possível remover versões antigas do pacote."
+      fi
   after_script:
     - rm -f android/app/upload-keystore.jks
   artifacts:

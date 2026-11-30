@@ -86,6 +86,10 @@ void main() {
       File('.gitlab/ci/release.yml').readAsStringSync(),
       contains('tool/prune_release_packages.py'),
     );
+    expect(
+      File('.gitlab/ci/release.yml').readAsStringSync(),
+      contains('"\${PRUNE_RELEASE_PACKAGES:-false}" == "true"'),
+    );
   });
 
   test('release não duplica APK e AAB nos artefatos do job', () {
