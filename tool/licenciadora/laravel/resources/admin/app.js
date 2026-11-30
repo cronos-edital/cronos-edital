@@ -14,15 +14,6 @@ const PAGINAS = {
   '#/user/editais': {titulo: 'Editais Premium', eyebrow: 'MINHA CONTA', papeis: ['USUARIO']},
 };
 
-// Planos aceitos pelo servidor. O valor vazio representa o plano vitalício.
-const PLANOS = [
-  {dias: 30, rotulo: '30 dias'},
-  {dias: 60, rotulo: '60 dias'},
-  {dias: 90, rotulo: '90 dias'},
-  {dias: 365, rotulo: '365 dias'},
-  {dias: null, rotulo: 'Vitalícia'},
-];
-
 let sessao = {papel: 'ANONIMO', nome: ''};
 let editalParaNotificacao = null;
 
@@ -330,30 +321,6 @@ function preencherConfiguracoes(configuracoes) {
   $('#config-rodape').value = configuracoes.rodape || '';
   $('#config-aviso').value = configuracoes.aviso || '';
   $('#config-tempo-sessao-horas').value = configuracoes.tempoSessaoHoras;
-  $('#config-liberacao-automatica').checked = Boolean(configuracoes.liberacaoAutomatica);
-  $('#config-manutencao').checked = Boolean(configuracoes.manutencao);
-  $('#config-permitir-auto-cadastro').checked = Boolean(configuracoes.permitirAutoCadastro);
-
-  const ativos = $('#config-planos-ativos');
-  ativos.replaceChildren();
-  const padrao = $('#config-dias-padrao-plano');
-  padrao.replaceChildren();
-  PLANOS.forEach((plano) => {
-    const valor = plano.dias === null ? '' : String(plano.dias);
-    const opcaoAtivo = document.createElement('option');
-    opcaoAtivo.value = valor;
-    opcaoAtivo.textContent = plano.rotulo;
-    opcaoAtivo.selected = (configuracoes.planosAtivos || []).some(
-      (dias) => String(dias ?? '') === valor,
-    );
-    ativos.append(opcaoAtivo);
-
-    const opcaoPadrao = document.createElement('option');
-    opcaoPadrao.value = valor;
-    opcaoPadrao.textContent = plano.rotulo;
-    opcaoPadrao.selected = (configuracoes.diasPadraoPlano ?? null) === plano.dias;
-    padrao.append(opcaoPadrao);
-  });
 }
 
 $('#config-form').addEventListener('submit', async (event) => {
@@ -362,10 +329,6 @@ $('#config-form').addEventListener('submit', async (event) => {
   const button = event.target.querySelector('button[type="submit"]');
   button.disabled = true;
   try {
-    const planos = Array.from($('#config-planos-ativos').selectedOptions).map(
-      (opcao) => (opcao.value === '' ? null : Number(opcao.value)),
-    );
-    const padraoValor = $('#config-dias-padrao-plano').value;
     const salvo = await api('/api/admin/configuracoes', {
       method: 'PUT',
       body: JSON.stringify({
@@ -375,12 +338,7 @@ $('#config-form').addEventListener('submit', async (event) => {
         whatsapp: $('#config-whatsapp').value,
         rodape: $('#config-rodape').value,
         aviso: $('#config-aviso').value,
-        planosAtivos: planos,
-        diasPadraoPlano: padraoValor === '' ? null : Number(padraoValor),
         tempoSessaoHoras: Number($('#config-tempo-sessao-horas').value),
-        liberacaoAutomatica: $('#config-liberacao-automatica').checked,
-        manutencao: $('#config-manutencao').checked,
-        permitirAutoCadastro: $('#config-permitir-auto-cadastro').checked,
       }),
     });
     preencherConfiguracoes(salvo);

@@ -12,15 +12,6 @@ class SettingsPage extends StatefulWidget {
 }
 
 class _SettingsPageState extends State<SettingsPage> {
-  static const _planLabels = <String, String>{
-    '30': '30 dias',
-    '60': '60 dias',
-    '90': '90 dias',
-    '180': '180 dias',
-    '365': '365 dias',
-    'vitalicio': 'Vitalício',
-  };
-
   final _formKey = GlobalKey<FormState>();
   final _values = <String, Object?>{};
   Map<String, Object?>? _loadedSettings;
@@ -92,11 +83,6 @@ class _SettingsPageState extends State<SettingsPage> {
                         : null;
                   },
                 ),
-                _activePlans(),
-                _defaultPlan(),
-                _switch('liberacaoAutomatica', 'Liberação automática'),
-                _switch('manutencao', 'Modo de manutenção'),
-                _switch('permitirAutoCadastro', 'Permitir autocadastro'),
                 const SizedBox(height: 12),
                 Align(
                   alignment: Alignment.centerRight,
@@ -135,79 +121,6 @@ class _SettingsPageState extends State<SettingsPage> {
         validator: validator,
         onChanged: (value) =>
             _values[key] = numeric ? (int.tryParse(value) ?? 0) : value,
-      ),
-    );
-  }
-
-  Widget _switch(String key, String label) => SwitchListTile(
-    contentPadding: EdgeInsets.zero,
-    title: Text(label),
-    value: _values[key] == true,
-    onChanged: (value) => setState(() => _values[key] = value),
-  );
-
-  Widget _activePlans() {
-    final stored = _values['planosAtivos'];
-    final selected = (stored is List ? stored : const <Object?>[])
-        .map((value) => value?.toString() ?? 'vitalicio')
-        .toSet();
-    return Padding(
-      padding: const EdgeInsets.only(bottom: 10),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: <Widget>[
-          const Text('Planos ativos'),
-          Wrap(
-            spacing: 8,
-            children: _planLabels.entries.map((entry) {
-              return FilterChip(
-                label: Text(entry.value),
-                selected: selected.contains(entry.key),
-                onSelected: (enabled) => setState(() {
-                  if (enabled) {
-                    selected.add(entry.key);
-                  } else {
-                    selected.remove(entry.key);
-                  }
-                  _values['planosAtivos'] = selected
-                      .map<Object?>(
-                        (value) =>
-                            value == 'vitalicio' ? null : int.parse(value),
-                      )
-                      .toList();
-                }),
-              );
-            }).toList(),
-          ),
-        ],
-      ),
-    );
-  }
-
-  Widget _defaultPlan() {
-    final current = _values['diasPadraoPlano'];
-    final selected = current == null ? 'vitalicio' : current.toString();
-    return Padding(
-      padding: const EdgeInsets.only(bottom: 10),
-      child: DropdownButtonFormField<String>(
-        initialValue: _planLabels.containsKey(selected)
-            ? selected
-            : 'vitalicio',
-        decoration: const InputDecoration(
-          labelText: 'Plano padrão',
-          border: OutlineInputBorder(),
-        ),
-        items: _planLabels.entries
-            .map(
-              (entry) => DropdownMenuItem<String>(
-                value: entry.key,
-                child: Text(entry.value),
-              ),
-            )
-            .toList(),
-        onChanged: (value) => _values['diasPadraoPlano'] = value == 'vitalicio'
-            ? null
-            : int.tryParse(value ?? ''),
       ),
     );
   }
