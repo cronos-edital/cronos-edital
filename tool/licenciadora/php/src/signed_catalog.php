@@ -6,6 +6,8 @@ namespace Cronos\Api;
 
 use InvalidArgumentException;
 
+const THIRD_PARTY_BRAND = '/track[\s_-]*concursos|premium[\s_-]+track/iu';
+
 /** JSON de assinatura compatível com _canonicalJson no cliente Flutter. */
 function canonical_json(mixed $value): string
 {
@@ -22,6 +24,47 @@ function canonical_json(mixed $value): string
         return '{' . implode(',', $pairs) . '}';
     }
     return json_encode($value, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES | JSON_THROW_ON_ERROR);
+}
+
+/**
+ * Limpa os metadados vindos do snapshot (#48): marca de terceiro, linhas
+ * decorativas, rótulos de ficha e título ou órgão vazios.
+ *
+ * @param array<string,mixed> $record
+ * @return array<string,mixed>
+ */
+function clean_metadata(array $record): array
+{
+    foreach (['titulo', 'orgao', 'banca', 'cargo', 'descricao'] as $field) {
+        $value = trim((string) ($record[$field] ?? ''));
+        if (str_contains($value, '====') || stripos($value, 'FICHA INFORMATIVA') !== false) {
+            $value = '';
+        }
+        $record[$field] = $value;
+    }
+    // O órgão que falta vem da descrição no formato "ÓRGÃO - EDITAL ...".
+    if ($record['orgao'] === '' && preg_match('/^(.+?)\s+-\s+EDITAL\b/iu', $record['descricao'], $match)) {
+        $record['orgao'] = trim($match[1]);
+    }
+    if ($record['titulo'] === '') {
+        $record['titulo'] = $record['orgao'];
+    }
+    if (preg_match(THIRD_PARTY_BRAND, $record['descricao'])) {
+        $record['descricao'] = implode(' - ', array_filter([$record['titulo'], $record['cargo']]));
+    }
+    if (isset($record['tags']) && is_array($record['tags'])) {
+        $record['tags'] = array_values(array_filter($record['tags'],
+            static fn ($tag): bool => is_string($tag) && !preg_match(THIRD_PARTY_BRAND, $tag)));
+    }
+    foreach (['titulo', 'orgao', 'banca', 'cargo', 'descricao'] as $field) {
+        if (preg_match(THIRD_PARTY_BRAND, $record[$field])) {
+            throw new InvalidArgumentException("Marca de terceiro em $field do edital {$record['id']}.");
+        }
+    }
+    if ($record['titulo'] === '' || $record['orgao'] === '') {
+        throw new InvalidArgumentException("Edital {$record['id']} sem título ou órgão.");
+    }
+    return $record;
 }
 
 function stage_signed_catalog(array $records, array $reviewedFiles, string $privateKey, string $outputDir): array
@@ -71,6 +114,7 @@ function build_signed_catalog(array $records, array $reviewedFiles, string $priv
             throw new InvalidArgumentException('ID de edital ausente ou duplicado.');
         }
         $ids[$id] = true;
+        $record = clean_metadata($record);
         unset($record['arquivo'], $record['arquivoNome'], $record['imagem'],
             $record['sha256'], $record['tamanhoBytes'], $record['estado']);
         $record['estado'] = 'pendente';
