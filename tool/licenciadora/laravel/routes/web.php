@@ -6,6 +6,7 @@ use App\Http\Controllers\Admin\LeadsController;
 use App\Http\Controllers\Admin\NotificationsController;
 use App\Http\Controllers\Admin\SettingsController;
 use App\Http\Controllers\Admin\UsersController;
+use App\Http\Controllers\Api\AccountController;
 use App\Http\Controllers\Api\AuthController;
 use App\Http\Controllers\Api\CatalogController;
 use App\Http\Controllers\Api\DeviceNotificationController;
@@ -21,7 +22,15 @@ $authRoutes = static function (): void {
         Route::post('/api/login', [AuthController::class, 'login']);
         Route::get('/api/me', [AuthController::class, 'me']);
         Route::post('/api/logout', [AuthController::class, 'logout']);
+        Route::delete('/api/minha-conta', [AccountController::class, 'destroy']);
     });
+    // Textos legais públicos nos dois domínios (#49).
+    foreach (['privacidade', 'termos', 'excluir-conta'] as $page) {
+        Route::get("/$page", fn () => response()->file(resource_path("legal/$page.html"), [
+            'Content-Type' => 'text/html; charset=utf-8',
+            'X-Content-Type-Options' => 'nosniff',
+        ]));
+    }
 };
 
 Route::domain(config('cronos.api_host'))->group(function () use ($authRoutes): void {

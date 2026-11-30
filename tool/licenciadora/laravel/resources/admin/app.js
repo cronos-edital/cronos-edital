@@ -501,6 +501,19 @@ $('#device-form').addEventListener('submit', async (event) => {
   catch (error) { message('#user-message', error.message, true); }
 });
 
+$('#delete-account-form').addEventListener('submit', async (event) => {
+  event.preventDefault();
+  message('#delete-account-message', '');
+  if (!window.confirm('Excluir a conta definitivamente? Esta ação não pode ser desfeita.')) return;
+  try {
+    await api('/api/minha-conta', {method: 'DELETE', body: JSON.stringify({senha: $('#delete-account-password').value})});
+    event.target.reset();
+    sessao = {papel: 'ANONIMO', nome: ''};
+    aplicarSessao();
+    navigateToLogin();
+  } catch (error) { message('#delete-account-message', error.message, true); }
+});
+
 async function loadLicense() {
   const license = await api('/api/minha-licenca');
   if (!license.device_hash) return;

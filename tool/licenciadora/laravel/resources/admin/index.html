@@ -440,6 +440,24 @@
                 <p id="user-message" class="form-message" role="status"></p>
               </div>
             </div>
+            <div class="card mb-4">
+              <div class="card-header">
+                <h2 class="card-title">Excluir minha conta</h2>
+                <p class="card-subtitle">Apaga definitivamente a conta, o dispositivo, as licenças e as notificações.</p>
+              </div>
+              <div class="card-body">
+                <form id="delete-account-form" class="row g-3">
+                  <div class="col-md-8">
+                    <label class="form-label" for="delete-account-password">Confirme com a sua senha</label>
+                    <input id="delete-account-password" type="password" class="form-control" autocomplete="current-password" required>
+                  </div>
+                  <div class="col-12">
+                    <button class="btn btn-outline-danger" type="submit">Excluir conta</button>
+                  </div>
+                </form>
+                <p id="delete-account-message" class="form-message" role="alert"></p>
+              </div>
+            </div>
           </section>
 
           <section id="view-user-editais" class="view" data-view="#/user/editais" hidden>
@@ -530,6 +548,7 @@
       <footer class="app-footer">
         <strong>Cronos Edital</strong>
         <span>Licenciamento seguro</span>
+        <span><a href="/privacidade">Privacidade</a> · <a href="/termos">Termos de uso</a> · <a href="/excluir-conta">Excluir conta</a></span>
       </footer>
     </main>
 
