@@ -90,4 +90,34 @@ class LicenseContractTest extends TestCase
             ['CONTENT_TYPE'=>'application/json'], json_encode(['deviceCode'=>'ABCDEFGHIJKLMNOPQRSTUV']))
             ->assertOk()->assertJsonPath('status','ja_registrado');
     }
+
+    public function test_license_status_reports_revocation_and_expiry_without_session(): void
+    {
+        $seed = str_repeat("\x01", 32);
+        $public = sodium_crypto_sign_publickey(sodium_crypto_sign_seed_keypair($seed));
+        $service = new LicenseIssuer(strtr(base64_encode($seed), '+/', '-_'), strtr(base64_encode($public), '+/', '-_'));
+        $service->register(1, 'ABCDEFGHIJKLMNOPQRSTUV');
+        $token = $service->issue(1)['codigo'];
+        $status = fn (string $value, string $host = 'api') => $this->call('POST',
+            "https://$host.tapiocageek.com.br/api/licenca/status", [], [], [],
+            ['CONTENT_TYPE'=>'application/json'], json_encode(['token'=>$value]));
+
+        $status($token)->assertOk()->assertExactJson(['status'=>'ativa']);
+
+        DB::table('licencas')->update(['ativa'=>false]);
+        $status($token)->assertOk()->assertExactJson(['status'=>'revogada']);
+        DB::table('licencas')->update(['ativa'=>true]);
+
+        DB::table('usuarios')->where('id', 1)->update(['ativo'=>false]);
+        $status($token)->assertOk()->assertExactJson(['status'=>'revogada']);
+        DB::table('usuarios')->where('id', 1)->update(['ativo'=>true]);
+
+        DB::table('licencas')->update(['valido_ate'=>gmdate('Y-m-d H:i:s', time() - 60)]);
+        $status($token)->assertOk()->assertExactJson(['status'=>'expirada']);
+
+        [$payload] = explode('.', $token);
+        $status($payload.'.QUJD')->assertOk()->assertExactJson(['status'=>'desconhecida']);
+        $status('nao-e-token')->assertStatus(400);
+        $status($token, 'admin')->assertNotFound();
+    }
 }

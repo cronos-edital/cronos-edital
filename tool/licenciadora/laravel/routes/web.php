@@ -37,6 +37,7 @@ Route::domain(config('cronos.api_host'))->group(function () use ($authRoutes): v
         Route::get('/api/meus-editais-premium', [CatalogController::class, 'myEditais']);
         Route::get('/api/premium/cota', [QuotaController::class, 'status']);
         Route::post('/api/premium/cota', [QuotaController::class, 'consume']);
+        Route::post('/api/licenca/status', [LicenseController::class, 'status']);
         Route::get('/api/minha-licenca', [LicenseController::class, 'show']);
         Route::post('/api/minha-licenca', [LicenseController::class, 'register']);
         Route::get('/api/dispositivo/notificacoes-editais', [DeviceNotificationController::class, 'index']);

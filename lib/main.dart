@@ -75,6 +75,7 @@ Future<void> _inicializarAplicacao() async {
   await ThemeController.instance.carregar();
   await PremiumGate.instance.initialize();
   await OfflineLicenseService.instance.initialize();
+  unawaited(OfflineLicenseService.instance.revalidarOnline());
   // Primeira sincronização depois da licença resolvida: sem Premium verificado
   // o serviço nem toca a rede, então um usuário Free não gasta uma requisição.
   await NotificacoesEditaisService.instance.carregar();
