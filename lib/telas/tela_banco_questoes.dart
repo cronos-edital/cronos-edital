@@ -7,6 +7,7 @@ import 'package:share_plus/share_plus.dart';
 import '../modelos/questao.dart';
 import '../servicos/backup_licenca_service.dart';
 import '../servicos/banco_questoes_service.dart';
+import '../servicos/importacao_questoes_service.dart';
 import '../servicos/premium_gate.dart';
 import '../widgets/paywall_sheet.dart';
 
@@ -32,6 +33,7 @@ class _TelaBancoQuestoesState extends State<TelaBancoQuestoes> {
   late final BancoQuestoesService _servico =
       widget.servico ?? BancoQuestoesService();
   final BackupLicencaService _backup = BackupLicencaService();
+  final ImportacaoQuestoesService _importacao = ImportacaoQuestoesService();
 
   FiltroQuestoes _filtro = const FiltroQuestoes();
   List<Questao> _questoes = [];
@@ -190,6 +192,46 @@ class _TelaBancoQuestoesState extends State<TelaBancoQuestoes> {
     }
   }
 
+  /// Formato em docs/questoes/formato-importacao.md.
+  Future<void> _importarQuestoes() async {
+    final arquivo = await openFile(
+      acceptedTypeGroups: const [
+        XTypeGroup(label: 'Questões JSON', extensions: ['json']),
+      ],
+    );
+    if (arquivo == null) return;
+    try {
+      if (await arquivo.length() > ImportacaoQuestoesService.maxCaracteres) {
+        throw const FormatException('Arquivo grande demais (5 MB).');
+      }
+      final resultado = await _importacao.importar(
+        await arquivo.readAsString(),
+      );
+      if (!mounted) return;
+      await _carregar();
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(
+            '${resultado.importadas} importada(s), '
+            '${resultado.duplicadas} já existia(m), '
+            '${resultado.invalidas} descartada(s) por erro.',
+          ),
+        ),
+      );
+    } on FormatException catch (e) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(
+        context,
+      ).showSnackBar(SnackBar(content: Text(e.message)));
+    } catch (e) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(
+        context,
+      ).showSnackBar(SnackBar(content: Text('Falha ao importar: $e')));
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     if (!_premium) return const _TelaBloqueada();
@@ -199,12 +241,17 @@ class _TelaBancoQuestoesState extends State<TelaBancoQuestoes> {
         title: const Text('Banco de Questões'),
         actions: [
           PopupMenuButton<String>(
-            tooltip: 'Backup',
+            tooltip: 'Importar e backup',
             onSelected: (valor) {
               if (valor == 'backup') _criarEOferecerBackup();
               if (valor == 'restaurar') _restaurarBackup();
+              if (valor == 'importar') _importarQuestoes();
             },
             itemBuilder: (context) => const [
+              PopupMenuItem(
+                value: 'importar',
+                child: Text('Importar questões (JSON)'),
+              ),
               PopupMenuItem(value: 'backup', child: Text('Criar backup')),
               PopupMenuItem(
                 value: 'restaurar',
