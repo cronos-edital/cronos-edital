@@ -16,10 +16,7 @@ analyzer:
     - windows/**
     - macos/**
     - linux/**
-    # Pacote Dart independente: tem pubspec e analysis_options próprios,
-    # resolvidos contra as próprias dependências. Analisar pela raiz faria o
-    # analyzer resolver os imports do painel contra o aplicativo. A pasta é
-    # verificada pelo quality com `dart analyze` e `dart test` dentro dela.
+    # Backend PHP: não há Dart a analisar aqui.
     - tool/licenciadora/**
     # App Flutter administrativo, também com pubspec próprio. Sem `pub get`
     # dentro dele, a raiz não resolve `package:admin_mobile` nem suas
