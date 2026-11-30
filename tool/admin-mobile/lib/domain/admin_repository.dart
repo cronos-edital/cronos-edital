@@ -24,6 +24,12 @@ abstract interface class AdminRepository {
     bool? ativo,
   });
   Future<Map<String, Object?>?> liberarDispositivo(int id);
+
+  /// Emite um código novo para o dispositivo já liberado.
+  Future<Map<String, Object?>?> renovarLicenca(int id);
+
+  /// Vincula a conta a outro aparelho; a licença atual é desativada.
+  Future<void> trocarDispositivo(int id, {required String deviceCode});
   Future<Map<String, Object?>?> enviarNotificacaoEdital(
     int id, {
     required String editalId,

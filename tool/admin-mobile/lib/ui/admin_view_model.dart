@@ -250,6 +250,26 @@ class AdminViewModel extends ChangeNotifier {
     }
   }
 
+  Future<void> renovarLicenca(int id) async {
+    try {
+      await _repository.renovarLicenca(id);
+      await loadUsers();
+      _notice('Licença renovada.');
+    } on Object catch (error) {
+      _handle(error);
+    }
+  }
+
+  Future<void> trocarDispositivo(int id, {required String deviceCode}) async {
+    try {
+      await _repository.trocarDispositivo(id, deviceCode: deviceCode);
+      await loadUsers();
+      _notice('Dispositivo trocado. Libere para emitir o código novo.');
+    } on Object catch (error) {
+      _handle(error);
+    }
+  }
+
   Future<void> enviarNotificacaoEdital(
     int id, {
     required String editalId,

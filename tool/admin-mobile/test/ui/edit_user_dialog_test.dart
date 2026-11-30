@@ -81,6 +81,20 @@ void main() {
 }
 
 class _EditRepository implements AdminRepository {
+  final renovadas = <int>[];
+  final trocas = <(int, String)>[];
+
+  @override
+  Future<Map<String, Object?>?> renovarLicenca(int id) async {
+    renovadas.add(id);
+    return null;
+  }
+
+  @override
+  Future<void> trocarDispositivo(int id, {required String deviceCode}) async {
+    trocas.add((id, deviceCode));
+  }
+
   _EditRepository(this.user);
 
   AdminUser user;
