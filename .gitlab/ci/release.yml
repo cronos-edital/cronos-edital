@@ -440,6 +440,12 @@ release-android:
       fi
 
       echo "Release criada/atualizada: ${CI_PROJECT_URL}/-/releases/${RELEASE_TAG}"
+
+      # Pacotes genéricos não expiram sozinhos. A limpeza nunca derruba uma
+      # release já publicada.
+      python3 tool/prune_release_packages.py \
+        "${api}/projects/${CI_PROJECT_ID}" "$RELEASE_VERSION" \
+        || echo "AVISO: não foi possível remover versões antigas do pacote."
   after_script:
     - rm -f android/app/upload-keystore.jks
   artifacts:

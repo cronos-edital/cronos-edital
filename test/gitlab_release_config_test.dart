@@ -52,6 +52,30 @@ void main() {
     expect(validator, contains('requiredEnvironment("ANDROID_KEY_PASSWORD")'));
   });
 
+  test('limpeza mantém as cinco versões mais novas e a atual', () async {
+    const codigo =
+        'import json,sys\n'
+        'sys.path.insert(0, "tool")\n'
+        'from prune_release_packages import obsolete\n'
+        'p = [{"id": i, "name": "android-release", "version": f"1.0.{i}"}\n'
+        '     for i in range(1, 13)]\n'
+        'p += [{"id": 90, "name": "android-release", "version": "teste"},\n'
+        '      {"id": 91, "name": "outro", "version": "0.0.1"}]\n'
+        'print(json.dumps([obsolete(p, "1.0.12"), obsolete(p, "1.0.2")]))\n';
+
+    final resultado = await Process.run('python3', ['-B', '-c', codigo]);
+
+    expect(resultado.exitCode, 0, reason: '${resultado.stderr}');
+    expect(
+      (resultado.stdout as String).trim(),
+      '[[7, 6, 5, 4, 3, 2, 1], [7, 6, 5, 4, 3, 1]]',
+    );
+    expect(
+      File('.gitlab/ci/release.yml').readAsStringSync(),
+      contains('tool/prune_release_packages.py'),
+    );
+  });
+
   test('release não duplica APK e AAB nos artefatos do job', () {
     final pipeline = File('.gitlab/ci/release.yml').readAsStringSync();
     final artifactSection = pipeline.substring(
