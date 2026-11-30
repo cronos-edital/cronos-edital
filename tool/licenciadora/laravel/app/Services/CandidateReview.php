@@ -32,7 +32,7 @@ class CandidateReview
                     'revisado_em'=>gmdate('Y-m-d H:i:s.u')]);
                 return [200,['ok'=>true]];
             }
-            foreach (['titulo'=>200,'orgao'=>160,'cargo'=>160,'salario'=>160,'materias'=>4000] as $field=>$max) {
+            foreach (['titulo'=>200,'orgao'=>160,'banca'=>160,'cargo'=>160,'salario'=>160,'materias'=>4000] as $field=>$max) {
                 if (isset($data[$field]) && ! is_string($data[$field])) throw new InvalidArgumentException("Campo $field inválido.");
                 if (mb_strlen(trim($data[$field] ?? ''))>$max) throw new InvalidArgumentException("Campo $field inválido.");
             }
@@ -40,7 +40,9 @@ class CandidateReview
             if ($title==='') throw new InvalidArgumentException('Título obrigatório.');
             $editalId='candidato-'.$id;
             DB::table('editais')->insert(['id'=>$editalId,'titulo'=>$title,'orgao'=>trim($data['orgao'] ?? ''),
-                'banca'=>'','cargo'=>trim($data['cargo'] ?? '') ?: $candidate->cargo,
+                'banca'=>trim($data['banca'] ?? '')
+                    ?: BancaDetector::detect(($candidate->titulo ?? '').' '.($candidate->resumo ?? '')),
+                'cargo'=>trim($data['cargo'] ?? '') ?: $candidate->cargo,
                 'ano'=>gmdate('Y'),'descricao'=>'Fonte: '.$candidate->link_fonte,
                 'pasta'=>'','arquivo'=>'','imagem'=>'','premium'=>true,
                 'salario'=>trim($data['salario'] ?? '') ?: $candidate->salario,
