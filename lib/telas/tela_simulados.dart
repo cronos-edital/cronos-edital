@@ -3,6 +3,7 @@ import '../domain/models/concurso.dart';
 import '../domain/models/materia.dart';
 import '../domain/models/simulado.dart';
 import '../domain/repositories/domain_repository.dart';
+import 'tela_simulado_cronometrado.dart';
 
 class TelaSimulados extends StatefulWidget {
   final Concurso concurso;
@@ -405,7 +406,27 @@ class _TelaSimuladosState extends State<TelaSimulados> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      appBar: AppBar(title: const Text('Simulados')),
+      appBar: AppBar(
+        title: const Text('Simulados'),
+        actions: [
+          IconButton(
+            icon: const Icon(Icons.timer_outlined),
+            tooltip: 'Fazer simulado cronometrado',
+            onPressed: () async {
+              await Navigator.push(
+                context,
+                MaterialPageRoute(
+                  builder: (_) => TelaSimuladoCronometrado(
+                    concurso: widget.concurso,
+                    materias: _materias,
+                  ),
+                ),
+              );
+              if (mounted) await _carregar();
+            },
+          ),
+        ],
+      ),
       floatingActionButton: FloatingActionButton(
         heroTag: null,
         onPressed: () => _abrirFormulario(),
