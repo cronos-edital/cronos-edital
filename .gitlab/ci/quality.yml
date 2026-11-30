@@ -198,7 +198,9 @@ build-web:
 
 build-android-debug:
   stage: build
-  timeout: 35m
+  # Build frio (cache do Gradle vazio) leva ~33 min e o cache ainda precisa
+  # ser salvo; 35 min não bastavam (pipeline 213).
+  timeout: 45m
 
   needs:
     - job: quality
