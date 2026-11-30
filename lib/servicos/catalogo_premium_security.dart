@@ -15,14 +15,8 @@ class CatalogoPremiumSecurity {
   static const int tamanhoMaximoArquivo = 100 * 1024 * 1024;
   static const int quantidadeMaximaEditais = 500;
 
-  /// Painel único do Cronos Edital, que serve o catálogo e encaminha os
-  /// arquivos do repositório oficial.
+  /// Origem única do catálogo e dos arquivos Premium.
   static const String _hostPainel = 'api.tapiocageek.com.br';
-
-  /// Origem oficial de distribuição, mantida para compatibilidade.
-  static const String _hostOrigem = 'raw.githubusercontent.com';
-  static const String _caminhoDistribuicao =
-      '/michel-softwares/Editais-Premium/';
 
   // Chave pública de distribuição do catálogo. A chave privada nunca deve
   // entrar no aplicativo ou no repositório.
@@ -255,9 +249,8 @@ class CatalogoPremiumSecurity {
   /// Dez editais publicados chegam com `titulo` e `orgao` vazios, `banca`
   /// preenchida com a linha decorativa de `=` e `cargo` com o rótulo da ficha
   /// informativa: o publicizador não casou o marcador premium e caiu no ramo
-  /// legado do parser. Não é possível corrigir na origem, porque o catálogo é
-  /// publicado por um repositório de terceiro, então o app neutraliza o resíduo
-  /// antes de exibir.
+  /// legado do parser. Catálogos já publicados ou em cache podem carregar esse
+  /// resíduo, então o app o neutraliza antes de exibir.
   ///
   /// `titulo`, `orgao` e `ano` são derivados de `descricao` e do nome da pasta
   /// quando faltam. `banca` nunca é inventada: sem dado real, fica vazia. Os
@@ -390,16 +383,11 @@ class CatalogoPremiumSecurity {
   }
 
   /// Política de um destino absoluto de download: HTTPS na porta padrão, sem
-  /// credenciais na URL, apenas no painel ou no caminho oficial de
-  /// distribuição. Vale para a URL do catálogo e para cada redirecionamento.
+  /// credenciais na URL e apenas no servidor próprio. Vale para a URL do catálogo e para cada redirecionamento.
   static bool destinoDownloadPermitido(Uri uri) {
     if (uri.scheme != 'https' || uri.userInfo.isNotEmpty) return false;
     if (uri.port != 443) return false;
-    final host = uri.host.toLowerCase();
-    if (host == _hostPainel) return true;
-    final caminho = uri.path.toLowerCase();
-    if (caminho.contains('%2e') || caminho.contains('%2f')) return false;
-    return host == _hostOrigem && uri.path.startsWith(_caminhoDistribuicao);
+    return uri.host.toLowerCase() == _hostPainel;
   }
 
   static Uint8List _decodificar(String valor) =>
