@@ -45,6 +45,7 @@ dependencies:
   in_app_purchase: 3.3.1
   in_app_purchase_android: 0.5.3
   file_selector: ^1.1.0
+  share_plus: ^13.0.0
   archive: ^4.3.0
   crypto: ^3.0.7
   flutter_launcher_icons: ^0.14.1

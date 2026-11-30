@@ -15,6 +15,7 @@ import 'tela_biblioteca.dart';
 import '../cronometro_screen.dart';
 import '../theme_controller.dart';
 import 'tela_editais_premium.dart';
+import 'tela_banco_questoes.dart';
 import 'tela_notificacoes_editais.dart';
 import '../controllers/tela_inicial_controller.dart';
 import '../widgets/tela_inicial/concurso_card.dart';
@@ -441,6 +442,16 @@ class _TelaInicialMobileState extends State<TelaInicialMobile> {
                 builder: (context) => const TelaEditaisPremium(),
               ),
             ).then((_) => _carregarDadosLocais()),
+          ),
+          IconButton(
+            icon: const Icon(Icons.quiz_outlined, color: Colors.deepPurple),
+            tooltip: 'Banco de Questões',
+            onPressed: () => Navigator.push(
+              context,
+              MaterialPageRoute(
+                builder: (context) => const TelaBancoQuestoes(),
+              ),
+            ),
           ),
           ValueListenableBuilder<int>(
             valueListenable: NotificacoesEditaisService.instance.naoLidas,
