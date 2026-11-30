@@ -14,6 +14,13 @@ class CatalogoPremiumSecurity {
   static const int tamanhoMaximoCatalogo = 2 * 1024 * 1024;
   static const int tamanhoMaximoArquivo = 100 * 1024 * 1024;
   static const int quantidadeMaximaEditais = 500;
+  static const int quantidadeMaximaMateriais = 50;
+
+  /// Materiais de apoio aceitos em um edital (#37) e as extensões de cada um.
+  static const Map<String, List<String>> tiposDeMaterial = {
+    'mapa_mental': ['.pdf', '.png', '.jpg', '.jpeg'],
+    'audio': ['.mp3', '.m4a', '.ogg'],
+  };
 
   /// Origem única do catálogo e dos arquivos Premium.
   static const String _hostPainel = 'api.tapiocageek.com.br';
@@ -150,7 +157,8 @@ class CatalogoPremiumSecurity {
       if (item.containsKey('arquivo') ||
           item.containsKey('sha256') ||
           item.containsKey('tamanhoBytes') ||
-          item.containsKey('imagem')) {
+          item.containsKey('imagem') ||
+          item.containsKey('materiais')) {
         throw const FormatException('Edital pendente contém arquivo.');
       }
       return;
@@ -172,6 +180,44 @@ class CatalogoPremiumSecurity {
     }
     if (!_origemPermitida(arquivo)) {
       throw const FormatException('Origem do arquivo premium não permitida.');
+    }
+    if (item.containsKey('materiais')) _validarMateriais(item['materiais']);
+  }
+
+  /// Cada material segue as mesmas regras de integridade e origem do arquivo
+  /// do edital.
+  static void _validarMateriais(dynamic valor) {
+    if (valor is! List || valor.length > quantidadeMaximaMateriais) {
+      throw const FormatException('Lista de materiais premium inválida.');
+    }
+    for (final material in valor) {
+      if (material is! Map) {
+        throw const FormatException('Material premium inválido.');
+      }
+      final extensoes = tiposDeMaterial[material['tipo']];
+      final titulo = material['titulo'];
+      final arquivo = material['arquivo'];
+      final hash = material['sha256'];
+      final tamanho = material['tamanhoBytes'];
+      if (extensoes == null ||
+          titulo is! String ||
+          titulo.trim().isEmpty ||
+          arquivo is! String ||
+          !extensoes.any(arquivo.trim().toLowerCase().endsWith) ||
+          hash is! String ||
+          !RegExp(r'^[0-9a-fA-F]{64}$').hasMatch(hash) ||
+          tamanho is! int ||
+          tamanho < 1 ||
+          tamanho > tamanhoMaximoArquivo) {
+        throw const FormatException(
+          'Material premium fora do schema esperado.',
+        );
+      }
+      if (!_origemPermitida(arquivo)) {
+        throw const FormatException(
+          'Origem do material premium não permitida.',
+        );
+      }
     }
   }
 
