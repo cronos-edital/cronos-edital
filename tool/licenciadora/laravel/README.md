@@ -57,3 +57,12 @@ If you discover a security vulnerability within Laravel, please send an e-mail t
 ## License
 
 The Laravel framework is open-sourced software licensed under the [MIT license](https://opensource.org/licenses/MIT).
+
+## Proxy e limite de login (#56)
+
+Defina `CRONOS_TRUSTED_PROXIES` com as faixas do proxy à frente do servidor (no Cloudflare,
+<https://www.cloudflare.com/ips/>), separadas por vírgula. Sem isso o IP visto é o do proxy.
+Depois de publicar, confira o IP do cliente nos logs; ainda não foi confirmado em produção.
+
+Limites de falhas: 5 por minuto e 15 a cada 15 minutos por conta e IP, 60 a cada 15 minutos por
+IP e 100 a cada 15 minutos por conta. Um único endereço não alcança o teto da conta.

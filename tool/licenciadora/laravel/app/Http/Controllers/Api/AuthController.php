@@ -22,9 +22,13 @@ class AuthController extends Controller
         if (! is_array($input) || ! is_string($input['email'] ?? null) || ! is_string($input['senha'] ?? null)) {
             return response()->json(['erro' => 'Dados inválidos.'], 400);
         }
-        // Só falhas contam: [chave => [máximo, janela em segundos]].
+        // Só falhas contam: [chave => [máximo, janela em segundos]]. O teto por IP
+        // fica abaixo do teto por conta, para que um único endereço não consiga
+        // bloquear o login de outra pessoa (#56).
         $account = hash('sha256', mb_strtolower(trim($input['email'])));
-        $limits = ["login:$account:{$request->ip()}" => [5, 60], "login:$account" => [20, 900]];
+        $ip = (string) $request->ip();
+        $limits = ["login:$account:$ip" => [5, 60], "login-conta-ip:$account:$ip" => [15, 900],
+            "login-ip:$ip" => [60, 900], "login:$account" => [100, 900]];
         foreach ($limits as $key => [$max]) {
             if (RateLimiter::tooManyAttempts($key, $max)) {
                 return response()->json(['erro' => 'Muitas tentativas. Aguarde antes de tentar novamente.'], 429)
@@ -36,7 +40,8 @@ class AuthController extends Controller
             foreach ($limits as $key => [, $seconds]) RateLimiter::hit($key, $seconds);
             return response()->json(['erro' => 'E-mail ou senha inválidos.'], 401);
         }
-        foreach (array_keys($limits) as $key) RateLimiter::clear($key);
+        // O contador do IP permanece: um acerto não libera tentativas em outras contas.
+        foreach (array_keys($limits) as $key) if (! str_starts_with($key, 'login-ip:')) RateLimiter::clear($key);
         $role = $request->getHost() === config('cronos.admin_host') ? 'ADMIN' : 'USUARIO';
         if ($user['papel'] !== $role && ! ($role === 'ADMIN' && $user['papel'] === 'USUARIO')) {
             return response()->json(['erro' => 'Acesso não permitido.'], 403);
