@@ -39,6 +39,22 @@ void main() {
     expect(PremiumGate.instance.currentValue, isFalse);
   });
 
+  testWidgets('produtos não encontrados na loja ocultam compra', (
+    tester,
+  ) async {
+    servico.productsNotifier.value = const [];
+    servico.loadingNotifier.value = false;
+    await abrir(tester);
+
+    expect(find.byKey(const Key('paywall_sem_play')), findsOneWidget);
+    expect(find.textContaining('Assinar'), findsNothing);
+    expect(
+      find.widgetWithText(FilledButton, 'Ativar licença offline'),
+      findsOneWidget,
+    );
+    expect(PremiumGate.instance.currentValue, isFalse);
+  });
+
   testWidgets('produtos encontrados mantêm oferta de compra', (tester) async {
     servico.productsNotifier.value = [
       ProductDetails(
