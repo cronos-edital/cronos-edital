@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../servicos/assinante_service.dart';
 import '../servicos/offline_license.dart';
+import '../widgets/links_legais.dart';
 
 /// Entrada da conta de assinante.
 ///
@@ -149,6 +150,7 @@ class _TelaLoginAssinanteState extends State<TelaLoginAssinante> {
                 onPressed: _ocupado ? null : () => Navigator.of(context).pop(),
                 child: const Text('Voltar'),
               ),
+              const LinksLegais(),
             ],
           ),
         ),
