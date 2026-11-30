@@ -9,8 +9,7 @@ use RuntimeException;
 /**
  * Lê exclusivamente o catálogo assinado publicado localmente (o manifesto é
  * gerado e assinado fora da HostGator; aqui só se verifica e serve). Nunca
- * mais busca em michel-softwares/Editais-Premium ou qualquer origem remota
- * (issue #41).
+ * mais busca em origem remota (issue #41).
  */
 class Catalog
 {

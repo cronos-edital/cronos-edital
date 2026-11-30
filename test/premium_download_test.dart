@@ -230,8 +230,7 @@ void main() {
 
   group('redirecionamentos', () {
     final painel = Uri.parse('https://api.tapiocageek.com.br/arquivo.json');
-    const origem =
-        'https://raw.githubusercontent.com/michel-softwares/Editais-Premium/main/a.json';
+    const destinoProprio = 'https://api.tapiocageek.com.br/premium/a.json';
 
     http.StreamedResponse redirecionar(String destino, {int status = 302}) =>
         http.StreamedResponse(
@@ -258,12 +257,12 @@ void main() {
 
     test('segue redirecionamento dentro da allowlist', () async {
       final client = _ClienteRoteado({
-        painel.toString(): () => redirecionar(origem, status: 307),
-        origem: corpoOk,
+        painel.toString(): () => redirecionar(destinoProprio, status: 307),
+        destinoProprio: corpoOk,
       });
 
       expect(await baixarDoPainel(client), [1, 2]);
-      expect(client.pedidos, [painel.toString(), origem]);
+      expect(client.pedidos, [painel.toString(), destinoProprio]);
       expect(client.seguiuSozinho, isFalse);
     });
 
