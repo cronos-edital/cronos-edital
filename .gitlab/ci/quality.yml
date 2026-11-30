@@ -102,29 +102,6 @@ quality:
 
     expire_in: 7 days
 
-licenciadora:
-  stage: test
-  timeout: 15m
-
-  before_script:
-    - dart --version
-    - cd tool/licenciadora
-    - dart pub get
-
-  script:
-    - |
-      set -euo pipefail
-
-      # Análise e teste com o mesmo Dart do job quality, para que a
-      # verificação aqui use o mesmo SDK. O diretório já é tool/licenciadora,
-      # herdado do before_script; um `cd` relativo aqui falharia.
-      dart analyze --fatal-warnings --fatal-infos
-      dart test
-
-
-# Backend Laravel publicado na HostGator (api. e admin.tapiocageek.com.br).
-# O release depende deste job: contrato de licença, sessão e papéis não
-# podem regredir sem barrar o APK.
 licenciadora-laravel:
   stage: test
   image: php:8.3-cli

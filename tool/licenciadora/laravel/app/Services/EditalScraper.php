@@ -5,7 +5,7 @@ namespace App\Services;
 /**
  * Varre fontes públicas (PCI Concursos, Folha Dirigida, Gran Cursos e o
  * Diário Oficial da União) via HTTP simples + parse de HTML — sem
- * navegador headless, sem JavaScript. Porta de tool/licenciadora/*.dart
+ * navegador headless, sem JavaScript. Porta do buscador do painel Dart antigo
  * (issue de migração de infraestrutura para PHP); mesmo comportamento,
  * mas candidatos entram sempre como "pendente" em editais_candidatos —
  * a aprovação automática do buscador Dart foi retirada: toda promoção a
