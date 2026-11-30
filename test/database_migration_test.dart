@@ -8,8 +8,8 @@ void main() {
     databaseFactory = databaseFactoryFfi;
   });
 
-  for (var version = 1; version <= 8; version++) {
-    test('migra banco v$version sequencialmente até v9', () async {
+  for (var version = 1; version <= 9; version++) {
+    test('migra banco v$version sequencialmente até v10', () async {
       final db = await databaseFactory.openDatabase(
         inMemoryDatabasePath,
         options: OpenDatabaseOptions(
@@ -18,7 +18,7 @@ void main() {
         ),
       );
 
-      await DatabaseHelper.instance.upgradeDatabaseForTesting(db, version, 9);
+      await DatabaseHelper.instance.upgradeDatabaseForTesting(db, version, 10);
 
       final concursos = await db.query('concursos');
       final materias = await db.query('materias');
@@ -38,7 +38,12 @@ void main() {
       final nomesTabelas = tabelas.map((row) => row['name']).toSet();
       expect(
         nomesTabelas,
-        containsAll(<Object>{'domain_records', 'app_settings'}),
+        containsAll(<Object>{
+          'domain_records',
+          'app_settings',
+          'questoes',
+          'cadernos',
+        }),
       );
 
       final indices = await db.rawQuery(
@@ -47,7 +52,11 @@ void main() {
       final nomesIndices = indices.map((row) => row['name']).toSet();
       expect(
         nomesIndices,
-        containsAll(<Object>{'idx_sessoes_data', 'idx_sessoes_concurso'}),
+        containsAll(<Object>{
+          'idx_sessoes_data',
+          'idx_sessoes_concurso',
+          'idx_questoes_filtro',
+        }),
       );
 
       await db.close();
@@ -65,7 +74,7 @@ void main() {
 
     await expectLater(
       db.transaction((txn) async {
-        await DatabaseHelper.instance.upgradeDatabaseForTesting(txn, 1, 9);
+        await DatabaseHelper.instance.upgradeDatabaseForTesting(txn, 1, 10);
         throw StateError('falha simulada durante a migração');
       }),
       throwsA(isA<StateError>()),
@@ -78,6 +87,10 @@ void main() {
       "SELECT name FROM sqlite_master WHERE name = 'concursos_integrity'",
     );
     expect(integridade, isEmpty);
+    final tabelaQuestoes = await db.rawQuery(
+      "SELECT name FROM sqlite_master WHERE name = 'questoes'",
+    );
+    expect(tabelaQuestoes, isEmpty);
     await db.close();
   });
 }
@@ -87,7 +100,7 @@ Future<void> _criarFixture(DatabaseExecutor db, int version) async {
     CREATE TABLE concursos (
       id TEXT PRIMARY KEY,
       nome TEXT,
-      banca TEXT${version >= 6 ? ', logoBase64 TEXT, logoEmoji TEXT' : ''}${version >= 7 ? ', updatedAt TEXT' : ''}
+      banca TEXT${version >= 6 ? ', logoBase64 TEXT, logoEmoji TEXT' : ''}${version >= 7 ? ', updatedAt TEXT' : ''}${version >= 9 ? ', payload TEXT' : ''}
     )
   ''');
   await db.execute('''
