@@ -262,6 +262,7 @@ class _TelaBancoQuestoesState extends State<TelaBancoQuestoes> {
         ],
       ),
       floatingActionButton: FloatingActionButton(
+        heroTag: null,
         onPressed: _abrirFormularioNovaQuestao,
         tooltip: 'Adicionar questão',
         child: const Icon(Icons.add),
