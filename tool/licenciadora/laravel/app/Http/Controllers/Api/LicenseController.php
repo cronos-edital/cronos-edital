@@ -35,7 +35,7 @@ class LicenseController extends Controller
             if (! is_array($data) || ! is_string($data['token'] ?? null)) {
                 return response()->json(['erro'=>'Informe o token.'], 400);
             }
-            return response()->json(['status'=>$this->licenses->status($data['token'])]);
+            return response()->json($this->licenses->status($data['token']));
         } catch (JsonException|InvalidArgumentException) {
             return response()->json(['erro'=>'Token inválido.'], 400);
         }

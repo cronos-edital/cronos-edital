@@ -112,6 +112,19 @@ class LicenseContractTest extends TestCase
         $status($token)->assertOk()->assertExactJson(['status'=>'revogada']);
         DB::table('usuarios')->where('id', 1)->update(['ativo'=>true]);
 
+        // Renovação: o mesmo aparelho recebe o código novo no lugar do antigo.
+        $renewed = $service->issue(1, true)['codigo'];
+        $status($token)->assertOk()->assertExactJson(['status'=>'substituida', 'codigo'=>$renewed]);
+        $status($renewed)->assertOk()->assertExactJson(['status'=>'ativa']);
+
+        // Troca de aparelho: os códigos do aparelho antigo ficam revogados.
+        $service->replaceDevice(1, 'ZZZZZZZZZZZZZZZZZZZZZZ');
+        $status($token)->assertOk()->assertExactJson(['status'=>'revogada']);
+        $status($renewed)->assertOk()->assertExactJson(['status'=>'revogada']);
+        $service->issue(1);
+        $status($renewed)->assertOk()->assertExactJson(['status'=>'revogada']);
+        $token = DB::table('licencas')->where('ativa', true)->value('codigo');
+
         DB::table('licencas')->update(['valido_ate'=>gmdate('Y-m-d H:i:s', time() - 60)]);
         $status($token)->assertOk()->assertExactJson(['status'=>'expirada']);
 

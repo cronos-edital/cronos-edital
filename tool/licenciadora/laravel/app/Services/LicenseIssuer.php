@@ -48,8 +48,8 @@ class LicenseIssuer
     }
 
     /**
-     * Troca o dispositivo da conta. A licença já entregue é offline e continua
-     * válida no aparelho antigo até expirar; aqui ela só deixa de ser a ativa.
+     * Troca o dispositivo da conta e desativa a licença atual. O aparelho
+     * antigo descobre a revogação em [status] na próxima consulta online.
      */
     public function replaceDevice(int $userId, string $rawCode): void
     {
@@ -117,8 +117,15 @@ class LicenseIssuer
         });
     }
 
-    /** @return 'ativa'|'revogada'|'expirada'|'desconhecida' */
-    public function status(string $token): string
+    /**
+     * Estado do token apresentado. A busca é pelo próprio token, para que a
+     * licença continue rastreável depois da troca de dispositivo. `substituida`
+     * acompanha o código novo quando a mesma conta já tem outra licença válida
+     * para o mesmo aparelho (renovação).
+     *
+     * @return array{status: 'ativa'|'substituida'|'revogada'|'expirada'|'desconhecida', codigo?: string}
+     */
+    public function status(string $token): array
     {
         if (strlen($token) > 8192 || ! preg_match('/^[A-Za-z0-9_-]+={0,2}\.[A-Za-z0-9_-]+={0,2}$/D', $token)) {
             throw new InvalidArgumentException('Token inválido.');
@@ -128,20 +135,39 @@ class LicenseIssuer
         if (! is_array($data) || ! is_string($data['deviceCode'] ?? null)) {
             throw new InvalidArgumentException('Token inválido.');
         }
-        $rows = DB::table('licencas as l')->join('dispositivos as d', 'd.id', '=', 'l.dispositivo_id')
-            ->join('usuarios as u', 'u.id', '=', 'l.usuario_id')->where('d.device_hash', $data['deviceCode'])
-            ->get(['l.codigo', 'l.valido_ate', 'l.ativa', 'u.ativo']);
+        $rows = DB::table('licencas as l')->join('usuarios as u', 'u.id', '=', 'l.usuario_id')
+            ->where('l.codigo', $token)
+            ->get(['l.usuario_id', 'l.codigo', 'l.valido_ate', 'l.ativa', 'u.ativo']);
         foreach ($rows as $row) {
+            // A comparação do banco pode ignorar maiúsculas; a assinatura não.
             if (! hash_equals($row->codigo, $token)) continue;
-            if (! $row->ativa || ! $row->ativo) return 'revogada';
-            $utc = new \DateTimeZone('UTC');
-            if ($row->valido_ate !== null
-                && new \DateTimeImmutable($row->valido_ate, $utc) <= new \DateTimeImmutable('now', $utc)) {
-                return 'expirada';
+            if (! $row->ativo) return ['status' => 'revogada'];
+            if (! $row->ativa) {
+                $next = $this->replacement((int) $row->usuario_id, $data['deviceCode']);
+                return $next === null ? ['status' => 'revogada']
+                    : ['status' => 'substituida', 'codigo' => $next];
             }
-            return 'ativa';
+            return ['status' => self::expired($row->valido_ate) ? 'expirada' : 'ativa'];
         }
-        return 'desconhecida';
+        return ['status' => 'desconhecida'];
+    }
+
+    private function replacement(int $userId, string $deviceCode): ?string
+    {
+        $row = DB::table('licencas as l')->join('dispositivos as d', 'd.id', '=', 'l.dispositivo_id')
+            ->where('l.usuario_id', $userId)->where('l.ativa', true)
+            ->where('d.device_hash', $deviceCode)->first(['l.codigo', 'l.valido_ate']);
+        if (! $row || self::expired($row->valido_ate)) return null;
+        // Depois de uma troca de aparelho, a licença nova é assinada para outro código.
+        $payload = json_decode((string) self::decode(explode('.', $row->codigo)[0]), true);
+        return ($payload['deviceCode'] ?? null) === $deviceCode ? $row->codigo : null;
+    }
+
+    private static function expired(?string $validUntil): bool
+    {
+        $utc = new \DateTimeZone('UTC');
+        return $validUntil !== null
+            && new \DateTimeImmutable($validUntil, $utc) <= new \DateTimeImmutable('now', $utc);
     }
 
     public function myLicense(int $userId): array

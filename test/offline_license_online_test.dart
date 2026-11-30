@@ -13,26 +13,31 @@ void main() {
   late DateTime agora;
   late StatusLicencaRemota? resposta;
   late int consultas;
+  late SimpleKeyPairData chaves;
+  String? substituta;
+
+  Future<String> assinar(DateTime validade) async {
+    final payload = utf8.encode(
+      jsonEncode(<String, Object>{
+        'deviceCode': 'DEVICE-1',
+        'expiresAt': validade.toIso8601String(),
+        'products': <String>['premium_yearly'],
+      }),
+    );
+    final signature = await algorithm.sign(payload, keyPair: chaves);
+    return '${base64UrlEncode(payload).replaceAll('=', '')}.'
+        '${base64UrlEncode(signature.bytes).replaceAll('=', '')}';
+  }
 
   Future<OfflineLicenseService> servicoAtivado() async {
     SharedPreferences.setMockInitialValues(<String, Object>{
       'ct_offline_license_device_code': 'DEVICE-1',
     });
-    final keyPair = await algorithm.newKeyPair();
-    final payload = utf8.encode(
-      jsonEncode(<String, Object>{
-        'deviceCode': 'DEVICE-1',
-        'expiresAt': DateTime.utc(2030).toIso8601String(),
-        'products': <String>['premium_yearly'],
-      }),
-    );
-    final signature = await algorithm.sign(payload, keyPair: keyPair);
-    final token =
-        '${base64UrlEncode(payload).replaceAll('=', '')}.'
-        '${base64UrlEncode(signature.bytes).replaceAll('=', '')}';
+    chaves = await (await algorithm.newKeyPair()).extract();
+    final token = await assinar(DateTime.utc(2030));
     final servico = OfflineLicenseService(
       verifier: OfflineLicenseVerifier(
-        publicKey: await keyPair.extractPublicKey(),
+        publicKey: await chaves.extractPublicKey(),
         clock: () => agora,
       ),
       clock: () => agora,
@@ -40,6 +45,7 @@ void main() {
         consultas++;
         return resposta;
       },
+      buscarSubstituta: (_) async => substituta,
     );
     expect(await servico.activate(token), isTrue);
     return servico;
@@ -49,6 +55,31 @@ void main() {
     agora = DateTime.utc(2029);
     resposta = StatusLicencaRemota.ativa;
     consultas = 0;
+    substituta = null;
+  });
+
+  test('renovação entrega o código novo e mantém o Premium', () async {
+    final servico = await servicoAtivado();
+    substituta = await assinar(DateTime.utc(2031));
+    resposta = StatusLicencaRemota.substituida;
+
+    await servico.revalidarOnline();
+
+    expect(await servico.activeToken(), substituta);
+    expect(await PremiumGate.instance.isPremium(), isTrue);
+  });
+
+  test('substituta inválida ou ausente mantém a licença atual', () async {
+    final servico = await servicoAtivado();
+    final atual = await servico.activeToken();
+    resposta = StatusLicencaRemota.substituida;
+
+    await servico.revalidarOnline();
+    substituta = 'lixo.lixo';
+    agora = agora.add(const Duration(days: 2));
+    await servico.revalidarOnline();
+
+    expect(await servico.activeToken(), atual);
   });
 
   test('licença revogada no servidor perde o Premium e é removida', () async {

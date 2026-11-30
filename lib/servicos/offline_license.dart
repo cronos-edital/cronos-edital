@@ -14,14 +14,18 @@ const Set<String> _premiumProductIds = <String>{
 };
 
 /// Resposta da licenciadora sobre uma licença já ativada neste aparelho.
-enum StatusLicencaRemota { ativa, revogada, expirada, desconhecida }
+enum StatusLicencaRemota {
+  ativa,
+  substituida,
+  revogada,
+  expirada,
+  desconhecida,
+}
 
-/// Pergunta à licenciadora o estado de [token]. Devolve `null` quando não há
-/// resposta confiável (rede, servidor ou formato), caso em que nada muda.
-Future<StatusLicencaRemota?> consultarStatusLicenca(
-  String token, {
+Future<Map<String, dynamic>?> _postarStatus(
+  String token,
   http.Client? cliente,
-}) async {
+) async {
   final http_ = cliente ?? http.Client();
   try {
     final resposta = await http_
@@ -33,19 +37,37 @@ Future<StatusLicencaRemota?> consultarStatusLicenca(
         .timeout(const Duration(seconds: 10));
     if (resposta.statusCode != 200) return null;
     final dados = jsonDecode(resposta.body);
-    if (dados is! Map<String, dynamic>) return null;
-    return switch (dados['status']) {
-      'ativa' => StatusLicencaRemota.ativa,
-      'revogada' => StatusLicencaRemota.revogada,
-      'expirada' => StatusLicencaRemota.expirada,
-      'desconhecida' => StatusLicencaRemota.desconhecida,
-      _ => null,
-    };
+    return dados is Map<String, dynamic> ? dados : null;
   } on Exception {
     return null;
   } finally {
     if (cliente == null) http_.close();
   }
+}
+
+/// Pergunta à licenciadora o estado de [token]. Devolve `null` quando não há
+/// resposta confiável (rede, servidor ou formato), caso em que nada muda.
+Future<StatusLicencaRemota?> consultarStatusLicenca(
+  String token, {
+  http.Client? cliente,
+}) async {
+  return switch ((await _postarStatus(token, cliente))?['status']) {
+    'ativa' => StatusLicencaRemota.ativa,
+    'substituida' => StatusLicencaRemota.substituida,
+    'revogada' => StatusLicencaRemota.revogada,
+    'expirada' => StatusLicencaRemota.expirada,
+    'desconhecida' => StatusLicencaRemota.desconhecida,
+    _ => null,
+  };
+}
+
+/// Código que substituiu [token] após uma renovação, ou `null`.
+Future<String?> buscarLicencaSubstituta(
+  String token, {
+  http.Client? cliente,
+}) async {
+  final codigo = (await _postarStatus(token, cliente))?['codigo'];
+  return codigo is String && codigo.isNotEmpty ? codigo : null;
 }
 
 class OfflineLicense {
@@ -79,10 +101,10 @@ class OfflineLicenseVerifier {
 
     try {
       final payload = base64Url.decode(base64Url.normalize(parts[0]));
-      final signature = Signature(
-        base64Url.decode(base64Url.normalize(parts[1])),
-        publicKey: publicKey,
-      );
+      final bytes = base64Url.decode(base64Url.normalize(parts[1]));
+      // Outro tamanho faz o verificador lançar erro em vez de recusar.
+      if (bytes.length != 64) return null;
+      final signature = Signature(bytes, publicKey: publicKey);
       if (!await _algorithm.verify(payload, signature: signature)) return null;
 
       final data = jsonDecode(utf8.decode(payload));
@@ -121,10 +143,12 @@ class OfflineLicenseService {
     Random? random,
     DateTime Function()? clock,
     Future<StatusLicencaRemota?> Function(String token)? consultarStatus,
+    Future<String?> Function(String token)? buscarSubstituta,
   }) : _verifier = verifier ?? _productionVerifier(),
        _random = random ?? Random.secure(),
        _clock = clock ?? DateTime.now,
-       _consultarStatus = consultarStatus ?? consultarStatusLicenca;
+       _consultarStatus = consultarStatus ?? consultarStatusLicenca,
+       _buscarSubstituta = buscarSubstituta ?? buscarLicencaSubstituta;
 
   static final OfflineLicenseService instance = OfflineLicenseService();
 
@@ -143,6 +167,7 @@ class OfflineLicenseService {
   final Random _random;
   final DateTime Function() _clock;
   final Future<StatusLicencaRemota?> Function(String token) _consultarStatus;
+  final Future<String?> Function(String token) _buscarSubstituta;
 
   DateTime get _agora => _clock().toUtc();
 
@@ -252,6 +277,11 @@ class OfflineLicenseService {
     switch (status) {
       case null:
         return;
+      case StatusLicencaRemota.substituida:
+        // Só troca por um código válido para este aparelho; sem ele, mantém a
+        // licença atual e tenta de novo na próxima consulta.
+        final novo = await _buscarSubstituta(token);
+        if (novo != null) await activate(novo);
       case StatusLicencaRemota.ativa:
       case StatusLicencaRemota.desconhecida:
         await _registrarConfirmacao(preferences);
