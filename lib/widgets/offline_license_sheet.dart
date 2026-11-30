@@ -3,7 +3,10 @@ import 'package:flutter/material.dart';
 import '../servicos/offline_license.dart';
 
 class OfflineLicenseSheet extends StatefulWidget {
-  const OfflineLicenseSheet({super.key});
+  const OfflineLicenseSheet({super.key, this.service});
+
+  /// Serviço usado na ativação; `null` usa [OfflineLicenseService.instance].
+  final OfflineLicenseService? service;
 
   static Future<void> show(BuildContext context) {
     return showModalBottomSheet<void>(
@@ -20,8 +23,9 @@ class OfflineLicenseSheet extends StatefulWidget {
 
 class _OfflineLicenseSheetState extends State<OfflineLicenseSheet> {
   final TextEditingController _licenseController = TextEditingController();
-  late final Future<String> _deviceCode = OfflineLicenseService.instance
-      .deviceCode();
+  late final OfflineLicenseService _service =
+      widget.service ?? OfflineLicenseService.instance;
+  late final Future<String> _deviceCode = _service.deviceCode();
   bool _activating = false;
   String? _error;
 
@@ -36,9 +40,7 @@ class _OfflineLicenseSheetState extends State<OfflineLicenseSheet> {
       _activating = true;
       _error = null;
     });
-    final active = await OfflineLicenseService.instance.activate(
-      _licenseController.text,
-    );
+    final active = await _service.activate(_licenseController.text);
     if (!mounted) return;
     if (active) {
       Navigator.of(context).pop();
