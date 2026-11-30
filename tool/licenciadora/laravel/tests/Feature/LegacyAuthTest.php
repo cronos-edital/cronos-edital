@@ -163,4 +163,24 @@ class LegacyAuthTest extends TestCase
         \Illuminate\Http\Middleware\TrustProxies::at(['10.5.5.5']);
         $send('203.0.113.100')->assertUnauthorized();
     }
+
+    public function test_expired_session_is_rejected(): void
+    {
+        $this->user('ADMIN');
+        DB::table('sessoes')->insert(['token_hash' => hash('sha256', 'vencida'), 'usuario_id' => 1,
+            'expira_em' => gmdate('Y-m-d H:i:s', time() - 1)]);
+        $this->call('GET', self::ADMIN.'/api/admin/usuarios', [], ['sessao' => 'vencida'])
+            ->assertUnauthorized()->assertExactJson(['erro' => 'Faça login para continuar.']);
+    }
+
+    public function test_server_failure_does_not_expose_internal_details(): void
+    {
+        config(['app.debug' => false]);
+        Schema::dropIfExists('usuarios');
+        $response = $this->postJson(self::API.'/api/login', ['email' => 'teste@example.com', 'senha' => 'x'])
+            ->assertStatus(500);
+        foreach (['SQLSTATE', 'usuarios', '.php', 'trace'] as $detail) {
+            $this->assertStringNotContainsString($detail, $response->getContent());
+        }
+    }
 }

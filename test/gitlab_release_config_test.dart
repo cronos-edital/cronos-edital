@@ -52,6 +52,18 @@ void main() {
     expect(validator, contains('requiredEnvironment("ANDROID_KEY_PASSWORD")'));
   });
 
+  test('release só é criada se o publicado for igual ao verificado', () {
+    final release = File('.gitlab/ci/release.yml').readAsStringSync();
+
+    final comparacao = release.indexOf('cmp "\$file" /tmp/publicado');
+    final criacao = release.indexOf('--output /tmp/release-response.json');
+    final segredos = release.indexOf('python3 tool/scan_apk_secrets.py');
+
+    expect(segredos, greaterThanOrEqualTo(0));
+    expect(comparacao, greaterThan(segredos));
+    expect(criacao, greaterThan(comparacao));
+  });
+
   test('limpeza mantém as cinco versões mais novas e a atual', () async {
     const codigo =
         'import json,sys\n'

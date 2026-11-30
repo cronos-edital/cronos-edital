@@ -355,6 +355,26 @@ release-android:
           "${api}/projects/${CI_PROJECT_ID}/packages/generic/${package_name}/${RELEASE_VERSION}/${filename}"
       done
 
+      # Gate (#45): baixa o que ficou publicado e compara byte a byte com o
+      # artefato verificado acima. Sem igualdade, a release não é criada.
+      for file in release-assets/*; do
+        filename="$(basename "$file")"
+
+        curl \
+          --fail \
+          --show-error \
+          --silent \
+          --location \
+          --header "JOB-TOKEN: ${CI_JOB_TOKEN}" \
+          --output /tmp/publicado \
+          "${api}/projects/${CI_PROJECT_ID}/packages/generic/${package_name}/${RELEASE_VERSION}/${filename}"
+
+        if ! cmp "$file" /tmp/publicado; then
+          echo "ERRO: ${filename} publicado difere do artefato verificado."
+          exit 1
+        fi
+      done
+
       export PACKAGE_NAME="$package_name"
 
       python3 - <<'PY' > /tmp/release.json
