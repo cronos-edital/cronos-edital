@@ -129,8 +129,9 @@ void main() {
     // O container do runner tem 4 GiB e nenhum swap. Com o -Xmx4G do
     // projeto, o kernel matou o daemon do Gradle (pipeline 288).
     final propriedades = <String, String>{
-      for (final linha
-          in File('ci/android/gradle-ci.properties').readAsLinesSync())
+      for (final linha in File(
+        'ci/android/gradle-ci.properties',
+      ).readAsLinesSync())
         if (linha.isNotEmpty && !linha.startsWith('#'))
           linha.substring(0, linha.indexOf('=')): linha.substring(
             linha.indexOf('=') + 1,
@@ -139,9 +140,9 @@ void main() {
     final jvm = propriedades['org.gradle.jvmargs']!;
 
     int mib(String opcao) {
-      final achado = RegExp('${RegExp.escape(opcao)}(\\d+)([mg])').firstMatch(
-        jvm,
-      );
+      final achado = RegExp(
+        '${RegExp.escape(opcao)}(\\d+)([mg])',
+      ).firstMatch(jvm);
       expect(achado, isNotNull, reason: '$opcao ausente');
       final valor = int.parse(achado!.group(1)!);
       return achado.group(2) == 'g' ? valor * 1024 : valor;
@@ -171,11 +172,7 @@ void main() {
       ('.gitlab/ci/release-admin-mobile.yml', 'build-admin-mobile:'),
     ]) {
       final texto = File(arquivo).readAsStringSync();
-      expect(
-        texto.substring(texto.indexOf(job)),
-        contains(copia),
-        reason: job,
-      );
+      expect(texto.substring(texto.indexOf(job)), contains(copia), reason: job);
     }
   });
 }
