@@ -124,4 +124,58 @@ void main() {
       contains(r'^(lib/|android/|assets/|\.gitlab/ci/release\.yml$|pubspec'),
     );
   });
+
+  test('builds Android da CI cabem no limite de memória do runner', () {
+    // O container do runner tem 4 GiB e nenhum swap. Com o -Xmx4G do
+    // projeto, o kernel matou o daemon do Gradle (pipeline 288).
+    final propriedades = <String, String>{
+      for (final linha
+          in File('ci/android/gradle-ci.properties').readAsLinesSync())
+        if (linha.isNotEmpty && !linha.startsWith('#'))
+          linha.substring(0, linha.indexOf('=')): linha.substring(
+            linha.indexOf('=') + 1,
+          ),
+    };
+    final jvm = propriedades['org.gradle.jvmargs']!;
+
+    int mib(String opcao) {
+      final achado = RegExp('${RegExp.escape(opcao)}(\\d+)([mg])').firstMatch(
+        jvm,
+      );
+      expect(achado, isNotNull, reason: '$opcao ausente');
+      final valor = int.parse(achado!.group(1)!);
+      return achado.group(2) == 'g' ? valor * 1024 : valor;
+    }
+
+    // Sobra pelo menos 1 GiB para Dart, gen_snapshot, aapt2 e o wrapper.
+    expect(
+      mib('-Xmx') +
+          mib('-XX:MaxMetaspaceSize=') +
+          mib('-XX:ReservedCodeCacheSize='),
+      lessThanOrEqualTo(3072),
+    );
+    expect(propriedades['kotlin.compiler.execution.strategy'], 'in-process');
+    expect(propriedades['org.gradle.workers.max'], '2');
+    expect(
+      propriedades,
+      contains('systemProp.org.gradle.internal.repository.max.tentatives'),
+    );
+
+    const copia =
+        'cp "\$CI_PROJECT_DIR/ci/android/gradle-ci.properties" '
+        '"\$GRADLE_USER_HOME/gradle.properties"';
+
+    for (final (arquivo, job) in [
+      ('.gitlab/ci/quality.yml', 'build-android-debug:'),
+      ('.gitlab/ci/release.yml', 'release-android:'),
+      ('.gitlab/ci/release-admin-mobile.yml', 'build-admin-mobile:'),
+    ]) {
+      final texto = File(arquivo).readAsStringSync();
+      expect(
+        texto.substring(texto.indexOf(job)),
+        contains(copia),
+        reason: job,
+      );
+    }
+  });
 }

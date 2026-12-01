@@ -185,6 +185,8 @@ build-android-debug:
       artifacts: false
 
   before_script:
+    - mkdir -p "$GRADLE_USER_HOME"
+    - cp "$CI_PROJECT_DIR/ci/android/gradle-ci.properties" "$GRADLE_USER_HOME/gradle.properties"
     - flutter pub get
 
   script:
