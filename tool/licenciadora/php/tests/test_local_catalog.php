@@ -7,7 +7,7 @@ require dirname(__DIR__) . '/src/signed_catalog.php';
 
 $pair = sodium_crypto_sign_keypair();
 putenv('CRONOS_CATALOG_PUBLIC_KEY=' . base64_encode(sodium_crypto_sign_publickey($pair)));
-$envelope = \Cronos\Api\build_signed_catalog([['id' => 'x']], [], sodium_crypto_sign_secretkey($pair));
+$envelope = \Cronos\Api\build_signed_catalog([['id' => 'x', 'titulo' => 'T', 'orgao' => 'O']], [], sodium_crypto_sign_secretkey($pair));
 
 $root = sys_get_temp_dir() . '/cronos-catalog-' . bin2hex(random_bytes(6));
 mkdir($root);

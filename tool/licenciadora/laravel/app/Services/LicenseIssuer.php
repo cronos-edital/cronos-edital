@@ -152,6 +152,19 @@ class LicenseIssuer
         return ['status' => 'desconhecida'];
     }
 
+    /** Código do aparelho de uma licença ativa, usado para autorizar recursos Premium do servidor. */
+    public function activeDevice(mixed $token): ?string
+    {
+        if (! is_string($token)) return null;
+        try {
+            if ($this->status($token)['status'] !== 'ativa') return null;
+        } catch (InvalidArgumentException) {
+            return null;
+        }
+
+        return json_decode((string) self::decode(explode('.', $token)[0]), true)['deviceCode'];
+    }
+
     private function replacement(int $userId, string $deviceCode): ?string
     {
         $row = DB::table('licencas as l')->join('dispositivos as d', 'd.id', '=', 'l.dispositivo_id')

@@ -9,6 +9,8 @@ import '../servicos/backup_licenca_service.dart';
 import '../servicos/banco_questoes_service.dart';
 import '../servicos/importacao_questoes_service.dart';
 import '../servicos/premium_gate.dart';
+import '../servicos/premium_servidor.dart';
+import 'tela_correcao_discursiva.dart';
 import '../widgets/paywall_sheet.dart';
 
 /// Banco de questões de concursos (issue #34).
@@ -21,9 +23,10 @@ import '../widgets/paywall_sheet.dart';
 /// Recurso Premium: todo o acesso é bloqueado sem assinatura ativa, igual
 /// ao PremiumGate já usado em outras telas pagas.
 class TelaBancoQuestoes extends StatefulWidget {
-  const TelaBancoQuestoes({super.key, this.servico});
+  const TelaBancoQuestoes({super.key, this.servico, this.servidor});
 
   final BancoQuestoesService? servico;
+  final PremiumServidor? servidor;
 
   @override
   State<TelaBancoQuestoes> createState() => _TelaBancoQuestoesState();
@@ -43,12 +46,22 @@ class _TelaBancoQuestoesState extends State<TelaBancoQuestoes> {
   int? _questaoExpandidaIndex;
 
   bool get _premium => PremiumGate.instance.currentValue;
+  bool _correcaoDisponivel = false;
+
+  Future<void> _consultarCorrecao() async {
+    final disponivel = await (widget.servidor ?? PremiumServidor()).disponivel(
+      '/api/premium/correcao',
+      'habilitada',
+    );
+    if (mounted) setState(() => _correcaoDisponivel = disponivel);
+  }
 
   @override
   void initState() {
     super.initState();
     PremiumGate.instance.premiumNotifier.addListener(_premiumMudou);
     if (_premium) _carregar();
+    _consultarCorrecao();
   }
 
   @override
@@ -240,6 +253,17 @@ class _TelaBancoQuestoesState extends State<TelaBancoQuestoes> {
       appBar: AppBar(
         title: const Text('Banco de Questões'),
         actions: [
+          if (_correcaoDisponivel)
+            IconButton(
+              icon: const Icon(Icons.rate_review_outlined),
+              tooltip: 'Corrigir discursiva',
+              onPressed: () => Navigator.push(
+                context,
+                MaterialPageRoute(
+                  builder: (_) => const TelaCorrecaoDiscursiva(),
+                ),
+              ),
+            ),
           PopupMenuButton<String>(
             tooltip: 'Importar e backup',
             onSelected: (valor) {

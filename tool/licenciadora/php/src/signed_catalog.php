@@ -67,6 +67,38 @@ function clean_metadata(array $record): array
     return $record;
 }
 
+/** Extensões aceitas por tipo de material (#37); iguais às do validador do app. */
+const MATERIAL_TYPES = ['mapa_mental' => ['pdf', 'png', 'jpg', 'jpeg'], 'audio' => ['mp3', 'm4a', 'ogg']];
+
+/** @return array{0: string, 1: array<int,array<string,mixed>>} arquivo do edital e materiais */
+function reviewed_entry(mixed $entry): array
+{
+    if (is_string($entry)) {
+        return [$entry, []];
+    }
+    if (!is_array($entry) || !is_string($entry['arquivo'] ?? null) || !is_array($entry['materiais'] ?? [])
+        || count($entry['materiais'] ?? []) > 50) {
+        throw new InvalidArgumentException('Revisão de edital inválida.');
+    }
+    return [$entry['arquivo'], array_values($entry['materiais'] ?? [])];
+}
+
+/** @return array<string,mixed> item publicado e o caminho local em "origem" */
+function describe_material(mixed $material): array
+{
+    $path = is_array($material) ? ($material['caminho'] ?? null) : null;
+    $title = is_array($material) ? trim((string) ($material['titulo'] ?? '')) : '';
+    $type = is_array($material) ? (string) ($material['tipo'] ?? '') : '';
+    $extension = is_string($path) ? strtolower(pathinfo($path, PATHINFO_EXTENSION)) : '';
+    if ($title === '' || preg_match(THIRD_PARTY_BRAND, $title) || !in_array($extension, MATERIAL_TYPES[$type] ?? [], true)
+        || !is_file($path) || is_link($path) || filesize($path) < 1 || filesize($path) > 100 * 1024 * 1024) {
+        throw new InvalidArgumentException('Material de apoio ausente ou inválido.');
+    }
+    $hash = hash_file('sha256', $path);
+    return ['tipo' => $type, 'titulo' => $title, 'arquivo' => "arquivos/$hash.$extension",
+        'sha256' => $hash, 'tamanhoBytes' => filesize($path), 'origem' => $path];
+}
+
 function stage_signed_catalog(array $records, array $reviewedFiles, string $privateKey, string $outputDir): array
 {
     $catalog = build_signed_catalog($records, $reviewedFiles, $privateKey);
@@ -77,20 +109,10 @@ function stage_signed_catalog(array $records, array $reviewedFiles, string $priv
         if ($item['estado'] !== 'disponivel') {
             continue;
         }
-        $source = $reviewedFiles[$item['id']];
-        $bytes = file_get_contents($source);
-        if ($bytes === false || strlen($bytes) !== $item['tamanhoBytes'] ||
-            hash('sha256', $bytes) !== $item['sha256']) {
-            throw new InvalidArgumentException('Arquivo revisado alterado durante staging.');
-        }
-        $target = $outputDir . '/' . $item['arquivo'];
-        $stream = fopen($target, 'x');
-        if ($stream === false || fwrite($stream, $bytes) !== strlen($bytes)) {
-            throw new InvalidArgumentException('Falha ao preparar arquivo imutável.');
-        }
-        fclose($stream);
-        if (hash_file('sha256', $target) !== $item['sha256']) {
-            throw new InvalidArgumentException('Arquivo preparado não confere.');
+        [$source, $materials] = reviewed_entry($reviewedFiles[$item['id']]);
+        stage_file($source, $item, $outputDir);
+        foreach ($materials as $index => $material) {
+            stage_file($material['caminho'], $item['materiais'][$index], $outputDir);
         }
     }
     $json = json_encode($catalog, JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE | JSON_THROW_ON_ERROR);
@@ -100,7 +122,29 @@ function stage_signed_catalog(array $records, array $reviewedFiles, string $priv
     return $catalog;
 }
 
-/** @param array<int,array<string,mixed>> $records @param array<string,string> $reviewedFiles */
+/** Copia um arquivo para o staging com o nome do hash, sem sobrescrever conteúdo diferente. */
+function stage_file(string $source, array $published, string $outputDir): void
+{
+    $bytes = file_get_contents($source);
+    if ($bytes === false || strlen($bytes) !== $published['tamanhoBytes'] ||
+        hash('sha256', $bytes) !== $published['sha256']) {
+        throw new InvalidArgumentException('Arquivo revisado alterado durante staging.');
+    }
+    $target = $outputDir . '/' . $published['arquivo'];
+    // O mesmo material pode servir a vários editais.
+    if (!is_file($target)) {
+        $stream = fopen($target, 'x');
+        if ($stream === false || fwrite($stream, $bytes) !== strlen($bytes)) {
+            throw new InvalidArgumentException('Falha ao preparar arquivo imutável.');
+        }
+        fclose($stream);
+    }
+    if (hash_file('sha256', $target) !== $published['sha256']) {
+        throw new InvalidArgumentException('Arquivo preparado não confere.');
+    }
+}
+
+/** @param array<int,array<string,mixed>> $records @param array<string,string|array<string,mixed>> $reviewedFiles */
 function build_signed_catalog(array $records, array $reviewedFiles, string $privateKey): array
 {
     if (count($records) < 1 || count($records) > 500 || strlen($privateKey) !== SODIUM_CRYPTO_SIGN_SECRETKEYBYTES) {
@@ -116,10 +160,10 @@ function build_signed_catalog(array $records, array $reviewedFiles, string $priv
         $ids[$id] = true;
         $record = clean_metadata($record);
         unset($record['arquivo'], $record['arquivoNome'], $record['imagem'],
-            $record['sha256'], $record['tamanhoBytes'], $record['estado']);
+            $record['sha256'], $record['tamanhoBytes'], $record['estado'], $record['materiais']);
         $record['estado'] = 'pendente';
         if (isset($reviewedFiles[$id])) {
-            $path = $reviewedFiles[$id];
+            [$path, $materials] = reviewed_entry($reviewedFiles[$id]);
             if (!is_file($path) || is_link($path) || filesize($path) < 1 || filesize($path) > 100 * 1024 * 1024) {
                 throw new InvalidArgumentException('Arquivo revisado ausente ou inválido.');
             }
@@ -132,6 +176,11 @@ function build_signed_catalog(array $records, array $reviewedFiles, string $priv
             $record['arquivo'] = 'arquivos/' . $hash . '.json';
             $record['sha256'] = $hash;
             $record['tamanhoBytes'] = strlen($bytes);
+            foreach ($materials as $material) {
+                $published = describe_material($material);
+                unset($published['origem']);
+                $record['materiais'][] = $published;
+            }
         }
         $items[] = $record;
     }

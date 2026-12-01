@@ -4,10 +4,10 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Excluir conta e dados | Cronos Edital</title>
-<style>
+<style>@verbatim
 :root { color-scheme: light dark; }
 body { font: 16px/1.6 system-ui, sans-serif; max-width: 44rem; margin: 0 auto; padding: 24px 16px; }
-</style>
+@endverbatim</style>
 </head>
 <body>
 <nav><a href="/privacidade">Privacidade</a> · <a href="/termos">Termos de uso</a> · <a href="/excluir-conta">Excluir conta</a></nav>
@@ -19,6 +19,8 @@ body { font: 16px/1.6 system-ui, sans-serif; max-width: 44rem; margin: 0 auto; p
 <p>Sem conta, ou sem acesso a ela, envie o pedido para o contato abaixo a partir do e-mail cadastrado.</p>
 <h2>Dados no aparelho</h2>
 <p>Desinstalar o aplicativo ou apagar os dados dele no Android remove o que está no aparelho.</p>
-<p>Contato: <a href="mailto:contato@cronosedital.app">contato@cronosedital.app</a></p>
+@if ($contato !== '')
+<p>Contato: <a href="mailto:{{ $contato }}">{{ $contato }}</a></p>
+@endif
 </body>
 </html>
