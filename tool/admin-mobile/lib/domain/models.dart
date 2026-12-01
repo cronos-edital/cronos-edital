@@ -1,5 +1,5 @@
 /// Planos que a licenciadora aceita (`planosPermitidos` em
-/// `tool/licenciadora/lib/banco_licencas.dart`); `null` é o vitalício.
+/// o painel web); `null` é o vitalício.
 const planosPermitidos = <int?>[30, 60, 90, 365, null];
 
 class AdminUser {

@@ -1,5 +1,7 @@
 # Issue #43 — segurança e persistência Web
 
+> Documento histórico. Desde a #50 o app aceita somente a origem própria (`api.tapiocageek.com.br`).
+
 ## Escopo
 
 A versão Web passa a ser tratada como uma plataforma suportada somente quando o host publicar os artefatos com HTTPS e aplicar os headers definidos em `web/_headers`.
@@ -40,5 +42,5 @@ Publicar o conteúdo de `build/web/` em um host HTTPS que preserve `_headers` e 
 
 Em 2026-10-01, `flutter test test/web_security_config_test.dart`, `flutter analyze` e `flutter build web --release` concluíram com sucesso. O conteúdo produzido em `build/web/` respondeu localmente para `index.html`, `sqlite3.wasm`, `sqflite_sw.js` e `_headers`; o Chrome headless carregou o documento compilado sem falha de carregamento.
 
-O endpoint remoto usado pelo catálogo Premium, `https://raw.githubusercontent.com/michel-softwares/Editais-Premium/main/catalog.json`, respondeu `200` à requisição de origem cruzada e publicou `Access-Control-Allow-Origin: *`. Esta confirmação vale para a publicação consultada nessa data; qualquer troca de host ou endpoint exige nova validação de CORS antes do deploy.
+O endpoint remoto usado pelo catálogo Premium, `<repositorio-de-terceiro>`, respondeu `200` à requisição de origem cruzada e publicou `Access-Control-Allow-Origin: *`. Esta confirmação vale para a publicação consultada nessa data; qualquer troca de host ou endpoint exige nova validação de CORS antes do deploy.
 

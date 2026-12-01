@@ -356,46 +356,14 @@
               <div class="card mb-4">
                 <div class="card-header">
                   <h2 class="card-title">Licenciamento</h2>
-                  <p class="card-subtitle">Planos oferecidos, duração da sessão e liberação.</p>
+                  <p class="card-subtitle">Duração da sessão no painel e no app.</p>
                 </div>
                 <div class="card-body">
                   <div class="row g-3">
-                    <div class="col-md-6">
-                      <label class="form-label" for="config-planos-ativos">Planos ativos</label>
-                      <select id="config-planos-ativos" class="form-select" multiple size="5"></select>
-                      <div class="form-text">Selecione os planos que o administrador pode escolher. O plano vitalício não tem prazo.</div>
-                    </div>
-                    <div class="col-md-3">
-                      <label class="form-label" for="config-dias-padrao-plano">Plano padrão</label>
-                      <select id="config-dias-padrao-plano" class="form-select"></select>
-                    </div>
                     <div class="col-md-3">
                       <label class="form-label" for="config-tempo-sessao-horas">Sessão (horas)</label>
                       <input id="config-tempo-sessao-horas" type="number" class="form-control" min="1" max="168">
                     </div>
-                    <div class="col-12">
-                      <div class="form-check form-switch">
-                        <input id="config-liberacao-automatica" class="form-check-input" type="checkbox" role="switch">
-                        <label class="form-check-label" for="config-liberacao-automatica">Liberar licença automaticamente ao registrar o dispositivo</label>
-                      </div>
-                    </div>
-                  </div>
-                </div>
-              </div>
-
-              <div class="card mb-4">
-                <div class="card-header">
-                  <h2 class="card-title">Operação</h2>
-                  <p class="card-subtitle">Disponibilidade do serviço e cadastro de assinantes.</p>
-                </div>
-                <div class="card-body">
-                  <div class="form-check form-switch mb-3">
-                    <input id="config-manutencao" class="form-check-input" type="checkbox" role="switch">
-                    <label class="form-check-label" for="config-manutencao">Modo manutenção</label>
-                  </div>
-                  <div class="form-check form-switch">
-                    <input id="config-permitir-auto-cadastro" class="form-check-input" type="checkbox" role="switch">
-                    <label class="form-check-label" for="config-permitir-auto-cadastro">Permitir cadastro pelo próprio assinante</label>
                   </div>
                 </div>
               </div>
@@ -470,6 +438,24 @@
                 </div>
                 <div id="device-result" class="license-result" hidden></div>
                 <p id="user-message" class="form-message" role="status"></p>
+              </div>
+            </div>
+            <div class="card mb-4">
+              <div class="card-header">
+                <h2 class="card-title">Excluir minha conta</h2>
+                <p class="card-subtitle">Apaga definitivamente a conta, o dispositivo, as licenças e as notificações.</p>
+              </div>
+              <div class="card-body">
+                <form id="delete-account-form" class="row g-3">
+                  <div class="col-md-8">
+                    <label class="form-label" for="delete-account-password">Confirme com a sua senha</label>
+                    <input id="delete-account-password" type="password" class="form-control" autocomplete="current-password" required>
+                  </div>
+                  <div class="col-12">
+                    <button class="btn btn-outline-danger" type="submit">Excluir conta</button>
+                  </div>
+                </form>
+                <p id="delete-account-message" class="form-message" role="alert"></p>
               </div>
             </div>
           </section>
@@ -561,7 +547,8 @@
       </div>
       <footer class="app-footer">
         <strong>Cronos Edital</strong>
-        <span>Licenciamento seguro · Dados em PostgreSQL gerenciado</span>
+        <span>Licenciamento seguro</span>
+        <span><a href="/privacidade">Privacidade</a> · <a href="/termos">Termos de uso</a> · <a href="/excluir-conta">Excluir conta</a></span>
       </footer>
     </main>
 

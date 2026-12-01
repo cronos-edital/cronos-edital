@@ -197,6 +197,21 @@ class _UserCard extends StatelessWidget {
                   icon: const Icon(Icons.phonelink_erase_outlined),
                   label: const Text('Liberar dispositivo'),
                 ),
+                if (user.liberado)
+                  OutlinedButton.icon(
+                    onPressed: () => _renew(context, user, viewModel),
+                    icon: const Icon(Icons.autorenew),
+                    label: const Text('Renovar licença'),
+                  ),
+                OutlinedButton.icon(
+                  onPressed: () => showDialog<void>(
+                    context: context,
+                    builder: (context) =>
+                        _DeviceDialog(user: user, viewModel: viewModel),
+                  ),
+                  icon: const Icon(Icons.swap_horiz),
+                  label: const Text('Trocar dispositivo'),
+                ),
               ],
             ),
           ],
@@ -204,6 +219,108 @@ class _UserCard extends StatelessWidget {
       ),
     );
   }
+}
+
+Future<void> _renew(
+  BuildContext context,
+  AdminUser user,
+  AdminViewModel viewModel,
+) async {
+  final confirmed = await showDialog<bool>(
+    context: context,
+    builder: (context) => AlertDialog(
+      title: const Text('Renovar licença'),
+      content: Text(
+        'Emitir um código novo para ${user.nome}? O código atual deixa de '
+        'valer.',
+      ),
+      actions: <Widget>[
+        TextButton(
+          onPressed: () => Navigator.pop(context, false),
+          child: const Text('Cancelar'),
+        ),
+        FilledButton(
+          onPressed: () => Navigator.pop(context, true),
+          child: const Text('Renovar'),
+        ),
+      ],
+    ),
+  );
+  if (confirmed == true) await viewModel.renovarLicenca(user.id);
+}
+
+class _DeviceDialog extends StatefulWidget {
+  const _DeviceDialog({required this.user, required this.viewModel});
+
+  final AdminUser user;
+  final AdminViewModel viewModel;
+
+  @override
+  State<_DeviceDialog> createState() => _DeviceDialogState();
+}
+
+class _DeviceDialogState extends State<_DeviceDialog> {
+  final _code = TextEditingController();
+  var _saving = false;
+  String? _error;
+
+  @override
+  void dispose() {
+    _code.dispose();
+    super.dispose();
+  }
+
+  Future<void> _save() async {
+    final code = _code.text.trim().toUpperCase();
+    // Mesmo formato aceito pelo servidor.
+    if (!RegExp(r'^[A-Z0-9_-]{22}$').hasMatch(code)) {
+      setState(() => _error = 'O código tem 22 caracteres.');
+      return;
+    }
+    setState(() {
+      _saving = true;
+      _error = null;
+    });
+    await widget.viewModel.trocarDispositivo(widget.user.id, deviceCode: code);
+    if (!mounted) return;
+    final error = widget.viewModel.state.errorMessage;
+    if (error == null) {
+      Navigator.pop(context);
+      return;
+    }
+    setState(() {
+      _saving = false;
+      _error = error;
+    });
+  }
+
+  @override
+  Widget build(BuildContext context) => AlertDialog(
+    title: const Text('Trocar dispositivo'),
+    content: Column(
+      mainAxisSize: MainAxisSize.min,
+      children: <Widget>[
+        const Text('A licença do aparelho atual será revogada.'),
+        TextField(
+          controller: _code,
+          decoration: InputDecoration(
+            labelText: 'Código do novo dispositivo',
+            errorText: _error,
+          ),
+        ),
+      ],
+    ),
+    actions: <Widget>[
+      TextButton(
+        onPressed: _saving ? null : () => Navigator.pop(context),
+        child: const Text('Cancelar'),
+      ),
+      FilledButton(
+        onPressed: _saving ? null : _save,
+        child: const Text('Trocar'),
+      ),
+    ],
+  );
 }
 
 Future<void> _editUser(

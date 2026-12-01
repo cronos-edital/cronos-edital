@@ -27,6 +27,20 @@ class LicenseController extends Controller
         return response()->json($this->licenses->myLicense($user['id']));
     }
 
+    /** Sem sessão: o próprio token assinado identifica a licença consultada. */
+    public function status(Request $request)
+    {
+        try {
+            $data = json_decode($request->getContent(), true, 8, JSON_THROW_ON_ERROR);
+            if (! is_array($data) || ! is_string($data['token'] ?? null)) {
+                return response()->json(['erro'=>'Informe o token.'], 400);
+            }
+            return response()->json($this->licenses->status($data['token']));
+        } catch (JsonException|InvalidArgumentException) {
+            return response()->json(['erro'=>'Token inválido.'], 400);
+        }
+    }
+
     public function register(Request $request)
     {
         $user = $this->user($request);

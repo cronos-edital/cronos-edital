@@ -54,7 +54,8 @@ class AdminRepositoryHttp implements AdminRepository {
 
   @override
   Future<void> ativarUsuario(int id, {required bool ativo}) async {
-    await _send('PATCH', '/api/admin/usuarios/$id', {'ativo': ativo});
+    // O servidor só aceita PUT e altera apenas os campos enviados.
+    await _send('PUT', '/api/admin/usuarios/$id', {'ativo': ativo});
   }
 
   @override
@@ -77,6 +78,17 @@ class AdminRepositoryHttp implements AdminRepository {
   @override
   Future<Map<String, Object?>?> liberarDispositivo(int id) =>
       _mapOrNull(_send('POST', '/api/admin/usuarios/$id/liberar'));
+
+  @override
+  Future<Map<String, Object?>?> renovarLicenca(int id) =>
+      _mapOrNull(_send('POST', '/api/admin/usuarios/$id/renovar'));
+
+  @override
+  Future<void> trocarDispositivo(int id, {required String deviceCode}) async {
+    await _send('PUT', '/api/admin/usuarios/$id/dispositivo', {
+      'deviceCode': deviceCode,
+    });
+  }
 
   @override
   Future<Map<String, Object?>?> enviarNotificacaoEdital(

@@ -43,6 +43,8 @@ void main() {
         orgao: 'Sefaz MA',
       );
       await repository.rejeitarCandidatoEdital(9);
+      await repository.renovarLicenca(7);
+      await repository.trocarDispositivo(7, deviceCode: 'A' * 22);
 
       expect(
         transport.calls.map((call) => '${call.method} ${call.path}'),
@@ -52,7 +54,7 @@ void main() {
           'POST /api/logout',
           'GET /api/admin/usuarios',
           'POST /api/admin/usuarios',
-          'PATCH /api/admin/usuarios/7',
+          'PUT /api/admin/usuarios/7',
           'PUT /api/admin/usuarios/7',
           'POST /api/admin/usuarios/7/liberar',
           'POST /api/admin/usuarios/7/notificacoes-editais',
@@ -65,6 +67,8 @@ void main() {
           'GET /api/admin/editais-candidatos',
           'POST /api/admin/editais-candidatos/9/aprovar',
           'POST /api/admin/editais-candidatos/9/rejeitar',
+          'POST /api/admin/usuarios/7/renovar',
+          'PUT /api/admin/usuarios/7/dispositivo',
         ],
       );
       expect(transport.calls[5].body['ativo'], isFalse);

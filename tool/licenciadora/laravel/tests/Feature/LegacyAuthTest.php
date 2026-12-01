@@ -128,7 +128,7 @@ class LegacyAuthTest extends TestCase
     public function test_login_is_throttled_per_account_across_addresses(): void
     {
         $this->user();
-        for ($i = 0; $i < 20; ++$i) {
+        for ($i = 0; $i < 100; ++$i) {
             $this->withServerVariables(['REMOTE_ADDR' => "10.0.0.$i"])
                 ->postJson(self::API.'/api/login', ['email' => 'teste@example.com', 'senha' => 'errada'])
                 ->assertUnauthorized();
@@ -136,5 +136,51 @@ class LegacyAuthTest extends TestCase
         $this->withServerVariables(['REMOTE_ADDR' => '10.0.1.1'])
             ->postJson(self::API.'/api/login', ['email' => 'teste@example.com', 'senha' => 'errada'])
             ->assertTooManyRequests();
+    }
+
+    public function test_a_single_address_cannot_lock_the_account_for_others(): void
+    {
+        $this->user();
+        $wrong = ['email' => 'teste@example.com', 'senha' => 'errada'];
+        for ($i = 0; $i < 150; ++$i) {
+            if ($i % 5 === 0) $this->travel(61)->seconds();
+            $this->withServerVariables(['REMOTE_ADDR' => '10.9.9.9'])->postJson(self::API.'/api/login', $wrong);
+        }
+        $this->withServerVariables(['REMOTE_ADDR' => '10.0.1.1'])
+            ->postJson(self::API.'/api/login', ['email' => 'teste@example.com', 'senha' => 'senha-correta'])
+            ->assertOk();
+    }
+
+    public function test_forwarded_address_is_ignored_unless_the_proxy_is_trusted(): void
+    {
+        $this->user();
+        $wrong = ['email' => 'teste@example.com', 'senha' => 'errada'];
+        $send = fn (string $client) => $this->withServerVariables(['REMOTE_ADDR' => '10.5.5.5'])
+            ->postJson(self::API.'/api/login', $wrong, ['X-Forwarded-For' => $client]);
+        for ($i = 0; $i < 5; ++$i) $send("203.0.113.$i")->assertUnauthorized();
+        $send('203.0.113.99')->assertTooManyRequests();
+
+        \Illuminate\Http\Middleware\TrustProxies::at(['10.5.5.5']);
+        $send('203.0.113.100')->assertUnauthorized();
+    }
+
+    public function test_expired_session_is_rejected(): void
+    {
+        $this->user('ADMIN');
+        DB::table('sessoes')->insert(['token_hash' => hash('sha256', 'vencida'), 'usuario_id' => 1,
+            'expira_em' => gmdate('Y-m-d H:i:s', time() - 1)]);
+        $this->call('GET', self::ADMIN.'/api/admin/usuarios', [], ['sessao' => 'vencida'])
+            ->assertUnauthorized()->assertExactJson(['erro' => 'Faça login para continuar.']);
+    }
+
+    public function test_server_failure_does_not_expose_internal_details(): void
+    {
+        config(['app.debug' => false]);
+        Schema::dropIfExists('usuarios');
+        $response = $this->postJson(self::API.'/api/login', ['email' => 'teste@example.com', 'senha' => 'x'])
+            ->assertStatus(500);
+        foreach (['SQLSTATE', 'usuarios', '.php', 'trace'] as $detail) {
+            $this->assertStringNotContainsString($detail, $response->getContent());
+        }
     }
 }

@@ -11,6 +11,8 @@ prepare-android-release:
       artifacts: false
     - job: dependency-review
       artifacts: false
+    - job: licenciadora-laravel
+      artifacts: false
   rules:
     - if: '$CI_COMMIT_BRANCH == $CI_DEFAULT_BRANCH && $CI_PIPELINE_SOURCE == "push"'
     - if: '$CI_COMMIT_BRANCH == $CI_DEFAULT_BRANCH && $CI_PIPELINE_SOURCE == "web"'
@@ -353,6 +355,26 @@ release-android:
           "${api}/projects/${CI_PROJECT_ID}/packages/generic/${package_name}/${RELEASE_VERSION}/${filename}"
       done
 
+      # Gate (#45): baixa o que ficou publicado e compara byte a byte com o
+      # artefato verificado acima. Sem igualdade, a release não é criada.
+      for file in release-assets/*; do
+        filename="$(basename "$file")"
+
+        curl \
+          --fail \
+          --show-error \
+          --silent \
+          --location \
+          --header "JOB-TOKEN: ${CI_JOB_TOKEN}" \
+          --output /tmp/publicado \
+          "${api}/projects/${CI_PROJECT_ID}/packages/generic/${package_name}/${RELEASE_VERSION}/${filename}"
+
+        if ! cmp "$file" /tmp/publicado; then
+          echo "ERRO: ${filename} publicado difere do artefato verificado."
+          exit 1
+        fi
+      done
+
       export PACKAGE_NAME="$package_name"
 
       python3 - <<'PY' > /tmp/release.json
@@ -438,6 +460,15 @@ release-android:
       fi
 
       echo "Release criada/atualizada: ${CI_PROJECT_URL}/-/releases/${RELEASE_TAG}"
+
+      # Pacotes genéricos não expiram sozinhos. Apagar é irreversível, então a
+      # limpeza só roda com a variável de CI PRUNE_RELEASE_PACKAGES=true, e
+      # nunca derruba uma release já publicada.
+      if [[ "${PRUNE_RELEASE_PACKAGES:-false}" == "true" ]]; then
+        python3 tool/prune_release_packages.py \
+          "${api}/projects/${CI_PROJECT_ID}" "$RELEASE_VERSION" \
+          || echo "AVISO: não foi possível remover versões antigas do pacote."
+      fi
   after_script:
     - rm -f android/app/upload-keystore.jks
   artifacts:

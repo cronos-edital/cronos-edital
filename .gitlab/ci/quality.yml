@@ -102,24 +102,34 @@ quality:
 
     expire_in: 7 days
 
-licenciadora:
+licenciadora-laravel:
   stage: test
-  timeout: 15m
-
-  before_script:
-    - dart --version
-    - cd tool/licenciadora
-    - dart pub get
+  image: php:8.3-cli
+  timeout: 10m
+  cache: []
 
   script:
     - |
-      set -euo pipefail
+      set -eu
+      cd tool/licenciadora/laravel
 
-      # Análise e teste com o mesmo Dart do job quality, para que a
-      # verificação aqui use o mesmo SDK. O diretório já é tool/licenciadora,
-      # herdado do before_script; um `cd` relativo aqui falharia.
-      dart analyze --fatal-warnings --fatal-infos
-      dart test
+      # Os pacotes do Composer são baixados do GitHub, que não tem IPv6, e a
+      # rede da CI só tem IPv6. O vendor vem do espelho interno, identificado
+      # pelo SHA-256 do composer.lock. Se o lock mudar, gere o novo pacote
+      # conforme gitlab-stack/sqlite3-mirror/README.md (seção Composer).
+      lock=$(sha256sum composer.lock | cut -d' ' -f1)
+      url="${LARAVEL_VENDOR_MIRROR:-http://sqlite3-mirror:8000/composer}/laravel-vendor-$lock.tar.gz"
+      if ! curl -fsS --retry 2 -o /tmp/vendor.tgz "$url"; then
+        echo "Sem vendor no espelho para composer.lock $lock: $url" >&2
+        exit 1
+      fi
+      tar -xzf /tmp/vendor.tgz
+
+      # Chave descartável: os testes cifram cookies, e nenhum .env é versionado.
+      APP_KEY="base64:$(php -r 'echo base64_encode(random_bytes(32));')"
+      export APP_KEY
+      php vendor/bin/phpunit --no-coverage
+      php ../php/tests/test_catalog_metadata.php
 
 
 admin-mobile:
@@ -166,7 +176,9 @@ build-web:
 
 build-android-debug:
   stage: build
-  timeout: 35m
+  # Build frio (cache do Gradle vazio) leva ~33 min e o cache ainda precisa
+  # ser salvo; 35 min não bastavam (pipeline 213).
+  timeout: 45m
 
   needs:
     - job: quality

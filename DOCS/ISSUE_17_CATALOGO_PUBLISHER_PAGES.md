@@ -1,5 +1,7 @@
 # Issue #17 — Catálogo premium assinado: publicizador e ambiente de distribuição
 
+> Documento histórico. Desde a #50 o app aceita somente a origem própria (`api.tapiocageek.com.br`).
+
 Branch: `docs/17-catalogo-assinado-publicador`
 Issue: **[P3] Criar o catálogo premium assinado em ambiente próprio (GitHub Pages x Cloudflare Pages)**
 
@@ -124,7 +126,7 @@ falhar alto quando não achar órgão — em vez de emitir item vazio.
 - URL relativa, sem `//` inicial, sem `/` inicial e sem segmento `..`; ou
 - URL absoluta `https` no host do painel `cronoseditais.vercel.app`; ou
 - URL absoluta `https` no host `raw.githubusercontent.com` com path que começa com
-  `/michel-softwares/Editais-Premium/`.
+  `/<repositorio-de-terceiro>`.
 
 Qualquer outro host é rejeitado. Consequência: **trocar a distribuição para GitHub Pages
 ou Cloudflare Pages exige mudar essa allowlist no app** — e a mudança é de segurança,
@@ -136,11 +138,11 @@ payload, não a origem.
 
 ### GitHub Pages
 
-- URL do catálogo: `https://michel-softwares.github.io/Editais-Premium/catalog.json`.
+- URL do catálogo: `https://<terceiro>.github.io/<repositorio>/catalog.json`.
   Hoje esse endereço responde 404; ativar Pages é passo do plano, não estado atual.
 - Host diferente dos dois aceitos; a allowlist do app precisa ganhar um terceiro host,
   ou o app passa a aceitar `github.io` e perde o pin de repositório/branch.
-- `michel-softwares.github.io` é um domínio de usuário: qualquer repositório daquele
+- `<terceiro>.github.io` é um domínio de usuário: qualquer repositório daquele
   usuário pode servir conteúdo sob ele. Superfície de origem maior que
   `raw.githubusercontent.com` + prefixo de repositório.
 - Deploy via `actions/deploy-pages`, sem vendor novo e sem conta nova.
@@ -265,7 +267,7 @@ continuam pendentes. A ordem é deliberada: o publicizador é corrigido e assina
 antes de qualquer mudança de confiança no app, para que o app nunca aponte para um
 catálogo que ainda não existe.
 
-### Fase A — Publicizador (repositório `michel-softwares/Editais-Premium`)
+### Fase A — Publicizador (repositório `<repositorio-de-terceiro>`)
 
 1. Corrigir `scripts/build-catalog.mjs` no parser: casar o marcador premium por regex
    tolerante (`FICHA INFORMATIVA - EDITAL PREMIUM`, com sufixo opcional);

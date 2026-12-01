@@ -120,7 +120,7 @@ void main() {
     },
   );
 
-  testWidgets('offers the supported plan controls in settings', (tester) async {
+  testWidgets('offers only settings that have an effect', (tester) async {
     final viewModel = AdminViewModel(
       _AppRepository(
         session: const AdminUser(
@@ -138,8 +138,9 @@ void main() {
     await tester.tap(find.text('Configurações'));
     await tester.pumpAndSettle();
 
-    expect(find.text('Planos ativos'), findsOneWidget);
-    expect(find.text('Plano padrão'), findsOneWidget);
+    expect(find.text('Duração da sessão (horas)'), findsOneWidget);
+    expect(find.text('Planos ativos'), findsNothing);
+    expect(find.text('Modo de manutenção'), findsNothing);
   });
 
   testWidgets('keeps user registration collapsed until requested', (
@@ -158,6 +159,41 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.byType(TextFormField), findsNWidgets(4));
+  });
+
+  testWidgets('renews a license and replaces a device', (tester) async {
+    final repository = _AppRepository();
+    final viewModel = AdminViewModel(
+      _LicensedRepository(repository.renovadas, repository.trocas),
+    );
+    await viewModel.loadUsers();
+
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(
+          body: ListenableBuilder(
+            listenable: viewModel,
+            builder: (_, _) => UsersPage(viewModel: viewModel),
+          ),
+        ),
+      ),
+    );
+    await tester.tap(find.text('Renovar licença'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Renovar'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Trocar dispositivo'));
+    await tester.pumpAndSettle();
+    await tester.enterText(find.byType(TextField).last, 'curto');
+    await tester.tap(find.text('Trocar'));
+    await tester.pumpAndSettle();
+    expect(find.text('O código tem 22 caracteres.'), findsOneWidget);
+    await tester.enterText(find.byType(TextField).last, 'b' * 22);
+    await tester.tap(find.text('Trocar'));
+    await tester.pumpAndSettle();
+
+    expect(repository.renovadas, [3]);
+    expect(repository.trocas, [(3, 'B' * 22)]);
   });
 
   testWidgets('keeps edital delivery in the Premium flow', (tester) async {
@@ -186,6 +222,20 @@ void main() {
 }
 
 class _AppRepository implements AdminRepository {
+  final renovadas = <int>[];
+  final trocas = <(int, String)>[];
+
+  @override
+  Future<Map<String, Object?>?> renovarLicenca(int id) async {
+    renovadas.add(id);
+    return null;
+  }
+
+  @override
+  Future<void> trocarDispositivo(int id, {required String deviceCode}) async {
+    trocas.add((id, deviceCode));
+  }
+
   _AppRepository({
     this.session,
     this.loginUser,
@@ -284,4 +334,33 @@ class _AppRepository implements AdminRepository {
 
   @override
   Future<void> rejeitarCandidatoEdital(int id) async {}
+}
+
+class _LicensedRepository extends _AppRepository {
+  _LicensedRepository(this.renewals, this.swaps);
+
+  final List<int> renewals;
+  final List<(int, String)> swaps;
+
+  @override
+  Future<List<AdminUser>> listarUsuarios() async => const <AdminUser>[
+    AdminUser(
+      id: 3,
+      nome: 'Pessoa',
+      email: 'p@example.com',
+      ativo: true,
+      liberado: true,
+    ),
+  ];
+
+  @override
+  Future<Map<String, Object?>?> renovarLicenca(int id) async {
+    renewals.add(id);
+    return null;
+  }
+
+  @override
+  Future<void> trocarDispositivo(int id, {required String deviceCode}) async {
+    swaps.add((id, deviceCode));
+  }
 }

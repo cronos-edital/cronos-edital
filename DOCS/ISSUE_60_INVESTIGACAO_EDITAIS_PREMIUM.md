@@ -1,5 +1,7 @@
 # Issue #60 — Investigação da listagem de editais premium
 
+> Documento histórico. Desde a #50 o app aceita somente a origem própria (`api.tapiocageek.com.br`).
+
 ## Sintoma
 
 Na tela `TelaEditaisPremium`, o botão abre a tela, mas os editais não são listados após as alterações recentes.
@@ -8,7 +10,7 @@ Na tela `TelaEditaisPremium`, o botão abre a tela, mas os editais não são lis
 
 - A branch foi baseada na `main` atualizada (`77c3e41`, integração da issue #26).
 - O catálogo remoto configurado em `lib/telas/tela_editais_premium.dart` foi consultado em:
-  `https://raw.githubusercontent.com/michel-softwares/Editais-Premium/main/catalog.json`.
+  `<repositorio-de-terceiro>`.
 - A resposta foi HTTP 200, com 97 editais e aproximadamente 84 KiB.
 - O formato retornado é legado, com as chaves raiz `atualizadoEm` e `editais`.
 - Os 97 itens não possuem `sha256` nem `tamanhoBytes`.
@@ -49,7 +51,7 @@ Foi criado um caminho explícito `validarCatalogoParaListagem()`:
 
 ## Conclusão e próximo passo
 
-A falha é uma incompatibilidade de contrato entre o aplicativo da issue #57 e o catálogo publicado pelo repositório `michel-softwares/Editais-Premium`.
+A falha é uma incompatibilidade de contrato entre o aplicativo da issue #57 e o catálogo publicado pelo repositório `<repositorio-de-terceiro>`.
 
 A correção definitiva ainda deve ser feita no publicador: gerar o envelope assinado compatível com `CatalogoPremiumSecurity`, incluindo `version`, `payload`, `signature`, `sha256` e `tamanhoBytes` para cada edital, além de substituir a chave pública provisória pela chave oficial de produção. O contorno no aplicativo é transitório e restrito à visualização; não desabilita a proteção da instalação.
 

@@ -6,7 +6,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:sqflite_common_ffi/sqflite_ffi.dart';
 import 'package:tracker_editais/db/database_helper.dart';
 
-const _versaoAtual = 9;
+const _versaoAtual = 10;
 
 void main() {
   setUpAll(() {
@@ -104,6 +104,29 @@ void main() {
     expect(sessao['duracaoSegundos'], 120);
     await db.close();
   });
+
+  test(
+    'atualização da v9 cria o banco de questões sem tocar nos dados',
+    () async {
+      final db = await _abrirNascidoNaV1();
+      await _semear(db);
+      await db.insert('sessoes', _sessao('s1'));
+      await _atualizar(db, 2);
+      await db.execute('DROP TABLE IF EXISTS questoes');
+      await db.execute('DROP TABLE IF EXISTS cadernos');
+
+      await _atualizar(db, 9);
+
+      final tabelas = (await db.query(
+        'sqlite_master',
+        columns: ['name'],
+        where: "type = 'table'",
+      )).map((linha) => linha['name']);
+      expect(tabelas, containsAll(['questoes', 'cadernos']));
+      expect((await db.query('sessoes')).single['duracaoSegundos'], 120);
+      await db.close();
+    },
+  );
 
   test('reatualizar após voltar a uma versão antiga não quebra', () async {
     final db = await _abrirNascidoNaV1();
