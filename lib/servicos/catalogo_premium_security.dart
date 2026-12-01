@@ -14,15 +14,16 @@ class CatalogoPremiumSecurity {
   static const int tamanhoMaximoCatalogo = 2 * 1024 * 1024;
   static const int tamanhoMaximoArquivo = 100 * 1024 * 1024;
   static const int quantidadeMaximaEditais = 500;
+  static const int quantidadeMaximaMateriais = 50;
 
-  /// Painel único do Cronos Edital, que serve o catálogo e encaminha os
-  /// arquivos do repositório oficial.
+  /// Materiais de apoio aceitos em um edital (#37) e as extensões de cada um.
+  static const Map<String, List<String>> tiposDeMaterial = {
+    'mapa_mental': ['.pdf', '.png', '.jpg', '.jpeg'],
+    'audio': ['.mp3', '.m4a', '.ogg'],
+  };
+
+  /// Origem única do catálogo e dos arquivos Premium.
   static const String _hostPainel = 'api.tapiocageek.com.br';
-
-  /// Origem oficial de distribuição, mantida para compatibilidade.
-  static const String _hostOrigem = 'raw.githubusercontent.com';
-  static const String _caminhoDistribuicao =
-      '/michel-softwares/Editais-Premium/';
 
   // Chave pública de distribuição do catálogo. A chave privada nunca deve
   // entrar no aplicativo ou no repositório.
@@ -156,7 +157,8 @@ class CatalogoPremiumSecurity {
       if (item.containsKey('arquivo') ||
           item.containsKey('sha256') ||
           item.containsKey('tamanhoBytes') ||
-          item.containsKey('imagem')) {
+          item.containsKey('imagem') ||
+          item.containsKey('materiais')) {
         throw const FormatException('Edital pendente contém arquivo.');
       }
       return;
@@ -178,6 +180,44 @@ class CatalogoPremiumSecurity {
     }
     if (!_origemPermitida(arquivo)) {
       throw const FormatException('Origem do arquivo premium não permitida.');
+    }
+    if (item.containsKey('materiais')) _validarMateriais(item['materiais']);
+  }
+
+  /// Cada material segue as mesmas regras de integridade e origem do arquivo
+  /// do edital.
+  static void _validarMateriais(dynamic valor) {
+    if (valor is! List || valor.length > quantidadeMaximaMateriais) {
+      throw const FormatException('Lista de materiais premium inválida.');
+    }
+    for (final material in valor) {
+      if (material is! Map) {
+        throw const FormatException('Material premium inválido.');
+      }
+      final extensoes = tiposDeMaterial[material['tipo']];
+      final titulo = material['titulo'];
+      final arquivo = material['arquivo'];
+      final hash = material['sha256'];
+      final tamanho = material['tamanhoBytes'];
+      if (extensoes == null ||
+          titulo is! String ||
+          titulo.trim().isEmpty ||
+          arquivo is! String ||
+          !extensoes.any(arquivo.trim().toLowerCase().endsWith) ||
+          hash is! String ||
+          !RegExp(r'^[0-9a-fA-F]{64}$').hasMatch(hash) ||
+          tamanho is! int ||
+          tamanho < 1 ||
+          tamanho > tamanhoMaximoArquivo) {
+        throw const FormatException(
+          'Material premium fora do schema esperado.',
+        );
+      }
+      if (!_origemPermitida(arquivo)) {
+        throw const FormatException(
+          'Origem do material premium não permitida.',
+        );
+      }
     }
   }
 
@@ -255,9 +295,8 @@ class CatalogoPremiumSecurity {
   /// Dez editais publicados chegam com `titulo` e `orgao` vazios, `banca`
   /// preenchida com a linha decorativa de `=` e `cargo` com o rótulo da ficha
   /// informativa: o publicizador não casou o marcador premium e caiu no ramo
-  /// legado do parser. Não é possível corrigir na origem, porque o catálogo é
-  /// publicado por um repositório de terceiro, então o app neutraliza o resíduo
-  /// antes de exibir.
+  /// legado do parser. Catálogos já publicados ou em cache podem carregar esse
+  /// resíduo, então o app o neutraliza antes de exibir.
   ///
   /// `titulo`, `orgao` e `ano` são derivados de `descricao` e do nome da pasta
   /// quando faltam. `banca` nunca é inventada: sem dado real, fica vazia. Os
@@ -390,16 +429,11 @@ class CatalogoPremiumSecurity {
   }
 
   /// Política de um destino absoluto de download: HTTPS na porta padrão, sem
-  /// credenciais na URL, apenas no painel ou no caminho oficial de
-  /// distribuição. Vale para a URL do catálogo e para cada redirecionamento.
+  /// credenciais na URL e apenas no servidor próprio. Vale para a URL do catálogo e para cada redirecionamento.
   static bool destinoDownloadPermitido(Uri uri) {
     if (uri.scheme != 'https' || uri.userInfo.isNotEmpty) return false;
     if (uri.port != 443) return false;
-    final host = uri.host.toLowerCase();
-    if (host == _hostPainel) return true;
-    final caminho = uri.path.toLowerCase();
-    if (caminho.contains('%2e') || caminho.contains('%2f')) return false;
-    return host == _hostOrigem && uri.path.startsWith(_caminhoDistribuicao);
+    return uri.host.toLowerCase() == _hostPainel;
   }
 
   static Uint8List _decodificar(String valor) =>
