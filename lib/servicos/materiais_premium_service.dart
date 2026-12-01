@@ -53,12 +53,11 @@ typedef BaixarArquivo = Future<File> Function(MaterialPremium material);
 /// Baixa o material uma vez e guarda no armazenamento privado do app. O arquivo
 /// só é entregue se o tamanho e o SHA-256 conferirem, inclusive vindo do disco.
 class MateriaisPremiumService {
-  MateriaisPremiumService({
-    Future<Directory> Function()? pasta,
-    this.baixar,
-  }) : _pasta = pasta ?? getApplicationSupportDirectory;
+  MateriaisPremiumService({Future<Directory> Function()? pasta, this.baixar})
+    : _pasta = pasta ?? getApplicationSupportDirectory;
 
   final Future<Directory> Function() _pasta;
+
   /// Substituível em teste; sem ele o download respeita origem e limite.
   final Future<List<int>> Function(Uri uri, int limite)? baixar;
 
