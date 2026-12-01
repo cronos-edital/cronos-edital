@@ -111,6 +111,8 @@ release-android:
     - if: '$CI_COMMIT_BRANCH == $CI_DEFAULT_BRANCH && $CI_PIPELINE_SOURCE == "web"'
     - when: never
   before_script:
+    - mkdir -p "$GRADLE_USER_HOME"
+    - cp "$CI_PROJECT_DIR/ci/android/gradle-ci.properties" "$GRADLE_USER_HOME/gradle.properties"
     - flutter --version
     - java -version
   script:
