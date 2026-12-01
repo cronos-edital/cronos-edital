@@ -3,11 +3,14 @@ import '../domain/models/concurso.dart';
 import '../domain/models/materia.dart';
 import '../domain/models/simulado.dart';
 import '../domain/repositories/domain_repository.dart';
+import '../servicos/premium_servidor.dart';
+import 'tela_ranking.dart';
 import 'tela_simulado_cronometrado.dart';
 
 class TelaSimulados extends StatefulWidget {
   final Concurso concurso;
-  const TelaSimulados({super.key, required this.concurso});
+  final PremiumServidor? servidor;
+  const TelaSimulados({super.key, required this.concurso, this.servidor});
 
   @override
   State<TelaSimulados> createState() => _TelaSimuladosState();
@@ -17,11 +20,21 @@ class _TelaSimuladosState extends State<TelaSimulados> {
   bool _carregando = true;
   List<Simulado> _simulados = [];
   List<Materia> _materias = [];
+  bool _rankingDisponivel = false;
 
   @override
   void initState() {
     super.initState();
     _carregar();
+    _consultarRanking();
+  }
+
+  Future<void> _consultarRanking() async {
+    final disponivel = await (widget.servidor ?? PremiumServidor()).disponivel(
+      '/api/premium/ranking',
+      'habilitado',
+    );
+    if (mounted) setState(() => _rankingDisponivel = disponivel);
   }
 
   Future<void> _carregar() async {
@@ -409,6 +422,17 @@ class _TelaSimuladosState extends State<TelaSimulados> {
       appBar: AppBar(
         title: const Text('Simulados'),
         actions: [
+          if (_rankingDisponivel)
+            IconButton(
+              icon: const Icon(Icons.leaderboard_outlined),
+              tooltip: 'Ranking da semana',
+              onPressed: () => Navigator.push(
+                context,
+                MaterialPageRoute(
+                  builder: (_) => TelaRanking(concursoId: widget.concurso.id),
+                ),
+              ),
+            ),
           IconButton(
             icon: const Icon(Icons.timer_outlined),
             tooltip: 'Fazer simulado cronometrado',

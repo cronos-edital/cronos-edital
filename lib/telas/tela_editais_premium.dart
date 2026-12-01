@@ -11,7 +11,9 @@ import '../servicos/limpeza_duplicados_service.dart';
 import '../servicos/catalogo_premium_security.dart';
 import '../servicos/premium_download.dart';
 import '../servicos/offline_license.dart';
+import '../servicos/materiais_premium_service.dart';
 import '../servicos/premium_gate.dart';
+import 'tela_materiais.dart';
 import '../widgets/paywall_sheet.dart';
 import '../log_utils.dart';
 import 'tela_login_assinante.dart';
@@ -423,6 +425,9 @@ class _TelaEditaisPremiumState extends State<TelaEditaisPremium> {
           limpo['catalogVersion'] ?? CatalogoPremiumSecurity.versaoSchema,
       'catalogoAssinado': limpo['catalogoAssinado'] == true,
       'estado': limpo['estado'] ?? 'legado',
+      'materiais': limpo['materiais'] is List
+          ? (limpo['materiais'] as List).length
+          : 0,
     };
   }
 
@@ -924,6 +929,42 @@ class _TelaEditaisPremiumState extends State<TelaEditaisPremium> {
     await _carregarCatalogo();
   }
 
+  /// Materiais só saem do envelope assinado guardado, nunca da lista exibida.
+  Future<void> _abrirMateriais(Map<String, dynamic> item) async {
+    final id = item['id'].toString();
+    try {
+      final cache = (await AppStorage.getInstance()).getString(
+        _kChaveCacheCatalogo,
+      );
+      if (cache == null) {
+        throw const FormatException('Catálogo assinado indisponível.');
+      }
+      final assinado = await CatalogoPremiumSecurity.validarItemParaInstalacao(
+        jsonDecode(cache),
+        id: id,
+      );
+      if (!mounted) return;
+      await Navigator.push(
+        context,
+        MaterialPageRoute(
+          builder: (_) => TelaMateriais(
+            titulo: item['titulo'].toString(),
+            materiais: MaterialPremium.doItem(
+              assinado,
+              resolverUrl: _resolverUrl,
+            ),
+          ),
+        ),
+      );
+    } catch (e) {
+      logErroTratado('TelaEditaisPremium._abrirMateriais', e);
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Materiais indisponíveis no momento.')),
+      );
+    }
+  }
+
   Widget _cartaoItem(Map<String, dynamic> item) {
     final id = item['id'].toString();
     final jaInstalado = _instalados.contains(id);
@@ -1024,6 +1065,15 @@ class _TelaEditaisPremiumState extends State<TelaEditaisPremium> {
                             ),
                           ),
                   ),
+                  if (item['catalogoAssinado'] == true &&
+                      (item['materiais'] as int) > 0)
+                    TextButton.icon(
+                      onPressed: () => PremiumGate.instance.currentValue
+                          ? _abrirMateriais(item)
+                          : PaywallSheet.show(context),
+                      icon: const Icon(Icons.headphones, size: 16),
+                      label: Text('Materiais (${item['materiais']})'),
+                    ),
                 ],
               ),
             ),
