@@ -9,10 +9,12 @@ use App\Http\Controllers\Admin\UsersController;
 use App\Http\Controllers\Api\AccountController;
 use App\Http\Controllers\Api\AuthController;
 use App\Http\Controllers\Api\CatalogController;
+use App\Http\Controllers\Api\CorrectionController;
 use App\Http\Controllers\Api\DeviceNotificationController;
 use App\Http\Controllers\Api\LeadController;
 use App\Http\Controllers\Api\LicenseController;
 use App\Http\Controllers\Api\QuotaController;
+use App\Http\Controllers\Api\RankingController;
 use App\Http\Middleware\LegacyRequestPolicy;
 use App\Http\Middleware\RequireAdmin;
 use Illuminate\Support\Facades\Route;
@@ -26,10 +28,9 @@ $authRoutes = static function (): void {
     });
     // Textos legais públicos nos dois domínios (#49).
     foreach (['privacidade', 'termos', 'excluir-conta'] as $page) {
-        Route::get("/$page", fn () => response()->file(resource_path("legal/$page.html"), [
-            'Content-Type' => 'text/html; charset=utf-8',
-            'X-Content-Type-Options' => 'nosniff',
-        ]));
+        Route::get("/$page", fn () => response()->view("legal.$page", [
+            'contato' => config('cronos.contact_email'),
+        ])->header('X-Content-Type-Options', 'nosniff'));
     }
 };
 
@@ -47,6 +48,15 @@ Route::domain(config('cronos.api_host'))->group(function () use ($authRoutes): v
         Route::get('/api/premium/cota', [QuotaController::class, 'status']);
         Route::post('/api/premium/cota', [QuotaController::class, 'consume']);
         Route::post('/api/licenca/status', [LicenseController::class, 'status']);
+        // Correção por IA (#35) e ranking (#38): desligados até a configuração do servidor.
+        Route::get('/api/premium/correcao', [CorrectionController::class, 'availability']);
+        Route::post('/api/premium/correcao', [CorrectionController::class, 'correct'])->middleware('throttle:10,1');
+        Route::get('/api/premium/ranking', [RankingController::class, 'availability']);
+        Route::middleware('throttle:30,1')->group(function (): void {
+            Route::post('/api/premium/ranking', [RankingController::class, 'submit']);
+            Route::post('/api/premium/ranking/consulta', [RankingController::class, 'leaderboard']);
+            Route::post('/api/premium/ranking/sair', [RankingController::class, 'forget']);
+        });
         Route::get('/api/minha-licenca', [LicenseController::class, 'show']);
         Route::post('/api/minha-licenca', [LicenseController::class, 'register']);
         Route::get('/api/dispositivo/notificacoes-editais', [DeviceNotificationController::class, 'index']);

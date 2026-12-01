@@ -129,7 +129,9 @@ licenciadora-laravel:
       APP_KEY="base64:$(php -r 'echo base64_encode(random_bytes(32));')"
       export APP_KEY
       php vendor/bin/phpunit --no-coverage
-      php ../php/tests/test_catalog_metadata.php
+      for teste in catalog_metadata stage_catalog local_catalog; do
+        php "../php/tests/test_$teste.php"
+      done
 
 
 admin-mobile:

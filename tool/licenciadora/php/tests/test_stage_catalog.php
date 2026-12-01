@@ -8,7 +8,7 @@ use function Cronos\Api\stage_signed_catalog;
 
 $root = sys_get_temp_dir() . '/cronos-stage-' . bin2hex(random_bytes(6));
 mkdir($root);
-$snapshot = [['id'=>'a','titulo'=>'Teste'], ['id'=>'b','titulo'=>'Pendente']];
+$snapshot = [['id'=>'a','titulo'=>'Teste','orgao'=>'Órgão'], ['id'=>'b','titulo'=>'Pendente','orgao'=>'Órgão']];
 file_put_contents($root . '/a.json', '{"id":"a"}');
 $key = sodium_crypto_sign_secretkey(sodium_crypto_sign_keypair());
 try {

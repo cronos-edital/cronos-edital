@@ -24,7 +24,7 @@ class SettingsController extends Controller
     {
         $result = [
             'nomeSite'=>'Cronos Edital','descricao'=>'Concursos públicos com foco em editais e estudos.',
-            'contatoEmail'=>'contato@cronosedital.app','whatsapp'=>'','rodape'=>'Licenciamento seguro',
+            'contatoEmail'=>(string) config('cronos.contact_email'),'whatsapp'=>'','rodape'=>'Licenciamento seguro',
             'aviso'=>'','catalogoUrl'=>self::CATALOG_URL,'tempoSessaoHoras'=>12,
         ];
         $rows=DB::table('configuracoes_site')->pluck('valor','chave');

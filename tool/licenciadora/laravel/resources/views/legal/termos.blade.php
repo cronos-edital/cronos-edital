@@ -4,10 +4,10 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Termos de uso | Cronos Edital</title>
-<style>
+<style>@verbatim
 :root { color-scheme: light dark; }
 body { font: 16px/1.6 system-ui, sans-serif; max-width: 44rem; margin: 0 auto; padding: 24px 16px; }
-</style>
+@endverbatim</style>
 </head>
 <body>
 <nav><a href="/privacidade">Privacidade</a> · <a href="/termos">Termos de uso</a> · <a href="/excluir-conta">Excluir conta</a></nav>
@@ -25,6 +25,8 @@ body { font: 16px/1.6 system-ui, sans-serif; max-width: 44rem; margin: 0 auto; p
 <p>Compras pela Google Play seguem as regras de cancelamento e reembolso da loja. Nas demais, escreva para o contato abaixo; o Código de Defesa do Consumidor continua aplicável.</p>
 <h2>Dados pessoais</h2>
 <p>Veja a <a href="/privacidade">política de privacidade</a>.</p>
-<p>Contato: <a href="mailto:contato@cronosedital.app">contato@cronosedital.app</a></p>
+@if ($contato !== '')
+<p>Contato: <a href="mailto:{{ $contato }}">{{ $contato }}</a></p>
+@endif
 </body>
 </html>
