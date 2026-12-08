@@ -132,6 +132,7 @@ licenciadora-laravel:
       for teste in catalog_metadata stage_catalog local_catalog; do
         php "../php/tests/test_$teste.php"
       done
+      bash ../deploy/testar-verificar-publicacao.sh
 
 
 admin-mobile:

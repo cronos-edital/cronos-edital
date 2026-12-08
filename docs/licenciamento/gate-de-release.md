@@ -15,3 +15,14 @@ cache.
 
 Pendente, fora do pipeline: instalar o APK distribuído em um aparelho (#55) e repetir os testes
 de backend contra a produção depois da publicação (#46).
+
+## Depois de cada publicação da licenciadora
+
+Em 01/12/2026 o Laravel estava dentro da pasta pública dos dois domínios. Para não repetir:
+
+    tool/licenciadora/deploy/verificar-publicacao.sh \
+      https://api.tapiocageek.com.br https://admin.tapiocageek.com.br
+
+A publicação só é considerada concluída com saída `0`. É um passo manual: a CI testa o script
+sem rede, mas não o executa contra a produção. Caminhos e códigos de saída estão no
+[README do deploy](../../tool/licenciadora/deploy/README.md#verificação-pós-publicação-45).
