@@ -1,0 +1,104 @@
+# Quais jobs entram em cada pipeline. Em MR, "changes" compara com a branch de
+# destino; na main, com o commit anterior ao push; em pipeline manual ("web")
+# tudo entra. Docs e mudanças só de servidor não ligam os jobs Flutter/Android.
+
+# quality e dependency-review. Inclui os arquivos que os testes Flutter leem.
+# Precisa cobrir tudo que liga os builds e a release (needs dependem dele).
+.rules-flutter:
+  rules:
+    - if: '$CI_PIPELINE_SOURCE == "web"'
+    - changes:
+        - lib/**/*
+        - test/**/*
+        - android/**/*
+        - assets/**/*
+        - web/**/*
+        - ios/**/*
+        - pubspec.yaml
+        - pubspec.lock
+        - l10n.yaml
+        - analysis_options.yaml
+        - dart_test.yaml
+        - tool/*
+        - security/**/*
+        - .github/**/*
+        - DOCS/ISSUE_31_LICENCIAMENTO_ANTI_ADULTERACAO.md
+        - docs/questoes/**/*
+        - ci/**/*
+        - .gitlab-ci.yml
+        - .gitlab/**/*
+
+# Na main também roda quando o push pode publicar release.
+.rules-laravel:
+  rules:
+    - if: '$CI_PIPELINE_SOURCE == "web"'
+    - changes:
+        - tool/licenciadora/**/*
+        - ci/**/*
+        - .gitlab-ci.yml
+        - .gitlab/**/*
+    - if: '$CI_COMMIT_BRANCH == $CI_DEFAULT_BRANCH'
+      changes:
+        - lib/**/*
+        - android/**/*
+        - assets/**/*
+        - .gitlab/ci/release.yml
+        - pubspec.yaml
+        - pubspec.lock
+
+.rules-admin-mobile:
+  rules:
+    - if: '$CI_PIPELINE_SOURCE == "web"'
+    - changes:
+        - tool/admin-mobile/**/*
+        - ci/**/*
+        - .gitlab-ci.yml
+        - .gitlab/**/*
+
+# APK debug: só fora da main (na main vale o APK/AAB de release).
+.rules-android-debug:
+  rules:
+    - if: '$CI_COMMIT_BRANCH == $CI_DEFAULT_BRANCH'
+      when: never
+    - if: '$CI_PIPELINE_SOURCE == "web"'
+      variables:
+        GRADLE_CACHE_POLICY: "pull-push"
+    # Só estas mudanças alteram as dependências: salva o cache do Gradle.
+    - changes:
+        - android/**/*
+        - pubspec.lock
+        - ci/**/*
+      variables:
+        GRADLE_CACHE_POLICY: "pull-push"
+    - changes:
+        - lib/**/*
+        - assets/**/*
+        - pubspec.yaml
+        - l10n.yaml
+        - .github/size-baseline/**/*
+        - .gitlab-ci.yml
+        - .gitlab/ci/quality.yml
+        - .gitlab/ci/rules.yml
+
+# Web: automático só se web/ ou a CI do build mudar; senão, manual e sem
+# travar o pipeline.
+.rules-build-web:
+  rules:
+    - if: '$CI_COMMIT_BRANCH == $CI_DEFAULT_BRANCH'
+      when: never
+    - if: '$CI_PIPELINE_SOURCE == "web"'
+      when: manual
+      allow_failure: true
+    - changes:
+        - web/**/*
+        - .gitlab-ci.yml
+        - .gitlab/ci/quality.yml
+        - .gitlab/ci/rules.yml
+    - changes:
+        - lib/**/*
+        - assets/**/*
+        - pubspec.yaml
+        - pubspec.lock
+        - l10n.yaml
+      when: manual
+      allow_failure: true

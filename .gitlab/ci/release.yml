@@ -1,13 +1,16 @@
+# Release na main: não gera APK debug nem web antes do APK/AAB final.
+# Os jobs de release só entram quando o push mexe no que é distribuído (a mesma
+# lista do grep abaixo). Se uma release falhar, repita o pipeline dela ou rode
+# um pipeline manual na main: um push só de docs/servidor não a refaz.
+# quality, dependency-review e licenciadora-laravel entram sempre que estes
+# jobs entram (rules.yml); por isso os needs não são opcionais.
 prepare-android-release:
   stage: prepare_release
   interruptible: false
   resource_group: android-production
+  cache: []
   needs:
     - job: quality
-      artifacts: false
-    - job: build-web
-      artifacts: false
-    - job: build-android-debug
       artifacts: false
     - job: dependency-review
       artifacts: false
@@ -15,6 +18,13 @@ prepare-android-release:
       artifacts: false
   rules:
     - if: '$CI_COMMIT_BRANCH == $CI_DEFAULT_BRANCH && $CI_PIPELINE_SOURCE == "push"'
+      changes: &distribuivel
+        - lib/**/*
+        - android/**/*
+        - assets/**/*
+        - .gitlab/ci/release.yml
+        - pubspec.yaml
+        - pubspec.lock
     - if: '$CI_COMMIT_BRANCH == $CI_DEFAULT_BRANCH && $CI_PIPELINE_SOURCE == "web"'
     - when: never
   script:
@@ -25,7 +35,14 @@ prepare-android-release:
 
       current_main="$(git rev-parse "origin/${CI_DEFAULT_BRANCH}")"
 
-      if [[ "$CI_COMMIT_SHA" != "$current_main" ]]; then
+      distributable='^(lib/|android/|assets/|\.gitlab/ci/release\.yml$|pubspec\.yaml$|pubspec\.lock$)'
+      newer_files="$(git diff --name-only "$CI_COMMIT_SHA" "$current_main")"
+
+      # Se a main só avançou com docs, servidor etc., o pipeline novo não tem
+      # jobs de release: este continua responsável por publicar.
+      if [[ "$CI_COMMIT_SHA" != "$current_main" ]] \
+        && { ! git merge-base --is-ancestor "$CI_COMMIT_SHA" "$current_main" \
+          || grep -Eq "$distributable" <<<"$newer_files"; }; then
         {
           echo "PUBLISH_RELEASE=false"
           echo "RELEASE_SKIP_REASON=default_branch_advanced"
@@ -64,7 +81,7 @@ prepare-android-release:
         latest_commit="$(git rev-list -n 1 "$latest_tag")"
         changed_files="$(git diff --name-only "$latest_commit" "$CI_COMMIT_SHA")"
 
-        if ! grep -Eq '^(lib/|android/|assets/|\.gitlab/ci/release\.yml$|pubspec\.yaml$|pubspec\.lock$)' <<<"$changed_files"; then
+        if ! grep -Eq "$distributable" <<<"$changed_files"; then
           {
             echo "PUBLISH_RELEASE=false"
             echo "RELEASE_SKIP_REASON=no_distributable_changes"
@@ -106,9 +123,21 @@ release-android:
   needs:
     - job: prepare-android-release
       artifacts: true
+  cache:
+    - !reference [.cache-pub, cache]
+    - !reference [.cache-gradle, cache]
   rules:
     - if: '$CI_COMMIT_BRANCH == $CI_DEFAULT_BRANCH && $CI_PIPELINE_SOURCE == "push"'
+      changes:
+        - android/**/*
+        - pubspec.lock
+      variables:
+        GRADLE_CACHE_POLICY: "pull-push"
+    - if: '$CI_COMMIT_BRANCH == $CI_DEFAULT_BRANCH && $CI_PIPELINE_SOURCE == "push"'
+      changes: *distribuivel
     - if: '$CI_COMMIT_BRANCH == $CI_DEFAULT_BRANCH && $CI_PIPELINE_SOURCE == "web"'
+      variables:
+        GRADLE_CACHE_POLICY: "pull-push"
     - when: never
   before_script:
     - mkdir -p "$GRADLE_USER_HOME"

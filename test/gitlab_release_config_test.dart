@@ -31,6 +31,41 @@ void main() {
     expect(job.split('\n\n\n').first, isNot(contains('allow_failure')));
   });
 
+  test('jobs de release e o grep usam a mesma lista distribuível', () {
+    final release = File('.gitlab/ci/release.yml').readAsStringSync();
+    final lista = release
+        .split('changes: &distribuivel\n')[1]
+        .split('\n')
+        .takeWhile((linha) => linha.startsWith('        - '))
+        .map((linha) => linha.substring(10))
+        .toList();
+    final grep = RegExp(
+      RegExp("distributable='([^']+)'").firstMatch(release)!.group(1)!,
+    );
+    final regras = File('.gitlab/ci/rules.yml').readAsStringSync();
+
+    expect(lista, hasLength(6));
+    for (final caminho in lista) {
+      final arquivo = caminho.replaceFirst('**/*', 'x');
+      expect(grep.hasMatch(arquivo), isTrue, reason: caminho);
+      // Os testes exigidos pela release entram com o mesmo caminho.
+      expect(regras, contains('- $caminho\n'), reason: caminho);
+    }
+  });
+
+  test('push novo na main não cancela o pipeline anterior', () {
+    final pipeline = File('.gitlab-ci.yml').readAsStringSync();
+
+    expect(
+      pipeline,
+      contains(
+        "\$CI_COMMIT_BRANCH == \$CI_DEFAULT_BRANCH'\n"
+        '      auto_cancel:\n'
+        '        on_new_commit: none',
+      ),
+    );
+  });
+
   test('release valida a senha da chave antes do build Android', () {
     final pipeline = File('.gitlab/ci/release.yml').readAsStringSync();
     final validator = File(
