@@ -14,6 +14,9 @@ build-admin-mobile:
     - when: never
   environment:
     name: admin-mobile-release
+  cache:
+    - !reference [.cache-pub, cache]
+    - !reference [.cache-gradle, cache]
   before_script:
     - mkdir -p "$GRADLE_USER_HOME"
     - cp "$CI_PROJECT_DIR/ci/android/gradle-ci.properties" "$GRADLE_USER_HOME/gradle.properties"

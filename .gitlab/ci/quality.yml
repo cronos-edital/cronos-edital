@@ -1,6 +1,8 @@
 validate-repository:
   stage: validate
   timeout: 5m
+  # Roda sempre: é barato e garante um pipeline mesmo em mudança só de docs.
+  cache: []
 
   script:
     - |
@@ -23,6 +25,7 @@ validate-repository:
 
 
 quality:
+  extends: .rules-flutter
   stage: test
   timeout: 25m
 
@@ -103,6 +106,7 @@ quality:
     expire_in: 7 days
 
 licenciadora-laravel:
+  extends: .rules-laravel
   stage: test
   image: php:8.3-cli
   timeout: 10m
@@ -136,6 +140,7 @@ licenciadora-laravel:
 
 
 admin-mobile:
+  extends: .rules-admin-mobile
   stage: test
   timeout: 15m
 
@@ -155,6 +160,7 @@ admin-mobile:
 
 
 build-web:
+  extends: .rules-build-web
   stage: build
   timeout: 25m
 
@@ -178,6 +184,7 @@ build-web:
 
 
 build-android-debug:
+  extends: .rules-android-debug
   stage: build
   # Build frio (cache do Gradle vazio) leva ~33 min e o cache ainda precisa
   # ser salvo; 35 min não bastavam (pipeline 213).
@@ -186,6 +193,10 @@ build-android-debug:
   needs:
     - job: quality
       artifacts: false
+
+  cache:
+    - !reference [.cache-pub, cache]
+    - !reference [.cache-gradle, cache]
 
   before_script:
     - mkdir -p "$GRADLE_USER_HOME"

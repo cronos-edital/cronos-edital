@@ -1,4 +1,5 @@
 dependency-review:
+  extends: .rules-flutter
   stage: security
   timeout: 10m
   needs:

@@ -1,13 +1,21 @@
 include:
+  - local: ".gitlab/ci/rules.yml"
   - local: ".gitlab/ci/quality.yml"
   - local: ".gitlab/ci/dependency-review.yml"
   - local: ".gitlab/ci/release.yml"
   - local: ".gitlab/ci/release-admin-mobile.yml"
 
+# Em MR, um push novo cancela os jobs do pipeline anterior (o novo compara com
+# a branch de destino, então roda tudo de novo). Na main não: o pipeline novo
+# só roda o que o push dele mudou, e cancelar o anterior perderia a release.
 workflow:
+  auto_cancel:
+    on_new_commit: interruptible
   rules:
     - if: '$CI_PIPELINE_SOURCE == "merge_request_event"'
     - if: '$CI_COMMIT_BRANCH == $CI_DEFAULT_BRANCH'
+      auto_cancel:
+        on_new_commit: none
     - if: '$CI_PIPELINE_SOURCE == "web"'
     - when: never
 
@@ -24,6 +32,8 @@ variables:
   PUB_CACHE: "$CI_PROJECT_DIR/.pub-cache"
   GRADLE_USER_HOME: "$CI_PROJECT_DIR/.gradle"
   GIT_DEPTH: "0"
+  # Só quem muda o cache do Gradle o salva (ver rules.yml e release.yml).
+  GRADLE_CACHE_POLICY: "pull"
 
   # O GitLab está na mesma rede Docker do Runner.
   # Usado somente pelas chamadas API executadas dentro dos jobs.
@@ -40,14 +50,21 @@ default:
 # Dois caches: mudar o pubspec.lock (ex.: um plugin novo) só esfria o cache
 # do pub. Com uma chave única, o Gradle também começava do zero e o
 # build-android-debug estourava o tempo ao salvar o cache (pipeline 213).
-cache:
-  - key:
+#
+# O padrão é só o cache do pub. O do Gradle é grande (~1 min por job) e só
+# os jobs Android o pedem, com !reference [.cache-gradle, cache].
+.cache-pub:
+  cache:
+    key:
       prefix: pub
       files:
         - pubspec.lock
     paths:
       - .pub-cache/
-  - key:
+
+.cache-gradle:
+  cache:
+    key:
       prefix: gradle
       files:
         - android/settings.gradle.kts
@@ -55,3 +72,7 @@ cache:
     paths:
       - .gradle/caches/
       - .gradle/wrapper/
+    policy: "$GRADLE_CACHE_POLICY"
+
+cache:
+  - !reference [.cache-pub, cache]
