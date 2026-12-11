@@ -817,8 +817,25 @@ function cartaoCandidatoEdital(candidato) {
   orgaoInput.className = 'form-control form-control-sm';
   orgaoInput.placeholder = 'Órgão';
   orgaoInput.style.flex = '1 1 160px';
-  form.append(tituloInput, orgaoInput);
-  body.append(form);
+  const bancaInput = document.createElement('input');
+  bancaInput.className = 'form-control form-control-sm';
+  bancaInput.placeholder = 'Banca';
+  bancaInput.style.flex = '1 1 160px';
+  const cargoInput = document.createElement('input');
+  cargoInput.className = 'form-control form-control-sm';
+  cargoInput.placeholder = 'Cargo';
+  cargoInput.value = candidato.cargo || '';
+  cargoInput.style.flex = '1 1 200px';
+  form.append(tituloInput, orgaoInput, bancaInput, cargoInput);
+  const form2 = document.createElement('div');
+  form2.className = 'd-flex gap-2 mt-2 flex-wrap';
+  const materiasInput = document.createElement('textarea');
+  materiasInput.className = 'form-control form-control-sm';
+  materiasInput.placeholder = 'Matérias (separadas por vírgula)';
+  materiasInput.rows = 2;
+  materiasInput.style.flex = '1 1 100%';
+  form2.append(materiasInput);
+  body.append(form, form2);
 
   const acoes = document.createElement('div');
   acoes.className = 'd-flex gap-2 mt-3';
@@ -828,6 +845,9 @@ function cartaoCandidatoEdital(candidato) {
   aprovar.addEventListener('click', () => acaoCandidatoEdital(candidato.id, 'aprovar', {
     titulo: tituloInput.value.trim(),
     orgao: orgaoInput.value.trim(),
+    banca: bancaInput.value.trim(),
+    cargo: cargoInput.value.trim(),
+    materias: materiasInput.value.trim(),
   }));
   const rejeitar = document.createElement('button');
   rejeitar.className = 'btn btn-sm btn-outline-danger';
