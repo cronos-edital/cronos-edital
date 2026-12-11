@@ -159,8 +159,16 @@ function build_signed_catalog(array $records, array $reviewedFiles, string $priv
         }
         $ids[$id] = true;
         $record = clean_metadata($record);
+        $imagem = $record['imagem'] ?? null;
         unset($record['arquivo'], $record['arquivoNome'], $record['imagem'],
             $record['sha256'], $record['tamanhoBytes'], $record['estado'], $record['materiais']);
+        // Logo da instituição (opcional, só exibição): precisa já vir como
+        // caminho endereçado por conteúdo (imagens/<sha256>.ext), preparado
+        // fora deste script. Não participa da verificação de integridade do
+        // edital em si (issue #28 - ícone do órgão).
+        if (is_string($imagem) && preg_match('~^imagens/[a-f0-9]{64}\.(?:png|jpg|jpeg)$~D', $imagem)) {
+            $record['imagem'] = $imagem;
+        }
         $record['estado'] = 'pendente';
         if (isset($reviewedFiles[$id])) {
             [$path, $materials] = reviewed_entry($reviewedFiles[$id]);

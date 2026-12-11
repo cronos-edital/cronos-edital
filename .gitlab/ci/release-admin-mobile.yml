@@ -153,7 +153,7 @@ build-admin-mobile:
           "ref": sha,
           "description": (
               f"APK interno do painel administrativo (uso apenas da equipe).\n\n"
-              f"Fala só com https://cronoseditais.vercel.app -- precisa de login ADMIN.\n\n"
+              f"Fala só com https://admin.tapiocageek.com.br -- precisa de login ADMIN.\n\n"
               f"Pipeline: {os.environ['CI_PIPELINE_URL']}\n"
               f"Commit: \`{sha}\`"
           ),

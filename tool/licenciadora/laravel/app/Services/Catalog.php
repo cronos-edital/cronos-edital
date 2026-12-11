@@ -19,10 +19,11 @@ class Catalog
         if ($path === 'catalog.json') {
             return $path;
         }
-        if (! preg_match('~^arquivos/[a-f0-9]{64}\.json$~D', $path)) {
-            throw new InvalidArgumentException('Caminho de edital premium inválido.');
+        if (preg_match('~^arquivos/[a-f0-9]{64}\.json$~D', $path)
+            || preg_match('~^imagens/[a-f0-9]{64}\.(?:png|jpg|jpeg)$~D', $path)) {
+            return $path;
         }
-        return $path;
+        throw new InvalidArgumentException('Caminho de edital premium inválido.');
     }
 
     private static function canonicalJson(mixed $value): string
@@ -99,11 +100,13 @@ class Catalog
         return $decoded;
     }
 
-    /** Lê o manifesto ou um arquivo de edital já publicado, só do diretório local. */
+    /** Lê o manifesto ou um arquivo de edital/logo já publicado, só do diretório local. */
     public function fetch(string $path): string
     {
         $safe = self::safePath($path);
-        if ($safe === 'catalog.json') {
+        if ($safe === 'catalog.json' || str_starts_with($safe, 'imagens/')) {
+            // Logos não participam da assinatura (só exibição); safePath já
+            // restringe à forma imagens/<sha256>.(png|jpg|jpeg).
             return $this->fetchRaw($safe);
         }
         $data = $this->fetchRaw($safe);
