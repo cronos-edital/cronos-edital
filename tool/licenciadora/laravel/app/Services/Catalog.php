@@ -73,8 +73,12 @@ class Catalog
                 throw new InvalidArgumentException('ID de edital premium inválido ou duplicado.');
             }
             $ids[$item['id']] = true;
+            if (isset($item['imagem']) && (! is_string($item['imagem'])
+                || ! preg_match('~^imagens/[a-f0-9]{64}\.(?:png|jpg|jpeg)$~D', $item['imagem']))) {
+                throw new InvalidArgumentException('Imagem de edital premium fora do schema.');
+            }
             if (($item['estado'] ?? null) === 'pendente') {
-                if (array_intersect(['arquivo', 'imagem', 'sha256', 'tamanhoBytes'], array_keys($item))) {
+                if (array_intersect(['arquivo', 'sha256', 'tamanhoBytes'], array_keys($item))) {
                     throw new InvalidArgumentException('Edital pendente não pode ter arquivo.');
                 }
             } elseif (($item['estado'] ?? null) !== 'disponivel'
