@@ -12,10 +12,11 @@ const _pixMensal = 'R\$ 15,00/mês';
 const _pixAnual = 'R\$ 150,00/ano';
 
 class OfflineLicenseSheet extends StatefulWidget {
-  const OfflineLicenseSheet({super.key, OfflineLicenseService? service})
-    : _service = service;
+  const OfflineLicenseSheet({super.key, this.service});
 
-  final OfflineLicenseService? _service;
+  /// Serviço usado para gerar o código do aparelho e ativar a licença.
+  /// Null usa o singleton real; os testes injetam um serviço de teste aqui.
+  final OfflineLicenseService? service;
 
   static Future<void> show(BuildContext context) {
     return showModalBottomSheet<void>(
@@ -33,7 +34,7 @@ class OfflineLicenseSheet extends StatefulWidget {
 class _OfflineLicenseSheetState extends State<OfflineLicenseSheet> {
   final TextEditingController _licenseController = TextEditingController();
   OfflineLicenseService get _service =>
-      widget._service ?? OfflineLicenseService.instance;
+      widget.service ?? OfflineLicenseService.instance;
   late final Future<String> _deviceCode = _service.deviceCode();
   bool _activating = false;
   String? _error;
