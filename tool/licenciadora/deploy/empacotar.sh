@@ -19,9 +19,10 @@ rm -rf "$copia/tests" "$copia/storage" "$copia/Dockerfile.dev" "$copia/phpunit.x
 cp -a "$laravel/vendor" "$copia/vendor"
 mkdir -p "$copia/bootstrap/cache"
 # Sem rede: o Composer só remove os pacotes de desenvolvimento do vendor copiado.
-docker run --rm --network none --user "$(id -u):$(id -g)" -e COMPOSER_HOME=/tmp \
-  -v "$copia:/app:z" -w /app composer:2 \
+docker run --rm --network none -e COMPOSER_HOME=/tmp \
+  -v "$copia:/app:Z" -w /app composer:2 \
   install --no-dev --optimize-autoloader --no-interaction --no-progress --ignore-platform-reqs
+chown -R "$(id -u):$(id -g)" "$copia"
 
 echo "$commit" > "$copia/REVISION"
 chmod 755 "$copia"
