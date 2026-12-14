@@ -12,7 +12,10 @@ const _pixMensal = 'R\$ 15,00/mês';
 const _pixAnual = 'R\$ 150,00/ano';
 
 class OfflineLicenseSheet extends StatefulWidget {
-  const OfflineLicenseSheet({super.key});
+  const OfflineLicenseSheet({super.key, OfflineLicenseService? service})
+    : _service = service;
+
+  final OfflineLicenseService? _service;
 
   static Future<void> show(BuildContext context) {
     return showModalBottomSheet<void>(
@@ -29,8 +32,9 @@ class OfflineLicenseSheet extends StatefulWidget {
 
 class _OfflineLicenseSheetState extends State<OfflineLicenseSheet> {
   final TextEditingController _licenseController = TextEditingController();
-  late final Future<String> _deviceCode = OfflineLicenseService.instance
-      .deviceCode();
+  OfflineLicenseService get _service =>
+      widget._service ?? OfflineLicenseService.instance;
+  late final Future<String> _deviceCode = _service.deviceCode();
   bool _activating = false;
   String? _error;
 
@@ -45,9 +49,7 @@ class _OfflineLicenseSheetState extends State<OfflineLicenseSheet> {
       _activating = true;
       _error = null;
     });
-    final active = await OfflineLicenseService.instance.activate(
-      _licenseController.text,
-    );
+    final active = await _service.activate(_licenseController.text);
     if (!mounted) return;
     if (active) {
       Navigator.of(context).pop();
