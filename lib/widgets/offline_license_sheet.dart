@@ -141,9 +141,9 @@ class _PixSection extends StatelessWidget {
   Future<void> _copiarChave(BuildContext context) async {
     await Clipboard.setData(const ClipboardData(text: _pixChave));
     if (!context.mounted) return;
-    ScaffoldMessenger.of(context).showSnackBar(
-      const SnackBar(content: Text('Chave Pix copiada.')),
-    );
+    ScaffoldMessenger.of(
+      context,
+    ).showSnackBar(const SnackBar(content: Text('Chave Pix copiada.')));
   }
 
   @override
