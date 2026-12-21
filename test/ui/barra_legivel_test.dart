@@ -3,7 +3,6 @@ import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:tracker_editais/app_theme.dart';
-import 'package:tracker_editais/widgets/tela_inicial/selo_plano.dart';
 
 import 'tema_realeza_test.dart' show contraste;
 
@@ -48,20 +47,6 @@ void main() {
           reason: texto,
         );
       }
-    });
-
-    testWidgets('selo Free legível na barra, tema $nome', (tester) async {
-      await tester.pumpWidget(
-        MaterialApp(
-          theme: tema,
-          home: Scaffold(appBar: AppBar(actions: const [SeloPlano()])),
-        ),
-      );
-
-      final cor = tester.widget<Text>(find.text('Free')).style!.color!;
-      final barra = tema.appBarTheme.backgroundColor!;
-      final fundo = sobre(cor.withValues(alpha: 0.12), barra);
-      expect(contraste(sobre(cor, fundo), fundo), greaterThanOrEqualTo(4.5));
     });
   }
 }

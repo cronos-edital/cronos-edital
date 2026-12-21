@@ -6,10 +6,10 @@ import 'package:path_provider/path_provider.dart';
 
 import '../db/database_helper.dart';
 import '../modelos/questao.dart';
-import 'offline_license.dart';
+import 'identificador_instalacao.dart';
 
 /// Backup local do banco de questões e cadernos salvos (issue #34),
-/// vinculado ao código do dispositivo/licença atual.
+/// identificado pelo código de instalação deste aparelho.
 ///
 /// Não há integração direta com a API do Google Drive: isso exigiria um
 /// Client ID OAuth 2.0 registrado no Google Cloud Console (bloqueio de
@@ -21,15 +21,15 @@ import 'offline_license.dart';
 class BackupLicencaService {
   BackupLicencaService({
     DatabaseHelper? db,
-    OfflineLicenseService? licenca,
+    IdentificadorInstalacao? identificador,
     Future<Directory> Function()? resolverDiretorio,
   }) : _db = db ?? DatabaseHelper.instance,
-       _licenca = licenca ?? OfflineLicenseService.instance,
+       _identificador = identificador ?? const IdentificadorInstalacao(),
        _resolverDiretorio =
            resolverDiretorio ?? getApplicationDocumentsDirectory;
 
   final DatabaseHelper _db;
-  final OfflineLicenseService _licenca;
+  final IdentificadorInstalacao _identificador;
   final Future<Directory> Function() _resolverDiretorio;
 
   static const int versaoFormato = 1;
@@ -41,7 +41,7 @@ class BackupLicencaService {
     final db = await _db.database;
     final questoes = await db.query('questoes');
     final cadernos = await db.query('cadernos');
-    final deviceCode = await _licenca.deviceCode();
+    final deviceCode = await _identificador.codigo();
 
     final conteudo = <String, Object?>{
       'versaoFormato': versaoFormato,

@@ -6,7 +6,6 @@ import 'package:tracker_editais/domain/models/materia.dart';
 import 'package:tracker_editais/domain/models/simulado.dart';
 import 'package:tracker_editais/modelos/questao.dart';
 import 'package:tracker_editais/servicos/banco_questoes_service.dart';
-import 'package:tracker_editais/servicos/premium_gate.dart';
 import 'package:tracker_editais/telas/tela_simulado_cronometrado.dart';
 
 class _BancoFalso extends BancoQuestoesService {
@@ -45,10 +44,7 @@ void main() {
     SharedPreferences.setMockInitialValues(<String, Object>{});
     salvos = [];
     agora = DateTime(2026, 11, 9, 10);
-    await PremiumGate.instance.setPremium(true);
   });
-
-  tearDown(() => PremiumGate.instance.setPremium(false));
 
   Future<void> abrir(WidgetTester tester) async {
     await tester.pumpWidget(
@@ -133,15 +129,5 @@ void main() {
     expect(find.byKey(const Key('simulado_nota')), findsOneWidget);
     expect(salvos.single.notaGeral, 0);
     expect(salvos.single.extras['tempoUsadoSegundos'], 60);
-  });
-
-  testWidgets('sem Premium mostra bloqueio', (tester) async {
-    await PremiumGate.instance.setPremium(false);
-    await abrir(tester);
-
-    expect(
-      find.text('O simulado cronometrado é um recurso Premium.'),
-      findsOneWidget,
-    );
   });
 }

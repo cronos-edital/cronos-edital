@@ -26,21 +26,9 @@
               android:name="io.flutter.embedding.android.NormalTheme"
               android:resource="@style/NormalTheme"
               />
-            <!-- Os links são tratados só pelo app_links. Sem isto, o Flutter
-                 também empilha uma rota para cada link recebido. -->
-            <meta-data
-              android:name="flutter_deeplinking_enabled"
-              android:value="false"
-              />
             <intent-filter>
                 <action android:name="android.intent.action.MAIN"/>
                 <category android:name="android.intent.category.LAUNCHER"/>
-            </intent-filter>
-            <intent-filter>
-                <action android:name="android.intent.action.VIEW" />
-                <category android:name="android.intent.category.DEFAULT" />
-                <category android:name="android.intent.category.BROWSABLE" />
-                <data android:scheme="cronoseditais" android:host="premium" />
             </intent-filter>
         </activity>
         <receiver

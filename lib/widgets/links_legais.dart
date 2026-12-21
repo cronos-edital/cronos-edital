@@ -1,13 +1,16 @@
 import 'package:flutter/material.dart';
 import 'package:url_launcher/url_launcher.dart';
 
-import '../servicos/assinante_service.dart';
-
 /// Páginas públicas exigidas pela LGPD e pela loja (#49).
+///
+/// Sem conta de usuário (app 100% local, sem login/assinatura), não há mais
+/// "Excluir conta" — só o que a loja exige de qualquer app: política de
+/// privacidade e termos de uso. TODO: trocar para a página definitiva
+/// quando o domínio atual (ligado ao backend que será desligado) sair do ar.
+const String kPaginaLegalBaseUrl = 'https://api.tapiocageek.com.br';
 const Map<String, String> kPaginasLegais = <String, String>{
-  'Privacidade': '$kPainelAssinanteUrl/privacidade',
-  'Termos de uso': '$kPainelAssinanteUrl/termos',
-  'Excluir conta': '$kPainelAssinanteUrl/excluir-conta',
+  'Privacidade': '$kPaginaLegalBaseUrl/privacidade',
+  'Termos de uso': '$kPaginaLegalBaseUrl/termos',
 };
 
 class LinksLegais extends StatelessWidget {
