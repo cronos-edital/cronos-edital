@@ -1,39 +1,24 @@
 import 'package:flutter/material.dart';
-import 'package:url_launcher/url_launcher.dart';
+
+import '../telas/tela_pagina_legal.dart';
 
 /// Páginas públicas exigidas pela LGPD e pela loja (#49).
 ///
-/// Sem conta de usuário (app 100% local, sem login/assinatura), não há mais
-/// "Excluir conta" — só o que a loja exige de qualquer app: política de
-/// privacidade e termos de uso. TODO: trocar para a página definitiva
-/// quando o domínio atual (ligado ao backend que será desligado) sair do ar.
-const String kPaginaLegalBaseUrl = 'https://api.tapiocageek.com.br';
-const Map<String, String> kPaginasLegais = <String, String>{
-  'Privacidade': '$kPaginaLegalBaseUrl/privacidade',
-  'Termos de uso': '$kPaginaLegalBaseUrl/termos',
-};
-
+/// Sem conta de usuário (app 100% local, sem login/assinatura), não há
+/// "Excluir conta" -- só o que a loja exige de qualquer app: política de
+/// privacidade e termos de uso. Mostrados como texto local no próprio
+/// app (sem depender de nenhum domínio externo) desde a virada pra
+/// código aberto (#open-source).
 class LinksLegais extends StatelessWidget {
-  const LinksLegais({super.key, this.abrir});
+  const LinksLegais({super.key});
 
-  /// Substituível nos testes.
-  final Future<bool> Function(Uri uri)? abrir;
-
-  Future<void> _abrir(BuildContext context, String url) async {
-    final mensageiro = ScaffoldMessenger.maybeOf(context);
-    var abriu = false;
-    try {
-      abriu =
-          await (abrir ??
-              (uri) => launchUrl(uri, mode: LaunchMode.externalApplication))(
-            Uri.parse(url),
-          );
-    } on Exception {
-      abriu = false;
-    }
-    if (!abriu) {
-      mensageiro?.showSnackBar(SnackBar(content: Text('Acesse $url')));
-    }
+  void _abrir(BuildContext context, String titulo, String corpo) {
+    Navigator.push(
+      context,
+      MaterialPageRoute(
+        builder: (context) => TelaPaginaLegal(titulo: titulo, corpo: corpo),
+      ),
+    );
   }
 
   @override
@@ -41,11 +26,16 @@ class LinksLegais extends StatelessWidget {
     return Wrap(
       alignment: WrapAlignment.center,
       children: [
-        for (final pagina in kPaginasLegais.entries)
-          TextButton(
-            onPressed: () => _abrir(context, pagina.value),
-            child: Text(pagina.key),
-          ),
+        TextButton(
+          onPressed: () =>
+              _abrir(context, 'Privacidade', TelaPaginaLegal.privacidade),
+          child: const Text('Privacidade'),
+        ),
+        TextButton(
+          onPressed: () =>
+              _abrir(context, 'Termos de uso', TelaPaginaLegal.termos),
+          child: const Text('Termos de uso'),
+        ),
       ],
     );
   }

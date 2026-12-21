@@ -3,7 +3,6 @@ include:
   - local: ".gitlab/ci/quality.yml"
   - local: ".gitlab/ci/dependency-review.yml"
   - local: ".gitlab/ci/release.yml"
-  - local: ".gitlab/ci/release-admin-mobile.yml"
 
 # Em MR, um push novo cancela os jobs do pipeline anterior (o novo compara com
 # a branch de destino, então roda tudo de novo). Na main não: o pipeline novo

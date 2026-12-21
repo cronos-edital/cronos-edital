@@ -72,13 +72,12 @@ class _TelaSobreState extends State<TelaSobre> {
                   const SizedBox(height: 8),
                   const Text(
                     'Este app é mantido de graça, sem anúncios e sem '
-                    'nenhum recurso pago. Se ele te ajudou nos estudos e '
-                    'você quiser contribuir com o projeto, toda ajuda é '
-                    'bem-vinda -- mas o app continua 100% funcional sem '
-                    'isso.',
+                    'nenhum recurso pago. O código é aberto -- se ele te '
+                    'ajudou nos estudos, você pode contribuir dando uma '
+                    'estrela no repositório, reportando bugs, sugerindo '
+                    'melhorias ou mandando um PR. Toda ajuda é bem-vinda, '
+                    'mas o app continua 100% funcional sem isso.',
                   ),
-                  // TODO: colocar a chave Pix/link de apoio definitivo
-                  // (GitHub Sponsors, Pix, etc.) antes do lançamento.
                 ],
               ),
             ),
