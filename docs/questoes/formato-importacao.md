@@ -1,6 +1,6 @@
 # Importar questões por arquivo JSON
 
-O Banco de Questões (Premium) aceita questões digitadas no app ou importadas
+O Banco de Questões aceita questões digitadas no app ou importadas
 de um arquivo `.json`, em **Banco de Questões → menu → Importar questões
 (JSON)**. As questões importadas também alimentam o simulado cronometrado
 (ver [simulado-cronometrado.md](simulado-cronometrado.md)).
