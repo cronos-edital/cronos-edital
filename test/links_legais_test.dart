@@ -3,7 +3,9 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:tracker_editais/widgets/links_legais.dart';
 
 void main() {
-  testWidgets('abre as páginas legais no servidor próprio', (tester) async {
+  testWidgets('abre as páginas legais no site oficial do GitHub Pages', (
+    tester,
+  ) async {
     final abertas = <Uri>[];
     await tester.pumpWidget(
       MaterialApp(
@@ -11,7 +13,7 @@ void main() {
           body: LinksLegais(
             abrir: (uri) async {
               abertas.add(uri);
-              return uri.path != '/termos';
+              return uri.path != '/termos.html';
             },
           ),
         ),
@@ -24,7 +26,7 @@ void main() {
     }
 
     expect(abertas.map((uri) => uri.toString()), kPaginasLegais.values);
-    expect(abertas.map((uri) => uri.host).toSet(), {'api.tapiocageek.com.br'});
-    expect(find.textContaining('/termos'), findsOneWidget);
+    expect(abertas.map((uri) => uri.host).toSet(), {'cronos-edital.github.io'});
+    expect(find.textContaining('/termos.html'), findsOneWidget);
   });
 }

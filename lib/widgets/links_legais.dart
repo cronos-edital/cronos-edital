@@ -1,13 +1,16 @@
 import 'package:flutter/material.dart';
 import 'package:url_launcher/url_launcher.dart';
 
-import '../servicos/assinante_service.dart';
-
 /// Páginas públicas exigidas pela LGPD e pela loja (#49).
+///
+/// Sem conta de usuário (app 100% local, sem login/assinatura), não há
+/// "Excluir conta" -- só o que a loja exige de qualquer app: política de
+/// privacidade e termos de uso. Apontam pro site oficial do projeto no
+/// GitHub Pages (#open-source), fora do domínio do backend antigo.
+const String kSiteBaseUrl = 'https://cronos-edital.github.io';
 const Map<String, String> kPaginasLegais = <String, String>{
-  'Privacidade': '$kPainelAssinanteUrl/privacidade',
-  'Termos de uso': '$kPainelAssinanteUrl/termos',
-  'Excluir conta': '$kPainelAssinanteUrl/excluir-conta',
+  'Privacidade': '$kSiteBaseUrl/privacidade.html',
+  'Termos de uso': '$kSiteBaseUrl/termos.html',
 };
 
 class LinksLegais extends StatelessWidget {
