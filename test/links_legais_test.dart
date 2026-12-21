@@ -1,26 +1,32 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:tracker_editais/telas/tela_pagina_legal.dart';
 import 'package:tracker_editais/widgets/links_legais.dart';
 
 void main() {
-  testWidgets('abre Privacidade e Termos como texto local, sem rede', (
+  testWidgets('abre as páginas legais no site oficial do GitHub Pages', (
     tester,
   ) async {
+    final abertas = <Uri>[];
     await tester.pumpWidget(
-      const MaterialApp(home: Scaffold(body: LinksLegais())),
+      MaterialApp(
+        home: Scaffold(
+          body: LinksLegais(
+            abrir: (uri) async {
+              abertas.add(uri);
+              return uri.path != '/termos.html';
+            },
+          ),
+        ),
+      ),
     );
 
-    await tester.tap(find.text('Privacidade'));
-    await tester.pumpAndSettle();
-    expect(find.text('Privacidade'), findsWidgets);
-    expect(find.textContaining('não tem servidor'), findsOneWidget);
-    expect(find.byType(TelaPaginaLegal), findsOneWidget);
-    Navigator.of(tester.element(find.byType(TelaPaginaLegal))).pop();
-    await tester.pumpAndSettle();
+    for (final rotulo in kPaginasLegais.keys) {
+      await tester.tap(find.text(rotulo));
+      await tester.pump();
+    }
 
-    await tester.tap(find.text('Termos de uso'));
-    await tester.pumpAndSettle();
-    expect(find.textContaining('código aberto'), findsOneWidget);
+    expect(abertas.map((uri) => uri.toString()), kPaginasLegais.values);
+    expect(abertas.map((uri) => uri.host).toSet(), {'cronos-edital.github.io'});
+    expect(find.textContaining('/termos.html'), findsOneWidget);
   });
 }
