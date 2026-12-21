@@ -252,8 +252,6 @@ class _TelaInicialMobileState extends State<TelaInicialMobile> {
   Future<void> _abrirCadastroEdital(BuildContext context) async {
     if (_carregando) return;
 
-    // Cadastro manual de edital nunca é limitado -- só o acesso ao
-    // catálogo Premium tem cota (3 editais Premium/mês no plano Free).
     final resultado = await Navigator.push(
       context,
       MaterialPageRoute(
