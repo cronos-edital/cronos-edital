@@ -24,6 +24,7 @@ import '../widgets/tela_inicial/ranking_materias_card.dart';
 import '../widgets/tela_inicial/streak_card.dart';
 import '../widgets/tela_inicial/sugestao_card.dart';
 import '../widgets/tela_inicial/streak_heatmap_sheet.dart';
+import 'tela_sobre.dart';
 import '../widgets/tela_inicial/sugestao_periodo_sheet.dart';
 import '../widgets/tela_inicial/todos_simulados_sheet.dart';
 
@@ -311,6 +312,16 @@ class _TelaInicialMobileState extends State<TelaInicialMobile> {
             ],
           ),
         ),
+        actions: [
+          IconButton(
+            icon: const Icon(Icons.info_outline),
+            tooltip: 'Sobre',
+            onPressed: () => Navigator.push(
+              context,
+              MaterialPageRoute(builder: (context) => const TelaSobre()),
+            ),
+          ),
+        ],
       ),
       floatingActionButton: FloatingActionButton.extended(
         heroTag: null,
