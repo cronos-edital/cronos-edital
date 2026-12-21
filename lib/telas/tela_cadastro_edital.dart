@@ -1,8 +1,10 @@
 import 'dart:convert';
 import 'package:file_selector/file_selector.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import '../db/app_storage.dart';
 import '../log_utils.dart';
+import '../servicos/prompt_extracao_edital.dart';
 
 class TelaCadastroEdital extends StatefulWidget {
   // Quando fornecido, a tela entra em modo EDIÇÃO: os campos vêm
@@ -186,6 +188,76 @@ class _TelaCadastroEditalState extends State<TelaCadastroEdital> {
     0,
     (acc, m) => acc + m.topicos.fold(0, (a2, t) => a2 + t.subtopicos.length),
   );
+
+  Future<void> _verPromptDeExtracao() async {
+    await showModalBottomSheet<void>(
+      context: context,
+      isScrollControlled: true,
+      builder: (context) => DraggableScrollableSheet(
+        expand: false,
+        initialChildSize: 0.75,
+        builder: (context, scrollController) => Padding(
+          padding: const EdgeInsets.all(16),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Row(
+                children: [
+                  const Expanded(
+                    child: Text(
+                      'Prompt pronto pra IA',
+                      style: TextStyle(
+                        fontWeight: FontWeight.bold,
+                        fontSize: 16,
+                      ),
+                    ),
+                  ),
+                  IconButton(
+                    icon: const Icon(Icons.close),
+                    onPressed: () => Navigator.pop(context),
+                  ),
+                ],
+              ),
+              const Text(
+                'Copie, cole numa IA (ChatGPT, Claude, Gemini etc.) junto '
+                'com o texto ou PDF do edital, e depois cole a resposta '
+                'dela aqui embaixo, no campo de JSON.',
+                style: TextStyle(fontSize: 12, color: Colors.grey),
+              ),
+              const SizedBox(height: 12),
+              Expanded(
+                child: SingleChildScrollView(
+                  controller: scrollController,
+                  child: SelectableText(
+                    kPromptExtracaoEdital,
+                    style: const TextStyle(
+                      fontFamily: 'monospace',
+                      fontSize: 12,
+                    ),
+                  ),
+                ),
+              ),
+              const SizedBox(height: 12),
+              FilledButton.icon(
+                icon: const Icon(Icons.copy),
+                label: const Text('Copiar prompt'),
+                onPressed: () async {
+                  await Clipboard.setData(
+                    const ClipboardData(text: kPromptExtracaoEdital),
+                  );
+                  if (context.mounted) {
+                    ScaffoldMessenger.of(context).showSnackBar(
+                      const SnackBar(content: Text('Prompt copiado.')),
+                    );
+                  }
+                },
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
 
   Future<void> _salvarEdital() async {
     if (_nomeController.text.trim().isEmpty ||
@@ -470,6 +542,12 @@ class _TelaCadastroEditalState extends State<TelaCadastroEdital> {
             content: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
+                OutlinedButton.icon(
+                  onPressed: _verPromptDeExtracao,
+                  icon: const Icon(Icons.auto_awesome_outlined),
+                  label: const Text('Ver prompt pronto pra IA'),
+                ),
+                const SizedBox(height: 12),
                 OutlinedButton.icon(
                   onPressed: _escolherArquivoJSON,
                   icon: const Icon(Icons.upload_file),
