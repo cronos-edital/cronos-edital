@@ -7,8 +7,8 @@ importa um arquivo JSON ([formato-importacao.md](formato-importacao.md)).
 ## Onde fica
 
 **Concurso → Simulados → ícone de cronômetro** (`TelaSimuladoCronometrado`).
-É Premium, como o Banco de Questões: sem Premium, a tela mostra o bloqueio e
-o botão para conhecer o Premium.
+Disponível pra todo mundo, sem nenhum bloqueio (não é mais Premium --
+#open-source).
 
 ## Montagem
 

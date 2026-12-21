@@ -7,16 +7,13 @@ import '../servicos/indicador_produtividade_service.dart';
 import '../servicos/recordes_pessoais_service.dart';
 import '../servicos/ranking_materias_service.dart';
 import '../servicos/ciclo_estudos_service.dart';
-import '../servicos/notificacoes_editais_service.dart';
 import 'tela_edital.dart' as edital_tela;
 import 'tela_cadastro_edital.dart' as cadastro_tela;
 import 'tela_materias_agrupadas.dart';
 import 'tela_biblioteca.dart';
 import '../cronometro_screen.dart';
 import '../theme_controller.dart';
-import 'tela_editais_premium.dart';
 import 'tela_banco_questoes.dart';
-import 'tela_notificacoes_editais.dart';
 import '../controllers/tela_inicial_controller.dart';
 import '../widgets/tela_inicial/concurso_card.dart';
 import '../widgets/tela_inicial/ciclo_estudos_card.dart';
@@ -24,10 +21,10 @@ import '../widgets/tela_inicial/destaques_card.dart';
 import '../widgets/tela_inicial/estatisticas_gerais_card.dart';
 import '../widgets/tela_inicial/indicador_produtividade_card.dart';
 import '../widgets/tela_inicial/ranking_materias_card.dart';
-import '../widgets/tela_inicial/selo_plano.dart';
 import '../widgets/tela_inicial/streak_card.dart';
 import '../widgets/tela_inicial/sugestao_card.dart';
 import '../widgets/tela_inicial/streak_heatmap_sheet.dart';
+import 'tela_sobre.dart';
 import '../widgets/tela_inicial/sugestao_periodo_sheet.dart';
 import '../widgets/tela_inicial/todos_simulados_sheet.dart';
 
@@ -255,8 +252,6 @@ class _TelaInicialMobileState extends State<TelaInicialMobile> {
   Future<void> _abrirCadastroEdital(BuildContext context) async {
     if (_carregando) return;
 
-    // Cadastro manual de edital nunca é limitado -- só o acesso ao
-    // catálogo Premium tem cota (3 editais Premium/mês no plano Free).
     final resultado = await Navigator.push(
       context,
       MaterialPageRoute(
@@ -315,7 +310,16 @@ class _TelaInicialMobileState extends State<TelaInicialMobile> {
             ],
           ),
         ),
-        actions: const [SeloPlano()],
+        actions: [
+          IconButton(
+            icon: const Icon(Icons.info_outline),
+            tooltip: 'Sobre',
+            onPressed: () => Navigator.push(
+              context,
+              MaterialPageRoute(builder: (context) => const TelaSobre()),
+            ),
+          ),
+        ],
       ),
       floatingActionButton: FloatingActionButton.extended(
         heroTag: null,
@@ -431,19 +435,6 @@ class _TelaInicialMobileState extends State<TelaInicialMobile> {
             ).then((_) => _carregarDadosLocais()),
           ),
           IconButton(
-            icon: const Icon(
-              Icons.workspace_premium_outlined,
-              color: Colors.amber,
-            ),
-            tooltip: 'Editais Premium',
-            onPressed: () => Navigator.push(
-              context,
-              MaterialPageRoute(
-                builder: (context) => const TelaEditaisPremium(),
-              ),
-            ).then((_) => _carregarDadosLocais()),
-          ),
-          IconButton(
             icon: const Icon(Icons.quiz_outlined, color: Colors.deepPurple),
             tooltip: 'Banco de Questões',
             onPressed: () => Navigator.push(
@@ -451,26 +442,6 @@ class _TelaInicialMobileState extends State<TelaInicialMobile> {
               MaterialPageRoute(
                 builder: (context) => const TelaBancoQuestoes(),
               ),
-            ),
-          ),
-          ValueListenableBuilder<int>(
-            valueListenable: NotificacoesEditaisService.instance.naoLidas,
-            builder: (context, naoLidas, child) => IconButton(
-              icon: Badge(
-                isLabelVisible: naoLidas > 0,
-                label: Text('$naoLidas'),
-                child: const Icon(
-                  Icons.notifications_none,
-                  color: Colors.blueAccent,
-                ),
-              ),
-              tooltip: 'Entregas de editais',
-              onPressed: () => Navigator.push(
-                context,
-                MaterialPageRoute(
-                  builder: (context) => const TelaNotificacoesEditais(),
-                ),
-              ).then((_) => _carregarDadosLocais()),
             ),
           ),
           IconButton(

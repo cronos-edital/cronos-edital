@@ -1,19 +1,19 @@
 # Cronos Edital
 
-**Cronos Edital** é um aplicativo Flutter para organizar a preparação para concursos públicos a partir do edital, reunindo planejamento, execução dos estudos e acompanhamento de desempenho em um único lugar.
+**Cronos Edital** é um aplicativo Flutter, gratuito e de código aberto, para organizar a preparação para concursos públicos a partir do edital, reunindo planejamento, execução dos estudos e acompanhamento de desempenho em um único lugar.
 
 > Organize seu edital. Evolua seus estudos.
 
 ## Resumo
 
-Cronos Edital é aplicativo local-first para preparação para concursos públicos.
+Cronos Edital é um app **local-first e 100% gratuito** para preparação para concursos públicos.
 Transforma edital em matérias, tópicos, cronograma, sessões de estudo, revisões,
-simulados e indicadores de desempenho. O projeto usa Flutter e mantém os dados
-do usuário em SQLite no dispositivo.
+simulados e indicadores de desempenho. Todos os dados ficam em SQLite no próprio
+aparelho — não há servidor, conta de usuário, assinatura ou anúncio.
 
-O repositório também contém fluxos de monetização por assinatura,
-controle de acesso por dispositivo, testes de regressão e CI/CD no GitLab para
-análise, testes, builds web/Android e publicação de releases Android assinadas.
+O app não distribui editais prontos: você cadastra o seu, manualmente ou
+colando o JSON gerado por uma IA a partir de um prompt pronto que o próprio
+app fornece (veja "Cadastrar edital com ajuda de IA" abaixo).
 
 ## Objetivo
 
@@ -21,20 +21,29 @@ O projeto foi pensado para transformar o edital em um plano de estudo prático e
 
 ## Funcionalidades atuais
 
-- cadastro e gerenciamento de concursos e editais;
+- cadastro e gerenciamento de concursos e editais (manual ou assistido por IA);
 - organização de matérias e conteúdos do edital;
 - cronograma de estudos;
 - cronômetro de estudo e registro de sessões;
 - histórico de estudos;
 - acompanhamento de progresso e estatísticas por concurso;
-- simulados e dashboard de desempenho;
+- banco de questões próprio e simulados cronometrados;
+- dashboard de desempenho;
 - flashcards com revisão espaçada;
 - importação de conteúdo para flashcards;
 - biblioteca de materiais;
+- backup/restauração local dos dados;
 - suporte a tema claro e escuro;
 - persistência local com SQLite;
-- funcionamento orientado a dados locais;
-- controle de licença por dispositivo.
+- funcionamento 100% offline, sem conta nem servidor.
+
+## Cadastrar edital com ajuda de IA
+
+Na tela de cadastro de edital, o botão **"Ver prompt pronto pra IA"** mostra um
+texto pra você copiar e colar em qualquer IA de texto (ChatGPT, Claude, Gemini
+etc.) junto com o PDF ou texto do edital. A IA devolve um JSON com matérias,
+tópicos e subtópicos, que você cola de volta na mesma tela pra importar —
+tudo processado localmente, sem o app enviar nada pra lugar nenhum.
 
 ## Stack
 
@@ -43,7 +52,6 @@ O projeto foi pensado para transformar o edital em um plano de estudo prático e
 - **SQLite / sqflite**
 - **SharedPreferences**
 - **Material 3**
-- **In-app purchases**
 - **GitLab CI/CD**
 
 ## Estrutura principal
@@ -85,12 +93,10 @@ artefatos gerados e recrie-os como seu usuário:
 
 ```bash
 flutter clean
-rm -rf windows/flutter/ephemeral tool/licenciadora/.dart_tool
+rm -rf windows/flutter/ephemeral
 flutter pub get
-(cd tool/licenciadora && dart pub get)
 flutter analyze
 flutter test
-(cd tool/licenciadora && dart analyze --fatal-warnings --fatal-infos && dart test)
 ```
 
 Não execute `sudo flutter`, `sudo dart` ou `sudo docker compose` no diretório
@@ -111,12 +117,24 @@ flutter build apk --release
 ```
 
 O APK será gerado na pasta padrão de saída do Flutter em `build/app/outputs/flutter-apk/`.
+Pra gerar uma build assinada, veja [`DOCS/ANDROID_RELEASE_SIGNING.md`](DOCS/ANDROID_RELEASE_SIGNING.md)
+— você vai precisar da sua própria keystore, o repositório não inclui nenhuma.
 
 ## Documentação operacional
 
 - [`DOCS/ANDROID_RELEASE_SIGNING.md`](DOCS/ANDROID_RELEASE_SIGNING.md): assinatura e variáveis da release Android;
 - [`DOCS/ISSUE_44_PROCESSO_RELEASE.md`](DOCS/ISSUE_44_PROCESSO_RELEASE.md): processo de release e rollback;
 - [`CHANGELOG.md`](CHANGELOG.md): histórico de mudanças.
+
+## Contribuindo
+
+Esse é um projeto de código aberto mantido nas horas vagas. Issues, PRs e
+sugestões são bem-vindos. Veja [`CONTRIBUTING.md`](CONTRIBUTING.md) antes de
+abrir um PR.
+
+## Licença
+
+Distribuído sob a licença MIT — veja [`LICENSE`](LICENSE).
 
 ## Direção atual do projeto
 
@@ -129,6 +147,7 @@ As mudanças devem preservar os dados locais existentes e priorizar refatoraçõ
 - experiência simples para quem estuda diariamente;
 - organização orientada ao edital;
 - dados locais como fonte principal da aplicação;
+- gratuito, sem anúncios e sem conta de usuário;
 - evolução incremental da arquitetura;
 - componentes reutilizáveis;
 - código legível e testável;

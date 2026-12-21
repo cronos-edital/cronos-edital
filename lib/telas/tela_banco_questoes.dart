@@ -8,10 +8,6 @@ import '../modelos/questao.dart';
 import '../servicos/backup_licenca_service.dart';
 import '../servicos/banco_questoes_service.dart';
 import '../servicos/importacao_questoes_service.dart';
-import '../servicos/premium_gate.dart';
-import '../servicos/premium_servidor.dart';
-import 'tela_correcao_discursiva.dart';
-import '../widgets/paywall_sheet.dart';
 
 /// Banco de questões de concursos (issue #34).
 ///
@@ -19,14 +15,10 @@ import '../widgets/paywall_sheet.dart';
 /// próprias questões (copiando de onde já tem assinatura, ex. QConcursos,
 /// Gran Cursos) e filtra por banca/ano/concurso/matéria/tópico. Pode
 /// salvar um filtro como "caderno" nomeado pra reabrir depois.
-///
-/// Recurso Premium: todo o acesso é bloqueado sem assinatura ativa, igual
-/// ao PremiumGate já usado em outras telas pagas.
 class TelaBancoQuestoes extends StatefulWidget {
-  const TelaBancoQuestoes({super.key, this.servico, this.servidor});
+  const TelaBancoQuestoes({super.key, this.servico});
 
   final BancoQuestoesService? servico;
-  final PremiumServidor? servidor;
 
   @override
   State<TelaBancoQuestoes> createState() => _TelaBancoQuestoesState();
@@ -45,37 +37,10 @@ class _TelaBancoQuestoesState extends State<TelaBancoQuestoes> {
   bool _carregando = true;
   int? _questaoExpandidaIndex;
 
-  bool get _premium => PremiumGate.instance.currentValue;
-  bool _correcaoDisponivel = false;
-
-  Future<void> _consultarCorrecao() async {
-    final disponivel = await (widget.servidor ?? PremiumServidor()).disponivel(
-      '/api/premium/correcao',
-      'habilitada',
-    );
-    if (mounted) setState(() => _correcaoDisponivel = disponivel);
-  }
-
   @override
   void initState() {
     super.initState();
-    PremiumGate.instance.premiumNotifier.addListener(_premiumMudou);
-    if (_premium) _carregar();
-    _consultarCorrecao();
-  }
-
-  @override
-  void dispose() {
-    PremiumGate.instance.premiumNotifier.removeListener(_premiumMudou);
-    super.dispose();
-  }
-
-  /// Quem ativa a licença pelo botão da tela bloqueada vê o banco sem
-  /// precisar sair e voltar.
-  void _premiumMudou() {
-    if (!mounted) return;
-    setState(() {});
-    if (_premium) _carregar();
+    _carregar();
   }
 
   Future<void> _carregar() async {
@@ -247,23 +212,10 @@ class _TelaBancoQuestoesState extends State<TelaBancoQuestoes> {
 
   @override
   Widget build(BuildContext context) {
-    if (!_premium) return const _TelaBloqueada();
-
     return Scaffold(
       appBar: AppBar(
         title: const Text('Banco de Questões'),
         actions: [
-          if (_correcaoDisponivel)
-            IconButton(
-              icon: const Icon(Icons.rate_review_outlined),
-              tooltip: 'Corrigir discursiva',
-              onPressed: () => Navigator.push(
-                context,
-                MaterialPageRoute(
-                  builder: (_) => const TelaCorrecaoDiscursiva(),
-                ),
-              ),
-            ),
           PopupMenuButton<String>(
             tooltip: 'Importar e backup',
             onSelected: (valor) {
@@ -452,47 +404,6 @@ class _TelaBancoQuestoesState extends State<TelaBancoQuestoes> {
     setState(() => _filtro = novo);
     _carregar();
   }
-}
-
-class _TelaBloqueada extends StatelessWidget {
-  const _TelaBloqueada();
-
-  @override
-  Widget build(BuildContext context) => Scaffold(
-    appBar: AppBar(title: const Text('Banco de Questões')),
-    body: Center(
-      child: Padding(
-        padding: const EdgeInsets.all(24),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            const Icon(
-              Icons.workspace_premium_outlined,
-              size: 56,
-              color: Colors.amber,
-            ),
-            const SizedBox(height: 16),
-            const Text(
-              'O Banco de Questões é um recurso Premium.',
-              textAlign: TextAlign.center,
-              style: TextStyle(fontWeight: FontWeight.bold),
-            ),
-            const SizedBox(height: 8),
-            const Text(
-              'Cadastre suas próprias questões, filtre por banca/ano/'
-              'concurso/matéria/tópico e salve cadernos.',
-              textAlign: TextAlign.center,
-            ),
-            const SizedBox(height: 16),
-            FilledButton(
-              onPressed: () => PaywallSheet.show(context),
-              child: const Text('Assinar Premium'),
-            ),
-          ],
-        ),
-      ),
-    ),
-  );
 }
 
 class _CartaoQuestao extends StatelessWidget {

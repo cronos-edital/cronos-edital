@@ -17,20 +17,6 @@ void main() {
     expect(dockerfile, contains('"cmake;3.22.1"'));
   });
 
-  test('release só começa depois dos testes do backend Laravel', () {
-    final release = File('.gitlab/ci/release.yml').readAsStringSync();
-    final quality = File('.gitlab/ci/quality.yml').readAsStringSync();
-    final prepare = release.substring(
-      release.indexOf('prepare-android-release:'),
-      release.indexOf('  rules:'),
-    );
-    final job = quality.substring(quality.indexOf('licenciadora-laravel:'));
-
-    expect(prepare, contains('- job: licenciadora-laravel\n'));
-    expect(job, contains('php vendor/bin/phpunit'));
-    expect(job.split('\n\n\n').first, isNot(contains('allow_failure')));
-  });
-
   test('jobs de release e o grep usam a mesma lista distribuível', () {
     final release = File('.gitlab/ci/release.yml').readAsStringSync();
     final lista = release
@@ -204,7 +190,6 @@ void main() {
     for (final (arquivo, job) in [
       ('.gitlab/ci/quality.yml', 'build-android-debug:'),
       ('.gitlab/ci/release.yml', 'release-android:'),
-      ('.gitlab/ci/release-admin-mobile.yml', 'build-admin-mobile:'),
     ]) {
       final texto = File(arquivo).readAsStringSync();
       expect(texto.substring(texto.indexOf(job)), contains(copia), reason: job);

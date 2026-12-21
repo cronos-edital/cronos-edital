@@ -105,60 +105,6 @@ quality:
 
     expire_in: 7 days
 
-licenciadora-laravel:
-  extends: .rules-laravel
-  stage: test
-  image: php:8.3-cli
-  timeout: 10m
-  cache: []
-
-  script:
-    - |
-      set -eu
-      cd tool/licenciadora/laravel
-
-      # Os pacotes do Composer são baixados do GitHub, que não tem IPv6, e a
-      # rede da CI só tem IPv6. O vendor vem do espelho interno, identificado
-      # pelo SHA-256 do composer.lock. Se o lock mudar, gere o novo pacote
-      # conforme gitlab-stack/sqlite3-mirror/README.md (seção Composer).
-      lock=$(sha256sum composer.lock | cut -d' ' -f1)
-      url="${LARAVEL_VENDOR_MIRROR:-http://sqlite3-mirror:8000/composer}/laravel-vendor-$lock.tar.gz"
-      if ! curl -fsS --retry 2 -o /tmp/vendor.tgz "$url"; then
-        echo "Sem vendor no espelho para composer.lock $lock: $url" >&2
-        exit 1
-      fi
-      tar -xzf /tmp/vendor.tgz
-
-      # Chave descartável: os testes cifram cookies, e nenhum .env é versionado.
-      APP_KEY="base64:$(php -r 'echo base64_encode(random_bytes(32));')"
-      export APP_KEY
-      php vendor/bin/phpunit --no-coverage
-      for teste in catalog_metadata stage_catalog local_catalog; do
-        php "../php/tests/test_$teste.php"
-      done
-      bash ../deploy/testar-verificar-publicacao.sh
-
-
-admin-mobile:
-  extends: .rules-admin-mobile
-  stage: test
-  timeout: 15m
-
-  before_script:
-    - flutter --version
-    - cd tool/admin-mobile
-    - flutter pub get
-
-  script:
-    - |
-      set -euo pipefail
-
-      # Pacote Flutter próprio, excluído da análise da raiz. O diretório já
-      # é tool/admin-mobile, herdado do before_script.
-      flutter analyze --fatal-warnings --fatal-infos
-      flutter test
-
-
 build-web:
   extends: .rules-build-web
   stage: build
