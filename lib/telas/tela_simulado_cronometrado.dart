@@ -8,9 +8,7 @@ import '../domain/models/simulado.dart';
 import '../domain/repositories/domain_repository.dart';
 import '../modelos/questao.dart';
 import '../servicos/banco_questoes_service.dart';
-import '../servicos/premium_gate.dart';
 import '../servicos/simulado_cronometrado.dart';
-import '../widgets/paywall_sheet.dart';
 
 /// Simulado cronometrado montado com questões do Banco de Questões
 /// (issue #36). Regras em `docs/questoes/simulado-cronometrado.md`.
@@ -63,25 +61,17 @@ class _TelaSimuladoCronometradoState extends State<TelaSimuladoCronometrado> {
   CorrecaoSimulado? _correcao;
   bool _salvando = false;
 
-  bool get _premium => PremiumGate.instance.currentValue;
-
   @override
   void initState() {
     super.initState();
-    PremiumGate.instance.premiumNotifier.addListener(_premiumMudou);
     _carregar();
   }
 
   @override
   void dispose() {
-    PremiumGate.instance.premiumNotifier.removeListener(_premiumMudou);
     _timer?.cancel();
     _minutos.dispose();
     super.dispose();
-  }
-
-  void _premiumMudou() {
-    if (mounted) setState(() {});
   }
 
   Future<void> _carregar() async {
@@ -197,7 +187,6 @@ class _TelaSimuladoCronometradoState extends State<TelaSimuladoCronometrado> {
 
   @override
   Widget build(BuildContext context) {
-    if (!_premium) return const _Bloqueada();
     return PopScope(
       canPop: _etapa != _Etapa.prova,
       onPopInvokedWithResult: (didPop, _) {
@@ -531,38 +520,6 @@ class _Aviso extends StatelessWidget {
       child: Padding(
         padding: const EdgeInsets.all(24),
         child: Text(texto, textAlign: TextAlign.center),
-      ),
-    );
-  }
-}
-
-class _Bloqueada extends StatelessWidget {
-  const _Bloqueada();
-
-  @override
-  Widget build(BuildContext context) {
-    return Scaffold(
-      appBar: AppBar(title: const Text('Simulado cronometrado')),
-      body: Center(
-        child: Padding(
-          padding: const EdgeInsets.all(24),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              const Icon(Icons.workspace_premium_outlined, size: 48),
-              const SizedBox(height: 12),
-              const Text(
-                'O simulado cronometrado é um recurso Premium.',
-                textAlign: TextAlign.center,
-              ),
-              const SizedBox(height: 12),
-              FilledButton(
-                onPressed: () => PaywallSheet.show(context),
-                child: const Text('Conhecer Premium'),
-              ),
-            ],
-          ),
-        ),
       ),
     );
   }
