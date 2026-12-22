@@ -1,5 +1,6 @@
 import 'dart:convert';
 import 'dart:io';
+import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/material.dart';
 import '../db/app_storage.dart';
 import '../log_utils.dart';
@@ -118,15 +119,17 @@ class RecursosService {
     }
 
     int tamanhoBytes = 0;
-    try {
-      final file = File(caminhoLocal);
-      if (await file.exists()) {
-        tamanhoBytes = await file.length();
+    if (!kIsWeb) {
+      try {
+        final file = File(caminhoLocal);
+        if (await file.exists()) {
+          tamanhoBytes = await file.length();
+        }
+      } catch (e) {
+        // Falha ao ler o tamanho do arquivo (ex: já foi movido/apagado fora
+        // do app): mantém `tamanhoBytes = 0`, que é só informativo na UI.
+        logErroTratado('RecursosService.adicionarRecurso', e);
       }
-    } catch (e) {
-      // Falha ao ler o tamanho do arquivo (ex: já foi movido/apagado fora
-      // do app): mantém `tamanhoBytes = 0`, que é só informativo na UI.
-      logErroTratado('RecursosService.adicionarRecurso', e);
     }
 
     final recurso = {
