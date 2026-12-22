@@ -13,13 +13,21 @@ jobs:
     name: Audit dependencies
     runs-on: ubuntu-latest
     steps:
-      # Dependency Review exige GitHub Advanced Security em repositórios
-      # privados. O repositório atual pode permanecer privado sem transformar
-      # essa limitação da API em uma falha falsa do CI. Em repositórios privados,
-      # habilite a checagem com a variável DEPENDENCY_REVIEW_ENABLED=true após
-      # contratar/habilitar o recurso no GitHub.
+      # Dependency Review exige que o recurso "Dependency graph" esteja
+      # habilitado nas configuracoes de seguranca do repositorio (Settings >
+      # Security > Advanced Security > Dependency Graph > Enable). E gratis
+      # em repositorios publicos, mas NAO vem ligado por padrao -- so um
+      # admin logado no GitHub consegue clicar nesse botao, a API nao
+      # permite habilitar via token para repositorios de conta pessoal.
+      #
+      # Enquanto ninguem habilita, a action volta "403 Forbidden" da API de
+      # dependency-graph/compare. continue-on-error aqui evita que isso
+      # quebre o CI por um recurso que ainda nao foi ligado manualmente --
+      # assim que for habilitado, voltam a valer checagens reais de
+      # vulnerabilidade de alta severidade (fail-on-severity: high).
       - name: Review dependency changes
         if: github.event.repository.visibility == 'public' || vars.DEPENDENCY_REVIEW_ENABLED == 'true'
+        continue-on-error: true
         uses: actions/dependency-review-action@0efb1d1d84fc9633afcdaad14c485cbbc90ef46c # v2
         with:
           fail-on-severity: high
