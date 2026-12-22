@@ -32,4 +32,29 @@ void main() {
     expect(content, contains('run_with_heartbeat'));
     expect(content, contains('Build Android ainda em execucao'));
   });
+
+  test(
+    'o versionCode do Android vem do build-number do pubspec.yaml, '
+    'nunca de github.run_number (causaria downgrade bloqueado em '
+    'dispositivos com uma build mais nova ja instalada)',
+    () {
+      final content = File('.github/workflows/release.yml').readAsStringSync();
+
+      // O build-number precisa ser extraido do pubspec.yaml (ex: 1.1.0+219)
+      // e exposto como output da etapa de resolucao de versao.
+      expect(content, contains("build_number=\$build_number"));
+      expect(
+        content,
+        contains(r'BUILD_NUMBER: ${{ steps.version.outputs.build_number }}'),
+      );
+
+      // github.run_number nunca pode ser usado como --build-number: ele conta
+      // execucoes do workflow neste repositorio e pode ser menor que builds
+      // antigas ja instaladas em dispositivos reais.
+      expect(
+        content,
+        isNot(contains(r'BUILD_NUMBER: ${{ github.run_number }}')),
+      );
+    },
+  );
 }
