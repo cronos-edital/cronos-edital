@@ -76,35 +76,30 @@ jobs:
         run: |
           set -euo pipefail
 
-          existing_tag=$(git tag --points-at "$SOURCE_SHA" --list 'v[0-9]*.[0-9]*.[0-9]*' --sort=-v:refname | head -n 1 || true)
-          if [[ -n "$existing_tag" ]]; then
-            echo "tag=$existing_tag" >> "$GITHUB_OUTPUT"
-            echo "version=${existing_tag#v}" >> "$GITHUB_OUTPUT"
-            echo "publish=true" >> "$GITHUB_OUTPUT"
+          # A versao publicada SEMPRE vem do pubspec.yaml (fonte da verdade
+          # unica). Antes esta etapa inventava sua propria sequencia de tags
+          # (v1.0.0, v1.0.1, ...) desconectada da versao real do app, o que
+          # fazia o APK publicado se identificar com um numero diferente do
+          # que esta no pubspec.yaml (ex: release "v1.0.0" com o app
+          # internamente na 1.0.5+218).
+          raw_version=$(git show "$SOURCE_SHA:pubspec.yaml" | grep -E '^version:' | head -n 1 | sed -E 's/^version:[[:space:]]*//')
+          semver="${raw_version%%+*}"
+
+          if [[ ! "$semver" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
+            echo "::error::Nao foi possivel ler uma versao semver valida do pubspec.yaml (lido: '$raw_version')."
+            exit 1
+          fi
+
+          tag="v${semver}"
+
+          if git rev-parse -q --verify "refs/tags/$tag" >/dev/null; then
+            echo "::notice::Tag $tag ja existe -- a versao no pubspec.yaml nao foi incrementada desde a ultima release, nada a publicar."
+            echo "publish=false" >> "$GITHUB_OUTPUT"
             exit 0
           fi
 
-          latest_tag=$(git tag --list 'v[0-9]*.[0-9]*.[0-9]*' --sort=-v:refname | head -n 1 || true)
-
-          if [[ -n "$latest_tag" ]]; then
-            latest_commit=$(git rev-list -n 1 "$latest_tag")
-            changed_files=$(git diff --name-only "$latest_commit" "$SOURCE_SHA")
-
-            if ! grep -Eq '^(lib/|android/|assets/|pubspec\.yaml$|pubspec\.lock$)' <<<"$changed_files"; then
-              echo "::notice::Nao houve mudanca distribuivel desde $latest_tag."
-              echo "publish=false" >> "$GITHUB_OUTPUT"
-              exit 0
-            fi
-
-            version="${latest_tag#v}"
-            IFS='.' read -r major minor patch <<<"$version"
-            next_tag="v${major}.${minor}.$((patch + 1))"
-          else
-            next_tag="v1.0.0"
-          fi
-
-          echo "tag=$next_tag" >> "$GITHUB_OUTPUT"
-          echo "version=${next_tag#v}" >> "$GITHUB_OUTPUT"
+          echo "tag=$tag" >> "$GITHUB_OUTPUT"
+          echo "version=$semver" >> "$GITHUB_OUTPUT"
           echo "publish=true" >> "$GITHUB_OUTPUT"
 
       - name: Setup Java
