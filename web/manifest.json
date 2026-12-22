@@ -1,12 +1,18 @@
 {
     "name": "Cronos Edital",
     "short_name": "Cronos Edital",
+    "id": "/app/",
     "start_url": ".",
+    "scope": "/app/",
     "display": "standalone",
     "background_color": "#0175C2",
     "theme_color": "#0175C2",
     "description": "Organização de editais, estudos e desempenho para concursos públicos.",
     "orientation": "any",
+    "categories": ["education", "productivity"],
+    "launch_handler": {
+        "client_mode": "navigate-existing"
+    },
     "prefer_related_applications": false,
     "icons": [
         {
