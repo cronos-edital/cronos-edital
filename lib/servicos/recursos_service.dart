@@ -97,6 +97,7 @@ class RecursosService {
     String? materiaId, // Compatibilidade com chamada antiga unitária
     String? topicoId, // Compatibilidade com chamada antiga unitária
     String? descricao,
+    String? origem, // 'arquivo' (padrão) ou 'youtube', pra vídeos
   }) async {
     final prefs = await AppStorage.getInstance();
     final agora = DateTime.now();
@@ -119,7 +120,7 @@ class RecursosService {
     }
 
     int tamanhoBytes = 0;
-    if (!kIsWeb) {
+    if (!kIsWeb && origem != 'youtube') {
       try {
         final file = File(caminhoLocal);
         if (await file.exists()) {
@@ -136,6 +137,7 @@ class RecursosService {
       'id': 'recurso_${agora.microsecondsSinceEpoch}',
       'nome': nome,
       'tipo': tipo,
+      'origem': origem ?? 'arquivo',
       'tamanhoBytes': tamanhoBytes,
       'materiaIds': listaMaterias,
       'topicoIds': listaTopicos,
@@ -255,6 +257,8 @@ class RecursosService {
         return Icons.book;
       case 'nota':
         return Icons.note_outlined;
+      case 'video':
+        return Icons.video_file;
       case 'link':
         return Icons.language;
       default:
