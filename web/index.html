@@ -32,8 +32,33 @@
 
   <title>Cronos Edital</title>
   <link rel="manifest" href="manifest.json">
+
+  <style>
+    /* Botão flutuante de instalação (PWA) -- só aparece quando o
+       navegador sinaliza que o app pode ser instalado. Fica fora da
+       árvore do Flutter de propósito, pra funcionar mesmo antes do
+       motor terminar de carregar. */
+    #pwa-install-btn {
+      display: none;
+      position: fixed;
+      right: 16px;
+      bottom: 16px;
+      z-index: 999999;
+      background: #0175C2;
+      color: #fff;
+      border: none;
+      border-radius: 999px;
+      padding: 12px 20px;
+      font: 600 14px/1.2 system-ui, -apple-system, sans-serif;
+      box-shadow: 0 4px 16px rgba(0,0,0,0.25);
+      cursor: pointer;
+    }
+    #pwa-install-btn:hover { filter: brightness(1.08); }
+  </style>
 </head>
 <body>
+  <button id="pwa-install-btn" type="button">📥 Instalar app</button>
+  <script src="pwa_install.js"></script>
   <!--
     You can customize the "flutter_bootstrap.js" script.
     This is useful to provide a custom configuration to the Flutter loader
