@@ -311,6 +311,68 @@ jobs:
 
           gh release view "$RELEASE_TAG" --json url,assets --jq '.url, (.assets[] | .name)'
 
+      - name: Update official site download info
+        if: steps.version.outputs.publish == 'true'
+        shell: bash
+        env:
+          RELEASE_TAG: ${{ steps.version.outputs.tag }}
+          RELEASE_VERSION: ${{ steps.version.outputs.version }}
+          BUILD_NUMBER: ${{ github.run_number }}
+          SITE_DEPLOY_SSH_KEY: ${{ secrets.SITE_DEPLOY_SSH_KEY }}
+        run: |
+          set -euo pipefail
+
+          if [[ -z "${SITE_DEPLOY_SSH_KEY:-}" ]]; then
+            echo "::warning::SITE_DEPLOY_SSH_KEY nao configurada -- version.json do site NAO foi atualizado automaticamente. Atualize manualmente em cronos-edital/cronos-edital.github.io ou configure a secret."
+            exit 0
+          fi
+
+          apk_path="build/app/outputs/flutter-apk/app-release.apk"
+          sha256=$(sha256sum "$apk_path" | awk '{print $1}')
+          size_bytes=$(stat -c%s "$apk_path")
+          released_at=$(date -u +'%Y-%m-%dT%H:%M:%SZ')
+
+          python3 - "$RELEASE_VERSION" "$RELEASE_TAG" "$sha256" "$size_bytes" "$released_at" <<'PY'
+          import json
+          import sys
+          from pathlib import Path
+
+          version, tag, sha256, size_bytes, released_at = sys.argv[1:6]
+          data = {
+              "version": version,
+              "tag": tag,
+              "releasedAt": released_at,
+              "sizeBytes": int(size_bytes),
+              "sha256": sha256,
+              "filename": "app-release.apk",
+              "downloadUrl": "https://github.com/cronos-edital/cronos-edital/releases/latest/download/app-release.apk",
+          }
+          Path("/tmp/version.json").write_text(json.dumps(data, indent=2) + "\n")
+          PY
+
+          mkdir -p ~/.ssh
+          echo "$SITE_DEPLOY_SSH_KEY" > ~/.ssh/site_deploy_key
+          chmod 600 ~/.ssh/site_deploy_key
+          ssh-keyscan -t ed25519 github.com >> ~/.ssh/known_hosts 2>/dev/null
+          export GIT_SSH_COMMAND="ssh -i ~/.ssh/site_deploy_key -o IdentitiesOnly=yes"
+
+          rm -rf /tmp/site-repo
+          git clone --depth 1 git@github.com:cronos-edital/cronos-edital.github.io.git /tmp/site-repo
+          cp /tmp/version.json /tmp/site-repo/version.json
+
+          cd /tmp/site-repo
+          if git diff --quiet -- version.json; then
+            echo "::notice::version.json do site ja estava atualizado, nada a commitar."
+          else
+            git config user.name "github-actions[bot]"
+            git config user.email "github-actions[bot]@users.noreply.github.com"
+            git add version.json
+            git commit -m "chore(site): atualizar download para $RELEASE_TAG"
+            git push origin HEAD:main
+          fi
+
+          rm -f ~/.ssh/site_deploy_key
+
       - name: Remove release keystore
         if: always()
         shell: bash
