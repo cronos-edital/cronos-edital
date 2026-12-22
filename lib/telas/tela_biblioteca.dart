@@ -3,6 +3,7 @@ import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/material.dart';
 import 'package:file_selector/file_selector.dart';
 import 'package:open_file/open_file.dart';
+import 'package:url_launcher/url_launcher.dart';
 import '../db/app_storage.dart';
 import 'dart:convert';
 import '../servicos/recursos_service.dart';
@@ -27,7 +28,7 @@ class _TelaBibliotecaState extends State<TelaBiblioteca>
   @override
   void initState() {
     super.initState();
-    _tabController = TabController(length: 4, vsync: this);
+    _tabController = TabController(length: 5, vsync: this);
     _carregarDadosIniciais();
   }
 
@@ -64,6 +65,7 @@ class _TelaBibliotecaState extends State<TelaBiblioteca>
       if (_tabController.index == 1) tipo = 'pdf';
       if (_tabController.index == 2) tipo = 'epub';
       if (_tabController.index == 3) tipo = 'nota';
+      if (_tabController.index == 4) tipo = 'video';
 
       final recursos = await RecursosService.listarRecursos(
         tipo: tipo,
@@ -93,14 +95,15 @@ class _TelaBibliotecaState extends State<TelaBiblioteca>
     String label,
     List<String> extensoes,
   ) async {
-    if (kIsWeb && (tipo == 'pdf' || tipo == 'epub')) {
+    if (kIsWeb && (tipo == 'pdf' || tipo == 'epub' || tipo == 'video')) {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(
+          SnackBar(
             content: Text(
-              '📚 Importar PDF/EPUB ainda não está disponível na versão '
-              'web do Cronos Edital. Use o app Android ou desktop pra '
-              'isso — as Notas funcionam normalmente aqui.',
+              '📚 Importar ${tipo == 'video' ? 'vídeo' : tipo.toUpperCase()} '
+              'do dispositivo ainda não está disponível na versão web do '
+              'Cronos Edital. Use o app Android ou desktop pra isso — '
+              'vídeos do YouTube e Notas funcionam normalmente aqui.',
             ),
           ),
         );
@@ -128,6 +131,95 @@ class _TelaBibliotecaState extends State<TelaBiblioteca>
         ).showSnackBar(SnackBar(content: Text('Erro ao importar: $e')));
       }
     }
+  }
+
+  bool _ehLinkYoutubeValido(String url) {
+    final uri = Uri.tryParse(url.trim());
+    if (uri == null || !uri.hasScheme || uri.host.isEmpty) return false;
+    final host = uri.host.toLowerCase();
+    return host == 'youtube.com' ||
+        host.endsWith('.youtube.com') ||
+        host == 'youtu.be' ||
+        host.endsWith('.youtu.be');
+  }
+
+  Future<void> _adicionarLinkYoutube() async {
+    final tituloController = TextEditingController();
+    final urlController = TextEditingController();
+
+    final avancar = await showDialog<bool>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: const Text('📺 Vídeo do YouTube'),
+        content: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            TextField(
+              controller: tituloController,
+              decoration: const InputDecoration(
+                labelText: 'Título do vídeo',
+                hintText: 'Ex: Aula 03 - Crase',
+                border: OutlineInputBorder(),
+                isDense: true,
+              ),
+              textInputAction: TextInputAction.next,
+            ),
+            const SizedBox(height: 12),
+            TextField(
+              controller: urlController,
+              decoration: const InputDecoration(
+                labelText: 'Link do YouTube',
+                hintText: 'https://www.youtube.com/watch?v=...',
+                border: OutlineInputBorder(),
+                isDense: true,
+              ),
+              keyboardType: TextInputType.url,
+            ),
+          ],
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(context, false),
+            child: const Text('Cancelar'),
+          ),
+          ElevatedButton(
+            onPressed: () => Navigator.pop(context, true),
+            child: const Text('Avançar'),
+          ),
+        ],
+      ),
+    );
+
+    if (avancar != true || !mounted) return;
+
+    final url = urlController.text.trim();
+    final titulo = tituloController.text.trim();
+
+    if (!_ehLinkYoutubeValido(url)) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text(
+            '⚠️ Link inválido. Cole um link do YouTube '
+            '(youtube.com ou youtu.be).',
+          ),
+        ),
+      );
+      return;
+    }
+    if (titulo.isEmpty) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('⚠️ Dê um título pro vídeo.')),
+      );
+      return;
+    }
+
+    _mostrarDialogAdicionarRecurso(
+      nomeArquivo: titulo,
+      caminhoLocal: url,
+      tipo: 'video',
+      origem: 'youtube',
+    );
   }
 
   Future<List<Map<String, dynamic>>> _carregarTopicosDaMateria(
@@ -158,6 +250,7 @@ class _TelaBibliotecaState extends State<TelaBiblioteca>
     required String nomeArquivo,
     required String caminhoLocal,
     required String tipo,
+    String? origem,
   }) async {
     Map<String, ConteudoConcurso> concursosAgrupados = {};
     try {
@@ -349,6 +442,7 @@ class _TelaBibliotecaState extends State<TelaBiblioteca>
                     nome: nomeArquivo,
                     tipo: tipo,
                     caminhoLocal: caminhoLocal,
+                    origem: origem,
                     materiaIds: materiaIdSelecionado != null
                         ? [materiaIdSelecionado!]
                         : [],
@@ -513,6 +607,26 @@ class _TelaBibliotecaState extends State<TelaBiblioteca>
   }
 
   Future<void> _abrirRecurso(Map<String, dynamic> recurso) async {
+    if (recurso['tipo'] == 'video' && recurso['origem'] == 'youtube') {
+      final url = (recurso['caminhoLocal'] as String?) ?? '';
+      final uri = Uri.tryParse(url);
+      bool abriu = false;
+      try {
+        if (uri != null) {
+          abriu = await launchUrl(uri, mode: LaunchMode.externalApplication);
+        }
+      } catch (e) {
+        logErroTratado('TelaBiblioteca._abrirRecurso.youtube', e);
+      }
+      if (!abriu && mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+            content: Text('Não foi possível abrir o vídeo no YouTube.'),
+          ),
+        );
+      }
+      return;
+    }
     if (kIsWeb) {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
@@ -581,6 +695,7 @@ class _TelaBibliotecaState extends State<TelaBiblioteca>
             Tab(text: 'PDFs', icon: Icon(Icons.picture_as_pdf)),
             Tab(text: 'EPUBs', icon: Icon(Icons.book)),
             Tab(text: 'Notas', icon: Icon(Icons.note)),
+            Tab(text: 'Vídeos', icon: Icon(Icons.smart_display)),
           ],
         ),
       ),
@@ -593,11 +708,31 @@ class _TelaBibliotecaState extends State<TelaBiblioteca>
           if (valor == 'nota') {
             _importarArquivo('nota', 'Documentos de Texto', ['txt', 'md']);
           }
+          if (valor == 'video_youtube') _adicionarLinkYoutube();
+          if (valor == 'video_arquivo') {
+            _importarArquivo('video', 'Vídeos', [
+              'mp4',
+              'mkv',
+              'mov',
+              'webm',
+              'avi',
+              'm4v',
+            ]);
+          }
         },
         itemBuilder: (context) => [
           const PopupMenuItem(value: 'pdf', child: Text('Importar PDF')),
           const PopupMenuItem(value: 'epub', child: Text('Importar EPUB')),
           const PopupMenuItem(value: 'nota', child: Text('Importar Nota')),
+          const PopupMenuDivider(),
+          const PopupMenuItem(
+            value: 'video_youtube',
+            child: Text('📺 Vídeo do YouTube'),
+          ),
+          const PopupMenuItem(
+            value: 'video_arquivo',
+            child: Text('🎬 Vídeo do dispositivo'),
+          ),
         ],
         child: FloatingActionButton(
           heroTag: null,
@@ -639,7 +774,8 @@ class _TelaBibliotecaState extends State<TelaBiblioteca>
                               const Text('Nenhum recurso encontrado'),
                               const SizedBox(height: 8),
                               const Text(
-                                'Toque em [+] para adicionar PDF, EPUB ou Anotações',
+                                'Toque em [+] para adicionar PDF, EPUB, '
+                                'Vídeo (YouTube/dispositivo) ou Anotações',
                                 style: TextStyle(
                                   color: Colors.grey,
                                   fontSize: 12,
@@ -664,9 +800,12 @@ class _TelaBibliotecaState extends State<TelaBiblioteca>
                               ),
                               child: ListTile(
                                 leading: Icon(
-                                  RecursosService.obterIconeTipo(
-                                    recurso['tipo'] ?? 'outro',
-                                  ),
+                                  recurso['tipo'] == 'video' &&
+                                          recurso['origem'] == 'youtube'
+                                      ? Icons.smart_display
+                                      : RecursosService.obterIconeTipo(
+                                          recurso['tipo'] ?? 'outro',
+                                        ),
                                 ),
                                 title: Text(
                                   recurso['nome'] ?? 'Sem nome',
@@ -686,7 +825,9 @@ class _TelaBibliotecaState extends State<TelaBiblioteca>
                                       ),
                                     const SizedBox(height: 2),
                                     Text(
-                                      'Tamanho: ${RecursosService.formatarTamanho(recurso['tamanhoBytes'] ?? 0)}',
+                                      recurso['origem'] == 'youtube'
+                                          ? '🔗 Link externo (YouTube)'
+                                          : 'Tamanho: ${RecursosService.formatarTamanho(recurso['tamanhoBytes'] ?? 0)}',
                                       style: TextStyle(
                                         fontSize: 11,
                                         color: Colors.grey[600],
