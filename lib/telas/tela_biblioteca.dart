@@ -1,4 +1,5 @@
 import 'dart:io';
+import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/material.dart';
 import 'package:file_selector/file_selector.dart';
 import 'package:open_file/open_file.dart';
@@ -92,6 +93,20 @@ class _TelaBibliotecaState extends State<TelaBiblioteca>
     String label,
     List<String> extensoes,
   ) async {
+    if (kIsWeb && (tipo == 'pdf' || tipo == 'epub')) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+            content: Text(
+              '📚 Importar PDF/EPUB ainda não está disponível na versão '
+              'web do Cronos Edital. Use o app Android ou desktop pra '
+              'isso — as Notas funcionam normalmente aqui.',
+            ),
+          ),
+        );
+      }
+      return;
+    }
     try {
       final typeGroup = XTypeGroup(label: label, extensions: extensoes);
       final XFile? arquivo = await openFile(acceptedTypeGroups: [typeGroup]);
@@ -498,6 +513,19 @@ class _TelaBibliotecaState extends State<TelaBiblioteca>
   }
 
   Future<void> _abrirRecurso(Map<String, dynamic> recurso) async {
+    if (kIsWeb) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+            content: Text(
+              '📚 Abrir arquivos ainda não está disponível na versão web '
+              'do Cronos Edital. Use o app Android ou desktop pra isso.',
+            ),
+          ),
+        );
+      }
+      return;
+    }
     try {
       final caminho = recurso['caminhoLocal'] as String?;
       if (caminho != null && caminho.isNotEmpty) {
