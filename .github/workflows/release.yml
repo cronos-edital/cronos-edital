@@ -193,6 +193,11 @@ jobs:
             --build-name="$RELEASE_VERSION" \
             --build-number="$BUILD_NUMBER"
 
+      - name: Build installable web app
+        if: steps.version.outputs.publish == 'true'
+        shell: bash
+        run: flutter build web --release --base-href /app/
+
       - name: Generate dependency reports
         if: steps.version.outputs.publish == 'true'
         shell: bash
@@ -360,14 +365,20 @@ jobs:
           git clone --depth 1 git@github.com:cronos-edital/cronos-edital.github.io.git /tmp/site-repo
           cp /tmp/version.json /tmp/site-repo/version.json
 
+          # Publica o app web instalavel (PWA) na subpasta /app/ do site,
+          # sobrescrevendo a build anterior por completo.
+          rm -rf /tmp/site-repo/app
+          mkdir -p /tmp/site-repo/app
+          cp -r build/web/. /tmp/site-repo/app/
+
           cd /tmp/site-repo
-          if git diff --quiet -- version.json; then
-            echo "::notice::version.json do site ja estava atualizado, nada a commitar."
+          git add version.json app
+          if git diff --cached --quiet; then
+            echo "::notice::Site ja estava atualizado (version.json e /app/), nada a commitar."
           else
             git config user.name "github-actions[bot]"
             git config user.email "github-actions[bot]@users.noreply.github.com"
-            git add version.json
-            git commit -m "chore(site): atualizar download para $RELEASE_TAG"
+            git commit -m "chore(site): atualizar download e app web para $RELEASE_TAG"
             git push origin HEAD:main
           fi
 
