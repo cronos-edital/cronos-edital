@@ -88,4 +88,41 @@ void main() {
       expect(RecursosService.obterIconeTipo('video'), Icons.video_file);
     });
   });
+
+  group('RecursosService Conteúdo em bytes (visualização na web)', () {
+    test(
+      'Recurso com conteudoBase64 e mimeType salva ambos os campos',
+      () async {
+        await RecursosService.adicionarRecurso(
+          nome: 'resumo.pdf',
+          tipo: 'pdf',
+          caminhoLocal: 'resumo.pdf',
+          conteudoBase64: 'QUJD', // "ABC" em base64
+          mimeType: 'application/pdf',
+        );
+
+        final recursos = await RecursosService.listarRecursos(tipo: 'pdf');
+        final recurso = recursos.firstWhere((r) => r['nome'] == 'resumo.pdf');
+
+        expect(recurso['conteudoBase64'], 'QUJD');
+        expect(recurso['mimeType'], 'application/pdf');
+      },
+    );
+
+    test(
+      'Recurso sem conteudoBase64 não grava a chave (compatível com dados antigos)',
+      () async {
+        await RecursosService.adicionarRecurso(
+          nome: 'legado.pdf',
+          tipo: 'pdf',
+          caminhoLocal: '/storage/legado.pdf',
+        );
+
+        final recursos = await RecursosService.listarRecursos(tipo: 'pdf');
+        final recurso = recursos.firstWhere((r) => r['nome'] == 'legado.pdf');
+
+        expect(recurso.containsKey('conteudoBase64'), isFalse);
+      },
+    );
+  });
 }

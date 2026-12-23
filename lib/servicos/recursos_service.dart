@@ -98,6 +98,8 @@ class RecursosService {
     String? topicoId, // Compatibilidade com chamada antiga unitária
     String? descricao,
     String? origem, // 'arquivo' (padrão) ou 'youtube', pra vídeos
+    String? conteudoBase64, // Bytes do arquivo (só usado na versão web)
+    String? mimeType, // Tipo MIME do arquivo (só usado na versão web)
   }) async {
     final prefs = await AppStorage.getInstance();
     final agora = DateTime.now();
@@ -131,6 +133,10 @@ class RecursosService {
         // do app): mantém `tamanhoBytes = 0`, que é só informativo na UI.
         logErroTratado('RecursosService.adicionarRecurso', e);
       }
+    } else if (kIsWeb && conteudoBase64 != null) {
+      // Na web não existe caminho de arquivo: o tamanho vem dos bytes que
+      // já foram lidos e codificados em base64 (~4/3 do tamanho real).
+      tamanhoBytes = (conteudoBase64.length * 3 / 4).round();
     }
 
     final recurso = {
@@ -145,6 +151,8 @@ class RecursosService {
       'criado': agora.toIso8601String(),
       'modificado': agora.toIso8601String(),
       'descricao': descricao ?? '',
+      'conteudoBase64': ?conteudoBase64,
+      'mimeType': ?mimeType,
     };
 
     final lista = await listarRecursos();
