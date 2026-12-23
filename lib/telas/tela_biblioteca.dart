@@ -9,6 +9,26 @@ import 'dart:convert';
 import '../servicos/recursos_service.dart';
 import '../servicos/agrupador_materias_service.dart';
 import '../log_utils.dart';
+import '../utils/web_blob_opener.dart' as web_blob;
+
+/// Tipo MIME por extensão, usado só na versão web pra o navegador saber como
+/// abrir o blob (PDF renderiza, vídeo toca, resto cai pra download).
+String _mimeTypePorExtensao(String nomeArquivo) {
+  final ext = nomeArquivo.toLowerCase().split('.').last;
+  const mapa = {
+    'pdf': 'application/pdf',
+    'epub': 'application/epub+zip',
+    'mp4': 'video/mp4',
+    'mkv': 'video/x-matroska',
+    'mov': 'video/quicktime',
+    'webm': 'video/webm',
+    'avi': 'video/x-msvideo',
+    'm4v': 'video/x-m4v',
+    'txt': 'text/plain',
+    'md': 'text/markdown',
+  };
+  return mapa[ext] ?? 'application/octet-stream';
+}
 
 class TelaBiblioteca extends StatefulWidget {
   const TelaBiblioteca({super.key});
@@ -95,32 +115,31 @@ class _TelaBibliotecaState extends State<TelaBiblioteca>
     String label,
     List<String> extensoes,
   ) async {
-    if (kIsWeb && (tipo == 'pdf' || tipo == 'epub' || tipo == 'video')) {
-      if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            content: Text(
-              '📚 Importar ${tipo == 'video' ? 'vídeo' : tipo.toUpperCase()} '
-              'do dispositivo ainda não está disponível na versão web do '
-              'Cronos Edital. Use o app Android ou desktop pra isso — '
-              'vídeos do YouTube e Notas funcionam normalmente aqui.',
-            ),
-          ),
-        );
-      }
-      return;
-    }
     try {
       final typeGroup = XTypeGroup(label: label, extensions: extensoes);
       final XFile? arquivo = await openFile(acceptedTypeGroups: [typeGroup]);
 
-      if (arquivo != null && mounted) {
+      if (arquivo == null || !mounted) return;
+
+      if (kIsWeb) {
+        // Na web não existe caminho de arquivo no disco: lê os bytes do
+        // próprio seletor e guarda como base64 pra poder reabrir depois.
+        final bytes = await arquivo.readAsBytes();
         _mostrarDialogAdicionarRecurso(
           nomeArquivo: arquivo.name,
-          caminhoLocal: arquivo.path,
+          caminhoLocal: arquivo.name,
           tipo: tipo,
+          conteudoBase64: base64Encode(bytes),
+          mimeType: _mimeTypePorExtensao(arquivo.name),
         );
+        return;
       }
+
+      _mostrarDialogAdicionarRecurso(
+        nomeArquivo: arquivo.name,
+        caminhoLocal: arquivo.path,
+        tipo: tipo,
+      );
     } catch (e) {
       // Usuário já vê a mensagem de erro na SnackBar abaixo; loga também
       // para investigar falhas recorrentes do seletor de arquivos.
@@ -251,6 +270,8 @@ class _TelaBibliotecaState extends State<TelaBiblioteca>
     required String caminhoLocal,
     required String tipo,
     String? origem,
+    String? conteudoBase64,
+    String? mimeType,
   }) async {
     Map<String, ConteudoConcurso> concursosAgrupados = {};
     try {
@@ -443,6 +464,8 @@ class _TelaBibliotecaState extends State<TelaBiblioteca>
                     tipo: tipo,
                     caminhoLocal: caminhoLocal,
                     origem: origem,
+                    conteudoBase64: conteudoBase64,
+                    mimeType: mimeType,
                     materiaIds: materiaIdSelecionado != null
                         ? [materiaIdSelecionado!]
                         : [],
@@ -628,15 +651,83 @@ class _TelaBibliotecaState extends State<TelaBiblioteca>
       return;
     }
     if (kIsWeb) {
-      if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(
-            content: Text(
-              '📚 Abrir arquivos ainda não está disponível na versão web '
-              'do Cronos Edital. Use o app Android ou desktop pra isso.',
+      final tipoDoRecurso = (recurso['tipo'] ?? '').toString();
+      final conteudoBase64 = recurso['conteudoBase64'] as String?;
+
+      if (tipoDoRecurso == 'nota') {
+        // Nota de texto: mostra o conteúdo direto num diálogo, sem precisar
+        // de blob nem de nova aba.
+        String texto;
+        try {
+          texto = conteudoBase64 != null
+              ? utf8.decode(base64Decode(conteudoBase64))
+              : '(sem conteúdo salvo)';
+        } catch (e) {
+          logErroTratado('TelaBiblioteca._abrirRecurso.nota', e);
+          texto = '(não foi possível ler o conteúdo desta nota)';
+        }
+        if (mounted) {
+          showDialog(
+            context: context,
+            builder: (context) => AlertDialog(
+              title: Text(recurso['nome']?.toString() ?? 'Nota'),
+              content: SingleChildScrollView(child: Text(texto)),
+              actions: [
+                TextButton(
+                  onPressed: () => Navigator.pop(context),
+                  child: const Text('Fechar'),
+                ),
+              ],
             ),
-          ),
+          );
+        }
+        return;
+      }
+
+      if (conteudoBase64 == null || conteudoBase64.isEmpty) {
+        // Recurso importado antes desta versão (sem bytes salvos): não tem
+        // como reabrir, só orientar a reimportar.
+        if (mounted) {
+          ScaffoldMessenger.of(context).showSnackBar(
+            const SnackBar(
+              content: Text(
+                '📚 Este arquivo foi adicionado antes do suporte a abrir '
+                'arquivos na versão web. Remova e adicione de novo pra '
+                'poder visualizá-lo aqui.',
+              ),
+            ),
+          );
+        }
+        return;
+      }
+
+      try {
+        final bytes = base64Decode(conteudoBase64);
+        final mimeType =
+            (recurso['mimeType'] as String?) ??
+            _mimeTypePorExtensao(recurso['nome']?.toString() ?? '');
+        final abriu = web_blob.abrirBytesComoBlob(
+          bytes,
+          mimeType,
+          recurso['nome']?.toString() ?? 'arquivo',
         );
+        if (!abriu && mounted) {
+          ScaffoldMessenger.of(context).showSnackBar(
+            const SnackBar(
+              content: Text(
+                '⚠️ O navegador bloqueou a aba do arquivo. Permita pop-ups '
+                'pra este site e tente de novo.',
+              ),
+            ),
+          );
+        }
+      } catch (e) {
+        logErroTratado('TelaBiblioteca._abrirRecurso.web', e);
+        if (mounted) {
+          ScaffoldMessenger.of(context).showSnackBar(
+            SnackBar(content: Text('Não foi possível abrir: $e')),
+          );
+        }
       }
       return;
     }
