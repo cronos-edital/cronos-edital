@@ -724,9 +724,9 @@ class _TelaBibliotecaState extends State<TelaBiblioteca>
       } catch (e) {
         logErroTratado('TelaBiblioteca._abrirRecurso.web', e);
         if (mounted) {
-          ScaffoldMessenger.of(context).showSnackBar(
-            SnackBar(content: Text('Não foi possível abrir: $e')),
-          );
+          ScaffoldMessenger.of(
+            context,
+          ).showSnackBar(SnackBar(content: Text('Não foi possível abrir: $e')));
         }
       }
       return;
