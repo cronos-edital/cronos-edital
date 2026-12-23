@@ -60,10 +60,7 @@ void main() {
 
         expect(video['origem'], 'youtube');
         expect(video['tamanhoBytes'], 0);
-        expect(
-          video['caminhoLocal'],
-          'https://www.youtube.com/watch?v=abc123',
-        );
+        expect(video['caminhoLocal'], 'https://www.youtube.com/watch?v=abc123');
         expect(
           List<String>.from(video['materiaIds'] ?? []),
           contains('mat_portugues'),
@@ -71,18 +68,21 @@ void main() {
       },
     );
 
-    test('Vídeo do dispositivo é salvo com origem=arquivo por padrão', () async {
-      await RecursosService.adicionarRecurso(
-        nome: 'gravacao.mp4',
-        tipo: 'video',
-        caminhoLocal: '/storage/videos/gravacao.mp4',
-      );
+    test(
+      'Vídeo do dispositivo é salvo com origem=arquivo por padrão',
+      () async {
+        await RecursosService.adicionarRecurso(
+          nome: 'gravacao.mp4',
+          tipo: 'video',
+          caminhoLocal: '/storage/videos/gravacao.mp4',
+        );
 
-      final recursos = await RecursosService.listarRecursos(tipo: 'video');
-      final video = recursos.firstWhere((r) => r['nome'] == 'gravacao.mp4');
+        final recursos = await RecursosService.listarRecursos(tipo: 'video');
+        final video = recursos.firstWhere((r) => r['nome'] == 'gravacao.mp4');
 
-      expect(video['origem'], 'arquivo');
-    });
+        expect(video['origem'], 'arquivo');
+      },
+    );
 
     test('obterIconeTipo reconhece o tipo video', () {
       expect(RecursosService.obterIconeTipo('video'), Icons.video_file);
