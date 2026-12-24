@@ -7,6 +7,7 @@ import '../servicos/indicador_produtividade_service.dart';
 import '../servicos/recordes_pessoais_service.dart';
 import '../servicos/ranking_materias_service.dart';
 import '../servicos/ciclo_estudos_service.dart';
+import 'tela_agenda.dart';
 import 'tela_edital.dart' as edital_tela;
 import 'tela_cadastro_edital.dart' as cadastro_tela;
 import 'tela_materias_agrupadas.dart';
@@ -419,6 +420,17 @@ class _TelaInicialMobileState extends State<TelaInicialMobile> {
       child: Row(
         mainAxisAlignment: MainAxisAlignment.spaceAround,
         children: [
+          IconButton(
+            icon: const Icon(
+              Icons.calendar_month_outlined,
+              color: Colors.deepOrange,
+            ),
+            tooltip: 'Agenda',
+            onPressed: () => Navigator.push(
+              context,
+              MaterialPageRoute(builder: (context) => const TelaAgenda()),
+            ).then((_) => _carregarDadosLocais()),
+          ),
           IconButton(
             icon: const Icon(Icons.quiz_outlined, color: Colors.blueAccent),
             tooltip: 'Todos os simulados',

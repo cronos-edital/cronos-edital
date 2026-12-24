@@ -492,6 +492,8 @@ class DatabaseHelper {
     'ct_flashcards',
     'ct_flashcard_log',
     'ct_revisoes',
+    'ct_eventos',
+    'ct_caderno_erros',
   };
 
   Future<void> inserirSessao(Map<String, dynamic> sessao) async {

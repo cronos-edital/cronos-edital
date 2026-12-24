@@ -19,6 +19,9 @@ import '../widgets/edital/configurar_data_dialog.dart';
 import '../widgets/edital/edital_estatistica_card.dart';
 import '../widgets/edital/materia_card.dart';
 import '../widgets/edital/vincular_materia_sheet.dart';
+import '../agenda/planejamento_reverso.dart';
+import '../widgets/agenda/planejamento_reverso_card.dart';
+import 'tela_agenda.dart';
 
 class TelaEdital extends StatefulWidget {
   final Concurso concurso;
@@ -51,13 +54,17 @@ class _TelaEditalState extends State<TelaEdital> {
     _carregarEdital();
   }
 
+  PlanejamentoReverso? _plano;
+
   Future<void> _carregarEdital() async {
     setState(() => _carregando = true);
 
     final resultado = await EditalController.processarEdital(_concurso.id);
+    final plano = await carregarPlanejamentoReverso(_concurso.toJson());
 
     if (!mounted) return;
     setState(() {
+      _plano = plano;
       _materiasDesteConcurso = resultado.materiasDesteConcurso;
       _totalSegundosConcurso = resultado.totalSegundosConcurso;
       _totalResolvidasConcurso = resultado.totalResolvidasConcurso;
@@ -282,6 +289,10 @@ class _TelaEditalState extends State<TelaEdital> {
                       topicosConcluidos: topicosConcluidosStr,
                     ),
                   ),
+                  if (_plano != null)
+                    SliverToBoxAdapter(
+                      child: PlanejamentoReversoCard(plano: _plano!),
+                    ),
                   if (_segundosNaoAtribuidos > 0)
                     SliverToBoxAdapter(child: _avisoTempoNaoAtribuido()),
                   SliverToBoxAdapter(child: _cabecalhoMaterias()),
@@ -322,6 +333,10 @@ class _TelaEditalState extends State<TelaEdital> {
           destino = TelaRevisoes(concurso: _concurso.toJson());
         } else if (value == 'flashcards') {
           destino = TelaFlashcardsMobile(concurso: _concurso.toJson());
+        } else if (value == 'eventos') {
+          abrirEventosDoConcurso(context, _concurso.toJson());
+        } else if (value == 'agenda') {
+          destino = const TelaAgenda();
         }
         if (destino != null) {
           Navigator.push(context, MaterialPageRoute(builder: (_) => destino!));
@@ -369,6 +384,24 @@ class _TelaEditalState extends State<TelaEdital> {
           child: ListTile(
             leading: Icon(Icons.style_outlined),
             title: Text('Flashcards'),
+            contentPadding: EdgeInsets.zero,
+            dense: true,
+          ),
+        ),
+        PopupMenuItem<String>(
+          value: 'eventos',
+          child: ListTile(
+            leading: Icon(Icons.event_note_outlined),
+            title: Text('Eventos e prazos'),
+            contentPadding: EdgeInsets.zero,
+            dense: true,
+          ),
+        ),
+        PopupMenuItem<String>(
+          value: 'agenda',
+          child: ListTile(
+            leading: Icon(Icons.calendar_month_outlined),
+            title: Text('Agenda'),
             contentPadding: EdgeInsets.zero,
             dense: true,
           ),
