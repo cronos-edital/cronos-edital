@@ -22,7 +22,51 @@ class LimitesApkg {
 class ResultadoApkg {
   final Map<String, List<Map<String, String>>> porBaralho;
   final String? aviso;
-  ResultadoApkg(this.porBaralho, {this.aviso});
+
+  /// Histórico de revisões do Anki por card (chave = `ankiCid` gravado em
+  /// cada card de [porBaralho]). Vazio quando o pacote não traz `revlog`
+  /// (por exemplo, exportado sem agendamento).
+  final Map<String, List<RevisaoAnki>> revlog;
+  ResultadoApkg(this.porBaralho, {this.aviso, this.revlog = const {}});
+
+  int get totalRevisoes => revlog.values.fold(0, (a, l) => a + l.length);
+}
+
+/// Uma linha da tabela `revlog` do Anki já validada.
+class RevisaoAnki {
+  const RevisaoAnki({required this.quando, required this.rating});
+
+  final DateTime quando;
+
+  /// Nota 1–4 (Again/Hard/Good/Easy).
+  final int rating;
+}
+
+/// Converte linhas `revlog` (id em ms, ease, type) em [RevisaoAnki],
+/// descartando reagendamentos manuais (type 4 / ease 0) e valores fora da
+/// faixa. Exposto para testes.
+List<RevisaoAnki> converterRevlogAnki(Iterable<Map<String, Object?>> linhas) {
+  final saida = <RevisaoAnki>[];
+  for (final l in linhas) {
+    final id = l['id'];
+    final ease = l['ease'];
+    final type = l['type'];
+    if (id is! int || ease is! int) continue;
+    if (type == 4 || ease < 1 || ease > 4) continue;
+    if (id <= 0) continue;
+    saida.add(
+      RevisaoAnki(
+        quando: DateTime.fromMillisecondsSinceEpoch(id, isUtc: true),
+        rating: ease,
+      ),
+    );
+  }
+  saida.sort((a, b) => a.quando.compareTo(b.quando));
+  return saida;
+}
+
+class _LimitesRevlog {
+  static const quantidadeMaxima = 500000;
 }
 
 /// Remove tags Anki de áudio/imagem ([sound:...], <img ...>) e HTML,
@@ -157,6 +201,7 @@ Future<ResultadoApkg> lerApkg(
   await tempFile.writeAsBytes(bytesDoBanco);
 
   final porBaralho = <String, List<Map<String, String>>>{};
+  final revlog = <String, List<RevisaoAnki>>{};
   String? aviso;
 
   try {
@@ -179,9 +224,42 @@ Future<ResultadoApkg> lerApkg(
       if (contagem > LimitesApkg.quantidadeMaximaNotas) {
         throw const FormatException('O .apkg contém notas demais.');
       }
-      final notas = await db.rawQuery(
-        'SELECT flds FROM notes LIMIT ${LimitesApkg.quantidadeMaximaNotas}',
-      );
+      final temCards = (await db.rawQuery(
+        "SELECT name FROM sqlite_master WHERE type = 'table' AND name = 'cards'",
+      )).isNotEmpty;
+      // Primeiro card (ord mínimo) de cada nota: é ele que recebe o
+      // histórico de revisões importado.
+      final notas = temCards
+          ? await db.rawQuery(
+              'SELECT n.flds AS flds, '
+              '(SELECT c.id FROM cards c WHERE c.nid = n.id '
+              'ORDER BY c.ord LIMIT 1) AS cid '
+              'FROM notes n LIMIT ${LimitesApkg.quantidadeMaximaNotas}',
+            )
+          : await db.rawQuery(
+              'SELECT flds FROM notes LIMIT ${LimitesApkg.quantidadeMaximaNotas}',
+            );
+      final temRevlog =
+          temCards &&
+          (await db.rawQuery(
+            "SELECT name FROM sqlite_master WHERE type = 'table' AND name = 'revlog'",
+          )).isNotEmpty;
+      if (temRevlog) {
+        final linhas = await db.rawQuery(
+          'SELECT cid, id, ease, type FROM revlog ORDER BY id '
+          'LIMIT ${_LimitesRevlog.quantidadeMaxima}',
+        );
+        final porCid = <String, List<Map<String, Object?>>>{};
+        for (final l in linhas) {
+          final cid = l['cid'];
+          if (cid is! int) continue;
+          porCid.putIfAbsent(cid.toString(), () => []).add(l);
+        }
+        for (final e in porCid.entries) {
+          final convertidas = converterRevlogAnki(e.value);
+          if (convertidas.isNotEmpty) revlog[e.key] = convertidas;
+        }
+      }
       final nomeBaralho = nomeArquivo.replaceAll(
         RegExp(r'\.(apkg|zip)$', caseSensitive: false),
         '',
@@ -204,9 +282,11 @@ Future<ResultadoApkg> lerApkg(
         final frente = _limparCampoAnki(campos[0]);
         final verso = campos.length > 1 ? _limparCampoAnki(campos[1]) : '';
         if (frente.isEmpty) continue;
+        final cid = nota['cid'];
         porBaralho.putIfAbsent(nomeBaralho, () => []).add({
           'front': frente,
           'back': verso,
+          if (cid is int) 'ankiCid': cid.toString(),
         });
       }
 
@@ -223,5 +303,12 @@ Future<ResultadoApkg> lerApkg(
     }
   }
 
-  return ResultadoApkg(porBaralho, aviso: aviso);
+  // Mantém só o histórico de cards efetivamente importados.
+  final cidsImportados = {
+    for (final l in porBaralho.values)
+      for (final c in l)
+        if (c['ankiCid'] != null) c['ankiCid']!,
+  };
+  revlog.removeWhere((cid, _) => !cidsImportados.contains(cid));
+  return ResultadoApkg(porBaralho, aviso: aviso, revlog: revlog);
 }

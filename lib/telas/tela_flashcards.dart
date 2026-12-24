@@ -10,6 +10,9 @@ import 'tela_estudo_flashcards.dart';
 import 'tela_novo_flashcard.dart';
 import 'tela_gerenciar_flashcards.dart';
 import '../log_utils.dart';
+import '../srs/revlog.dart';
+import '../srs/srs_config.dart';
+import 'tela_configuracoes_srs.dart';
 
 class _DeckNode {
   final Map<String, dynamic> deck;
@@ -443,7 +446,7 @@ class _TelaFlashcardsMobileState extends State<TelaFlashcardsMobile> {
           content: Text(
             '$totalCards card(s) encontrados em "${arquivoSelecionado.name}".\n\n'
             'Áudios e imagens do Anki não são suportados — apenas o texto de cada card é importado. '
-            'Todos entram como cards novos, com a repetição espaçada zerada (não trazemos o histórico de revisões do Anki).',
+            '${resultado.totalRevisoes > 0 ? 'O histórico de ${resultado.totalRevisoes} revisão(ões) do Anki também é importado: os cards já chegam agendados pelo FSRS.' : 'Este pacote não traz histórico de revisões: todos entram como cards novos.'}',
           ),
           actions: [
             TextButton(
@@ -459,7 +462,10 @@ class _TelaFlashcardsMobileState extends State<TelaFlashcardsMobile> {
       );
       if (confirmar != true) return;
 
-      await _salvarImportacao(resultado.porBaralho);
+      await _salvarImportacao(
+        resultado.porBaralho,
+        revlogAnki: resultado.revlog,
+      );
       await _carregar();
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
@@ -587,8 +593,9 @@ class _TelaFlashcardsMobileState extends State<TelaFlashcardsMobile> {
   }
 
   Future<void> _salvarImportacao(
-    Map<String, List<Map<String, String>>> porBaralho,
-  ) async {
+    Map<String, List<Map<String, String>>> porBaralho, {
+    Map<String, List<RevisaoAnki>> revlogAnki = const {},
+  }) async {
     final prefs = await AppStorage.getInstance();
     final idConcurso = widget.concurso['id'].toString();
 
@@ -608,6 +615,7 @@ class _TelaFlashcardsMobileState extends State<TelaFlashcardsMobile> {
 
     final decksAtuais = await ler('ct_flashcard_decks');
     final cardsAtuais = await ler('ct_flashcards');
+    final logImportado = <Map<String, dynamic>>[];
 
     int contadorDeck = 0;
     int contadorCard = 0;
@@ -626,7 +634,7 @@ class _TelaFlashcardsMobileState extends State<TelaFlashcardsMobile> {
 
       for (final card in entry.value) {
         contadorCard += 1;
-        cardsAtuais.add({
+        final novo = <String, dynamic>{
           'id': 'card_${agora.microsecondsSinceEpoch}_$contadorCard',
           'concursoId': idConcurso,
           'deckId': deckId,
@@ -635,7 +643,21 @@ class _TelaFlashcardsMobileState extends State<TelaFlashcardsMobile> {
           'back': card['back'],
           'createdAt': agora.toIso8601String(),
           'srs': srs.initSrs(),
-        });
+        };
+        final historico = revlogAnki[card['ankiCid']];
+        if (historico != null && historico.isNotEmpty) {
+          final aplicado = aplicarHistoricoImportado(
+            card: novo,
+            historico: [
+              for (final h in historico) (rating: h.rating, quando: h.quando),
+            ],
+            config: SrsConfig.atual.value,
+            concursoId: idConcurso,
+          );
+          novo['srs'] = aplicado.srs;
+          logImportado.addAll(aplicado.log);
+        }
+        cardsAtuais.add(novo);
       }
     }
 
@@ -644,6 +666,13 @@ class _TelaFlashcardsMobileState extends State<TelaFlashcardsMobile> {
     try {
       await prefs.setString('ct_flashcard_decks', jsonEncode(decksAtuais));
       await prefs.setString('ct_flashcards', jsonEncode(cardsAtuais));
+      if (logImportado.isNotEmpty) {
+        final logAtual = await ler('ct_flashcard_log');
+        await prefs.setString(
+          'ct_flashcard_log',
+          jsonEncode([...logAtual, ...logImportado]),
+        );
+      }
     } catch (e) {
       // Se a segunda gravação falhar, restaura o primeiro JSON para não
       // deixar decks e cards em estados diferentes.
@@ -834,6 +863,21 @@ class _TelaFlashcardsMobileState extends State<TelaFlashcardsMobile> {
           style: const TextStyle(fontSize: 16),
         ),
         actions: [
+          IconButton(
+            icon: const Icon(Icons.tune),
+            tooltip: 'Repetição espaçada (FSRS/SM-2)',
+            onPressed: () async {
+              await Navigator.push(
+                context,
+                MaterialPageRoute(
+                  builder: (_) => TelaConfiguracoesSrs(
+                    concursoId: widget.concurso['id']?.toString(),
+                  ),
+                ),
+              );
+              await _carregar();
+            },
+          ),
           IconButton(
             icon: const Icon(Icons.add_card_outlined),
             tooltip: 'Novo card',

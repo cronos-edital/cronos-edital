@@ -10,6 +10,7 @@ import 'servicos/android_focus_notification_gateway.dart';
 import 'servicos/focus_notification_gateway.dart';
 import 'servicos/sessao_foco_controller.dart';
 import 'servicos/sessao_foco_repository.dart';
+import 'srs/srs_config.dart';
 import 'telas/tela_inicial.dart';
 import 'theme_controller.dart';
 import 'widgets/sessao_foco_host.dart';
@@ -63,6 +64,7 @@ Future<void> _inicializarAplicacao() async {
     notificationGateway: createFocusNotificationGateway(),
   );
   await ThemeController.instance.carregar();
+  await SrsConfig.carregar(storage);
 }
 
 class CronosEditalApp extends StatefulWidget {
