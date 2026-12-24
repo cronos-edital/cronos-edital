@@ -8,6 +8,21 @@ O formato segue [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/) e o 
 
 Alterações ainda não publicadas.
 
+## [1.3.0] - 2026-12-24
+
+### Adicionado
+
+- Revisão espaçada com FSRS-6 (com SM-2 opcional), log de revisões e otimizador local.
+- Agenda integrada, eventos do concurso, exportação .ics e planejamento reverso.
+- Lembretes locais no Android e na web/PWA.
+- Caderno de erros com revisão FSRS e conversão em flashcard.
+- Desempenho por banca, matéria e assunto; metas diárias e semanais.
+- Integração com o AnkiDroid: estudar baralhos no AnkiDroid, com envio de imagens e áudio.
+- Importação de baralhos do Anki (.apkg/.colpkg, formatos novo e antigo): cloze, cards invertidos, subbaralhos, tags, suspensos, imagens, áudio e histórico de revisões.
+- Importação direta de baralhos do AnkiDroid instalado (texto e agendamento).
+- Exportação de baralhos para o Anki (.apkg) com agendamento, histórico e mídia.
+- Cards mostram formatação, imagens e áudio.
+
 ### Removido
 
 - Anúncios, Google Mobile Ads e consentimento UMP. A monetização passa a ser exclusivamente por assinatura.
