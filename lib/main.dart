@@ -10,6 +10,7 @@ import 'servicos/android_focus_notification_gateway.dart';
 import 'servicos/focus_notification_gateway.dart';
 import 'servicos/sessao_foco_controller.dart';
 import 'servicos/sessao_foco_repository.dart';
+import 'servicos/notificacoes/lembretes_service.dart';
 import 'srs/srs_config.dart';
 import 'telas/tela_inicial.dart';
 import 'theme_controller.dart';
@@ -65,7 +66,14 @@ Future<void> _inicializarAplicacao() async {
   );
   await ThemeController.instance.carregar();
   await SrsConfig.carregar(storage);
+  _lembretesHabilitados = true;
+  LembretesService.instancia.escutarAlteracoes();
+  unawaited(LembretesService.instancia.reagendar());
 }
+
+/// Só o app real (via `main`) agenda lembretes; testes que montam o widget
+/// direto não tocam no agendador da plataforma.
+bool _lembretesHabilitados = false;
 
 class CronosEditalApp extends StatefulWidget {
   const CronosEditalApp({super.key});
@@ -74,8 +82,30 @@ class CronosEditalApp extends StatefulWidget {
   State<CronosEditalApp> createState() => _CronosEditalAppState();
 }
 
-class _CronosEditalAppState extends State<CronosEditalApp> {
+class _CronosEditalAppState extends State<CronosEditalApp>
+    with WidgetsBindingObserver {
   final GlobalKey<NavigatorState> _navigatorKey = GlobalKey<NavigatorState>();
+
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addObserver(this);
+  }
+
+  @override
+  void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
+    super.dispose();
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    // Ao voltar para o app, recalcula os lembretes com os dados novos
+    // (revisões feitas, sessão registrada hoje etc.).
+    if (state == AppLifecycleState.resumed && _lembretesHabilitados) {
+      unawaited(LembretesService.instancia.reagendar());
+    }
+  }
 
   @override
   Widget build(BuildContext context) {

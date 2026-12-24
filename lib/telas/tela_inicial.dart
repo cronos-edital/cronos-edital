@@ -8,6 +8,7 @@ import '../servicos/recordes_pessoais_service.dart';
 import '../servicos/ranking_materias_service.dart';
 import '../servicos/ciclo_estudos_service.dart';
 import 'tela_agenda.dart';
+import 'tela_preferencias_notificacoes.dart';
 import 'tela_edital.dart' as edital_tela;
 import 'tela_cadastro_edital.dart' as cadastro_tela;
 import 'tela_materias_agrupadas.dart';
@@ -312,6 +313,16 @@ class _TelaInicialMobileState extends State<TelaInicialMobile> {
           ),
         ),
         actions: [
+          IconButton(
+            icon: const Icon(Icons.notifications_none),
+            tooltip: 'Notificações',
+            onPressed: () => Navigator.push(
+              context,
+              MaterialPageRoute(
+                builder: (context) => const TelaPreferenciasNotificacoes(),
+              ),
+            ),
+          ),
           IconButton(
             icon: const Icon(Icons.info_outline),
             tooltip: 'Sobre',
