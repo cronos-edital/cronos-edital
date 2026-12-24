@@ -22,6 +22,8 @@ import '../widgets/edital/vincular_materia_sheet.dart';
 import '../agenda/planejamento_reverso.dart';
 import '../widgets/agenda/planejamento_reverso_card.dart';
 import 'tela_agenda.dart';
+import 'tela_caderno_erros.dart';
+import 'tela_desempenho_banca.dart';
 
 class TelaEdital extends StatefulWidget {
   final Concurso concurso;
@@ -337,6 +339,16 @@ class _TelaEditalState extends State<TelaEdital> {
           abrirEventosDoConcurso(context, _concurso.toJson());
         } else if (value == 'agenda') {
           destino = const TelaAgenda();
+        } else if (value == 'desempenho') {
+          destino = TelaDesempenhoBanca(
+            concursoId: _concurso.id,
+            nomeConcurso: _concurso.nome,
+          );
+        } else if (value == 'erros') {
+          destino = TelaCadernoErros(
+            concursoId: _concurso.id,
+            nomeConcurso: _concurso.nome,
+          );
         }
         if (destino != null) {
           Navigator.push(context, MaterialPageRoute(builder: (_) => destino!));
@@ -393,6 +405,24 @@ class _TelaEditalState extends State<TelaEdital> {
           child: ListTile(
             leading: Icon(Icons.event_note_outlined),
             title: Text('Eventos e prazos'),
+            contentPadding: EdgeInsets.zero,
+            dense: true,
+          ),
+        ),
+        PopupMenuItem<String>(
+          value: 'desempenho',
+          child: ListTile(
+            leading: Icon(Icons.insights_outlined),
+            title: Text('Desempenho por banca'),
+            contentPadding: EdgeInsets.zero,
+            dense: true,
+          ),
+        ),
+        PopupMenuItem<String>(
+          value: 'erros',
+          child: ListTile(
+            leading: Icon(Icons.error_outline),
+            title: Text('Caderno de erros'),
             contentPadding: EdgeInsets.zero,
             dense: true,
           ),
