@@ -400,6 +400,9 @@ class AppStorage {
     'ct_flashcards',
     'ct_flashcard_log',
     'ct_revisoes',
+    'ct_eventos',
+    'ct_caderno_erros',
+    'ct_metas',
   };
 
   static const _tabelasPrincipais = <String>{

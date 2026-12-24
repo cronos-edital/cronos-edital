@@ -1,8 +1,11 @@
 import 'dart:convert';
 import 'package:flutter/material.dart';
 import '../db/app_storage.dart';
+import '../widgets/conteudo_flashcard.dart';
 import '../flashcards_srs.dart' as srs;
 import '../log_utils.dart';
+import '../srs/revlog.dart';
+import '../srs/srs_config.dart';
 
 class TelaEstudoFlashcards extends StatefulWidget {
   final String concursoId;
@@ -32,12 +35,37 @@ class _TelaEstudoFlashcardsState extends State<TelaEstudoFlashcards> {
     'easy': 0,
   };
   bool _houveMudanca = false;
+  DateTime _inicioCard = DateTime.now();
+
+  /// Algoritmo por baralho (`srsAlgoritmo`); ausente = configuração global.
+  Map<String, AlgoritmoSrs> _algoritmoPorDeck = {};
 
   @override
   void initState() {
     super.initState();
     _cards = List<Map<String, dynamic>>.from(widget.cards);
+    _carregarAlgoritmosDosBaralhos();
   }
+
+  Future<void> _carregarAlgoritmosDosBaralhos() async {
+    try {
+      final prefs = await AppStorage.getInstance();
+      final decks = jsonDecode(prefs.getString('ct_flashcard_decks') ?? '[]');
+      if (decks is! List) return;
+      final cfg = SrsConfig.atual.value;
+      final mapa = <String, AlgoritmoSrs>{
+        for (final d in decks.whereType<Map>())
+          if (d['id'] != null) d['id'].toString(): cfg.algoritmoParaDeck(d),
+      };
+      if (mounted) setState(() => _algoritmoPorDeck = mapa);
+    } catch (e) {
+      logErroTratado('TelaEstudoFlashcards._carregarAlgoritmos', e);
+    }
+  }
+
+  AlgoritmoSrs _algoritmoDo(Map card) =>
+      _algoritmoPorDeck[card['deckId']?.toString()] ??
+      SrsConfig.atual.value.algoritmo;
 
   Map<String, dynamic> get _cardAtual => _cards[_index];
   bool get _terminou => _index >= _cards.length;
@@ -57,9 +85,16 @@ class _TelaEstudoFlashcardsState extends State<TelaEstudoFlashcards> {
 
   Future<void> _responder(String qualidade) async {
     final card = _cardAtual;
-    final novoSrs = srs.reviewSrs(card, qualidade);
+    final agora = DateTime.now();
+    final cardAntes = Map<String, dynamic>.from(card);
+    final novoSrs = srs.reviewSrs(
+      card,
+      qualidade,
+      algoritmo: _algoritmoDo(card),
+      agora: agora,
+    );
     card['srs'] = novoSrs;
-    card['updatedAt'] = DateTime.now().toIso8601String();
+    card['updatedAt'] = agora.toIso8601String();
     _houveMudanca = true;
 
     final tipo = (card['type'] ?? 'flip').toString();
@@ -68,16 +103,15 @@ class _TelaEstudoFlashcardsState extends State<TelaEstudoFlashcards> {
               _normalizarResposta(card['answer']?.toString())
         : qualidade != 'again';
 
-    final entradaLog = {
-      'id': 'fclog_${DateTime.now().microsecondsSinceEpoch}',
-      'concursoId': widget.concursoId,
-      'deckId': card['deckId'],
-      'cardId': card['id'],
-      'quality': qualidade,
-      'correct': correto,
-      'data': DateTime.now().toIso8601String().substring(0, 10),
-      'createdAt': DateTime.now().toIso8601String(),
-    };
+    final entradaLog = montarEntradaLog(
+      concursoId: widget.concursoId,
+      cardAntes: cardAntes,
+      srsDepois: novoSrs,
+      quality: qualidade,
+      correto: correto,
+      agora: agora,
+      duracaoMs: agora.difference(_inicioCard).inMilliseconds,
+    );
 
     await _persistirCardELog(card, entradaLog);
 
@@ -87,6 +121,7 @@ class _TelaEstudoFlashcardsState extends State<TelaEstudoFlashcards> {
       _revelado = false;
       _opcaoSelecionada = null;
     });
+    _inicioCard = DateTime.now();
   }
 
   String _normalizarResposta(String? valor) =>
@@ -261,8 +296,6 @@ class _TelaEstudoFlashcardsState extends State<TelaEstudoFlashcards> {
     final card = _cardAtual;
     final tipo = (card['type'] ?? 'flip').toString();
     final progresso = _index / _cards.length;
-    final frente = srs.htmlParaTexto(card['front']?.toString());
-
     return Column(
       children: [
         Padding(
@@ -318,10 +351,9 @@ class _TelaEstudoFlashcardsState extends State<TelaEstudoFlashcards> {
                       border: Border.all(color: const Color(0xFF2B2F3B)),
                     ),
                     child: Center(
-                      child: Text(
-                        frente.isEmpty ? '(sem conteúdo)' : frente,
-                        textAlign: TextAlign.center,
-                        style: const TextStyle(
+                      child: ConteudoFlashcard(
+                        card['front']?.toString(),
+                        estilo: const TextStyle(
                           color: Colors.white,
                           fontSize: 18,
                         ),
@@ -365,7 +397,6 @@ class _TelaEstudoFlashcardsState extends State<TelaEstudoFlashcards> {
         ),
       ];
     }
-    final verso = srs.htmlParaTexto(card['back']?.toString());
     return [
       const SizedBox(height: 16),
       Container(
@@ -378,10 +409,9 @@ class _TelaEstudoFlashcardsState extends State<TelaEstudoFlashcards> {
             color: const Color(0xFF7c8cf8).withValues(alpha: 0.4),
           ),
         ),
-        child: Text(
-          verso.isEmpty ? '(sem conteúdo)' : verso,
-          textAlign: TextAlign.center,
-          style: const TextStyle(color: Colors.white70, fontSize: 15),
+        child: ConteudoFlashcard(
+          card['back']?.toString(),
+          estilo: const TextStyle(color: Colors.white70, fontSize: 15),
         ),
       ),
     ];
@@ -554,7 +584,11 @@ class _TelaEstudoFlashcardsState extends State<TelaEstudoFlashcards> {
   }
 
   Widget _botaoQualidade(String rotulo, String valor, Color cor) {
-    final intervaloPrevisto = srs.reviewSrs(_cardAtual, valor)['interval'];
+    final previsao = srs.previsaoIntervalo(
+      _cardAtual,
+      valor,
+      algoritmo: _algoritmoDo(_cardAtual),
+    );
     return Expanded(
       child: Column(
         children: [
@@ -577,9 +611,7 @@ class _TelaEstudoFlashcardsState extends State<TelaEstudoFlashcards> {
           ),
           const SizedBox(height: 4),
           Text(
-            srs.formatarIntervalo(
-              intervaloPrevisto is num ? intervaloPrevisto : 0,
-            ),
+            previsao,
             style: TextStyle(fontSize: 9, color: cor.withValues(alpha: 0.7)),
           ),
         ],

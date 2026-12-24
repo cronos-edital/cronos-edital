@@ -1,15 +1,25 @@
 import 'dart:convert';
-import 'dart:io';
 import 'package:file_selector/file_selector.dart';
 import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
 import '../db/app_storage.dart';
 import '../flashcards_srs.dart' as srs;
-import '../anki_import.dart';
+import '../anki/apkg_export.dart';
+import '../servicos/compartilhar_arquivo.dart';
+import '../anki/apkg_import.dart';
+import '../anki/apkg_leitor.dart' show LimitesApkg, RevisaoAnki;
+import '../anki/importador_anki.dart';
+import '../ankidroid/importar_do_ankidroid.dart';
 import 'tela_estudo_flashcards.dart';
 import 'tela_novo_flashcard.dart';
 import 'tela_gerenciar_flashcards.dart';
 import '../log_utils.dart';
+import '../srs/revlog.dart';
+import '../srs/srs_config.dart';
+import 'tela_configuracoes_srs.dart';
+import '../ankidroid/ankidroid_gateway.dart';
+import '../ankidroid/ankidroid_sync_service.dart';
+import 'tela_revisao_ankidroid.dart';
 
 class _DeckNode {
   final Map<String, dynamic> deck;
@@ -22,6 +32,8 @@ class _DeckNode {
 
   String get id => deck['id'].toString();
   String get nome => (deck['nome'] ?? deck['name'] ?? 'Baralho').toString();
+  bool get noAnkiDroid => AnkiDroidSyncService.deckNoAnkiDroid(deck);
+  int? get ankiDeckId => (deck['ankidroidDeckId'] as num?)?.toInt();
 }
 
 class TelaFlashcardsMobile extends StatefulWidget {
@@ -39,11 +51,151 @@ class _TelaFlashcardsMobileState extends State<TelaFlashcardsMobile> {
   List<Map<String, dynamic>> _cards = [];
   List<_DeckNode> _arvore = [];
   srs.FlashcardStats? _stats;
+  AnkiDroidSyncService? _anki;
+  AnkiDroidStatus _ankiStatus = AnkiDroidStatus.indisponivel;
+  Map<String, AnkiDroidContagem> _ankiContagens = const {};
 
   @override
   void initState() {
     super.initState();
-    _carregar();
+    AnkiDroidSyncService.alteracoes.addListener(_ankiMudou);
+    _carregar(sincronizarAnki: true);
+  }
+
+  @override
+  void dispose() {
+    AnkiDroidSyncService.alteracoes.removeListener(_ankiMudou);
+    super.dispose();
+  }
+
+  void _ankiMudou() {
+    if (mounted) _atualizarAnki();
+  }
+
+  Future<AnkiDroidSyncService> _servicoAnki() async =>
+      _anki ??= AnkiDroidSyncService(storage: await AppStorage.getInstance());
+
+  Future<void> _atualizarAnki() async {
+    final s = await _servicoAnki();
+    final st = await s.status();
+    final c = await s.contagens(_decks);
+    if (!mounted) return;
+    setState(() {
+      _ankiStatus = st;
+      _ankiContagens = c;
+    });
+  }
+
+  /// Envia pendentes ao AnkiDroid sem travar a tela.
+  Future<void> _sincronizarAnki() async {
+    if (!_decks.any(AnkiDroidSyncService.deckNoAnkiDroid)) return;
+    try {
+      final s = await _servicoAnki();
+      final r = await s.sincronizar();
+      if (r.enviados > 0 || r.vinculados > 0) await _carregar();
+    } catch (e) {
+      logErroTratado('TelaFlashcardsMobile._sincronizarAnki', e);
+    }
+  }
+
+  Future<void> _moverParaAnkiDroid(_DeckNode node) async {
+    final ok = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: const Text('Estudar no AnkiDroid'),
+        content: Text(
+          'Os cards de "${node.nome}"${node.filhos.isEmpty ? '' : ' e dos sub-baralhos'} '
+          'serão enviados ao AnkiDroid, que passa a agendar as revisões.\n\n'
+          'Cards novos neste baralho (inclusive do caderno de erros) também vão '
+          'para lá. Você pode revisar pelo AnkiDroid ou por aqui.',
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(ctx, false),
+            child: const Text('Cancelar'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.pop(ctx, true),
+            child: const Text('Enviar'),
+          ),
+        ],
+      ),
+    );
+    if (ok != true || !mounted) return;
+    final messenger = ScaffoldMessenger.of(context);
+    messenger.showSnackBar(
+      const SnackBar(content: Text('Enviando ao AnkiDroid…')),
+    );
+    String msg;
+    try {
+      final r = await (await _servicoAnki()).moverParaAnkiDroid(node.id);
+      msg = r.resumo;
+    } on AnkiDroidException catch (e) {
+      msg = e.codigo == 'not_installed'
+          ? 'Instale o AnkiDroid neste aparelho para usar a integração.'
+          : e.semPermissao
+          ? 'Sem permissão para acessar o AnkiDroid. Autorize o Cronos Edital '
+                'e confira, no AnkiDroid, Configurações › Avançado › '
+                '"Habilitar acesso de outros apps" (AnkiDroid API).'
+          : 'O AnkiDroid não respondeu: ${e.mensagem}';
+    }
+    await _carregar();
+    messenger
+      ..hideCurrentSnackBar()
+      ..showSnackBar(
+        SnackBar(content: Text(msg), duration: const Duration(seconds: 6)),
+      );
+  }
+
+  Future<void> _voltarParaApp(_DeckNode node) async {
+    final ok = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: const Text('Voltar a estudar no app'),
+        content: const Text(
+          'Os cards voltam ao agendamento que tinham no Cronos Edital antes de '
+          'ir para o AnkiDroid. O progresso feito no AnkiDroid não é trazido '
+          '(o AnkiDroid não compartilha o histórico com outros apps).\n\n'
+          'Nada é apagado no AnkiDroid.',
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(ctx, false),
+            child: const Text('Cancelar'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.pop(ctx, true),
+            child: const Text('Voltar ao app'),
+          ),
+        ],
+      ),
+    );
+    if (ok != true) return;
+    await (await _servicoAnki()).voltarParaApp(node.id);
+    await _carregar();
+  }
+
+  Future<void> _revisarNoAnkiDroid(_DeckNode node) async {
+    final id = node.ankiDeckId;
+    if (id == null) {
+      await _sincronizarAnki();
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+            content: Text('Baralho ainda não chegou ao AnkiDroid.'),
+          ),
+        );
+      }
+      return;
+    }
+    await Navigator.push(
+      context,
+      MaterialPageRoute(
+        builder: (_) =>
+            TelaRevisaoAnkiDroid(ankiDeckId: id, nomeBaralho: node.nome),
+      ),
+    );
+    await _atualizarAnki();
   }
 
   Future<List<Map<String, dynamic>>> _lerLista(
@@ -68,7 +220,7 @@ class _TelaFlashcardsMobileState extends State<TelaFlashcardsMobile> {
     return [];
   }
 
-  Future<void> _carregar() async {
+  Future<void> _carregar({bool sincronizarAnki = false}) async {
     setState(() => _carregando = true);
     final prefs = await AppStorage.getInstance();
     final idConcurso = widget.concurso['id'].toString();
@@ -94,6 +246,8 @@ class _TelaFlashcardsMobileState extends State<TelaFlashcardsMobile> {
       _stats = srs.calcStats(cards, decks, log);
       _carregando = false;
     });
+    await _atualizarAnki();
+    if (sincronizarAnki) await _sincronizarAnki();
   }
 
   List<_DeckNode> _construirArvore(
@@ -180,7 +334,7 @@ class _TelaFlashcardsMobileState extends State<TelaFlashcardsMobile> {
         ),
       ),
     );
-    if (resultado == true) await _carregar();
+    if (resultado == true) await _carregar(sincronizarAnki: true);
   }
 
   Future<void> _abrirGerenciarBaralho(_DeckNode node) async {
@@ -204,6 +358,9 @@ class _TelaFlashcardsMobileState extends State<TelaFlashcardsMobile> {
         .where(
           (c) => c['suspended'] != true,
         ) // cards suspensos nunca entram numa sessão de estudo
+        .where(
+          (c) => c['estudoExterno'] == null,
+        ) // baralhos no AnkiDroid são revisados por lá
         .where((c) {
           if (escopo == 'all') return true;
           if (escopo == 'new') {
@@ -251,7 +408,7 @@ class _TelaFlashcardsMobileState extends State<TelaFlashcardsMobile> {
       ),
     );
     if (resultado == true) {
-      await _carregar();
+      await _carregar(sincronizarAnki: true);
     }
   }
 
@@ -278,12 +435,21 @@ class _TelaFlashcardsMobileState extends State<TelaFlashcardsMobile> {
             ),
             ListTile(
               leading: const Icon(Icons.school_outlined),
-              title: const Text('Importar do Anki (.apkg ou .zip)'),
+              title: const Text('Importar do Anki (.apkg, .colpkg ou .zip)'),
               subtitle: const Text(
                 'Exportado pelo Anki Desktop/AnkiDroid — se .apkg não aparecer no seletor, renomeie para .zip',
               ),
               onTap: () => Navigator.pop(context, 'apkg'),
             ),
+            if (_ankiStatus.suportado)
+              ListTile(
+                leading: const Icon(Icons.phone_android),
+                title: const Text('Importar do AnkiDroid'),
+                subtitle: const Text(
+                  'Direto do AnkiDroid instalado: escolha um baralho (texto, tags e agendamento; sem imagens/áudio)',
+                ),
+                onTap: () => Navigator.pop(context, 'ankidroid'),
+              ),
           ],
         ),
       ),
@@ -291,6 +457,7 @@ class _TelaFlashcardsMobileState extends State<TelaFlashcardsMobile> {
     if (opcao == 'json') await _importarArquivo(tipo: 'json');
     if (opcao == 'csv') await _importarArquivo(tipo: 'csv');
     if (opcao == 'apkg') await _importarApkg();
+    if (opcao == 'ankidroid') await _importarDoAnkiDroid();
   }
 
   Future<void> _importarArquivo({required String tipo}) async {
@@ -342,7 +509,7 @@ class _TelaFlashcardsMobileState extends State<TelaFlashcardsMobile> {
       if (confirmar != true) return;
 
       await _salvarImportacao(porBaralho);
-      await _carregar();
+      await _carregar(sincronizarAnki: true);
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
@@ -369,81 +536,143 @@ class _TelaFlashcardsMobileState extends State<TelaFlashcardsMobile> {
     );
   }
 
-  Future<void> _importarApkg() async {
-    var dialogAberto = false;
+  /// Exporta o baralho (com subbaralhos, agendamento, histórico e mídia)
+  /// num .apkg que o Anki desktop, AnkiDroid e AnkiMobile importam.
+  Future<void> _exportarApkg(_DeckNode node) async {
+    final ids = <String>{};
+    void coletar(_DeckNode n) {
+      ids.add(n.id);
+      n.filhos.forEach(coletar);
+    }
+
+    coletar(node);
+    final cards = _cards
+        .where((c) => ids.contains(c['deckId']?.toString()))
+        .toList();
+    if (cards.isEmpty) {
+      _mostrarErro('Esse baralho não tem cards para exportar.');
+      return;
+    }
     try {
-      // O file_selector Android carrega o arquivo inteiro em
-      // FileResponse.bytes ao abrir o seletor. Para arquivos grandes isso
-      // pode causar OOM antes da validação. O file_picker retorna o caminho
-      // do arquivo para leitura controlada após a seleção.
-      final arquivoSelecionado = await FilePicker.pickFile();
-      if (arquivoSelecionado == null) return;
-      final caminhoArquivo = arquivoSelecionado.path;
-      if (caminhoArquivo == null || caminhoArquivo.isEmpty) {
-        throw const FormatException(
-          'Não foi possível acessar o arquivo selecionado sem carregá-lo em memória.',
-        );
-      }
-
-      final arquivo = File(caminhoArquivo);
-      final tamanhoArquivo = await arquivo.length();
-      if (tamanhoArquivo > LimitesApkg.tamanhoMaximoArquivo) {
-        _mostrarErro('O arquivo .apkg excede o limite de 100 MB.');
-        return;
-      }
-
-      // Não checamos a extensão do nome do arquivo aqui: em alguns
-      // gerenciadores de arquivo do Android, o nome devolvido pelo
-      // seletor não preserva a extensão de forma confiável. Deixamos o
-      // próprio leitor de zip (lerApkg) validar o conteúdo — se não for
-      // um zip válido do Anki, o erro aparece lá embaixo, no catch.
-
-      if (mounted) {
-        showDialog(
-          context: context,
-          barrierDismissible: false,
-          builder: (context) => const AlertDialog(
-            content: Row(
-              children: [
-                CircularProgressIndicator(),
-                SizedBox(width: 16),
-                Text('Lendo o .apkg...'),
-              ],
-            ),
+      final prefs = await AppStorage.getInstance();
+      final idsCards = {for (final c in cards) c['id']?.toString()};
+      final log = (await _lerLista(
+        prefs,
+        'ct_flashcard_log',
+      )).where((l) => idsCards.contains(l['cardId']?.toString())).toList();
+      final bytes = await ExportadorAnki().exportar(
+        decks: _decks,
+        cards: cards,
+        log: log,
+        nomeConcurso: (widget.concurso['nome'] ?? 'Concurso').toString(),
+      );
+      final nome =
+          '${node.nome.replaceAll(RegExp(r'[^\w\-À-ÿ ]'), '').trim().replaceAll(' ', '_')}.apkg';
+      final ok = await entregarBytesGerados(
+        nome: nome.length > 5 ? nome : 'cronos_edital.apkg',
+        bytes: bytes,
+        mimeType: 'application/apkg',
+        assunto: 'Baralho ${node.nome} (Cronos Edital)',
+      );
+      if (ok && mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text('${cards.length} card(s) exportado(s) para o Anki.'),
           ),
         );
-        dialogAberto = true;
       }
+    } catch (e) {
+      logErroTratado('TelaFlashcardsMobile._exportarApkg', e);
+      _mostrarErro('Não foi possível exportar o baralho: $e');
+    }
+  }
 
-      final bytes = await arquivo.readAsBytes();
-      ResultadoApkg resultado;
-      try {
-        resultado = await lerApkg(bytes, nomeArquivo: arquivoSelecionado.name);
-      } finally {
-        if (mounted && dialogAberto && Navigator.canPop(context)) {
-          Navigator.pop(context); // fecha o "Lendo..."
-          dialogAberto = false;
-        }
-      }
-
-      final totalCards = resultado.porBaralho.values.fold<int>(
-        0,
-        (acc, l) => acc + l.length,
-      );
-      if (totalCards == 0) {
-        _mostrarErro(resultado.aviso ?? 'Nenhum card encontrado nesse .apkg.');
+  /// Importa um baralho direto do AnkiDroid instalado (API de conteúdo).
+  Future<void> _importarDoAnkiDroid() async {
+    final servico = await _servicoAnki();
+    final gw = servico.gateway;
+    try {
+      var st = await gw.status();
+      if (!st.instalado) {
+        _mostrarErro('Instale o AnkiDroid neste aparelho para importar dele.');
         return;
       }
-
+      if (!st.permissao && !await gw.pedirPermissao()) {
+        _mostrarErro(
+          'Sem permissão para ler o AnkiDroid. Autorize o Cronos Edital e '
+          'confira, no AnkiDroid, Configurações › Avançado › "Habilitar '
+          'acesso de outros apps" (AnkiDroid API).',
+        );
+        return;
+      }
+      final baralhos = baralhosImportaveis([
+        for (final (id, nome) in await gw.listarBaralhos())
+          BaralhoAnkiDroid(id, nome),
+      ]);
+      if (!mounted) return;
+      if (baralhos.isEmpty) {
+        _mostrarErro('Nenhum baralho encontrado no AnkiDroid.');
+        return;
+      }
+      final escolhido = await showDialog<BaralhoAnkiDroid>(
+        context: context,
+        builder: (ctx) => SimpleDialog(
+          title: const Text('Baralho do AnkiDroid'),
+          children: [
+            for (final b in baralhos)
+              SimpleDialogOption(
+                onPressed: () => Navigator.pop(ctx, b),
+                child: Padding(
+                  padding: EdgeInsets.only(left: 16.0 * b.nivel),
+                  child: Text(b.caminho.last),
+                ),
+              ),
+          ],
+        ),
+      );
+      if (escolhido == null || !mounted) return;
+      showDialog(
+        context: context,
+        barrierDismissible: false,
+        builder: (context) => const AlertDialog(
+          content: Row(
+            children: [
+              CircularProgressIndicator(),
+              SizedBox(width: 16),
+              Expanded(child: Text('Lendo o baralho no AnkiDroid...')),
+            ],
+          ),
+        ),
+      );
+      ImportacaoAnki resultado;
+      final importador = ImportadorAnki(
+        storage: await AppStorage.getInstance(),
+      );
+      try {
+        final raw = await gw.lerBaralho(escolhido.id);
+        resultado = importador.prepararColecao(
+          colecaoDoAnkiDroid(raw),
+          concursoId: widget.concurso['id'].toString(),
+          nomePadrao: escolhido.caminho.last,
+        );
+      } finally {
+        if (mounted) Navigator.of(context).pop();
+      }
+      if (resultado.cardsNovos.isEmpty) {
+        _mostrarErro(
+          resultado.duplicados > 0
+              ? 'Todos os ${resultado.duplicados} card(s) desse baralho já foram importados.'
+              : 'Nenhum card com conteúdo foi encontrado nesse baralho.',
+        );
+        return;
+      }
       if (!mounted) return;
       final confirmar = await showDialog<bool>(
         context: context,
         builder: (context) => AlertDialog(
-          title: const Text('Confirmar importação do Anki'),
-          content: Text(
-            '$totalCards card(s) encontrados em "${arquivoSelecionado.name}".\n\n'
-            'Áudios e imagens do Anki não são suportados — apenas o texto de cada card é importado. '
-            'Todos entram como cards novos, com a repetição espaçada zerada (não trazemos o histórico de revisões do Anki).',
+          title: const Text('Importar do AnkiDroid'),
+          content: SingleChildScrollView(
+            child: Text(resumoImportacaoAnki(resultado, escolhido.nome)),
           ),
           actions: [
             TextButton(
@@ -458,30 +687,125 @@ class _TelaFlashcardsMobileState extends State<TelaFlashcardsMobile> {
         ),
       );
       if (confirmar != true) return;
-
-      await _salvarImportacao(resultado.porBaralho);
+      await importador.gravar(resultado);
       await _carregar();
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
             content: Text(
-              '$totalCards card(s) importado(s) do Anki com sucesso!',
+              '${resultado.cardsNovos.length} card(s) importado(s) do AnkiDroid.',
+            ),
+          ),
+        );
+      }
+    } on AnkiDroidException catch (e) {
+      logErroTratado('TelaFlashcardsMobile._importarDoAnkiDroid', e);
+      _mostrarErro(
+        e.semPermissao
+            ? 'O AnkiDroid negou o acesso. Ative "Habilitar acesso de outros apps" nas configurações avançadas dele.'
+            : 'O AnkiDroid não respondeu: ${e.mensagem}',
+      );
+    } catch (e) {
+      logErroTratado('TelaFlashcardsMobile._importarDoAnkiDroid', e);
+      _mostrarErro('Erro ao importar do AnkiDroid: $e');
+    }
+  }
+
+  Future<void> _importarApkg() async {
+    var dialogAberto = false;
+    void fecharDialogo() {
+      if (mounted && dialogAberto && Navigator.canPop(context)) {
+        Navigator.pop(context);
+      }
+      dialogAberto = false;
+    }
+
+    try {
+      // file_picker devolve um handle (Android: caminho; web: blob) e só lê
+      // os bytes depois da checagem de tamanho — evita OOM com pacotes grandes.
+      final arquivo = await FilePicker.pickFile();
+      if (arquivo == null) return;
+      final tamanho = await arquivo.length();
+      if (tamanho != null && tamanho > LimitesApkg.tamanhoMaximoArquivo) {
+        _mostrarErro('O arquivo do Anki excede o limite de 300 MB.');
+        return;
+      }
+      if (mounted) {
+        showDialog(
+          context: context,
+          barrierDismissible: false,
+          builder: (context) => const AlertDialog(
+            content: Row(
+              children: [
+                CircularProgressIndicator(),
+                SizedBox(width: 16),
+                Expanded(child: Text('Lendo o pacote do Anki...')),
+              ],
+            ),
+          ),
+        );
+        dialogAberto = true;
+      }
+      final storage = await AppStorage.getInstance();
+      final importador = ImportadorAnki(storage: storage);
+      ImportacaoAnki resultado;
+      try {
+        final bytes = await arquivo.readAsBytes();
+        resultado = await importador.preparar(
+          bytes,
+          concursoId: widget.concurso['id'].toString(),
+          nomeArquivo: arquivo.name,
+        );
+      } finally {
+        fecharDialogo();
+      }
+
+      if (resultado.cardsNovos.isEmpty) {
+        _mostrarErro(
+          resultado.duplicados > 0
+              ? 'Todos os ${resultado.duplicados} card(s) deste pacote já foram importados.'
+              : 'Nenhum card com conteúdo foi encontrado nesse pacote.',
+        );
+        return;
+      }
+      if (!mounted) return;
+      final confirmar = await showDialog<bool>(
+        context: context,
+        builder: (context) => AlertDialog(
+          title: const Text('Importar do Anki'),
+          content: SingleChildScrollView(
+            child: Text(resumoImportacaoAnki(resultado, arquivo.name)),
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(context, false),
+              child: const Text('Cancelar'),
+            ),
+            ElevatedButton(
+              onPressed: () => Navigator.pop(context, true),
+              child: const Text('Importar'),
+            ),
+          ],
+        ),
+      );
+      if (confirmar != true) return;
+      await importador.gravar(resultado);
+      await _carregar(sincronizarAnki: true);
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text(
+              '${resultado.cardsNovos.length} card(s) importado(s) do Anki.',
             ),
           ),
         );
       }
     } catch (e) {
-      // Usuário já vê a mensagem de erro via `_mostrarErro`; loga também
-      // para investigar falhas recorrentes na importação de .apkg.
       logErroTratado('TelaFlashcardsMobile._importarApkg', e);
-      if (mounted && dialogAberto && Navigator.canPop(context)) {
-        Navigator.pop(context);
-        dialogAberto = false;
-      }
-      final mensagem = e is FormatException
-          ? e.message
-          : 'Erro ao importar .apkg: $e';
-      _mostrarErro(mensagem);
+      fecharDialogo();
+      _mostrarErro(
+        e is FormatException ? e.message : 'Erro ao importar do Anki: $e',
+      );
     }
   }
 
@@ -587,8 +911,9 @@ class _TelaFlashcardsMobileState extends State<TelaFlashcardsMobile> {
   }
 
   Future<void> _salvarImportacao(
-    Map<String, List<Map<String, String>>> porBaralho,
-  ) async {
+    Map<String, List<Map<String, String>>> porBaralho, {
+    Map<String, List<RevisaoAnki>> revlogAnki = const {},
+  }) async {
     final prefs = await AppStorage.getInstance();
     final idConcurso = widget.concurso['id'].toString();
 
@@ -608,6 +933,7 @@ class _TelaFlashcardsMobileState extends State<TelaFlashcardsMobile> {
 
     final decksAtuais = await ler('ct_flashcard_decks');
     final cardsAtuais = await ler('ct_flashcards');
+    final logImportado = <Map<String, dynamic>>[];
 
     int contadorDeck = 0;
     int contadorCard = 0;
@@ -626,7 +952,7 @@ class _TelaFlashcardsMobileState extends State<TelaFlashcardsMobile> {
 
       for (final card in entry.value) {
         contadorCard += 1;
-        cardsAtuais.add({
+        final novo = <String, dynamic>{
           'id': 'card_${agora.microsecondsSinceEpoch}_$contadorCard',
           'concursoId': idConcurso,
           'deckId': deckId,
@@ -635,7 +961,21 @@ class _TelaFlashcardsMobileState extends State<TelaFlashcardsMobile> {
           'back': card['back'],
           'createdAt': agora.toIso8601String(),
           'srs': srs.initSrs(),
-        });
+        };
+        final historico = revlogAnki[card['ankiCid']];
+        if (historico != null && historico.isNotEmpty) {
+          final aplicado = aplicarHistoricoImportado(
+            card: novo,
+            historico: [
+              for (final h in historico) (rating: h.rating, quando: h.quando),
+            ],
+            config: SrsConfig.atual.value,
+            concursoId: idConcurso,
+          );
+          novo['srs'] = aplicado.srs;
+          logImportado.addAll(aplicado.log);
+        }
+        cardsAtuais.add(novo);
       }
     }
 
@@ -644,6 +984,13 @@ class _TelaFlashcardsMobileState extends State<TelaFlashcardsMobile> {
     try {
       await prefs.setString('ct_flashcard_decks', jsonEncode(decksAtuais));
       await prefs.setString('ct_flashcards', jsonEncode(cardsAtuais));
+      if (logImportado.isNotEmpty) {
+        final logAtual = await ler('ct_flashcard_log');
+        await prefs.setString(
+          'ct_flashcard_log',
+          jsonEncode([...logAtual, ...logImportado]),
+        );
+      }
     } catch (e) {
       // Se a segunda gravação falhar, restaura o primeiro JSON para não
       // deixar decks e cards em estados diferentes.
@@ -754,10 +1101,17 @@ class _TelaFlashcardsMobileState extends State<TelaFlashcardsMobile> {
   }
 
   Widget _trailingBaralho(_DeckNode node, String tooltipEstudar) {
+    final integracao = _ankiStatus.suportado;
     return Row(
       mainAxisSize: MainAxisSize.min,
       children: [
-        if (node.cardsTotal > 0)
+        if (node.noAnkiDroid)
+          IconButton(
+            icon: const Icon(Icons.play_circle_fill, color: Color(0xFF2980b9)),
+            tooltip: 'Revisar (agendado pelo AnkiDroid)',
+            onPressed: () => _revisarNoAnkiDroid(node),
+          )
+        else if (node.cardsTotal > 0)
           IconButton(
             icon: const Icon(Icons.play_circle_fill, color: Color(0xFF27ae60)),
             tooltip: tooltipEstudar,
@@ -768,18 +1122,65 @@ class _TelaFlashcardsMobileState extends State<TelaFlashcardsMobile> {
           onSelected: (opcao) {
             if (opcao == 'novo_card') _abrirNovoCard(deckIdInicial: node.id);
             if (opcao == 'gerenciar') _abrirGerenciarBaralho(node);
+            if (opcao == 'para_ankidroid') _moverParaAnkiDroid(node);
+            if (opcao == 'para_app') _voltarParaApp(node);
+            if (opcao == 'exportar_apkg') _exportarApkg(node);
+            if (opcao == 'abrir_ankidroid') {
+              _servicoAnki().then((s) => s.gateway.abrirAnkiDroid());
+            }
           },
-          itemBuilder: (context) => const [
-            PopupMenuItem(
+          itemBuilder: (context) => [
+            const PopupMenuItem(
               value: 'novo_card',
               child: Text('Novo card neste baralho'),
             ),
-            PopupMenuItem(value: 'gerenciar', child: Text('Gerenciar cards')),
+            const PopupMenuItem(
+              value: 'gerenciar',
+              child: Text('Gerenciar cards'),
+            ),
+            if (node.cardsTotal > 0)
+              const PopupMenuItem(
+                value: 'exportar_apkg',
+                child: Text('Exportar para o Anki (.apkg)'),
+              ),
+            if (integracao && !node.noAnkiDroid)
+              const PopupMenuItem(
+                value: 'para_ankidroid',
+                child: Text('Estudar no AnkiDroid'),
+              ),
+            if (node.noAnkiDroid) ...[
+              const PopupMenuItem(
+                value: 'abrir_ankidroid',
+                child: Text('Abrir o AnkiDroid'),
+              ),
+              const PopupMenuItem(
+                value: 'para_app',
+                child: Text('Voltar a estudar no app'),
+              ),
+            ],
           ],
         ),
       ],
     );
   }
+
+  String _subtitulo(_DeckNode node) {
+    if (!node.noAnkiDroid) {
+      return '${node.cardsTotal} card(s) • ${node.cardsPendentes} pendente(s)';
+    }
+    final c = _ankiContagens[node.id];
+    final hoje = c == null
+        ? (_ankiStatus.pronto ? '' : ' • AnkiDroid indisponível')
+        : ' • hoje: ${c.novos} novo(s), ${c.aprendendo} aprendendo, ${c.revisao} revisão';
+    return 'No AnkiDroid • ${node.cardsTotal} card(s)$hoje';
+  }
+
+  Widget? _iconeModo(_DeckNode node) => node.noAnkiDroid
+      ? const Tooltip(
+          message: 'Estudado no AnkiDroid',
+          child: Icon(Icons.sync_alt, size: 16, color: Color(0xFF2980b9)),
+        )
+      : null;
 
   Widget _construirNo(_DeckNode node, {int profundidade = 0}) {
     final temFilhos = node.filhos.isNotEmpty;
@@ -789,14 +1190,21 @@ class _TelaFlashcardsMobileState extends State<TelaFlashcardsMobile> {
         temFilhos ? Icons.folder_outlined : Icons.style_outlined,
         size: 20,
       ),
-      title: Text(
-        node.nome,
-        style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w600),
+      title: Row(
+        children: [
+          Flexible(
+            child: Text(
+              node.nome,
+              style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w600),
+            ),
+          ),
+          if (_iconeModo(node) case final icone?) ...[
+            const SizedBox(width: 6),
+            icone,
+          ],
+        ],
       ),
-      subtitle: Text(
-        '${node.cardsTotal} card(s) • ${node.cardsPendentes} pendente(s)',
-        style: const TextStyle(fontSize: 11),
-      ),
+      subtitle: Text(_subtitulo(node), style: const TextStyle(fontSize: 11)),
       trailing: _trailingBaralho(node, 'Estudar este baralho'),
     );
 
@@ -805,14 +1213,21 @@ class _TelaFlashcardsMobileState extends State<TelaFlashcardsMobile> {
     return ExpansionTile(
       tilePadding: EdgeInsets.only(left: 16.0 + profundidade * 16, right: 8),
       leading: const Icon(Icons.folder_outlined, size: 20),
-      title: Text(
-        node.nome,
-        style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w600),
+      title: Row(
+        children: [
+          Flexible(
+            child: Text(
+              node.nome,
+              style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w600),
+            ),
+          ),
+          if (_iconeModo(node) case final icone?) ...[
+            const SizedBox(width: 6),
+            icone,
+          ],
+        ],
       ),
-      subtitle: Text(
-        '${node.cardsTotal} card(s) • ${node.cardsPendentes} pendente(s)',
-        style: const TextStyle(fontSize: 11),
-      ),
+      subtitle: Text(_subtitulo(node), style: const TextStyle(fontSize: 11)),
       trailing: _trailingBaralho(
         node,
         'Estudar este baralho (com sub-baralhos)',
@@ -834,6 +1249,21 @@ class _TelaFlashcardsMobileState extends State<TelaFlashcardsMobile> {
           style: const TextStyle(fontSize: 16),
         ),
         actions: [
+          IconButton(
+            icon: const Icon(Icons.tune),
+            tooltip: 'Repetição espaçada (FSRS/SM-2)',
+            onPressed: () async {
+              await Navigator.push(
+                context,
+                MaterialPageRoute(
+                  builder: (_) => TelaConfiguracoesSrs(
+                    concursoId: widget.concurso['id']?.toString(),
+                  ),
+                ),
+              );
+              await _carregar();
+            },
+          ),
           IconButton(
             icon: const Icon(Icons.add_card_outlined),
             tooltip: 'Novo card',

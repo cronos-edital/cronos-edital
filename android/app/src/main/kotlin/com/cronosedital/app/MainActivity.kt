@@ -5,9 +5,12 @@ import android.content.Intent
 import android.content.pm.PackageManager
 import android.os.Build
 import android.provider.Settings
+import com.cronosedital.app.ankidroid.AnkiDroidBridge
 import com.cronosedital.app.focus.FocusNotificationManager
 import com.cronosedital.app.focus.FocusSessionSnapshot
 import com.cronosedital.app.focus.FocusSessionStore
+import com.cronosedital.app.reminders.Reminder
+import com.cronosedital.app.reminders.ReminderScheduler
 import io.flutter.embedding.android.FlutterActivity
 import io.flutter.embedding.engine.FlutterEngine
 import io.flutter.plugin.common.MethodChannel
@@ -15,6 +18,8 @@ import io.flutter.plugin.common.MethodChannel
 class MainActivity : FlutterActivity() {
     private var pendingPublishResult: MethodChannel.Result? = null
     private var pendingSnapshot: FocusSessionSnapshot? = null
+    private var pendingPermissionResult: MethodChannel.Result? = null
+    private val ankiDroid by lazy { AnkiDroidBridge(this) }
 
     override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
         super.configureFlutterEngine(flutterEngine)
@@ -35,6 +40,54 @@ class MainActivity : FlutterActivity() {
                     else -> result.notImplemented()
                 }
             }
+        MethodChannel(flutterEngine.dartExecutor.binaryMessenger, AnkiDroidBridge.CHANNEL)
+            .setMethodCallHandler { call, result -> ankiDroid.handle(call, result) }
+        MethodChannel(flutterEngine.dartExecutor.binaryMessenger, REMINDERS_CHANNEL)
+            .setMethodCallHandler { call, result ->
+                when (call.method) {
+                    "replaceAll" -> {
+                        val raw = call.arguments as? String
+                        if (raw == null) {
+                            result.error("invalid_reminders", "Lista ausente", null)
+                        } else {
+                            try {
+                                ReminderScheduler(this).replaceAll(Reminder.listFromJson(raw))
+                                result.success(null)
+                            } catch (error: org.json.JSONException) {
+                                result.error("invalid_reminders", error.message, null)
+                            }
+                        }
+                    }
+                    "cancelAll" -> {
+                        ReminderScheduler(this).cancelAll()
+                        result.success(null)
+                    }
+                    "hasPermission" -> result.success(hasNotificationPermission())
+                    "requestPermission" -> requestNotificationPermission(result)
+                    else -> result.notImplemented()
+                }
+            }
+    }
+
+    private fun hasNotificationPermission(): Boolean =
+        Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU ||
+            checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) ==
+            PackageManager.PERMISSION_GRANTED
+
+    private fun requestNotificationPermission(result: MethodChannel.Result) {
+        if (hasNotificationPermission()) {
+            result.success(true)
+            return
+        }
+        if (pendingPermissionResult != null) {
+            result.error("permission_pending", "Permissão de notificação pendente", null)
+            return
+        }
+        pendingPermissionResult = result
+        requestPermissions(
+            arrayOf(Manifest.permission.POST_NOTIFICATIONS),
+            REQUEST_REMINDER_NOTIFICATIONS,
+        )
     }
 
     private fun publish(raw: String?, result: MethodChannel.Result) {
@@ -76,6 +129,13 @@ class MainActivity : FlutterActivity() {
         grantResults: IntArray,
     ) {
         super.onRequestPermissionsResult(requestCode, permissions, grantResults)
+        if (ankiDroid.onPermissionResult(requestCode, grantResults)) return
+        if (requestCode == REQUEST_REMINDER_NOTIFICATIONS) {
+            val result = pendingPermissionResult
+            pendingPermissionResult = null
+            result?.success(grantResults.firstOrNull() == PackageManager.PERMISSION_GRANTED)
+            return
+        }
         if (requestCode != REQUEST_NOTIFICATIONS) return
 
         val result = pendingPublishResult
@@ -110,5 +170,7 @@ class MainActivity : FlutterActivity() {
     companion object {
         private const val CHANNEL_NAME = "com.cronosedital.app/focus"
         private const val REQUEST_NOTIFICATIONS = 3305
+        private const val REQUEST_REMINDER_NOTIFICATIONS = 3306
+        private const val REMINDERS_CHANNEL = "com.cronosedital.app/reminders"
     }
 }

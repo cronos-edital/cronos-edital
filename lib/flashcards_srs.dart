@@ -1,8 +1,12 @@
-/// Porte fiel do núcleo de flashcards.js (desktop) para Dart: mesmo
-/// algoritmo de repetição espaçada (SM-2-like), mesmas métricas.
-/// Qualquer mudança na fórmula do desktop deve ser replicada aqui também,
-/// para as duas plataformas continuarem calculando o mesmo resultado.
+/// Núcleo de flashcards: repetição espaçada (SM-2 clássico ou FSRS-6) e
+/// métricas. O SM-2 é o porte fiel do antigo flashcards.js; o FSRS vive em
+/// `srs/fsrs.dart`. Android, web/PWA e desktop (Linux/Windows/macOS)
+/// compilam este mesmo arquivo, então todas as plataformas calculam o mesmo
+/// resultado — não existe mais uma implementação paralela em JavaScript.
 library;
+
+import 'srs/fsrs.dart';
+import 'srs/srs_config.dart';
 
 String _hojeKey([DateTime? data]) {
   final d = data ?? DateTime.now();
@@ -36,6 +40,8 @@ Map<String, dynamic> _srsDoCard(Map card) {
 /// se a data de próxima revisão já chegou.
 bool isDue(Map card) {
   if (card['suspended'] == true) return false;
+  // Card de baralho estudado no AnkiDroid: quem agenda é ele.
+  if (card['estudoExterno'] != null) return false;
   final srs = _srsDoCard(card);
   final status = srs['status'];
   if (status == null || status == 'new') return true;
@@ -62,9 +68,148 @@ String statusLegivel(Map card) {
 }
 
 /// Aplica a resposta do usuário ('again' | 'hard' | 'good' | 'easy') ao
-/// srs atual do card e devolve o novo srs — cópia exata da fórmula usada
-/// no desktop (reviewSrs em flashcards.js).
-Map<String, dynamic> reviewSrs(Map card, String quality) {
+/// srs atual do card e devolve o novo srs.
+///
+/// [algoritmo] decide entre SM-2 e FSRS (padrão: configuração global em
+/// [SrsConfig.atual]). Os dois algoritmos mantêm os campos comuns
+/// (`status`, `interval`, `nextReview`, `reviews`, `lapses`, `lastReview`)
+/// atualizados, e o FSRS guarda o estado de memória em `srs['fsrs']` sem
+/// apagar o `ease` do SM-2 — trocar de algoritmo não perde dados.
+Map<String, dynamic> reviewSrs(
+  Map card,
+  String quality, {
+  AlgoritmoSrs? algoritmo,
+  SrsConfig? config,
+  DateTime? agora,
+  bool fuzz = true,
+}) {
+  final cfg = config ?? SrsConfig.atual.value;
+  final alg = algoritmo ?? cfg.algoritmo;
+  if (alg == AlgoritmoSrs.fsrs) {
+    return _reviewFsrs(card, quality, cfg, agora ?? DateTime.now(), fuzz);
+  }
+  return _reviewSm2(card, quality);
+}
+
+/// Estado FSRS do card; se ainda não existir, converte a partir do SM-2.
+FsrsCard fsrsDoCard(Map card, {SrsConfig? config, DateTime? agora}) {
+  final srs = _srsDoCard(card);
+  final existente = FsrsCard.fromJson(srs['fsrs']);
+  if (existente != null) return existente;
+  return estadoFsrsInicialDeSm2(srs, config: config, agora: agora);
+}
+
+/// Conversão aproximada SM-2 → FSRS para cards sem histórico detalhado.
+///
+/// Estabilidade: valor S cujo intervalo FSRS (na retenção configurada) é o
+/// intervalo atual do SM-2. Dificuldade: mapeia o `ease` (1,3–3,0) para
+/// 9–3 na escala 1–10 do FSRS. Quando há log de revisões, prefira
+/// [FsrsScheduler.reschedule], que é exato.
+FsrsCard estadoFsrsInicialDeSm2(Map srs, {SrsConfig? config, DateTime? agora}) {
+  final now = (agora ?? DateTime.now()).toUtc();
+  final status = srs['status'];
+  final interval = srs['interval'] is num
+      ? (srs['interval'] as num).toDouble()
+      : 0.0;
+  if (status == null || status == 'new' || interval < 1) {
+    return FsrsCard.novo(now);
+  }
+  final cfg = config ?? SrsConfig.atual.value;
+  final ease = srs['ease'] is num ? (srs['ease'] as num).toDouble() : 2.5;
+  final sched = cfg.scheduler(fuzz: false);
+  // intervalo = S * k  =>  S = intervalo / k, com k = intervalo(S=1).
+  final k = sched.predizerIntervaloContinuo(1.0);
+  final estabilidade = (interval / k).clamp(fsrsStabilityMin, 36500.0);
+  final dificuldade = (5.0 - (ease - 2.5) * 4.0).clamp(1.0, 10.0);
+  final last =
+      DateTime.tryParse(srs['lastReview']?.toString() ?? '')?.toUtc() ??
+      now.subtract(Duration(days: interval.round()));
+  final nextKey = srs['nextReview']?.toString();
+  final due =
+      DateTime.tryParse(nextKey ?? '')?.toUtc() ??
+      last.add(Duration(days: interval.round()));
+  return FsrsCard(
+    state: FsrsState.review,
+    step: null,
+    stability: estabilidade.toDouble(),
+    difficulty: dificuldade.toDouble(),
+    due: due,
+    lastReview: last,
+  );
+}
+
+Map<String, dynamic> _reviewFsrs(
+  Map card,
+  String quality,
+  SrsConfig cfg,
+  DateTime agora,
+  bool fuzz,
+) {
+  final srs = {...initSrs(), ..._srsDoCard(card)};
+  final antes = fsrsDoCard(card, config: cfg, agora: agora);
+  final rating = FsrsRating.fromQuality(quality);
+  final depois = cfg.scheduler(fuzz: fuzz).review(antes, rating, agora);
+
+  srs['reviews'] =
+      ((srs['reviews'] is num) ? (srs['reviews'] as num).toInt() : 0) + 1;
+  if (rating == FsrsRating.again && antes.state == FsrsState.review) {
+    srs['lapses'] =
+        ((srs['lapses'] is num) ? (srs['lapses'] as num).toInt() : 0) + 1;
+  }
+  srs['lastReview'] = agora.toIso8601String();
+  srs['status'] = depois.state == FsrsState.review ? 'review' : 'learning';
+  final dueLocal = depois.due.toLocal();
+  final diasAteDue = DateTime(dueLocal.year, dueLocal.month, dueLocal.day)
+      .difference(
+        DateTime(
+          agora.toLocal().year,
+          agora.toLocal().month,
+          agora.toLocal().day,
+        ),
+      )
+      .inDays;
+  srs['interval'] = diasAteDue < 0 ? 0 : diasAteDue;
+  srs['nextReview'] = _hojeKey(dueLocal);
+  srs['fsrs'] = depois.toJson();
+  srs['algoritmo'] = AlgoritmoSrs.fsrs.id;
+  return srs;
+}
+
+/// Rótulo curto do próximo intervalo previsto para um botão de resposta
+/// (sem fuzz, para não "pular" na tela). Ex.: "10 min", "3 dias".
+String previsaoIntervalo(
+  Map card,
+  String quality, {
+  AlgoritmoSrs? algoritmo,
+  SrsConfig? config,
+  DateTime? agora,
+}) {
+  final now = agora ?? DateTime.now();
+  final novo = reviewSrs(
+    card,
+    quality,
+    algoritmo: algoritmo,
+    config: config,
+    agora: now,
+    fuzz: false,
+  );
+  final fsrs = FsrsCard.fromJson(novo['fsrs']);
+  if (fsrs != null && novo['algoritmo'] == AlgoritmoSrs.fsrs.id) {
+    final minutos = fsrs.due.difference(now.toUtc()).inMinutes;
+    if (minutos < 60 * 24) {
+      if (minutos < 60) return '${minutos < 1 ? 1 : minutos} min';
+      return '${(minutos / 60).round()} h';
+    }
+    return formatarIntervalo(fsrs.due.difference(now.toUtc()).inDays);
+  }
+  final ivl = novo['interval'];
+  return formatarIntervalo(ivl is num ? ivl : 0);
+}
+
+/// Mapeia as respostas do app para a nota 1–4 (padrão FSRS/Anki).
+int ratingDeQualidade(String quality) => FsrsRating.fromQuality(quality).value;
+
+Map<String, dynamic> _reviewSm2(Map card, String quality) {
   final srs = {...initSrs(), ..._srsDoCard(card)};
   final interval = (srs['interval'] is num)
       ? (srs['interval'] as num).toDouble()
@@ -114,6 +259,7 @@ Map<String, dynamic> reviewSrs(Map card, String quality) {
     srs['nextReview'] = _addDaysKey(intervalCalc);
   }
 
+  srs['algoritmo'] = AlgoritmoSrs.sm2.id;
   return srs;
 }
 

@@ -131,6 +131,9 @@ class SyncProtocol {
     ),
     'ct_flashcard_log': SyncCollectionSchema.genericEntity(),
     'ct_revisoes': SyncCollectionSchema.genericEntity(),
+    'ct_eventos': SyncCollectionSchema.genericEntity(),
+    'ct_caderno_erros': SyncCollectionSchema.genericEntity(),
+    'ct_metas': SyncCollectionSchema.genericEntity(),
   };
 }
 

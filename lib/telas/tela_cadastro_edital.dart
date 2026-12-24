@@ -1,3 +1,5 @@
+import '../agenda/agenda_service.dart';
+import '../agenda/evento_concurso.dart';
 import 'dart:convert';
 import 'package:file_selector/file_selector.dart';
 import 'package:flutter/material.dart';
@@ -38,6 +40,9 @@ class _TelaCadastroEditalState extends State<TelaCadastroEdital> {
   int _passoAtual = 0;
   bool _isPreEdital = false;
   DateTime? _dataProva;
+
+  /// Campo opcional `eventos` do JSON de edital (issue #62).
+  Object? _eventosJson;
   bool _salvando = false;
   String? _erroImportacao;
   String? _nomeArquivoImportado;
@@ -114,6 +119,7 @@ class _TelaCadastroEditalState extends State<TelaCadastroEdital> {
     }
     try {
       final decodificado = jsonDecode(texto);
+      _eventosJson = decodificado is Map ? decodificado['eventos'] : null;
       List<dynamic> listaMaterias;
       if (decodificado is Map && decodificado['materias'] is List) {
         listaMaterias = decodificado['materias'] as List;
@@ -357,6 +363,26 @@ class _TelaCadastroEditalState extends State<TelaCadastroEdital> {
       );
       subtopicosAtuais.addAll(novosSubtopicos);
       await prefs.setString('ct_subtopicos', jsonEncode(subtopicosAtuais));
+    }
+
+    final eventos = EventoConcurso.doJsonIa(
+      _eventosJson,
+      concursoId: concursoId,
+    );
+    if (eventos.isNotEmpty) {
+      await AgendaService.adicionarEventos(eventos, prefs);
+      if (_dataProva == null && !_isPreEdital) {
+        final prova = eventos.where((e) => e.tipo == TipoEvento.prova);
+        if (prova.isNotEmpty) {
+          concursoAtualizado['data_prova'] = prova.first.data.toIso8601String();
+          final lista = _decodificarLista(prefs.getString('ct_concursos'));
+          final i = lista.indexWhere((c) => c['id'].toString() == concursoId);
+          if (i >= 0) {
+            lista[i] = concursoAtualizado;
+            await prefs.setString('ct_concursos', jsonEncode(lista));
+          }
+        }
+      }
     }
 
     setState(() => _salvando = false);

@@ -43,7 +43,6 @@ void main() {
       'android.permission.BIND_ACCESSIBILITY_SERVICE',
       'android.permission.SYSTEM_ALERT_WINDOW',
       'android.permission.QUERY_ALL_PACKAGES',
-      'android.permission.RECEIVE_BOOT_COMPLETED',
       'DeviceAdminReceiver',
       'AccessibilityService',
     ]) {
@@ -51,5 +50,40 @@ void main() {
     }
     expect(manifest, isNot(contains('<service')));
     expect(manifest, contains('android.permission.POST_NOTIFICATIONS'));
+  });
+
+  test('boot só reagenda lembretes locais em receiver privado (#65)', () {
+    final manifest = File(
+      'android/app/src/main/AndroidManifest.xml',
+    ).readAsStringSync();
+    final receiver = File(
+      'android/app/src/main/kotlin/com/cronosedital/app/reminders/'
+      'ReminderReceiver.kt',
+    ).readAsStringSync();
+    final scheduler = File(
+      'android/app/src/main/kotlin/com/cronosedital/app/reminders/'
+      'ReminderScheduler.kt',
+    ).readAsStringSync();
+
+    // A permissão de boot existe só para o receiver de lembretes.
+    expect(manifest, contains('android.permission.RECEIVE_BOOT_COMPLETED'));
+    final bloco = RegExp(
+      r'<receiver[^>]*\.reminders\.ReminderReceiver[\s\S]*?</receiver>',
+    ).firstMatch(manifest)?.group(0);
+    expect(bloco, isNotNull);
+    expect(bloco, contains('android:exported="false"'));
+    expect(bloco, contains('android.intent.action.BOOT_COMPLETED'));
+    expect(
+      'BOOT_COMPLETED'.allMatches(manifest).length,
+      2,
+      reason: 'permissão + um único intent-filter',
+    );
+    expect(receiver, contains('ReminderScheduler(context).restore()'));
+
+    // Alarmes inexatos: sem permissões de alarme exato.
+    expect(manifest, isNot(contains('SCHEDULE_EXACT_ALARM')));
+    expect(manifest, isNot(contains('USE_EXACT_ALARM')));
+    expect(scheduler, contains('setAndAllowWhileIdle'));
+    expect(scheduler, isNot(contains('setExact')));
   });
 }

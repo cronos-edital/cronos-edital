@@ -1,3 +1,5 @@
+import '../log_utils.dart';
+import '../servicos/caderno_erros_service.dart';
 import 'dart:async';
 
 import 'package:flutter/material.dart';
@@ -176,6 +178,24 @@ class _TelaSimuladoCronometradoState extends State<TelaSimuladoCronometrado> {
       final repository = await DomainRepository.create();
       final todos = await repository.listarSimulados();
       await repository.salvarSimulados([...todos, simulado]);
+      // Questões erradas/em branco vão para o caderno de erros (#76).
+      try {
+        await CadernoErrosService().registrarResultados(
+          concursoId: widget.concurso.id,
+          respostas: [
+            for (var i = 0; i < montagem.questoes.length; i++)
+              (
+                questao: montagem.questoes[i].questao,
+                materiaId: montagem.questoes[i].materiaId,
+                resposta: _respostas[i],
+                banca: _banca,
+              ),
+          ],
+          agora: agora,
+        );
+      } catch (e) {
+        logErroTratado('TelaSimuladoCronometrado.cadernoErros', e);
+      }
     }
     if (!mounted) return;
     setState(() {
