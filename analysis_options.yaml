@@ -16,12 +16,6 @@ analyzer:
     - windows/**
     - macos/**
     - linux/**
-    # Backend PHP: não há Dart a analisar aqui.
-    - tool/licenciadora/**
-    # App Flutter administrativo, também com pubspec próprio. Sem `pub get`
-    # dentro dele, a raiz não resolve `package:admin_mobile` nem suas
-    # dependências. O job admin-mobile o verifica na própria pasta.
-    - tool/admin-mobile/**
 include: package:flutter_lints/flutter.yaml
 
 linter:

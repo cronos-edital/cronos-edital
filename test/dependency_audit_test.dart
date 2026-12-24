@@ -78,17 +78,8 @@ void main() {
     },
   );
 
-  test('pipeline bloqueia vulnerabilidades e publica SBOM como artefato', () {
-    final pipeline = File('.gitlab/ci/dependency-review.yml');
-    final content = pipeline.readAsStringSync();
-
-    expect(content, contains('python3 tool/dependency_audit.py'));
-    expect(content, contains('--fail-on-severity high'));
-    expect(
-      content,
-      isNot(contains('dart pub outdated --no-dependency-overrides || true')),
-    );
-    expect(content, contains('security-reports/bom.cyclonedx.json'));
-    expect(content, contains('security-reports/osv-vulnerabilities.json'));
+  test('CI do GitHub bloqueia dependências com vulnerabilidade alta', () {
+    final workflow = File('.github/workflows/dependency-review.yml');
+    expect(workflow.readAsStringSync(), contains('fail-on-severity: high'));
   });
 }

@@ -77,9 +77,9 @@ void main() {
   });
 
   test('release executa o scanner antes de publicar os artefatos', () {
-    final release = File('.gitlab/ci/release.yml').readAsStringSync();
+    final release = File('.github/workflows/release.yml').readAsStringSync();
     final scanner = release.indexOf('python3 tool/scan_apk_secrets.py');
     expect(scanner, greaterThan(-1));
-    expect(scanner, lessThan(release.indexOf('mkdir -p release-assets')));
+    expect(scanner, lessThan(release.indexOf('gh release upload')));
   });
 }
