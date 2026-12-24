@@ -5,6 +5,7 @@ import android.content.Intent
 import android.content.pm.PackageManager
 import android.os.Build
 import android.provider.Settings
+import com.cronosedital.app.ankidroid.AnkiDroidBridge
 import com.cronosedital.app.focus.FocusNotificationManager
 import com.cronosedital.app.focus.FocusSessionSnapshot
 import com.cronosedital.app.focus.FocusSessionStore
@@ -18,6 +19,7 @@ class MainActivity : FlutterActivity() {
     private var pendingPublishResult: MethodChannel.Result? = null
     private var pendingSnapshot: FocusSessionSnapshot? = null
     private var pendingPermissionResult: MethodChannel.Result? = null
+    private val ankiDroid by lazy { AnkiDroidBridge(this) }
 
     override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
         super.configureFlutterEngine(flutterEngine)
@@ -38,6 +40,8 @@ class MainActivity : FlutterActivity() {
                     else -> result.notImplemented()
                 }
             }
+        MethodChannel(flutterEngine.dartExecutor.binaryMessenger, AnkiDroidBridge.CHANNEL)
+            .setMethodCallHandler { call, result -> ankiDroid.handle(call, result) }
         MethodChannel(flutterEngine.dartExecutor.binaryMessenger, REMINDERS_CHANNEL)
             .setMethodCallHandler { call, result ->
                 when (call.method) {
@@ -125,6 +129,7 @@ class MainActivity : FlutterActivity() {
         grantResults: IntArray,
     ) {
         super.onRequestPermissionsResult(requestCode, permissions, grantResults)
+        if (ankiDroid.onPermissionResult(requestCode, grantResults)) return
         if (requestCode == REQUEST_REMINDER_NOTIFICATIONS) {
             val result = pendingPermissionResult
             pendingPermissionResult = null

@@ -1,6 +1,7 @@
 import 'dart:convert';
 
 import '../agenda/evento_concurso.dart' show chaveDia, parseDia;
+import '../ankidroid/ankidroid_sync_service.dart';
 import '../db/app_storage.dart';
 import '../flashcards_srs.dart' as srs;
 import '../log_utils.dart';
@@ -287,6 +288,7 @@ class CadernoErrosService {
           d['origem'] == 'caderno_erros',
     );
     String deckId;
+    var deckNoAnki = false;
     if (deck.isEmpty) {
       deckId = 'deck_erros_${item.concursoId}';
       decks.add({
@@ -300,6 +302,7 @@ class CadernoErrosService {
       await s.setString('ct_flashcard_decks', jsonEncode(decks));
     } else {
       deckId = deck.first['id'].toString();
+      deckNoAnki = AnkiDroidSyncService.deckNoAnkiDroid(deck.first);
     }
 
     const letras = ['A', 'B', 'C', 'D', 'E', 'F'];
@@ -313,6 +316,8 @@ class CadernoErrosService {
       'srs': srs.initSrs(),
       'origem': 'caderno_erros',
       'cadernoErroId': item.id,
+      // Baralho estudado no AnkiDroid: o card vai para a fila de envio.
+      if (deckNoAnki) 'estudoExterno': AnkiDroidSyncService.modoAnkiDroid,
     };
     final cabecalho = [
       if (item.banca.isNotEmpty) item.banca,
@@ -342,6 +347,9 @@ class CadernoErrosService {
     await s.setString('ct_flashcards', jsonEncode(cards));
     dados['flashcardId'] = cardId;
     await _gravar(itens);
+    if (deckNoAnki) {
+      AnkiDroidSyncService(storage: s).sincronizarEmSegundoPlano();
+    }
     return cardId;
   }
 }

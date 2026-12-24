@@ -40,6 +40,8 @@ Map<String, dynamic> _srsDoCard(Map card) {
 /// se a data de próxima revisão já chegou.
 bool isDue(Map card) {
   if (card['suspended'] == true) return false;
+  // Card de baralho estudado no AnkiDroid: quem agenda é ele.
+  if (card['estudoExterno'] != null) return false;
   final srs = _srsDoCard(card);
   final status = srs['status'];
   if (status == null || status == 'new') return true;

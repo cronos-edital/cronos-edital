@@ -148,6 +148,37 @@ void main() {
     expect(decks.single['nome'], 'Caderno de erros');
   });
 
+  test('baralho do caderno no AnkiDroid: card novo já sai da fila do app', () async {
+    await servico.registrarResultados(
+      concursoId: concurso,
+      respostas: [
+        (questao: _q('q10'), materiaId: 'm1', resposta: 0, banca: 'FGV'),
+        (questao: _q('q11'), materiaId: 'm1', resposta: 0, banca: 'FGV'),
+      ],
+    );
+    final primeiro = await servico.virarFlashcard(
+      CadernoErrosService.idPara(concurso, 'q10'),
+    );
+    final decks = (jsonDecode(storage.getString('ct_flashcard_decks')!) as List)
+        .cast<Map>()
+        .map(Map<String, dynamic>.from)
+        .toList();
+    final cards = (jsonDecode(storage.getString('ct_flashcards')!) as List)
+        .cast<Map>();
+    final deckId = cards.firstWhere((c) => c['id'] == primeiro)['deckId'];
+    decks.firstWhere((d) => d['id'] == deckId)['estudarEm'] = 'ankidroid';
+    await storage.setString('ct_flashcard_decks', jsonEncode(decks));
+
+    final segundo = await servico.virarFlashcard(
+      CadernoErrosService.idPara(concurso, 'q11'),
+    );
+    final card = (jsonDecode(storage.getString('ct_flashcards')!) as List)
+        .cast<Map>()
+        .firstWhere((c) => c['id'] == segundo);
+    expect(card['estudoExterno'], 'ankidroid');
+    expect(card['deckId'], deckId);
+  });
+
   test('itens vencidos aparecem na Agenda (#61)', () async {
     await servico.registrarResultados(
       concursoId: concurso,

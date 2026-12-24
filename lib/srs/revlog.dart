@@ -256,6 +256,8 @@ Map<String, int> projetarCargaFlashcards(
   };
   for (final c in cards) {
     if (c is! Map || c['suspended'] == true) continue;
+    // Baralho estudado no AnkiDroid: o agendamento é dele (DOCS/ANKIDROID.md).
+    if (c['estudoExterno'] != null) continue;
     final s = c['srs'];
     final next = s is Map ? s['nextReview']?.toString() : null;
     final status = s is Map ? s['status'] : null;
