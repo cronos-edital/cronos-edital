@@ -494,6 +494,7 @@ class DatabaseHelper {
     'ct_revisoes',
     'ct_eventos',
     'ct_caderno_erros',
+    'ct_metas',
   };
 
   Future<void> inserirSessao(Map<String, dynamic> sessao) async {

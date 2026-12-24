@@ -4,6 +4,7 @@ import 'package:flutter/foundation.dart';
 
 import '../db/app_storage.dart';
 import '../log_utils.dart';
+import '../servicos/metas_service.dart';
 import '../srs/revlog.dart';
 import 'evento_concurso.dart';
 
@@ -64,6 +65,7 @@ class AgendaFontes {
     this.eventos = const [],
     this.cronogramaHorasPorConcurso = const {},
     this.cadernoErros = const [],
+    this.metasHoje,
   });
 
   final List<Map<String, dynamic>> concursos;
@@ -78,6 +80,9 @@ class AgendaFontes {
 
   /// Itens do caderno de erros (#76) com `proximaRevisao` (AAAA-MM-DD).
   final List<Map<String, dynamic>> cadernoErros;
+
+  /// Texto das metas diárias pendentes hoje (#78), se houver.
+  final String? metasHoje;
 }
 
 const _chavesDiasCronograma = {
@@ -274,6 +279,18 @@ List<AgendaItem> montarAgenda(
     );
   });
 
+  // Metas do dia (#78).
+  if (f.metasHoje != null && hojeNoIntervalo) {
+    itens.add(
+      AgendaItem(
+        id: 'metas_${chaveDia(h)}',
+        tipo: TipoItemAgenda.meta,
+        dia: h,
+        titulo: f.metasHoje!,
+      ),
+    );
+  }
+
   // Blocos do cronograma (horas planejadas por dia da semana), só de hoje
   // em diante e até a prova.
   for (final entry in f.cronogramaHorasPorConcurso.entries) {
@@ -376,7 +393,19 @@ class AgendaService {
       )).map(EventoConcurso.fromJson).whereType<EventoConcurso>().toList(),
       cronogramaHorasPorConcurso: cronograma,
       cadernoErros: await _lista(s, 'ct_caderno_erros'),
+      metasHoje: await _textoMetas(s),
     );
+  }
+
+  static Future<String?> _textoMetas(AppStorage s) async {
+    try {
+      return MetasService.textoPendentes(
+        await MetasService(storage: s).progressoAtual(),
+      );
+    } catch (e) {
+      logErroTratado('AgendaService._textoMetas', e);
+      return null;
+    }
   }
 
   static Future<List<EventoConcurso>> eventos([AppStorage? storage]) async {

@@ -1,3 +1,4 @@
+import 'metas_service.dart';
 import 'dart:convert';
 import '../db/app_storage.dart';
 import '../db/database_helper.dart';
@@ -6,11 +7,14 @@ import '../log_utils.dart';
 /// Resultado do cálculo/atualização do streak, pronto para exibir na tela.
 class StreakInfo {
   final int diasSeguidos;
-  final int recorde; // maior sequência já alcançada (inclui a atual, se for a maior)
+  final int
+  recorde; // maior sequência já alcançada (inclui a atual, se for a maior)
   final int congelamentosDisponiveis;
-  final bool congelamentoUsadoAgora; // true só na chamada em que um congelamento acabou de ser consumido
+  final bool
+  congelamentoUsadoAgora; // true só na chamada em que um congelamento acabou de ser consumido
   final bool estudouHoje;
-  final int? marcoBatidoAgora; // ex: 7, 30, 100 — só preenchido na chamada em que o marco foi atingido pela primeira vez
+  final int?
+  marcoBatidoAgora; // ex: 7, 30, 100 — só preenchido na chamada em que o marco foi atingido pela primeira vez
 
   StreakInfo({
     required this.diasSeguidos,
@@ -30,9 +34,12 @@ class StreakInfo {
 /// preservando a sequência — sem exigir nenhuma ação manual do usuário.
 class StreakService {
   static const String _kFreezesDisponiveis = 'ct_streak_freezes_disponiveis';
-  static const String _kFreezesUsados = 'ct_streak_freezes_usados'; // lista de datas (yyyy-MM-dd) protegidas por congelamento
-  static const String _kUltimaVerificacao = 'ct_streak_ultima_verificacao'; // yyyy-MM-dd da última vez que rodamos a checagem diária
-  static const String _kUltimaSemanaCredito = 'ct_streak_ultima_semana_credito'; // yyyy-Www da última semana em que demos crédito
+  static const String _kFreezesUsados =
+      'ct_streak_freezes_usados'; // lista de datas (yyyy-MM-dd) protegidas por congelamento
+  static const String _kUltimaVerificacao =
+      'ct_streak_ultima_verificacao'; // yyyy-MM-dd da última vez que rodamos a checagem diária
+  static const String _kUltimaSemanaCredito =
+      'ct_streak_ultima_semana_credito'; // yyyy-Www da última semana em que demos crédito
   static const String _kRecorde = 'ct_streak_recorde';
   static const String _kUltimoMarco = 'ct_streak_ultimo_marco_atingido';
 
@@ -41,7 +48,8 @@ class StreakService {
   /// Marcos de conquista, inspirados nos badges de sequência do Strava/Duolingo.
   static const List<int> marcos = [7, 15, 30, 60, 100, 200, 365];
 
-  static String _key(DateTime d) => '${d.year.toString().padLeft(4, '0')}-${d.month.toString().padLeft(2, '0')}-${d.day.toString().padLeft(2, '0')}';
+  static String _key(DateTime d) =>
+      '${d.year.toString().padLeft(4, '0')}-${d.month.toString().padLeft(2, '0')}-${d.day.toString().padLeft(2, '0')}';
 
   static String _chaveSemana(DateTime d) {
     // Semana ISO simplificada: ano + número da semana (baseado em dias desde 1º de janeiro).
@@ -59,7 +67,8 @@ class StreakService {
     final hoje = DateTime.now();
     final hojeKey = _key(hoje);
 
-    int freezesDisponiveis = prefs.getInt(_kFreezesDisponiveis) ?? 1; // começa com 1 de graça
+    int freezesDisponiveis =
+        prefs.getInt(_kFreezesDisponiveis) ?? 1; // começa com 1 de graça
     final freezesUsados = <String>{
       ...(_decodificarLista(prefs.getString(_kFreezesUsados))),
     };
@@ -69,11 +78,19 @@ class StreakService {
     // ── 1) Crédito semanal de congelamento ──
     final semanaAtual = _chaveSemana(hoje);
     if (ultimaSemanaCredito != semanaAtual) {
-      freezesDisponiveis = (freezesDisponiveis + 1).clamp(0, _maxFreezesAcumulados);
+      freezesDisponiveis = (freezesDisponiveis + 1).clamp(
+        0,
+        _maxFreezesAcumulados,
+      );
       await prefs.setString(_kUltimaSemanaCredito, semanaAtual);
     }
 
-    final diasEstudados = await DatabaseHelper.instance.getDiasEstudados();
+    // Dias com estudo registrado + dias em que todas as metas diárias foram
+    // cumpridas (#78) — ex.: só revisou flashcards, sem cronômetro.
+    final diasEstudados = <String>{
+      ...await DatabaseHelper.instance.getDiasEstudados(),
+      ...await MetasService().diasCumpridos(),
+    };
 
     // ── 2) Checagem diária: se ontem passou em branco, tenta congelar ──
     bool congelouAgora = false;

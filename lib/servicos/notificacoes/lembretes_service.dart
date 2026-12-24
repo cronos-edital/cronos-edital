@@ -4,6 +4,7 @@ import '../../agenda/agenda_service.dart';
 import '../../db/app_storage.dart';
 import '../../db/database_helper.dart';
 import '../../log_utils.dart';
+import '../metas_service.dart';
 import 'lembrete.dart';
 import 'planejador_lembretes.dart';
 import 'reminder_scheduler.dart';
@@ -18,9 +19,6 @@ class LembretesService {
   static LembretesService instancia = LembretesService();
 
   final ReminderScheduler scheduler;
-
-  /// Fornecedor opcional do texto de metas do dia (#78).
-  static String? Function(DateTime dia)? textoMetas;
 
   bool _escutando = false;
   Future<void>? _emAndamento;
@@ -63,12 +61,31 @@ class LembretesService {
     } catch (e) {
       logErroTratado('LembretesService.diasEstudados', e);
     }
+    // Metas (#78): pendentes de hoje; nos próximos dias, a meta diária.
+    String? metaHoje;
+    String? metaFutura;
+    try {
+      final progresso = await MetasService(
+        storage: storage,
+      ).progressoAtual(hoje: agora);
+      metaHoje = MetasService.textoPendentes(progresso);
+      final diarias = progresso
+          .where((p) => p.meta.periodo == PeriodoMeta.diaria)
+          .map(
+            (p) => '${p.meta.tipo.rotulo.toLowerCase()} ${p.meta.descricao}',
+          );
+      if (diarias.isNotEmpty) metaFutura = 'Meta: ${diarias.join(', ')}';
+      dias = {...dias, ...await MetasService(storage: storage).diasCumpridos()};
+    } catch (e) {
+      logErroTratado('LembretesService.metas', e);
+    }
+    final hojeKey = DateTime(agora.year, agora.month, agora.day);
     final lista = planejarLembretes(
       fontes: fontes,
       prefs: prefs,
       agora: agora,
       diasEstudados: dias,
-      textoMetas: textoMetas,
+      textoMetas: (dia) => dia == hojeKey ? metaHoje : metaFutura,
       desde: kIsWeb ? DateTime(agora.year, agora.month, agora.day) : null,
     );
     await scheduler.substituirTodos(lista);

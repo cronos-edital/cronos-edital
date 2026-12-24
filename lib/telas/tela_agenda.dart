@@ -7,6 +7,7 @@ import '../servicos/compartilhar_arquivo.dart';
 import 'tela_caderno_erros.dart';
 import 'tela_eventos_concurso.dart';
 import 'tela_flashcards.dart';
+import 'tela_metas.dart';
 import 'tela_preferencias_notificacoes.dart';
 import 'tela_revisoes.dart';
 import 'tela_cronograma.dart';
@@ -195,7 +196,7 @@ class _TelaAgendaState extends State<TelaAgenda> {
           nomeConcurso: concurso == null ? '' : nomeConcurso(concurso),
         );
       case TipoItemAgenda.meta:
-        destino = null;
+        destino = const TelaMetas();
     }
     if (destino == null) return;
     await Navigator.push(context, MaterialPageRoute(builder: (_) => destino!));

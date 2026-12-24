@@ -140,8 +140,9 @@ class PreferenciasLembretes {
       silencioFim.hora,
       silencioFim.minuto,
     );
-    if (!fim.isAfter(t))
+    if (!fim.isAfter(t)) {
       fim = DateTime(fim.year, fim.month, fim.day + 1, fim.hour, fim.minute);
+    }
     return fim;
   }
 

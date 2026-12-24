@@ -133,6 +133,7 @@ class SyncProtocol {
     'ct_revisoes': SyncCollectionSchema.genericEntity(),
     'ct_eventos': SyncCollectionSchema.genericEntity(),
     'ct_caderno_erros': SyncCollectionSchema.genericEntity(),
+    'ct_metas': SyncCollectionSchema.genericEntity(),
   };
 }
 

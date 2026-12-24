@@ -190,8 +190,9 @@ DesempenhoBanca calcularDesempenhoBanca({
   // Caderno de erros: conta erros por tópico (nome) para os pontos fracos.
   final errosPorTopicoNome = <String, int>{};
   for (final e in cadernoErros) {
-    if (concursoId != null && e['concursoId']?.toString() != concursoId)
+    if (concursoId != null && e['concursoId']?.toString() != concursoId) {
       continue;
+    }
     final topico = (e['topico'] ?? '').toString().trim();
     final materia = (e['materia'] ?? '').toString().trim();
     if (topico.isEmpty && materia.isEmpty) continue;

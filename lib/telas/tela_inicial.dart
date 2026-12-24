@@ -23,6 +23,7 @@ import '../widgets/tela_inicial/destaques_card.dart';
 import '../widgets/tela_inicial/estatisticas_gerais_card.dart';
 import '../widgets/tela_inicial/indicador_produtividade_card.dart';
 import '../widgets/tela_inicial/ranking_materias_card.dart';
+import '../widgets/tela_inicial/metas_card.dart';
 import '../widgets/tela_inicial/streak_card.dart';
 import '../widgets/tela_inicial/sugestao_card.dart';
 import '../widgets/tela_inicial/streak_heatmap_sheet.dart';
@@ -50,6 +51,7 @@ class _TelaInicialMobileState extends State<TelaInicialMobile> {
   List<RankingMateria> _rankingMaterias = [];
   IndicadorProdutividade? _indicadorProdutividade;
   int _xpTotal = 0;
+  int _versaoDados = 0;
   List<BlocoCiclo> _cicloEstudos = [];
   int _minutosCicloEstudos = 120;
 
@@ -78,6 +80,7 @@ class _TelaInicialMobileState extends State<TelaInicialMobile> {
       _xpTotal = dados.xpTotal;
       _cicloEstudos = dados.cicloEstudos;
       _minutosCicloEstudos = dados.minutosCicloEstudos;
+      _versaoDados++;
       _carregando = false;
     });
 
@@ -353,6 +356,7 @@ class _TelaInicialMobileState extends State<TelaInicialMobile> {
               onTap: _abrirMiniCalendarioStreak,
               xpTotal: _xpTotal,
             ),
+            MetasCard(versao: _versaoDados),
             SugestaoCard(
               sugestao: _sugestao,
               onConfigurar: _abrirConfiguracaoPeriodoSugestao,
