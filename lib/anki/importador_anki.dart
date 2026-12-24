@@ -42,15 +42,28 @@ class ImportadorAnki {
     required String nomeArquivo,
   }) async {
     final col = await lerColecaoAnki(bytes);
+    return prepararColecao(
+      col,
+      concursoId: concursoId,
+      nomePadrao: nomeArquivo
+          .replaceAll(RegExp(r'\.(apkg|colpkg|zip)$', caseSensitive: false), '')
+          .trim(),
+    );
+  }
+
+  /// Converte uma coleção já lida (ex.: direto do AnkiDroid).
+  ImportacaoAnki prepararColecao(
+    ColecaoAnki col, {
+    required String concursoId,
+    String nomePadrao = 'Anki',
+  }) {
     return converterColecaoAnki(
       col,
       concursoId: concursoId,
       decksExistentes: _lista('ct_flashcard_decks'),
       cardsExistentes: _lista('ct_flashcards'),
       config: config,
-      nomePadrao: nomeArquivo
-          .replaceAll(RegExp(r'\.(apkg|colpkg|zip)$', caseSensitive: false), '')
-          .trim(),
+      nomePadrao: nomePadrao.isEmpty ? 'Anki' : nomePadrao,
     );
   }
 
@@ -91,12 +104,18 @@ String resumoImportacaoAnki(ImportacaoAnki r, String nomeArquivo) {
     '${r.cardsNovos.length} card(s) em "$nomeArquivo".',
     if (r.decksNovos.isNotEmpty)
       '${r.decksNovos.length} baralho(s) novo(s) (subbaralhos mantidos).',
-    if (r.comMidia > 0)
+    if (r.comMidia > 0 && r.midiaAusente == 0)
       '${r.comMidia} card(s) com imagem ou áudio (${r.midias.length} arquivo(s)).',
-    if (r.revisoes > 0)
+    if (r.agendadosSemHistorico > 0)
+      '${r.agendadosSemHistorico} card(s) chegam com o agendamento atual do AnkiDroid.'
+    else if (r.revisoes > 0)
       'Histórico de ${r.revisoes} revisão(ões): os cards já chegam agendados.'
     else
       'Sem histórico de revisões: os cards entram como novos.',
+    if (r.midiaAusente > 0)
+      '${r.midiaAusente} card(s) têm imagem ou áudio que o AnkiDroid não '
+          'compartilha com outros apps: para trazer a mídia, exporte o baralho '
+          'como .apkg e use "Importar do Anki".',
     if (r.suspensos > 0)
       '${r.suspensos} card(s) suspenso(s) no Anki continuam suspensos.',
     if (r.duplicados > 0)

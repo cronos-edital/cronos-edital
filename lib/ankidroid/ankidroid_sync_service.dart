@@ -57,6 +57,7 @@ class AnkiDroidSyncService {
   static const modoAnkiDroid = 'ankidroid';
 
   static const nomeTipoNota = 'Cronos Edital';
+  static const raizBaralhos = 'Cronos Edital';
   static const campos = ['Frente', 'Verso', 'Extra', 'CronosId'];
   static const templateFrente = '{{Frente}}';
   static const templateVerso =
@@ -126,7 +127,7 @@ class AnkiDroidSyncService {
       atual = pai == null ? null : porId[pai];
     }
     final concurso = _limparNome(nomeConcurso ?? 'Concurso');
-    return ['Cronos Edital', concurso, ...caminho].join('::');
+    return [raizBaralhos, concurso, ...caminho].join('::');
   }
 
   static String _limparNome(Object? n) {

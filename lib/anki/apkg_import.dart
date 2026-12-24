@@ -19,6 +19,8 @@ class ImportacaoAnki {
     required this.tiposIgnorados,
     required this.midiaIgnorada,
     required this.revisoes,
+    this.agendadosSemHistorico = 0,
+    this.midiaAusente = 0,
   });
 
   final List<Map<String, dynamic>> decksNovos;
@@ -36,6 +38,12 @@ class ImportacaoAnki {
   final Set<String> tiposIgnorados;
   final int midiaIgnorada;
   final int revisoes;
+
+  /// Cards agendados pelo estado atual (sem histórico de revisões).
+  final int agendadosSemHistorico;
+
+  /// Cards com imagem/áudio cuja mídia não veio (importação direta).
+  final int midiaAusente;
 
   int get suspensos => cardsNovos.where((c) => c['suspended'] == true).length;
   int get comMidia => cardsNovos
@@ -122,6 +130,7 @@ ImportacaoAnki converterColecaoAnki(
   final log = <Map<String, dynamic>>[];
   final tiposIgnorados = <String>{};
   var duplicados = 0, semConteudo = 0, revisoes = 0, seqCard = 0;
+  var agendadosSemHistorico = 0;
 
   final cardsOrdenados = [...col.cards]
     ..sort((a, b) {
@@ -208,6 +217,14 @@ ImportacaoAnki converterColecaoAnki(
       'anki': {'guid': nota.guid, 'ord': c.ord, 'cid': c.id, 'tipo': tipo.nome},
     };
     final historico = col.revlog[c.id];
+    final direto = historico == null || historico.isEmpty
+        ? srsDoEstadoAnki(c, agora: instante)
+        : null;
+    if (direto != null) {
+      card['srs'] = direto;
+      revisoes += c.revisoes ?? 0;
+      agendadosSemHistorico++;
+    }
     if (historico != null && historico.isNotEmpty) {
       final aplicado = aplicarHistoricoImportado(
         card: card,
@@ -234,5 +251,54 @@ ImportacaoAnki converterColecaoAnki(
     tiposIgnorados: tiposIgnorados,
     midiaIgnorada: col.midiaIgnorada,
     revisoes: revisoes,
+    agendadosSemHistorico: agendadosSemHistorico,
+    midiaAusente: col.formato == FormatoApkg.ankidroid
+        ? cardsNovos
+              .where((c) => (c['midias'] as List?)?.isNotEmpty == true)
+              .length
+        : 0,
   );
+}
+
+String _dia(DateTime d) =>
+    '${d.year.toString().padLeft(4, '0')}-'
+    '${d.month.toString().padLeft(2, '0')}-'
+    '${d.day.toString().padLeft(2, '0')}';
+
+/// Agendamento a partir do estado atual de um card (sem revlog), como o
+/// AnkiDroid informa: intervalo, fator, revisões e, nas versões recentes,
+/// estado FSRS e data da última revisão. Devolve `null` para cards novos ou
+/// sem dados suficientes.
+Map<String, dynamic>? srsDoEstadoAnki(CardAnki c, {DateTime? agora}) {
+  if (c.tipo == 0) return null;
+  final hoje = agora ?? DateTime.now();
+  final ultima = c.ultimaRevisao;
+  final ivl = c.intervalo < 0 ? 0 : c.intervalo;
+  final revisao = c.tipo == 2;
+  // Sem data da última revisão não dá para saber quando vence: o card fica
+  // para hoje e o primeiro estudo no app reagenda.
+  final proxima = ultima == null
+      ? hoje
+      : (revisao ? ultima.add(Duration(days: ivl)) : ultima);
+  final base = srs.initSrs();
+  base['status'] = revisao ? 'review' : 'learning';
+  base['ease'] = c.fator > 0 ? c.fator / 1000 : 2.5;
+  base['interval'] = revisao ? ivl : 0;
+  base['reviews'] = c.revisoes ?? 0;
+  base['lapses'] = c.lapsos ?? 0;
+  base['lastReview'] = ultima?.toIso8601String();
+  base['nextReview'] = _dia(proxima.isBefore(hoje) ? hoje : proxima);
+  final s = c.estabilidade, d = c.dificuldade;
+  if (s != null && d != null && s > 0 && ultima != null) {
+    base['fsrs'] = {
+      'state': revisao ? 2 : (c.tipo == 3 ? 3 : 1),
+      'step': 0,
+      'stability': s,
+      'difficulty': d,
+      'due': proxima.toUtc().toIso8601String(),
+      'lastReview': ultima.toUtc().toIso8601String(),
+    };
+    base['algoritmo'] = AlgoritmoSrs.fsrs.id;
+  }
+  return base;
 }

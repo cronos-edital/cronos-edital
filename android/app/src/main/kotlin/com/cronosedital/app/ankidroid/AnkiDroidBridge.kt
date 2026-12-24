@@ -59,6 +59,8 @@ class AnkiDroidBridge(private val activity: Activity) {
                 )
             "moveNoteToDeck" -> moveNoteToDeck(call.longArg("noteId"), call.longArg("deckId"))
             "addMedia" -> addMedia(call.argument<String>("name")!!, call.argument<ByteArray>("bytes")!!)
+            "listDecks" -> listDecks()
+            "readDeck" -> readDeck(call.longArg("deckId"), call.argument<Int>("maxNotes") ?: 100000)
             "deckCounts" -> deckCounts(call.argument<List<Number>>("deckIds")!!.map { it.toLong() })
             "nextCard" -> nextCard(call.longArg("deckId"))
             "answerCard" ->
@@ -272,6 +274,141 @@ class AnkiDroidBridge(private val activity: Activity) {
         return moved
     }
 
+    // ---------------------------------------------------------------- import
+
+    private fun listDecks(): List<Map<String, Any?>> {
+        val out = ArrayList<Map<String, Any?>>()
+        resolver.query(DECKS_URI, arrayOf(D_ID, D_NAME), null, null, null)?.use { c ->
+            while (c.moveToNext()) out.add(mapOf("id" to c.long(D_ID), "name" to c.str(D_NAME)))
+        }
+        return out
+    }
+
+    private fun Cursor.optLong(col: String): Long? {
+        val i = getColumnIndex(col)
+        return if (i < 0 || isNull(i)) null else getLong(i)
+    }
+
+    private fun Cursor.optDouble(col: String): Double? {
+        val i = getColumnIndex(col)
+        return if (i < 0 || isNull(i)) null else getDouble(i)
+    }
+
+    /**
+     * Lê um baralho (com subbaralhos) do AnkiDroid: tipos de nota, templates,
+     * notas e cards. As colunas de agendamento só existem em versões recentes
+     * do AnkiDroid; nas antigas, cai para as colunas básicas.
+     */
+    private fun readDeck(
+        deckId: Long,
+        maxNotes: Int,
+    ): Map<String, Any?> {
+        val decks = listDecks()
+        val root = decks.firstOrNull { it["id"] == deckId }?.get("name") as? String ?: error("baralho não encontrado")
+        val subtree = decks.filter { val n = it["name"] as String; n == root || n.startsWith("$root::") }
+        val deckIds = subtree.map { it["id"] as Long }.toSet()
+        val query = "deck:\"" + root.replace("\\", "\\\\").replace("\"", "\\\"").replace("*", "\\*").replace("_", "\\_") + "\""
+
+        val notes = ArrayList<Map<String, Any?>>()
+        resolver.query(NOTES_URI, arrayOf(N_ID, N_GUID, N_MID, N_FLDS, N_TAGS), query, null, null)?.use { c ->
+            while (c.moveToNext()) {
+                if (notes.size >= maxNotes) error("O baralho tem mais de $maxNotes notas")
+                notes.add(
+                    mapOf(
+                        "id" to c.long(N_ID),
+                        "guid" to c.str(N_GUID),
+                        "mid" to c.long(N_MID),
+                        "flds" to c.str(N_FLDS),
+                        "tags" to c.str(N_TAGS),
+                    ),
+                )
+            }
+        }
+
+        val models = HashMap<Long, Map<String, Any?>>()
+        for (mid in notes.map { it["mid"] as Long }.toSet()) {
+            val muri = Uri.withAppendedPath(MODELS_URI, mid.toString())
+            var model: MutableMap<String, Any?>? = null
+            resolver.query(muri, arrayOf(M_ID, M_NAME, M_FIELD_NAMES, M_TYPE), null, null, null)?.use { c ->
+                if (c.moveToFirst()) {
+                    model =
+                        mutableMapOf(
+                            "id" to mid,
+                            "name" to c.str(M_NAME),
+                            "fields" to c.str(M_FIELD_NAMES),
+                            "type" to c.optLong(M_TYPE),
+                        )
+                }
+            }
+            val m = model ?: continue
+            val templates = ArrayList<Map<String, Any?>>()
+            resolver.query(Uri.withAppendedPath(muri, "templates"), arrayOf(T_NAME, T_QFMT, T_AFMT), null, null, null)?.use { c ->
+                while (c.moveToNext()) {
+                    templates.add(mapOf("name" to c.str(T_NAME), "qfmt" to c.str(T_QFMT), "afmt" to c.str(T_AFMT)))
+                }
+            }
+            m["templates"] = templates
+            models[mid] = m
+        }
+
+        val basic = arrayOf(C_NOTE_ID, C_ORD, C_DECK_ID)
+        val extended =
+            basic +
+                arrayOf(
+                    C_ID, C_TYPE, C_QUEUE, C_INTERVAL, C_FACTOR, C_REPS, C_LAPSES,
+                    C_FSRS_S, C_FSRS_D, C_LAST_REVIEW, C_ORIGINAL_DECK,
+                )
+        var full = true
+        val cards = ArrayList<Map<String, Any?>>()
+        for (n in notes) {
+            val nid = n["id"] as Long
+            val curi = Uri.withAppendedPath(Uri.withAppendedPath(NOTES_URI, nid.toString()), "cards")
+            val c =
+                if (full) {
+                    try {
+                        resolver.query(curi, extended, null, null, null)
+                    } catch (e: Exception) {
+                        full = false
+                        resolver.query(curi, basic, null, null, null)
+                    }
+                } else {
+                    resolver.query(curi, basic, null, null, null)
+                }
+            c?.use {
+                while (it.moveToNext()) {
+                    val did = it.long(C_DECK_ID)
+                    val odid = it.optLong(C_ORIGINAL_DECK)?.takeIf { v -> v != 0L }
+                    val realDeck = odid ?: did
+                    if (realDeck !in deckIds) continue
+                    cards.add(
+                        mapOf(
+                            "nid" to nid,
+                            "ord" to it.long(C_ORD),
+                            "did" to realDeck,
+                            "id" to it.optLong(C_ID),
+                            "type" to it.optLong(C_TYPE),
+                            "queue" to it.optLong(C_QUEUE),
+                            "ivl" to it.optLong(C_INTERVAL),
+                            "factor" to it.optLong(C_FACTOR),
+                            "reps" to it.optLong(C_REPS),
+                            "lapses" to it.optLong(C_LAPSES),
+                            "stability" to it.optDouble(C_FSRS_S),
+                            "difficulty" to it.optDouble(C_FSRS_D),
+                            "lastReview" to it.optLong(C_LAST_REVIEW),
+                        ),
+                    )
+                }
+            }
+        }
+        return mapOf(
+            "decks" to subtree,
+            "models" to models.values.toList(),
+            "notes" to notes,
+            "cards" to cards,
+            "scheduling" to full,
+        )
+    }
+
     // ----------------------------------------------------------------- media
 
     /** Copia a mídia para o AnkiDroid; devolve o nome que ele deu ao arquivo. */
@@ -391,6 +528,20 @@ class AnkiDroidBridge(private val activity: Activity) {
         private const val N_MID = "mid"
         private const val N_FLDS = "flds"
         private const val N_TAGS = "tags"
+        private const val N_GUID = "guid"
+        private const val M_TYPE = "type"
+        private const val C_ID = "_id"
+        private const val C_NOTE_ID = "note_id"
+        private const val C_TYPE = "type"
+        private const val C_QUEUE = "queue"
+        private const val C_INTERVAL = "interval"
+        private const val C_FACTOR = "sm2_factor"
+        private const val C_REPS = "reps"
+        private const val C_LAPSES = "lapses"
+        private const val C_FSRS_S = "fsrs_stability"
+        private const val C_FSRS_D = "fsrs_difficulty"
+        private const val C_LAST_REVIEW = "last_review_time_secs"
+        private const val C_ORIGINAL_DECK = "original_deck_id"
         private const val M_ID = "_id"
         private const val M_NAME = "name"
         private const val M_FIELD_NAMES = "field_names"

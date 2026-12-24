@@ -31,6 +31,9 @@ enum FormatoApkg {
 
   /// Pacotes antigos: `collection.anki2`, esquema 11.
   legado2,
+
+  /// Lido direto do AnkiDroid instalado (API de conteúdo, sem arquivo).
+  ankidroid,
 }
 
 class TemplateAnki {
@@ -84,6 +87,11 @@ class CardAnki {
     required this.fator,
     required this.vencimento,
     this.dados = '',
+    this.revisoes,
+    this.lapsos,
+    this.estabilidade,
+    this.dificuldade,
+    this.ultimaRevisao,
   });
   final int id;
   final int notaId;
@@ -101,6 +109,13 @@ class CardAnki {
   final int fator;
   final int vencimento;
   final String dados;
+
+  /// Estado lido direto do AnkiDroid (quando não há revlog disponível).
+  final int? revisoes;
+  final int? lapsos;
+  final double? estabilidade;
+  final double? dificuldade;
+  final DateTime? ultimaRevisao;
 
   bool get suspenso => fila == -1;
 }

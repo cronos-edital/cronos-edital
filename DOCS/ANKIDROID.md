@@ -72,6 +72,24 @@ Fila: card de baralho `ankidroid` sem `ankidroid.noteId` = pendente de envio.
   abrir o AnkiDroid.
 - Contagens (aprendendo/revisão/novos) do baralho vêm do AnkiDroid.
 
+## Importar do AnkiDroid (sem arquivo)
+
+Flashcards › Importar › **Importar do AnkiDroid**: lista os baralhos do
+AnkiDroid (menos os `Cronos Edital::…`, que já vieram do app), lê o escolhido
+com subbaralhos pela API de conteúdo (`readDeck` em `AnkiDroidBridge.kt`) e
+passa pelo mesmo conversor da importação de `.apkg`
+(`lib/ankidroid/importar_do_ankidroid.dart` → `converterColecaoAnki`).
+
+- Vem: campos renderizados pelos templates do tipo de nota (cloze, reverso),
+  tags, subbaralhos e cards suspensos.
+- Agendamento: o AnkiDroid não expõe o histórico (revlog). Nas versões que
+  expõem as colunas de agendamento (testado no 2.25.3) vêm intervalo, fator,
+  revisões, lapsos, estado FSRS e última revisão; a próxima revisão é
+  `última revisão + intervalo`. Em versões antigas os cards entram como novos.
+- Não vem: imagens e áudio (a pasta de mídia do AnkiDroid não é acessível a
+  outros apps). O resumo avisa e sugere exportar `.apkg`.
+- Reimportar não duplica (guid da nota + ordem do card).
+
 ## Erros tratados
 
 AnkiDroid ausente, permissão negada, provider desativado nas configurações do

@@ -115,6 +115,13 @@ class FakeAnkiDroid implements AnkiDroidGateway {
 
   final midias = <String, int>{};
   @override
+  Future<List<(int, String)>> listarBaralhos() async => [
+    for (final e in baralhos.entries) (e.key, e.value),
+  ];
+  Map<Object?, Object?> leitura = const {};
+  @override
+  Future<Map<Object?, Object?>> lerBaralho(int deckId) async => leitura;
+  @override
   Future<String?> adicionarMidia(String nome, Uint8List bytes) async {
     midias[nome] = bytes.length;
     return 'anki_$nome';

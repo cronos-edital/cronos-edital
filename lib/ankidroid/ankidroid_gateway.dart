@@ -98,6 +98,12 @@ abstract interface class AnkiDroidGateway {
   Future<bool> responder(int noteId, int ord, int ease, Duration tempo);
   Future<bool> enterrar(int noteId, int ord);
   Future<bool> suspender(int noteId, int ord);
+
+  /// Todos os baralhos do AnkiDroid: (id, nome completo).
+  Future<List<(int, String)>> listarBaralhos();
+
+  /// Tipos de nota, notas e cards de um baralho (com subbaralhos).
+  Future<Map<Object?, Object?>> lerBaralho(int deckId);
 }
 
 AnkiDroidGateway criarAnkiDroidGateway({TargetPlatform? plataforma}) {
@@ -195,6 +201,19 @@ class AnkiDroidCanal implements AnkiDroidGateway {
       _call<String>('addMedia', {'name': nome, 'bytes': bytes});
 
   @override
+  Future<List<(int, String)>> listarBaralhos() async {
+    final l = await _call<List>('listDecks') ?? const [];
+    return [
+      for (final d in l.whereType<Map>())
+        ((d['id'] as num).toInt(), '${d['name'] ?? ''}'),
+    ];
+  }
+
+  @override
+  Future<Map<Object?, Object?>> lerBaralho(int deckId) async =>
+      await _call<Map>('readDeck', {'deckId': deckId}) ?? const {};
+
+  @override
   Future<Map<int, AnkiDroidContagem>> contagens(List<int> deckIds) async {
     if (deckIds.isEmpty) return const {};
     final m = await _call<Map>('deckCounts', {'deckIds': deckIds}) ?? const {};
@@ -280,6 +299,10 @@ class AnkiDroidIndisponivel implements AnkiDroidGateway {
   Future<void> moverNota(int noteId, int deckId) async => _nao();
   @override
   Future<String?> adicionarMidia(String nome, Uint8List bytes) async => null;
+  @override
+  Future<List<(int, String)>> listarBaralhos() async => _nao();
+  @override
+  Future<Map<Object?, Object?>> lerBaralho(int deckId) async => _nao();
   @override
   Future<Map<int, AnkiDroidContagem>> contagens(List<int> deckIds) async =>
       const {};

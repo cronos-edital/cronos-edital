@@ -9,6 +9,7 @@ import '../servicos/compartilhar_arquivo.dart';
 import '../anki/apkg_import.dart';
 import '../anki/apkg_leitor.dart' show LimitesApkg, RevisaoAnki;
 import '../anki/importador_anki.dart';
+import '../ankidroid/importar_do_ankidroid.dart';
 import 'tela_estudo_flashcards.dart';
 import 'tela_novo_flashcard.dart';
 import 'tela_gerenciar_flashcards.dart';
@@ -440,6 +441,15 @@ class _TelaFlashcardsMobileState extends State<TelaFlashcardsMobile> {
               ),
               onTap: () => Navigator.pop(context, 'apkg'),
             ),
+            if (_ankiStatus.suportado)
+              ListTile(
+                leading: const Icon(Icons.phone_android),
+                title: const Text('Importar do AnkiDroid'),
+                subtitle: const Text(
+                  'Direto do AnkiDroid instalado: escolha um baralho (texto, tags e agendamento; sem imagens/áudio)',
+                ),
+                onTap: () => Navigator.pop(context, 'ankidroid'),
+              ),
           ],
         ),
       ),
@@ -447,6 +457,7 @@ class _TelaFlashcardsMobileState extends State<TelaFlashcardsMobile> {
     if (opcao == 'json') await _importarArquivo(tipo: 'json');
     if (opcao == 'csv') await _importarArquivo(tipo: 'csv');
     if (opcao == 'apkg') await _importarApkg();
+    if (opcao == 'ankidroid') await _importarDoAnkiDroid();
   }
 
   Future<void> _importarArquivo({required String tipo}) async {
@@ -573,6 +584,130 @@ class _TelaFlashcardsMobileState extends State<TelaFlashcardsMobile> {
     } catch (e) {
       logErroTratado('TelaFlashcardsMobile._exportarApkg', e);
       _mostrarErro('Não foi possível exportar o baralho: $e');
+    }
+  }
+
+  /// Importa um baralho direto do AnkiDroid instalado (API de conteúdo).
+  Future<void> _importarDoAnkiDroid() async {
+    final servico = await _servicoAnki();
+    final gw = servico.gateway;
+    try {
+      var st = await gw.status();
+      if (!st.instalado) {
+        _mostrarErro('Instale o AnkiDroid neste aparelho para importar dele.');
+        return;
+      }
+      if (!st.permissao && !await gw.pedirPermissao()) {
+        _mostrarErro(
+          'Sem permissão para ler o AnkiDroid. Autorize o Cronos Edital e '
+          'confira, no AnkiDroid, Configurações › Avançado › "Habilitar '
+          'acesso de outros apps" (AnkiDroid API).',
+        );
+        return;
+      }
+      final baralhos = baralhosImportaveis([
+        for (final (id, nome) in await gw.listarBaralhos())
+          BaralhoAnkiDroid(id, nome),
+      ]);
+      if (!mounted) return;
+      if (baralhos.isEmpty) {
+        _mostrarErro('Nenhum baralho encontrado no AnkiDroid.');
+        return;
+      }
+      final escolhido = await showDialog<BaralhoAnkiDroid>(
+        context: context,
+        builder: (ctx) => SimpleDialog(
+          title: const Text('Baralho do AnkiDroid'),
+          children: [
+            for (final b in baralhos)
+              SimpleDialogOption(
+                onPressed: () => Navigator.pop(ctx, b),
+                child: Padding(
+                  padding: EdgeInsets.only(left: 16.0 * b.nivel),
+                  child: Text(b.caminho.last),
+                ),
+              ),
+          ],
+        ),
+      );
+      if (escolhido == null || !mounted) return;
+      showDialog(
+        context: context,
+        barrierDismissible: false,
+        builder: (context) => const AlertDialog(
+          content: Row(
+            children: [
+              CircularProgressIndicator(),
+              SizedBox(width: 16),
+              Expanded(child: Text('Lendo o baralho no AnkiDroid...')),
+            ],
+          ),
+        ),
+      );
+      ImportacaoAnki resultado;
+      final importador = ImportadorAnki(
+        storage: await AppStorage.getInstance(),
+      );
+      try {
+        final raw = await gw.lerBaralho(escolhido.id);
+        resultado = importador.prepararColecao(
+          colecaoDoAnkiDroid(raw),
+          concursoId: widget.concurso['id'].toString(),
+          nomePadrao: escolhido.caminho.last,
+        );
+      } finally {
+        if (mounted) Navigator.of(context).pop();
+      }
+      if (resultado.cardsNovos.isEmpty) {
+        _mostrarErro(
+          resultado.duplicados > 0
+              ? 'Todos os ${resultado.duplicados} card(s) desse baralho já foram importados.'
+              : 'Nenhum card com conteúdo foi encontrado nesse baralho.',
+        );
+        return;
+      }
+      if (!mounted) return;
+      final confirmar = await showDialog<bool>(
+        context: context,
+        builder: (context) => AlertDialog(
+          title: const Text('Importar do AnkiDroid'),
+          content: SingleChildScrollView(
+            child: Text(resumoImportacaoAnki(resultado, escolhido.nome)),
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(context, false),
+              child: const Text('Cancelar'),
+            ),
+            ElevatedButton(
+              onPressed: () => Navigator.pop(context, true),
+              child: const Text('Importar'),
+            ),
+          ],
+        ),
+      );
+      if (confirmar != true) return;
+      await importador.gravar(resultado);
+      await _carregar();
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text(
+              '${resultado.cardsNovos.length} card(s) importado(s) do AnkiDroid.',
+            ),
+          ),
+        );
+      }
+    } on AnkiDroidException catch (e) {
+      logErroTratado('TelaFlashcardsMobile._importarDoAnkiDroid', e);
+      _mostrarErro(
+        e.semPermissao
+            ? 'O AnkiDroid negou o acesso. Ative "Habilitar acesso de outros apps" nas configurações avançadas dele.'
+            : 'O AnkiDroid não respondeu: ${e.mensagem}',
+      );
+    } catch (e) {
+      logErroTratado('TelaFlashcardsMobile._importarDoAnkiDroid', e);
+      _mostrarErro('Erro ao importar do AnkiDroid: $e');
     }
   }
 
