@@ -4,8 +4,10 @@ import '../agenda/agenda_service.dart';
 import '../agenda/ics_export.dart';
 import '../log_utils.dart';
 import '../servicos/compartilhar_arquivo.dart';
+import 'tela_caderno_erros.dart';
 import 'tela_eventos_concurso.dart';
 import 'tela_flashcards.dart';
+import 'tela_preferencias_notificacoes.dart';
 import 'tela_revisoes.dart';
 import 'tela_cronograma.dart';
 
@@ -188,6 +190,10 @@ class _TelaAgendaState extends State<TelaAgenda> {
           nomeConcurso: concurso == null ? '' : nomeConcurso(concurso),
         );
       case TipoItemAgenda.cadernoErros:
+        destino = TelaCadernoErros(
+          concursoId: item.concursoId ?? '',
+          nomeConcurso: concurso == null ? '' : nomeConcurso(concurso),
+        );
       case TipoItemAgenda.meta:
         destino = null;
     }
@@ -211,6 +217,16 @@ class _TelaAgendaState extends State<TelaAgenda> {
             icon: const Icon(Icons.today),
             tooltip: 'Hoje',
             onPressed: () => setState(() => _foco = _hoje),
+          ),
+          IconButton(
+            icon: const Icon(Icons.notifications_none),
+            tooltip: 'Notificações',
+            onPressed: () => Navigator.push(
+              context,
+              MaterialPageRoute(
+                builder: (_) => const TelaPreferenciasNotificacoes(),
+              ),
+            ),
           ),
           IconButton(
             icon: const Icon(Icons.ios_share),
