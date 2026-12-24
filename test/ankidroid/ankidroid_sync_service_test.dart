@@ -1,4 +1,5 @@
 import 'dart:convert';
+import 'dart:typed_data';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -110,6 +111,13 @@ class FakeAnkiDroid implements AnkiDroidGateway {
       campos: n.campos,
       tags: n.tags,
     );
+  }
+
+  final midias = <String, int>{};
+  @override
+  Future<String?> adicionarMidia(String nome, Uint8List bytes) async {
+    midias[nome] = bytes.length;
+    return 'anki_$nome';
   }
 
   @override
@@ -422,6 +430,32 @@ void main() {
       'Cronos Edital::C:D::A:B',
     );
   });
+
+  test(
+    'mídia do card vai junto e o HTML aponta para o nome do AnkiDroid',
+    () async {
+      final cards = ler('ct_flashcards')
+        ..add({
+          ...card('card_m', 'd3'),
+          'front': 'Mapa <img src="m_1.png">',
+          'back': 'Som [sound:m_2.mp3] e [sound:sumiu.mp3]',
+          'tags': ['geo grafia', 'anki'],
+        });
+      await storage.setString('ct_flashcards', jsonEncode(cards));
+      servico = AnkiDroidSyncService(
+        storage: storage,
+        gateway: anki,
+        lerMidia: (n) async =>
+            n == 'sumiu.mp3' ? null : Uint8List.fromList([1, 2, 3]),
+      );
+      await servico.moverParaAnkiDroid('d3');
+      final n = anki.notas.values.firstWhere((n) => n.campos[3] == 'card_m');
+      expect(n.campos[0], 'Mapa <img src="anki_m_1.png">');
+      expect(n.campos[1], 'Som [sound:anki_m_2.mp3] e [sound:sumiu.mp3]');
+      expect(anki.midias.keys.toSet(), {'m_1.png', 'm_2.mp3'});
+      expect(n.tags, containsAll(['cronos_edital', 'geo_grafia', 'anki']));
+    },
+  );
 
   test('plataformas sem AnkiDroid', () async {
     const g = AnkiDroidIndisponivel();

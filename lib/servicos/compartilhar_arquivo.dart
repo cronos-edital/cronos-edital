@@ -16,8 +16,20 @@ Future<bool> entregarArquivoGerado({
   required String conteudo,
   required String mimeType,
   String? assunto,
+}) => entregarBytesGerados(
+  nome: nome,
+  bytes: Uint8List.fromList(utf8.encode(conteudo)),
+  mimeType: mimeType,
+  assunto: assunto,
+);
+
+/// Igual a [entregarArquivoGerado], para conteúdo binário.
+Future<bool> entregarBytesGerados({
+  required String nome,
+  required Uint8List bytes,
+  required String mimeType,
+  String? assunto,
 }) async {
-  final bytes = Uint8List.fromList(utf8.encode(conteudo));
   final arquivo = XFile.fromData(bytes, mimeType: mimeType, name: nome);
   final desktop =
       !kIsWeb &&

@@ -3,6 +3,7 @@ import 'dart:convert';
 
 import 'package:flutter/foundation.dart';
 
+import '../anki/midia_flashcards.dart';
 import '../db/app_storage.dart';
 import '../log_utils.dart';
 import 'ankidroid_gateway.dart';
@@ -13,11 +14,41 @@ import 'ankidroid_gateway.dart';
 /// `estudarEm: ankidroid`; o app envia os cards e deixa de agendá-los
 /// (`estudoExterno`), sem apagar o `srs` que eles tinham.
 class AnkiDroidSyncService {
-  AnkiDroidSyncService({required this.storage, AnkiDroidGateway? gateway})
-    : gateway = gateway ?? criarAnkiDroidGateway();
+  AnkiDroidSyncService({
+    required this.storage,
+    AnkiDroidGateway? gateway,
+    Future<Uint8List?> Function(String nome)? lerMidia,
+  }) : gateway = gateway ?? criarAnkiDroidGateway(),
+       _lerMidia = lerMidia ?? _lerMidiaPadrao;
 
   final AppStorage storage;
   final AnkiDroidGateway gateway;
+  final Future<Uint8List?> Function(String nome) _lerMidia;
+
+  static Future<Uint8List?> _lerMidiaPadrao(String nome) async =>
+      (await MidiaFlashcards.instancia()).ler(nome);
+
+  /// Envia ao AnkiDroid a mídia usada pelos campos e troca os nomes pelos que
+  /// ele devolveu. Mídia ausente fica com o nome original.
+  Future<List<String>> _comMidia(
+    List<String> campos,
+    Map<String, String> enviadas,
+  ) async {
+    final nomes = {for (final c in campos) ...midiasReferenciadas(c)};
+    final trocar = <String, String>{};
+    for (final n in nomes) {
+      var novo = enviadas[n];
+      if (novo == null) {
+        final b = await _lerMidia(n);
+        if (b == null) continue;
+        novo = await gateway.adicionarMidia(n, b);
+        if (novo == null) continue;
+        enviadas[n] = novo;
+      }
+      trocar[n] = novo;
+    }
+    return [for (final c in campos) renomearMidias(c, trocar)];
+  }
 
   static const chaveDecks = 'ct_flashcard_decks';
   static const chaveCards = 'ct_flashcards';
@@ -164,7 +195,11 @@ class AnkiDroidSyncService {
       RegExp(r'\s+'),
       '_',
     );
-    return ['cronos_edital', 'cronos::$origem'];
+    final proprias = [
+      for (final t in (card['tags'] as List? ?? const []))
+        '$t'.trim().replaceAll(RegExp(r'\s+'), '_'),
+    ].where((t) => t.isNotEmpty);
+    return {'cronos_edital', 'cronos::$origem', ...proprias}.toList();
   }
 
   // ----------------------------------------------------------- status
@@ -294,6 +329,7 @@ class AnkiDroidSyncService {
     if (mudouDecks) await _gravar(chaveDecks, decks);
 
     var desdeGravacao = 0;
+    final midiasEnviadas = <String, String>{};
     for (final c in cards) {
       final deckAnki = porDeck[c['deckId']?.toString()];
       if (deckAnki == null) continue;
@@ -322,7 +358,7 @@ class AnkiDroidSyncService {
           noteId = await gateway.adicionarNota(
             modelId: modelId,
             deckId: deckAnki,
-            campos: camposDoCard(c),
+            campos: await _comMidia(camposDoCard(c), midiasEnviadas),
             tags: tagsDoCard(c),
           );
           enviados++;

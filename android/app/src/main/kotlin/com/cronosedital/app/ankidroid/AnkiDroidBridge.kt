@@ -58,6 +58,7 @@ class AnkiDroidBridge(private val activity: Activity) {
                     call.argument<List<String>>("tags") ?: emptyList(),
                 )
             "moveNoteToDeck" -> moveNoteToDeck(call.longArg("noteId"), call.longArg("deckId"))
+            "addMedia" -> addMedia(call.argument<String>("name")!!, call.argument<ByteArray>("bytes")!!)
             "deckCounts" -> deckCounts(call.argument<List<Number>>("deckIds")!!.map { it.toLong() })
             "nextCard" -> nextCard(call.longArg("deckId"))
             "answerCard" ->
@@ -271,6 +272,35 @@ class AnkiDroidBridge(private val activity: Activity) {
         return moved
     }
 
+    // ----------------------------------------------------------------- media
+
+    /** Copia a mídia para o AnkiDroid; devolve o nome que ele deu ao arquivo. */
+    private fun addMedia(
+        name: String,
+        bytes: ByteArray,
+    ): String? {
+        val pkg = packageName() ?: return null
+        val dir = java.io.File(activity.cacheDir, MidiaParaAnkiDroidProvider.DIR).apply { mkdirs() }
+        val safe = name.replace(Regex("[^A-Za-z0-9._-]"), "_").take(120)
+        val file = java.io.File(dir, safe)
+        file.writeBytes(bytes)
+        val uri = Uri.parse("content://${activity.packageName}.ankidroid_media/$safe")
+        activity.grantUriPermission(pkg, uri, android.content.Intent.FLAG_GRANT_READ_URI_PERMISSION)
+        try {
+            val preferred = safe.substringBeforeLast('.', safe)
+            val values =
+                ContentValues().apply {
+                    put(MEDIA_FILE_URI, uri.toString())
+                    put(MEDIA_PREFERRED_NAME, preferred)
+                }
+            val result = resolver.insert(MEDIA_URI, values) ?: return null
+            return java.io.File(result.path ?: return null).name
+        } finally {
+            activity.revokeUriPermission(uri, android.content.Intent.FLAG_GRANT_READ_URI_PERMISSION)
+            file.delete()
+        }
+    }
+
     // ------------------------------------------------------------- reviewing
 
     private fun nextCard(deckId: Long): Map<String, Any?>? {
@@ -353,6 +383,9 @@ class AnkiDroidBridge(private val activity: Activity) {
         private val MODELS_URI: Uri = Uri.withAppendedPath(BASE, "models")
         private val DECKS_URI: Uri = Uri.withAppendedPath(BASE, "decks")
         private val SCHEDULE_URI: Uri = Uri.withAppendedPath(BASE, "schedule")
+        private val MEDIA_URI: Uri = Uri.withAppendedPath(BASE, "media")
+        private const val MEDIA_FILE_URI = "file_uri"
+        private const val MEDIA_PREFERRED_NAME = "preferred_name"
 
         private const val N_ID = "_id"
         private const val N_MID = "mid"

@@ -53,6 +53,13 @@
         <meta-data
             android:name="flutterEmbedding"
             android:value="2" />
+        <!-- Mídia dos cards enviada ao AnkiDroid (DOCS/ANKIDROID.md). Não
+             exportado: acesso por grantUriPermission só durante o envio. -->
+        <provider
+            android:name=".ankidroid.MidiaParaAnkiDroidProvider"
+            android:authorities="${applicationId}.ankidroid_media"
+            android:exported="false"
+            android:grantUriPermissions="true" />
     </application>
     <!-- Required to query activities that can process text, see:
          https://developer.android.com/training/package-visibility and

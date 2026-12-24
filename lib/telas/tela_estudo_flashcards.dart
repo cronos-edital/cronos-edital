@@ -1,6 +1,7 @@
 import 'dart:convert';
 import 'package:flutter/material.dart';
 import '../db/app_storage.dart';
+import '../widgets/conteudo_flashcard.dart';
 import '../flashcards_srs.dart' as srs;
 import '../log_utils.dart';
 import '../srs/revlog.dart';
@@ -295,8 +296,6 @@ class _TelaEstudoFlashcardsState extends State<TelaEstudoFlashcards> {
     final card = _cardAtual;
     final tipo = (card['type'] ?? 'flip').toString();
     final progresso = _index / _cards.length;
-    final frente = srs.htmlParaTexto(card['front']?.toString());
-
     return Column(
       children: [
         Padding(
@@ -352,10 +351,9 @@ class _TelaEstudoFlashcardsState extends State<TelaEstudoFlashcards> {
                       border: Border.all(color: const Color(0xFF2B2F3B)),
                     ),
                     child: Center(
-                      child: Text(
-                        frente.isEmpty ? '(sem conteúdo)' : frente,
-                        textAlign: TextAlign.center,
-                        style: const TextStyle(
+                      child: ConteudoFlashcard(
+                        card['front']?.toString(),
+                        estilo: const TextStyle(
                           color: Colors.white,
                           fontSize: 18,
                         ),
@@ -399,7 +397,6 @@ class _TelaEstudoFlashcardsState extends State<TelaEstudoFlashcards> {
         ),
       ];
     }
-    final verso = srs.htmlParaTexto(card['back']?.toString());
     return [
       const SizedBox(height: 16),
       Container(
@@ -412,10 +409,9 @@ class _TelaEstudoFlashcardsState extends State<TelaEstudoFlashcards> {
             color: const Color(0xFF7c8cf8).withValues(alpha: 0.4),
           ),
         ),
-        child: Text(
-          verso.isEmpty ? '(sem conteúdo)' : verso,
-          textAlign: TextAlign.center,
-          style: const TextStyle(color: Colors.white70, fontSize: 15),
+        child: ConteudoFlashcard(
+          card['back']?.toString(),
+          estilo: const TextStyle(color: Colors.white70, fontSize: 15),
         ),
       ),
     ];

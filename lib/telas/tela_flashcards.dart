@@ -1,11 +1,14 @@
 import 'dart:convert';
-import 'dart:io';
 import 'package:file_selector/file_selector.dart';
 import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
 import '../db/app_storage.dart';
 import '../flashcards_srs.dart' as srs;
-import '../anki_import.dart';
+import '../anki/apkg_export.dart';
+import '../servicos/compartilhar_arquivo.dart';
+import '../anki/apkg_import.dart';
+import '../anki/apkg_leitor.dart' show LimitesApkg, RevisaoAnki;
+import '../anki/importador_anki.dart';
 import 'tela_estudo_flashcards.dart';
 import 'tela_novo_flashcard.dart';
 import 'tela_gerenciar_flashcards.dart';
@@ -431,7 +434,7 @@ class _TelaFlashcardsMobileState extends State<TelaFlashcardsMobile> {
             ),
             ListTile(
               leading: const Icon(Icons.school_outlined),
-              title: const Text('Importar do Anki (.apkg ou .zip)'),
+              title: const Text('Importar do Anki (.apkg, .colpkg ou .zip)'),
               subtitle: const Text(
                 'Exportado pelo Anki Desktop/AnkiDroid — se .apkg não aparecer no seletor, renomeie para .zip',
               ),
@@ -522,35 +525,76 @@ class _TelaFlashcardsMobileState extends State<TelaFlashcardsMobile> {
     );
   }
 
-  Future<void> _importarApkg() async {
-    var dialogAberto = false;
+  /// Exporta o baralho (com subbaralhos, agendamento, histórico e mídia)
+  /// num .apkg que o Anki desktop, AnkiDroid e AnkiMobile importam.
+  Future<void> _exportarApkg(_DeckNode node) async {
+    final ids = <String>{};
+    void coletar(_DeckNode n) {
+      ids.add(n.id);
+      n.filhos.forEach(coletar);
+    }
+
+    coletar(node);
+    final cards = _cards
+        .where((c) => ids.contains(c['deckId']?.toString()))
+        .toList();
+    if (cards.isEmpty) {
+      _mostrarErro('Esse baralho não tem cards para exportar.');
+      return;
+    }
     try {
-      // O file_selector Android carrega o arquivo inteiro em
-      // FileResponse.bytes ao abrir o seletor. Para arquivos grandes isso
-      // pode causar OOM antes da validação. O file_picker retorna o caminho
-      // do arquivo para leitura controlada após a seleção.
-      final arquivoSelecionado = await FilePicker.pickFile();
-      if (arquivoSelecionado == null) return;
-      final caminhoArquivo = arquivoSelecionado.path;
-      if (caminhoArquivo == null || caminhoArquivo.isEmpty) {
-        throw const FormatException(
-          'Não foi possível acessar o arquivo selecionado sem carregá-lo em memória.',
+      final prefs = await AppStorage.getInstance();
+      final idsCards = {for (final c in cards) c['id']?.toString()};
+      final log = (await _lerLista(
+        prefs,
+        'ct_flashcard_log',
+      )).where((l) => idsCards.contains(l['cardId']?.toString())).toList();
+      final bytes = await ExportadorAnki().exportar(
+        decks: _decks,
+        cards: cards,
+        log: log,
+        nomeConcurso: (widget.concurso['nome'] ?? 'Concurso').toString(),
+      );
+      final nome =
+          '${node.nome.replaceAll(RegExp(r'[^\w\-À-ÿ ]'), '').trim().replaceAll(' ', '_')}.apkg';
+      final ok = await entregarBytesGerados(
+        nome: nome.length > 5 ? nome : 'cronos_edital.apkg',
+        bytes: bytes,
+        mimeType: 'application/apkg',
+        assunto: 'Baralho ${node.nome} (Cronos Edital)',
+      );
+      if (ok && mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text('${cards.length} card(s) exportado(s) para o Anki.'),
+          ),
         );
       }
+    } catch (e) {
+      logErroTratado('TelaFlashcardsMobile._exportarApkg', e);
+      _mostrarErro('Não foi possível exportar o baralho: $e');
+    }
+  }
 
-      final arquivo = File(caminhoArquivo);
-      final tamanhoArquivo = await arquivo.length();
-      if (tamanhoArquivo > LimitesApkg.tamanhoMaximoArquivo) {
-        _mostrarErro('O arquivo .apkg excede o limite de 100 MB.');
+  Future<void> _importarApkg() async {
+    var dialogAberto = false;
+    void fecharDialogo() {
+      if (mounted && dialogAberto && Navigator.canPop(context)) {
+        Navigator.pop(context);
+      }
+      dialogAberto = false;
+    }
+
+    try {
+      // file_picker devolve um handle (Android: caminho; web: blob) e só lê
+      // os bytes depois da checagem de tamanho — evita OOM com pacotes grandes.
+      final arquivo = await FilePicker.pickFile();
+      if (arquivo == null) return;
+      final tamanho = await arquivo.length();
+      if (tamanho != null && tamanho > LimitesApkg.tamanhoMaximoArquivo) {
+        _mostrarErro('O arquivo do Anki excede o limite de 300 MB.');
         return;
       }
-
-      // Não checamos a extensão do nome do arquivo aqui: em alguns
-      // gerenciadores de arquivo do Android, o nome devolvido pelo
-      // seletor não preserva a extensão de forma confiável. Deixamos o
-      // próprio leitor de zip (lerApkg) validar o conteúdo — se não for
-      // um zip válido do Anki, o erro aparece lá embaixo, no catch.
-
       if (mounted) {
         showDialog(
           context: context,
@@ -560,43 +604,42 @@ class _TelaFlashcardsMobileState extends State<TelaFlashcardsMobile> {
               children: [
                 CircularProgressIndicator(),
                 SizedBox(width: 16),
-                Text('Lendo o .apkg...'),
+                Expanded(child: Text('Lendo o pacote do Anki...')),
               ],
             ),
           ),
         );
         dialogAberto = true;
       }
-
-      final bytes = await arquivo.readAsBytes();
-      ResultadoApkg resultado;
+      final storage = await AppStorage.getInstance();
+      final importador = ImportadorAnki(storage: storage);
+      ImportacaoAnki resultado;
       try {
-        resultado = await lerApkg(bytes, nomeArquivo: arquivoSelecionado.name);
+        final bytes = await arquivo.readAsBytes();
+        resultado = await importador.preparar(
+          bytes,
+          concursoId: widget.concurso['id'].toString(),
+          nomeArquivo: arquivo.name,
+        );
       } finally {
-        if (mounted && dialogAberto && Navigator.canPop(context)) {
-          Navigator.pop(context); // fecha o "Lendo..."
-          dialogAberto = false;
-        }
+        fecharDialogo();
       }
 
-      final totalCards = resultado.porBaralho.values.fold<int>(
-        0,
-        (acc, l) => acc + l.length,
-      );
-      if (totalCards == 0) {
-        _mostrarErro(resultado.aviso ?? 'Nenhum card encontrado nesse .apkg.');
+      if (resultado.cardsNovos.isEmpty) {
+        _mostrarErro(
+          resultado.duplicados > 0
+              ? 'Todos os ${resultado.duplicados} card(s) deste pacote já foram importados.'
+              : 'Nenhum card com conteúdo foi encontrado nesse pacote.',
+        );
         return;
       }
-
       if (!mounted) return;
       final confirmar = await showDialog<bool>(
         context: context,
         builder: (context) => AlertDialog(
-          title: const Text('Confirmar importação do Anki'),
-          content: Text(
-            '$totalCards card(s) encontrados em "${arquivoSelecionado.name}".\n\n'
-            'Áudios e imagens do Anki não são suportados — apenas o texto de cada card é importado. '
-            '${resultado.totalRevisoes > 0 ? 'O histórico de ${resultado.totalRevisoes} revisão(ões) do Anki também é importado: os cards já chegam agendados pelo FSRS.' : 'Este pacote não traz histórico de revisões: todos entram como cards novos.'}',
+          title: const Text('Importar do Anki'),
+          content: SingleChildScrollView(
+            child: Text(resumoImportacaoAnki(resultado, arquivo.name)),
           ),
           actions: [
             TextButton(
@@ -611,33 +654,23 @@ class _TelaFlashcardsMobileState extends State<TelaFlashcardsMobile> {
         ),
       );
       if (confirmar != true) return;
-
-      await _salvarImportacao(
-        resultado.porBaralho,
-        revlogAnki: resultado.revlog,
-      );
+      await importador.gravar(resultado);
       await _carregar(sincronizarAnki: true);
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
             content: Text(
-              '$totalCards card(s) importado(s) do Anki com sucesso!',
+              '${resultado.cardsNovos.length} card(s) importado(s) do Anki.',
             ),
           ),
         );
       }
     } catch (e) {
-      // Usuário já vê a mensagem de erro via `_mostrarErro`; loga também
-      // para investigar falhas recorrentes na importação de .apkg.
       logErroTratado('TelaFlashcardsMobile._importarApkg', e);
-      if (mounted && dialogAberto && Navigator.canPop(context)) {
-        Navigator.pop(context);
-        dialogAberto = false;
-      }
-      final mensagem = e is FormatException
-          ? e.message
-          : 'Erro ao importar .apkg: $e';
-      _mostrarErro(mensagem);
+      fecharDialogo();
+      _mostrarErro(
+        e is FormatException ? e.message : 'Erro ao importar do Anki: $e',
+      );
     }
   }
 
@@ -956,6 +989,7 @@ class _TelaFlashcardsMobileState extends State<TelaFlashcardsMobile> {
             if (opcao == 'gerenciar') _abrirGerenciarBaralho(node);
             if (opcao == 'para_ankidroid') _moverParaAnkiDroid(node);
             if (opcao == 'para_app') _voltarParaApp(node);
+            if (opcao == 'exportar_apkg') _exportarApkg(node);
             if (opcao == 'abrir_ankidroid') {
               _servicoAnki().then((s) => s.gateway.abrirAnkiDroid());
             }
@@ -969,6 +1003,11 @@ class _TelaFlashcardsMobileState extends State<TelaFlashcardsMobile> {
               value: 'gerenciar',
               child: Text('Gerenciar cards'),
             ),
+            if (node.cardsTotal > 0)
+              const PopupMenuItem(
+                value: 'exportar_apkg',
+                child: Text('Exportar para o Anki (.apkg)'),
+              ),
             if (integracao && !node.noAnkiDroid)
               const PopupMenuItem(
                 value: 'para_ankidroid',
