@@ -20,6 +20,10 @@ import 'tela_configuracoes_srs.dart';
 import '../ankidroid/ankidroid_gateway.dart';
 import '../ankidroid/ankidroid_sync_service.dart';
 import 'tela_revisao_ankidroid.dart';
+import '../desktop/componentes_desktop.dart';
+import '../desktop/layout_desktop.dart';
+
+part 'tela_flashcards_desktop.dart';
 
 class _DeckNode {
   final Map<String, dynamic> deck;
@@ -1041,6 +1045,8 @@ class _TelaFlashcardsMobileState extends State<TelaFlashcardsMobile> {
           const SizedBox(height: 6),
           Text(
             valor,
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
             style: TextStyle(
               fontSize: 22,
               fontWeight: FontWeight.bold,
@@ -1050,6 +1056,8 @@ class _TelaFlashcardsMobileState extends State<TelaFlashcardsMobile> {
           const SizedBox(height: 2),
           Text(
             titulo.toUpperCase(),
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
             style: TextStyle(
               fontSize: 10,
               color: cor.withValues(alpha: 0.85),
@@ -1070,7 +1078,7 @@ class _TelaFlashcardsMobileState extends State<TelaFlashcardsMobile> {
       mainAxisSpacing: 10,
       shrinkWrap: true,
       physics: const NeverScrollableScrollPhysics(),
-      childAspectRatio: 1.6,
+      childAspectRatio: usarLayoutDesktop() ? 1.3 : 1.6,
       children: [
         _cartaoEstatistica(
           'Total de cards',
@@ -1238,6 +1246,37 @@ class _TelaFlashcardsMobileState extends State<TelaFlashcardsMobile> {
     );
   }
 
+  List<Widget> _listaDeBaralhos() => [
+    const Text(
+      'BARALHOS',
+      style: TextStyle(
+        fontSize: 12,
+        fontWeight: FontWeight.bold,
+        color: Colors.grey,
+      ),
+    ),
+    const SizedBox(height: 8),
+    if (_arvore.isEmpty)
+      Padding(
+        padding: const EdgeInsets.symmetric(vertical: 24),
+        child: Center(
+          child: Text(
+            usarLayoutDesktop()
+                ? 'Nenhum baralho neste concurso.\nUse "Novo card" ou importe um arquivo.'
+                : 'Nenhum baralho de flashcards encontrado para este concurso.\nCrie e sincronize pelo desktop.',
+            textAlign: TextAlign.center,
+            style: const TextStyle(color: Colors.grey),
+          ),
+        ),
+      )
+    else
+      Card(
+        margin: EdgeInsets.zero,
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+        child: Column(children: _arvore.map((n) => _construirNo(n)).toList()),
+      ),
+  ];
+
   @override
   Widget build(BuildContext context) {
     final nomeConcurso =
@@ -1278,6 +1317,8 @@ class _TelaFlashcardsMobileState extends State<TelaFlashcardsMobile> {
       ),
       body: _carregando
           ? const Center(child: CircularProgressIndicator())
+          : usarLayoutDesktop()
+          ? _corpoDesktop(context)
           : RefreshIndicator(
               onRefresh: _carregar,
               child: ListView(
@@ -1285,48 +1326,21 @@ class _TelaFlashcardsMobileState extends State<TelaFlashcardsMobile> {
                 children: [
                   _construirGradeEstatisticas(),
                   const SizedBox(height: 24),
-                  const Text(
-                    'BARALHOS',
-                    style: TextStyle(
-                      fontSize: 12,
-                      fontWeight: FontWeight.bold,
-                      color: Colors.grey,
-                    ),
-                  ),
-                  const SizedBox(height: 8),
-                  if (_arvore.isEmpty)
-                    const Padding(
-                      padding: EdgeInsets.symmetric(vertical: 24),
-                      child: Center(
-                        child: Text(
-                          'Nenhum baralho de flashcards encontrado para este concurso.\nCrie e sincronize pelo desktop.',
-                          textAlign: TextAlign.center,
-                          style: TextStyle(color: Colors.grey),
-                        ),
-                      ),
-                    )
-                  else
-                    Card(
-                      margin: EdgeInsets.zero,
-                      shape: RoundedRectangleBorder(
-                        borderRadius: BorderRadius.circular(12),
-                      ),
-                      child: Column(
-                        children: _arvore.map((n) => _construirNo(n)).toList(),
-                      ),
-                    ),
+                  ..._listaDeBaralhos(),
                   const SizedBox(height: 80),
                 ],
               ),
             ),
-      floatingActionButton: FloatingActionButton.extended(
-        heroTag: null,
-        onPressed: () => _estudar(deckNode: null, escopo: 'due'),
-        icon: const Icon(Icons.style),
-        label: const Text('Revisar pendentes'),
-        backgroundColor: const Color(0xFF27ae60),
-        foregroundColor: Colors.white,
-      ),
+      floatingActionButton: usarLayoutDesktop()
+          ? null
+          : FloatingActionButton.extended(
+              heroTag: null,
+              onPressed: () => _estudar(deckNode: null, escopo: 'due'),
+              icon: const Icon(Icons.style),
+              label: const Text('Revisar pendentes'),
+              backgroundColor: const Color(0xFF27ae60),
+              foregroundColor: Colors.white,
+            ),
     );
   }
 }

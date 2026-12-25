@@ -1,0 +1,10 @@
+[Desktop Entry]
+Type=Application
+Name=Cronos Edital
+GenericName=Estudos para concursos
+Comment=Acompanhe editais, materias, simulados e revisoes
+Exec=cronos_edital
+Icon=cronos-edital
+Terminal=false
+Categories=Education;Office;
+StartupWMClass=cronos_edital

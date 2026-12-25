@@ -8,6 +8,10 @@ import '../modelos/questao.dart';
 import '../servicos/backup_licenca_service.dart';
 import '../servicos/banco_questoes_service.dart';
 import '../servicos/importacao_questoes_service.dart';
+import '../desktop/componentes_desktop.dart';
+import '../desktop/layout_desktop.dart';
+
+part 'tela_banco_questoes_desktop.dart';
 
 /// Banco de questões de concursos (issue #34).
 ///
@@ -68,11 +72,18 @@ class _TelaBancoQuestoesState extends State<TelaBancoQuestoes> {
   }
 
   Future<void> _abrirFormularioNovaQuestao() async {
-    final questao = await showModalBottomSheet<Questao>(
-      context: context,
-      isScrollControlled: true,
-      builder: (context) => const _FormularioQuestao(),
-    );
+    final questao = usarLayoutDesktop()
+        ? await showDialog<Questao>(
+            context: context,
+            builder: (context) => const Dialog(
+              child: SizedBox(width: 720, child: _FormularioQuestao()),
+            ),
+          )
+        : await showModalBottomSheet<Questao>(
+            context: context,
+            isScrollControlled: true,
+            builder: (context) => const _FormularioQuestao(),
+          );
     if (questao == null) return;
     await _servico.adicionarQuestao(questao);
     await _carregar();
@@ -210,8 +221,75 @@ class _TelaBancoQuestoesState extends State<TelaBancoQuestoes> {
     }
   }
 
+  List<Widget> _cadernosSalvos(BuildContext context) => [
+    if (_cadernos.isNotEmpty) ...[
+      Text('Cadernos salvos', style: Theme.of(context).textTheme.titleMedium),
+      const SizedBox(height: 8),
+      Wrap(
+        spacing: 8,
+        runSpacing: 8,
+        children: _cadernos
+            .map(
+              (c) => InputChip(
+                label: Text(c.nome),
+                onPressed: () => _abrirCaderno(c),
+                onDeleted: () => _excluirCaderno(c),
+              ),
+            )
+            .toList(),
+      ),
+      const SizedBox(height: 16),
+    ],
+  ];
+
+  List<Widget> _listaDeQuestoes(BuildContext context) => [
+    Row(
+      children: [
+        Text(
+          '${_questoes.length} questão(ões)',
+          style: Theme.of(context).textTheme.titleMedium,
+        ),
+        const Spacer(),
+        TextButton.icon(
+          onPressed: _salvarCadernoAtual,
+          icon: const Icon(Icons.bookmark_add_outlined),
+          label: const Text('Salvar caderno'),
+        ),
+      ],
+    ),
+    if (_questoes.isEmpty)
+      Padding(
+        padding: const EdgeInsets.symmetric(vertical: 32),
+        child: Center(
+          child: Text(
+            'Nenhuma questão cadastrada com esse filtro.\n'
+            '${usarLayoutDesktop() ? 'Use "Nova questão" para adicionar.' : 'Toque em "+" pra adicionar.'}',
+            textAlign: TextAlign.center,
+          ),
+        ),
+      )
+    else
+      ..._questoes.asMap().entries.map(
+        (entry) => _CartaoQuestao(
+          questao: entry.value,
+          expandida: _questaoExpandidaIndex == entry.key,
+          onTap: () => setState(() {
+            _questaoExpandidaIndex = _questaoExpandidaIndex == entry.key
+                ? null
+                : entry.key;
+          }),
+          onExcluir: () async {
+            await _servico.excluirQuestao(entry.value.id);
+            await _carregar();
+          },
+        ),
+      ),
+  ];
+
   @override
   Widget build(BuildContext context) {
+    if (usarLayoutDesktop()) return _construirDesktop(context);
+
     return Scaffold(
       appBar: AppBar(
         title: const Text('Banco de Questões'),
@@ -252,69 +330,8 @@ class _TelaBancoQuestoesState extends State<TelaBancoQuestoes> {
                 children: [
                   _filtros(),
                   const SizedBox(height: 8),
-                  if (_cadernos.isNotEmpty) ...[
-                    Text(
-                      'Cadernos salvos',
-                      style: Theme.of(context).textTheme.titleMedium,
-                    ),
-                    const SizedBox(height: 8),
-                    Wrap(
-                      spacing: 8,
-                      runSpacing: 8,
-                      children: _cadernos
-                          .map(
-                            (c) => InputChip(
-                              label: Text(c.nome),
-                              onPressed: () => _abrirCaderno(c),
-                              onDeleted: () => _excluirCaderno(c),
-                            ),
-                          )
-                          .toList(),
-                    ),
-                    const SizedBox(height: 16),
-                  ],
-                  Row(
-                    children: [
-                      Text(
-                        '${_questoes.length} questão(ões)',
-                        style: Theme.of(context).textTheme.titleMedium,
-                      ),
-                      const Spacer(),
-                      TextButton.icon(
-                        onPressed: _salvarCadernoAtual,
-                        icon: const Icon(Icons.bookmark_add_outlined),
-                        label: const Text('Salvar caderno'),
-                      ),
-                    ],
-                  ),
-                  if (_questoes.isEmpty)
-                    const Padding(
-                      padding: EdgeInsets.symmetric(vertical: 32),
-                      child: Center(
-                        child: Text(
-                          'Nenhuma questão cadastrada com esse filtro.\n'
-                          'Toque em "+" pra adicionar.',
-                          textAlign: TextAlign.center,
-                        ),
-                      ),
-                    )
-                  else
-                    ..._questoes.asMap().entries.map(
-                      (entry) => _CartaoQuestao(
-                        questao: entry.value,
-                        expandida: _questaoExpandidaIndex == entry.key,
-                        onTap: () => setState(() {
-                          _questaoExpandidaIndex =
-                              _questaoExpandidaIndex == entry.key
-                              ? null
-                              : entry.key;
-                        }),
-                        onExcluir: () async {
-                          await _servico.excluirQuestao(entry.value.id);
-                          await _carregar();
-                        },
-                      ),
-                    ),
+                  ..._cadernosSalvos(context),
+                  ..._listaDeQuestoes(context),
                 ],
               ),
             ),

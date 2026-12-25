@@ -7,6 +7,10 @@ import 'package:flutter/services.dart';
 import '../db/app_storage.dart';
 import '../log_utils.dart';
 import '../servicos/prompt_extracao_edital.dart';
+import '../desktop/componentes_desktop.dart';
+import '../desktop/layout_desktop.dart';
+
+part 'tela_cadastro_edital_desktop.dart';
 
 class TelaCadastroEdital extends StatefulWidget {
   // Quando fornecido, a tela entra em modo EDIÇÃO: os campos vêm
@@ -409,8 +413,186 @@ class _TelaCadastroEditalState extends State<TelaCadastroEdital> {
     return [];
   }
 
+  Widget _camposGerais() => Column(
+    children: [
+      TextFormField(
+        controller: _nomeController,
+        decoration: const InputDecoration(
+          labelText: 'Nome da Instituição ou Concurso *',
+          border: OutlineInputBorder(),
+        ),
+      ),
+      const SizedBox(height: 12),
+      TextFormField(
+        controller: _cargoController,
+        decoration: const InputDecoration(
+          labelText: 'Cargo / Área',
+          border: OutlineInputBorder(),
+        ),
+      ),
+      const SizedBox(height: 12),
+      TextFormField(
+        controller: _bancaController,
+        decoration: const InputDecoration(
+          labelText: 'Banca organizadora *',
+          border: OutlineInputBorder(),
+        ),
+      ),
+    ],
+  );
+
+  Widget _camposData() => Column(
+    crossAxisAlignment: CrossAxisAlignment.stretch,
+    children: [
+      SwitchListTile(
+        title: const Text('Modo Pré-Edital'),
+        subtitle: const Text('Ainda não há data definida.'),
+        value: _isPreEdital,
+        activeThumbColor: Colors.blueAccent,
+        onChanged: (val) {
+          setState(() => _isPreEdital = val);
+        },
+      ),
+      if (!_isPreEdital) ...[
+        const SizedBox(height: 16),
+        OutlinedButton.icon(
+          icon: const Icon(Icons.calendar_today),
+          label: Text(
+            _dataProva == null
+                ? 'Selecionar Data da Prova *'
+                : 'Data da Prova: ${_dataProva!.toIso8601String().substring(0, 10)}',
+          ),
+          onPressed: () async {
+            final picked = await showDatePicker(
+              context: context,
+              initialDate: _dataProva ?? DateTime.now(),
+              firstDate: DateTime.now(),
+              lastDate: DateTime(2100),
+            );
+            if (picked != null) {
+              setState(() => _dataProva = picked);
+            }
+          },
+        ),
+      ],
+    ],
+  );
+
+  Widget _camposImportacao() => Column(
+    crossAxisAlignment: CrossAxisAlignment.stretch,
+    children: [
+      OutlinedButton.icon(
+        onPressed: _verPromptDeExtracao,
+        icon: const Icon(Icons.auto_awesome_outlined),
+        label: const Text('Ver prompt pronto pra IA'),
+      ),
+      const SizedBox(height: 12),
+      OutlinedButton.icon(
+        onPressed: _escolherArquivoJSON,
+        icon: const Icon(Icons.upload_file),
+        label: Text(
+          _nomeArquivoImportado ??
+              (usarLayoutDesktop()
+                  ? 'Escolher arquivo .json'
+                  : 'Escolher arquivo .json do celular'),
+        ),
+      ),
+      const SizedBox(height: 12),
+      const Row(
+        children: [
+          Expanded(child: Divider()),
+          Padding(
+            padding: EdgeInsets.symmetric(horizontal: 8),
+            child: Text(
+              'ou cole o texto',
+              style: TextStyle(fontSize: 11, color: Colors.grey),
+            ),
+          ),
+          Expanded(child: Divider()),
+        ],
+      ),
+      const SizedBox(height: 12),
+      TextFormField(
+        controller: _jsonController,
+        maxLines: 6,
+        onChanged: (_) => _processarJSON(),
+        decoration: const InputDecoration(
+          labelText: 'JSON das matérias/tópicos',
+          hintText:
+              '{"materias":[{"nome":"Português","topicos":[{"nome":"Crase","subtopicos":[{"nome":"Casos obrigatórios"}]}]}]}',
+          border: OutlineInputBorder(),
+          alignLabelWithHint: true,
+        ),
+        style: const TextStyle(fontFamily: 'monospace', fontSize: 12),
+      ),
+      if (_erroImportacao != null) ...[
+        const SizedBox(height: 8),
+        Text(
+          _erroImportacao!,
+          style: const TextStyle(color: Colors.red, fontSize: 12),
+        ),
+      ],
+      if (_materiasImportadas.isNotEmpty) ...[
+        const SizedBox(height: 16),
+        Text(
+          '${_materiasImportadas.length} matéria(s) • $_totalTopicosImportados tópico(s) • $_totalSubtopicosImportados subtópico(s) encontrados',
+          style: const TextStyle(
+            fontSize: 12,
+            fontWeight: FontWeight.bold,
+            color: Colors.green,
+          ),
+        ),
+        const SizedBox(height: 8),
+        ..._materiasImportadas.map(
+          (m) => Padding(
+            padding: const EdgeInsets.only(bottom: 4),
+            child: Text(
+              '• ${m.nome}${m.topicos.isNotEmpty ? " (${m.topicos.length} tópicos)" : ""}',
+              style: const TextStyle(fontSize: 12),
+            ),
+          ),
+        ),
+      ],
+    ],
+  );
+
+  Widget _resumo(bool emEdicao) => Container(
+    padding: const EdgeInsets.all(16),
+    decoration: BoxDecoration(
+      color: Colors.blue.withValues(alpha: 0.05),
+      border: Border.all(color: Colors.blueAccent.withValues(alpha: 0.3)),
+      borderRadius: BorderRadius.circular(8),
+    ),
+    child: Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text(
+          emEdicao ? 'Resumo das Alterações' : 'Resumo do Concurso',
+          style: const TextStyle(fontWeight: FontWeight.bold),
+        ),
+        const SizedBox(height: 8),
+        Text(
+          'Nome: ${_nomeController.text.isEmpty ? "—" : _nomeController.text}',
+        ),
+        Text(
+          'Banca: ${_bancaController.text.isEmpty ? "—" : _bancaController.text}',
+        ),
+        Text(
+          'Status: ${_isPreEdital ? "Pré-Edital" : (_dataProva == null ? "Pós-Edital (Sem data)" : "Data: ${_dataProva!.toIso8601String().substring(0, 10)}")}',
+        ),
+        Text(
+          '${emEdicao ? "Novas matérias" : "Matérias importadas"}: ${_materiasImportadas.length}',
+        ),
+        Text('Tópicos importados: $_totalTopicosImportados'),
+        Text('Subtópicos importados: $_totalSubtopicosImportados'),
+      ],
+    ),
+  );
+
   @override
   Widget build(BuildContext context) {
+    if (usarLayoutDesktop()) return _construirDesktop(context);
+
     final emEdicao = widget._emEdicao;
     return Scaffold(
       appBar: AppBar(
@@ -486,75 +668,14 @@ class _TelaCadastroEditalState extends State<TelaCadastroEdital> {
             subtitle: const Text('Nome, logos e banca'),
             isActive: _passoAtual >= 0,
             state: _passoAtual > 0 ? StepState.complete : StepState.indexed,
-            content: Column(
-              children: [
-                TextFormField(
-                  controller: _nomeController,
-                  decoration: const InputDecoration(
-                    labelText: 'Nome da Instituição ou Concurso *',
-                    border: OutlineInputBorder(),
-                  ),
-                ),
-                const SizedBox(height: 12),
-                TextFormField(
-                  controller: _cargoController,
-                  decoration: const InputDecoration(
-                    labelText: 'Cargo / Área',
-                    border: OutlineInputBorder(),
-                  ),
-                ),
-                const SizedBox(height: 12),
-                TextFormField(
-                  controller: _bancaController,
-                  decoration: const InputDecoration(
-                    labelText: 'Banca organizadora *',
-                    border: OutlineInputBorder(),
-                  ),
-                ),
-              ],
-            ),
+            content: _camposGerais(),
           ),
           Step(
             title: const Text('Data da prova'),
             subtitle: const Text('Timer ou modo pré-edital'),
             isActive: _passoAtual >= 1,
             state: _passoAtual > 1 ? StepState.complete : StepState.indexed,
-            content: Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                SwitchListTile(
-                  title: const Text('Modo Pré-Edital'),
-                  subtitle: const Text('Ainda não há data definida.'),
-                  value: _isPreEdital,
-                  activeThumbColor: Colors.blueAccent,
-                  onChanged: (val) {
-                    setState(() => _isPreEdital = val);
-                  },
-                ),
-                if (!_isPreEdital) ...[
-                  const SizedBox(height: 16),
-                  OutlinedButton.icon(
-                    icon: const Icon(Icons.calendar_today),
-                    label: Text(
-                      _dataProva == null
-                          ? 'Selecionar Data da Prova *'
-                          : 'Data da Prova: ${_dataProva!.toIso8601String().substring(0, 10)}',
-                    ),
-                    onPressed: () async {
-                      final picked = await showDatePicker(
-                        context: context,
-                        initialDate: _dataProva ?? DateTime.now(),
-                        firstDate: DateTime.now(),
-                        lastDate: DateTime(2100),
-                      );
-                      if (picked != null) {
-                        setState(() => _dataProva = picked);
-                      }
-                    },
-                  ),
-                ],
-              ],
-            ),
+            content: _camposData(),
           ),
           Step(
             title: Text(emEdicao ? 'Adicionar matérias' : 'Importar edital'),
@@ -565,119 +686,12 @@ class _TelaCadastroEditalState extends State<TelaCadastroEdital> {
             ),
             isActive: _passoAtual >= 2,
             state: _passoAtual > 2 ? StepState.complete : StepState.indexed,
-            content: Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                OutlinedButton.icon(
-                  onPressed: _verPromptDeExtracao,
-                  icon: const Icon(Icons.auto_awesome_outlined),
-                  label: const Text('Ver prompt pronto pra IA'),
-                ),
-                const SizedBox(height: 12),
-                OutlinedButton.icon(
-                  onPressed: _escolherArquivoJSON,
-                  icon: const Icon(Icons.upload_file),
-                  label: Text(
-                    _nomeArquivoImportado ??
-                        'Escolher arquivo .json do celular',
-                  ),
-                ),
-                const SizedBox(height: 12),
-                const Row(
-                  children: [
-                    Expanded(child: Divider()),
-                    Padding(
-                      padding: EdgeInsets.symmetric(horizontal: 8),
-                      child: Text(
-                        'ou cole o texto',
-                        style: TextStyle(fontSize: 11, color: Colors.grey),
-                      ),
-                    ),
-                    Expanded(child: Divider()),
-                  ],
-                ),
-                const SizedBox(height: 12),
-                TextFormField(
-                  controller: _jsonController,
-                  maxLines: 6,
-                  onChanged: (_) => _processarJSON(),
-                  decoration: const InputDecoration(
-                    labelText: 'JSON das matérias/tópicos',
-                    hintText:
-                        '{"materias":[{"nome":"Português","topicos":[{"nome":"Crase","subtopicos":[{"nome":"Casos obrigatórios"}]}]}]}',
-                    border: OutlineInputBorder(),
-                    alignLabelWithHint: true,
-                  ),
-                  style: const TextStyle(fontFamily: 'monospace', fontSize: 12),
-                ),
-                if (_erroImportacao != null) ...[
-                  const SizedBox(height: 8),
-                  Text(
-                    _erroImportacao!,
-                    style: const TextStyle(color: Colors.red, fontSize: 12),
-                  ),
-                ],
-                if (_materiasImportadas.isNotEmpty) ...[
-                  const SizedBox(height: 16),
-                  Text(
-                    '${_materiasImportadas.length} matéria(s) • $_totalTopicosImportados tópico(s) • $_totalSubtopicosImportados subtópico(s) encontrados',
-                    style: const TextStyle(
-                      fontSize: 12,
-                      fontWeight: FontWeight.bold,
-                      color: Colors.green,
-                    ),
-                  ),
-                  const SizedBox(height: 8),
-                  ..._materiasImportadas.map(
-                    (m) => Padding(
-                      padding: const EdgeInsets.only(bottom: 4),
-                      child: Text(
-                        '• ${m.nome}${m.topicos.isNotEmpty ? " (${m.topicos.length} tópicos)" : ""}',
-                        style: const TextStyle(fontSize: 12),
-                      ),
-                    ),
-                  ),
-                ],
-              ],
-            ),
+            content: _camposImportacao(),
           ),
           Step(
             title: const Text('Revisar e salvar'),
             isActive: _passoAtual >= 3,
-            content: Container(
-              padding: const EdgeInsets.all(16),
-              decoration: BoxDecoration(
-                color: Colors.blue.withValues(alpha: 0.05),
-                border: Border.all(
-                  color: Colors.blueAccent.withValues(alpha: 0.3),
-                ),
-                borderRadius: BorderRadius.circular(8),
-              ),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    emEdicao ? 'Resumo das Alterações' : 'Resumo do Concurso',
-                    style: const TextStyle(fontWeight: FontWeight.bold),
-                  ),
-                  const SizedBox(height: 8),
-                  Text(
-                    'Nome: ${_nomeController.text.isEmpty ? "—" : _nomeController.text}',
-                  ),
-                  Text(
-                    'Banca: ${_bancaController.text.isEmpty ? "—" : _bancaController.text}',
-                  ),
-                  Text(
-                    'Status: ${_isPreEdital ? "Pré-Edital" : (_dataProva == null ? "Pós-Edital (Sem data)" : "Data: ${_dataProva!.toIso8601String().substring(0, 10)}")}',
-                  ),
-                  Text(
-                    '${emEdicao ? "Novas matérias" : "Matérias importadas"}: ${_materiasImportadas.length}',
-                  ),
-                  Text('Tópicos importados: $_totalTopicosImportados'),
-                  Text('Subtópicos importados: $_totalSubtopicosImportados'),
-                ],
-              ),
-            ),
+            content: _resumo(emEdicao),
           ),
         ],
       ),

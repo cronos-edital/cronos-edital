@@ -1,6 +1,10 @@
 import 'package:flutter/material.dart';
 
 import '../servicos/caderno_erros_service.dart';
+import '../desktop/componentes_desktop.dart';
+import '../desktop/layout_desktop.dart';
+
+part 'tela_caderno_erros_desktop.dart';
 
 enum _FiltroSituacao { hoje, todos, arquivados }
 
@@ -85,14 +89,113 @@ class _TelaCadernoErrosState extends State<TelaCadernoErros> {
     final lista = _filtrados;
     final hoje = DateTime.now();
     final pendentesHoje = _itens.where((i) => i.vencido(hoje)).length;
+    final situacao = SegmentedButton<_FiltroSituacao>(
+      // No painel lateral do computador os três não cabem lado a lado.
+      direction: usarLayoutDesktop() ? Axis.vertical : Axis.horizontal,
+      segments: [
+        ButtonSegment(
+          value: _FiltroSituacao.hoje,
+          label: Text('Para hoje ($pendentesHoje)'),
+        ),
+        const ButtonSegment(
+          value: _FiltroSituacao.todos,
+          label: Text('Ativos'),
+        ),
+        const ButtonSegment(
+          value: _FiltroSituacao.arquivados,
+          label: Text('Arquivados'),
+        ),
+      ],
+      selected: {_situacao},
+      onSelectionChanged: (s) => setState(() => _situacao = s.first),
+    );
+    final filtros = <Widget>[
+      _filtro<String>(
+        'Matéria',
+        _materia,
+        materias,
+        (v) => setState(() => _materia = v),
+        (m) => m,
+      ),
+      _filtro<String>(
+        'Banca',
+        _banca,
+        bancas,
+        (v) => setState(() => _banca = v),
+        (b) => b,
+      ),
+      _filtro<MotivoErro>(
+        'Motivo',
+        _motivo,
+        MotivoErro.values,
+        (v) => setState(() => _motivo = v),
+        (m) => m.rotulo,
+      ),
+    ];
+    final Widget conteudo = lista.isEmpty
+        ? Center(
+            child: Padding(
+              padding: const EdgeInsets.all(24),
+              child: Text(
+                _itens.isEmpty
+                    ? 'Nenhuma questão errada ainda. Questões erradas '
+                          'nos simulados entram aqui automaticamente.'
+                    : 'Nada neste filtro.',
+                textAlign: TextAlign.center,
+              ),
+            ),
+          )
+        : ListView.builder(
+            padding: const EdgeInsets.only(bottom: 96),
+            itemCount: lista.length,
+            itemBuilder: (context, i) {
+              final item = lista[i];
+              return ListTile(
+                title: Text(
+                  item.enunciado,
+                  maxLines: 2,
+                  overflow: TextOverflow.ellipsis,
+                ),
+                subtitle: Text(
+                  [
+                    if (item.materia.isNotEmpty) item.materia,
+                    if (item.banca.isNotEmpty) item.banca,
+                    '${item.erros} erro(s)',
+                    if (item.motivo != null) item.motivo!.rotulo,
+                    if (item.proximaRevisao != null && !item.arquivado)
+                      'revisar ${item.proximaRevisao!.day.toString().padLeft(2, '0')}/${item.proximaRevisao!.month.toString().padLeft(2, '0')}',
+                  ].join(' · '),
+                ),
+                trailing: item.flashcardId != null
+                    ? const Tooltip(
+                        message: 'Já virou flashcard',
+                        child: Icon(Icons.style, size: 18),
+                      )
+                    : null,
+                onTap: () => _revisar(item),
+              );
+            },
+          );
     return Scaffold(
       appBar: AppBar(
         title: Text(
           'Caderno de erros — ${widget.nomeConcurso}',
           style: const TextStyle(fontSize: 16),
         ),
+        actions: [
+          if (usarLayoutDesktop() && pendentesHoje > 0)
+            Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 12),
+              child: FilledButton.icon(
+                onPressed: () =>
+                    _revisar(_itens.firstWhere((i) => i.vencido(hoje))),
+                icon: const Icon(Icons.play_arrow),
+                label: Text('Revisar $pendentesHoje'),
+              ),
+            ),
+        ],
       ),
-      floatingActionButton: pendentesHoje == 0
+      floatingActionButton: usarLayoutDesktop() || pendentesHoje == 0
           ? null
           : FloatingActionButton.extended(
               heroTag: null,
@@ -103,29 +206,13 @@ class _TelaCadernoErrosState extends State<TelaCadernoErros> {
             ),
       body: _carregando
           ? const Center(child: CircularProgressIndicator())
+          : usarLayoutDesktop()
+          ? _corpoDesktop(context, filtros, situacao, conteudo)
           : Column(
               children: [
                 Padding(
                   padding: const EdgeInsets.fromLTRB(12, 12, 12, 0),
-                  child: SegmentedButton<_FiltroSituacao>(
-                    segments: [
-                      ButtonSegment(
-                        value: _FiltroSituacao.hoje,
-                        label: Text('Para hoje ($pendentesHoje)'),
-                      ),
-                      const ButtonSegment(
-                        value: _FiltroSituacao.todos,
-                        label: Text('Ativos'),
-                      ),
-                      const ButtonSegment(
-                        value: _FiltroSituacao.arquivados,
-                        label: Text('Arquivados'),
-                      ),
-                    ],
-                    selected: {_situacao},
-                    onSelectionChanged: (s) =>
-                        setState(() => _situacao = s.first),
-                  ),
+                  child: situacao,
                 ),
                 SingleChildScrollView(
                   scrollDirection: Axis.horizontal,
@@ -133,81 +220,9 @@ class _TelaCadernoErrosState extends State<TelaCadernoErros> {
                     horizontal: 12,
                     vertical: 8,
                   ),
-                  child: Row(
-                    children: [
-                      _filtro<String>(
-                        'Matéria',
-                        _materia,
-                        materias,
-                        (v) => setState(() => _materia = v),
-                        (m) => m,
-                      ),
-                      const SizedBox(width: 8),
-                      _filtro<String>(
-                        'Banca',
-                        _banca,
-                        bancas,
-                        (v) => setState(() => _banca = v),
-                        (b) => b,
-                      ),
-                      const SizedBox(width: 8),
-                      _filtro<MotivoErro>(
-                        'Motivo',
-                        _motivo,
-                        MotivoErro.values,
-                        (v) => setState(() => _motivo = v),
-                        (m) => m.rotulo,
-                      ),
-                    ],
-                  ),
+                  child: Row(spacing: 8, children: filtros),
                 ),
-                Expanded(
-                  child: lista.isEmpty
-                      ? Center(
-                          child: Padding(
-                            padding: const EdgeInsets.all(24),
-                            child: Text(
-                              _itens.isEmpty
-                                  ? 'Nenhuma questão errada ainda. Questões erradas '
-                                        'nos simulados entram aqui automaticamente.'
-                                  : 'Nada neste filtro.',
-                              textAlign: TextAlign.center,
-                            ),
-                          ),
-                        )
-                      : ListView.builder(
-                          padding: const EdgeInsets.only(bottom: 96),
-                          itemCount: lista.length,
-                          itemBuilder: (context, i) {
-                            final item = lista[i];
-                            return ListTile(
-                              title: Text(
-                                item.enunciado,
-                                maxLines: 2,
-                                overflow: TextOverflow.ellipsis,
-                              ),
-                              subtitle: Text(
-                                [
-                                  if (item.materia.isNotEmpty) item.materia,
-                                  if (item.banca.isNotEmpty) item.banca,
-                                  '${item.erros} erro(s)',
-                                  if (item.motivo != null) item.motivo!.rotulo,
-                                  if (item.proximaRevisao != null &&
-                                      !item.arquivado)
-                                    'revisar ${item.proximaRevisao!.day.toString().padLeft(2, '0')}/${item.proximaRevisao!.month.toString().padLeft(2, '0')}',
-                                ].join(' · '),
-                              ),
-                              trailing: item.flashcardId != null
-                                  ? const Tooltip(
-                                      message: 'Já virou flashcard',
-                                      child: Icon(Icons.style, size: 18),
-                                    )
-                                  : null,
-                              onTap: () => _revisar(item),
-                            );
-                          },
-                        ),
-                ),
+                Expanded(child: conteudo),
               ],
             ),
     );
@@ -269,6 +284,139 @@ class _TelaRevisaoErroState extends State<_TelaRevisaoErro> {
     );
   }
 
+  Widget _corpo(
+    BuildContext context,
+    String letras,
+    List<String> alternativas,
+    String comentario,
+  ) => ListView(
+    padding: const EdgeInsets.all(16),
+    children: [
+      Text(
+        [
+          if (item.banca.isNotEmpty) item.banca,
+          if (item.materia.isNotEmpty) item.materia,
+          if (item.topico.isNotEmpty) item.topico,
+          '${item.erros} erro(s)',
+        ].join(' · '),
+        style: Theme.of(context).textTheme.bodySmall,
+      ),
+      const SizedBox(height: 8),
+      SelectableText(item.enunciado, style: const TextStyle(fontSize: 16)),
+      const SizedBox(height: 16),
+      for (var i = 0; i < alternativas.length; i++)
+        Card(
+          color: !_registrado
+              ? null
+              : i == item.gabarito
+              ? Colors.green.withValues(alpha: 0.15)
+              : i == _escolha
+              ? Colors.red.withValues(alpha: 0.15)
+              : null,
+          child: ListTile(
+            leading: CircleAvatar(radius: 14, child: Text(letras[i])),
+            title: Text(alternativas[i]),
+            onTap: () => _responder(i),
+          ),
+        ),
+      if (alternativas.isEmpty && !_registrado)
+        Row(
+          children: [
+            Expanded(
+              child: OutlinedButton(
+                onPressed: () => _responder(-1),
+                child: const Text('Errei'),
+              ),
+            ),
+            const SizedBox(width: 8),
+            Expanded(
+              child: FilledButton(
+                onPressed: () => _responder(item.gabarito),
+                child: const Text('Acertei'),
+              ),
+            ),
+          ],
+        ),
+      if (_registrado) ...[
+        const SizedBox(height: 8),
+        Text(
+          _escolha == item.gabarito
+              ? 'Acertou! A questão volta mais tarde '
+                    '(${acertosParaArquivar - item.acertosSeguidos - 1 <= 0 ? 'e sai do caderno' : 'mais ${acertosParaArquivar - item.acertosSeguidos - 1} acerto(s) para arquivar'}).'
+              : 'Errou de novo: a questão volta amanhã.',
+          style: const TextStyle(fontWeight: FontWeight.bold),
+        ),
+        if (comentario.isNotEmpty) ...[
+          const SizedBox(height: 8),
+          Text(comentario),
+        ],
+      ],
+      const Divider(height: 32),
+      const Text(
+        'Por que errei?',
+        style: TextStyle(fontWeight: FontWeight.bold),
+      ),
+      Wrap(
+        spacing: 8,
+        children: [
+          for (final m in MotivoErro.values)
+            ChoiceChip(
+              label: Text(m.rotulo),
+              selected: _motivo == m,
+              onSelected: (sel) async {
+                setState(() => _motivo = sel ? m : null);
+                await widget.servico.atualizar(
+                  item.id,
+                  motivo: sel ? m : null,
+                  limparMotivo: !sel,
+                );
+              },
+            ),
+        ],
+      ),
+      const SizedBox(height: 16),
+      Wrap(
+        spacing: 8,
+        children: [
+          OutlinedButton.icon(
+            icon: const Icon(Icons.style_outlined),
+            label: Text(
+              item.flashcardId == null ? 'Virar flashcard' : 'Já é flashcard',
+            ),
+            onPressed: item.flashcardId != null
+                ? null
+                : () async {
+                    await widget.servico.virarFlashcard(item.id);
+                    if (!context.mounted) return;
+                    ScaffoldMessenger.of(context).showSnackBar(
+                      const SnackBar(
+                        content: Text(
+                          'Flashcard criado no baralho "Caderno de erros".',
+                        ),
+                      ),
+                    );
+                  },
+          ),
+          OutlinedButton.icon(
+            icon: Icon(
+              item.arquivado
+                  ? Icons.unarchive_outlined
+                  : Icons.archive_outlined,
+            ),
+            label: Text(item.arquivado ? 'Desarquivar' : 'Arquivar'),
+            onPressed: () async {
+              await widget.servico.atualizar(
+                item.id,
+                arquivado: !item.arquivado,
+              );
+              if (context.mounted) Navigator.pop(context);
+            },
+          ),
+        ],
+      ),
+    ],
+  );
+
   @override
   Widget build(BuildContext context) {
     const letras = 'ABCDEFGHIJ';
@@ -276,135 +424,11 @@ class _TelaRevisaoErroState extends State<_TelaRevisaoErro> {
     final comentario = (item.dados['comentario'] ?? '').toString();
     return Scaffold(
       appBar: AppBar(title: const Text('Revisar questão')),
-      body: ListView(
-        padding: const EdgeInsets.all(16),
-        children: [
-          Text(
-            [
-              if (item.banca.isNotEmpty) item.banca,
-              if (item.materia.isNotEmpty) item.materia,
-              if (item.topico.isNotEmpty) item.topico,
-              '${item.erros} erro(s)',
-            ].join(' · '),
-            style: Theme.of(context).textTheme.bodySmall,
-          ),
-          const SizedBox(height: 8),
-          SelectableText(item.enunciado, style: const TextStyle(fontSize: 16)),
-          const SizedBox(height: 16),
-          for (var i = 0; i < alternativas.length; i++)
-            Card(
-              color: !_registrado
-                  ? null
-                  : i == item.gabarito
-                  ? Colors.green.withValues(alpha: 0.15)
-                  : i == _escolha
-                  ? Colors.red.withValues(alpha: 0.15)
-                  : null,
-              child: ListTile(
-                leading: CircleAvatar(radius: 14, child: Text(letras[i])),
-                title: Text(alternativas[i]),
-                onTap: () => _responder(i),
-              ),
-            ),
-          if (alternativas.isEmpty && !_registrado)
-            Row(
-              children: [
-                Expanded(
-                  child: OutlinedButton(
-                    onPressed: () => _responder(-1),
-                    child: const Text('Errei'),
-                  ),
-                ),
-                const SizedBox(width: 8),
-                Expanded(
-                  child: FilledButton(
-                    onPressed: () => _responder(item.gabarito),
-                    child: const Text('Acertei'),
-                  ),
-                ),
-              ],
-            ),
-          if (_registrado) ...[
-            const SizedBox(height: 8),
-            Text(
-              _escolha == item.gabarito
-                  ? 'Acertou! A questão volta mais tarde '
-                        '(${acertosParaArquivar - item.acertosSeguidos - 1 <= 0 ? 'e sai do caderno' : 'mais ${acertosParaArquivar - item.acertosSeguidos - 1} acerto(s) para arquivar'}).'
-                  : 'Errou de novo: a questão volta amanhã.',
-              style: const TextStyle(fontWeight: FontWeight.bold),
-            ),
-            if (comentario.isNotEmpty) ...[
-              const SizedBox(height: 8),
-              Text(comentario),
-            ],
-          ],
-          const Divider(height: 32),
-          const Text(
-            'Por que errei?',
-            style: TextStyle(fontWeight: FontWeight.bold),
-          ),
-          Wrap(
-            spacing: 8,
-            children: [
-              for (final m in MotivoErro.values)
-                ChoiceChip(
-                  label: Text(m.rotulo),
-                  selected: _motivo == m,
-                  onSelected: (sel) async {
-                    setState(() => _motivo = sel ? m : null);
-                    await widget.servico.atualizar(
-                      item.id,
-                      motivo: sel ? m : null,
-                      limparMotivo: !sel,
-                    );
-                  },
-                ),
-            ],
-          ),
-          const SizedBox(height: 16),
-          Wrap(
-            spacing: 8,
-            children: [
-              OutlinedButton.icon(
-                icon: const Icon(Icons.style_outlined),
-                label: Text(
-                  item.flashcardId == null
-                      ? 'Virar flashcard'
-                      : 'Já é flashcard',
-                ),
-                onPressed: item.flashcardId != null
-                    ? null
-                    : () async {
-                        await widget.servico.virarFlashcard(item.id);
-                        if (!context.mounted) return;
-                        ScaffoldMessenger.of(context).showSnackBar(
-                          const SnackBar(
-                            content: Text(
-                              'Flashcard criado no baralho "Caderno de erros".',
-                            ),
-                          ),
-                        );
-                      },
-              ),
-              OutlinedButton.icon(
-                icon: Icon(
-                  item.arquivado
-                      ? Icons.unarchive_outlined
-                      : Icons.archive_outlined,
-                ),
-                label: Text(item.arquivado ? 'Desarquivar' : 'Arquivar'),
-                onPressed: () async {
-                  await widget.servico.atualizar(
-                    item.id,
-                    arquivado: !item.arquivado,
-                  );
-                  if (context.mounted) Navigator.pop(context);
-                },
-              ),
-            ],
-          ),
-        ],
-      ),
+      body: usarLayoutDesktop()
+          ? LarguraMaxima(
+              child: _corpo(context, letras, alternativas, comentario),
+            )
+          : _corpo(context, letras, alternativas, comentario),
     );
   }
 }

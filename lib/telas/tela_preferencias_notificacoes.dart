@@ -2,6 +2,10 @@ import 'package:flutter/material.dart';
 
 import '../servicos/notificacoes/lembrete.dart';
 import '../servicos/notificacoes/lembretes_service.dart';
+import '../desktop/componentes_desktop.dart';
+import '../desktop/layout_desktop.dart';
+
+part 'tela_preferencias_notificacoes_desktop.dart';
 
 /// Preferências de notificação (issues #65, #66 e #67).
 class TelaPreferenciasNotificacoes extends StatefulWidget {
@@ -80,6 +84,163 @@ class _TelaPreferenciasNotificacoesState
       ? 'nenhum'
       : dias.map((d) => d == 0 ? 'no dia' : 'D-$d').join(', ');
 
+  List<Widget> _ajustes(bool suportado) => [
+    Padding(
+      padding: const EdgeInsets.all(16),
+      child: Card(
+        child: Padding(
+          padding: const EdgeInsets.all(12),
+          child: Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              const Icon(Icons.info_outline, size: 20),
+              const SizedBox(width: 8),
+              Expanded(
+                child: Text(
+                  '${_servico.scheduler.capacidade}\n\n'
+                  'Tudo é calculado e agendado no próprio '
+                  'aparelho: nenhum dado sai dele.',
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    ),
+    SwitchListTile(
+      title: const Text('Ativar lembretes'),
+      subtitle: Text(
+        !suportado
+            ? 'Indisponível nesta plataforma'
+            : (_permissao
+                  ? 'Permissão concedida'
+                  : 'A permissão será pedida ao ativar'),
+      ),
+      value: _prefs.ativo && suportado,
+      onChanged: suportado ? _alternarGeral : null,
+    ),
+    const Divider(),
+    for (final t in TipoLembrete.values)
+      CheckboxListTile(
+        title: Text(t.rotulo),
+        subtitle: Text(t.descricao),
+        value: _prefs.tiposAtivos.contains(t),
+        onChanged: !_prefs.ativo
+            ? null
+            : (v) {
+                final tipos = {..._prefs.tiposAtivos};
+                if (v == true) {
+                  tipos.add(t);
+                } else {
+                  tipos.remove(t);
+                }
+                _salvar(_prefs.copyWith(tiposAtivos: tipos));
+              },
+      ),
+    const Divider(),
+    ListTile(
+      enabled: _prefs.ativo,
+      leading: const Icon(Icons.wb_sunny_outlined),
+      title: const Text('Horário do resumo diário'),
+      trailing: Text('${_prefs.horaResumo}'),
+      onTap: () => _escolherHora(
+        _prefs.horaResumo,
+        (h) => _salvar(_prefs.copyWith(horaResumo: h)),
+      ),
+    ),
+    ListTile(
+      enabled: _prefs.ativo,
+      leading: const Icon(Icons.local_fire_department_outlined),
+      title: const Text('Aviso de sequência em risco'),
+      trailing: Text('${_prefs.horaStreak}'),
+      onTap: () => _escolherHora(
+        _prefs.horaStreak,
+        (h) => _salvar(_prefs.copyWith(horaStreak: h)),
+      ),
+    ),
+    SwitchListTile(
+      secondary: const Icon(Icons.bedtime_outlined),
+      title: const Text('Horário de silêncio'),
+      subtitle: Text(
+        '${_prefs.silencioInicio} às ${_prefs.silencioFim} — '
+        'lembretes nesse período chegam no fim da janela',
+      ),
+      value: _prefs.silencioAtivo,
+      onChanged: !_prefs.ativo
+          ? null
+          : (v) => _salvar(_prefs.copyWith(silencioAtivo: v)),
+    ),
+    if (_prefs.silencioAtivo)
+      Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 16),
+        child: Row(
+          children: [
+            TextButton(
+              onPressed: !_prefs.ativo
+                  ? null
+                  : () => _escolherHora(
+                      _prefs.silencioInicio,
+                      (h) => _salvar(_prefs.copyWith(silencioInicio: h)),
+                    ),
+              child: Text('Início ${_prefs.silencioInicio}'),
+            ),
+            TextButton(
+              onPressed: !_prefs.ativo
+                  ? null
+                  : () => _escolherHora(
+                      _prefs.silencioFim,
+                      (h) => _salvar(_prefs.copyWith(silencioFim: h)),
+                    ),
+              child: Text('Fim ${_prefs.silencioFim}'),
+            ),
+          ],
+        ),
+      ),
+    ListTile(
+      enabled: _prefs.ativo,
+      leading: const Icon(Icons.event_note_outlined),
+      title: const Text('Antecedência dos prazos'),
+      subtitle: Text(_dias(_prefs.antecedenciaPrazosDias)),
+      onTap: () => _editarDias(
+        _prefs.antecedenciaPrazosDias,
+        const [7, 3, 2, 1, 0],
+        (l) => _salvar(_prefs.copyWith(antecedenciaPrazosDias: l)),
+      ),
+    ),
+    ListTile(
+      enabled: _prefs.ativo,
+      leading: const Icon(Icons.flag_outlined),
+      title: const Text('Contagem da prova'),
+      subtitle: Text(_dias(_prefs.antecedenciaProvaDias)),
+      onTap: () => _editarDias(
+        _prefs.antecedenciaProvaDias,
+        const [60, 30, 15, 7, 3, 1],
+        (l) => _salvar(_prefs.copyWith(antecedenciaProvaDias: l)),
+      ),
+    ),
+  ];
+
+  Widget _proximos() => ValueListenableBuilder<List<Lembrete>>(
+    valueListenable: _servico.ultimos,
+    builder: (context, lista, _) => ExpansionTile(
+      title: Text('Próximos lembretes (${lista.length})'),
+      children: [
+        for (final l in lista.take(20))
+          ListTile(
+            dense: true,
+            title: Text(l.titulo),
+            subtitle: Text(l.corpo),
+            trailing: Text(
+              '${l.quando.day.toString().padLeft(2, '0')}/'
+              '${l.quando.month.toString().padLeft(2, '0')} '
+              '${l.quando.hour.toString().padLeft(2, '0')}:'
+              '${l.quando.minute.toString().padLeft(2, '0')}',
+            ),
+          ),
+      ],
+    ),
+  );
+
   @override
   Widget build(BuildContext context) {
     final suportado = _servico.scheduler.suportado;
@@ -87,165 +248,13 @@ class _TelaPreferenciasNotificacoesState
       appBar: AppBar(title: const Text('Notificações')),
       body: _carregando
           ? const Center(child: CircularProgressIndicator())
+          : usarLayoutDesktop()
+          ? _corpoDesktop(_ajustes(suportado), _proximos())
           : ListView(
               children: [
-                Padding(
-                  padding: const EdgeInsets.all(16),
-                  child: Card(
-                    child: Padding(
-                      padding: const EdgeInsets.all(12),
-                      child: Row(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          const Icon(Icons.info_outline, size: 20),
-                          const SizedBox(width: 8),
-                          Expanded(
-                            child: Text(
-                              '${_servico.scheduler.capacidade}\n\n'
-                              'Tudo é calculado e agendado no próprio '
-                              'aparelho: nenhum dado sai dele.',
-                            ),
-                          ),
-                        ],
-                      ),
-                    ),
-                  ),
-                ),
-                SwitchListTile(
-                  title: const Text('Ativar lembretes'),
-                  subtitle: Text(
-                    !suportado
-                        ? 'Indisponível nesta plataforma'
-                        : (_permissao
-                              ? 'Permissão concedida'
-                              : 'A permissão será pedida ao ativar'),
-                  ),
-                  value: _prefs.ativo && suportado,
-                  onChanged: suportado ? _alternarGeral : null,
-                ),
+                ..._ajustes(suportado),
                 const Divider(),
-                for (final t in TipoLembrete.values)
-                  CheckboxListTile(
-                    title: Text(t.rotulo),
-                    subtitle: Text(t.descricao),
-                    value: _prefs.tiposAtivos.contains(t),
-                    onChanged: !_prefs.ativo
-                        ? null
-                        : (v) {
-                            final tipos = {..._prefs.tiposAtivos};
-                            if (v == true) {
-                              tipos.add(t);
-                            } else {
-                              tipos.remove(t);
-                            }
-                            _salvar(_prefs.copyWith(tiposAtivos: tipos));
-                          },
-                  ),
-                const Divider(),
-                ListTile(
-                  enabled: _prefs.ativo,
-                  leading: const Icon(Icons.wb_sunny_outlined),
-                  title: const Text('Horário do resumo diário'),
-                  trailing: Text('${_prefs.horaResumo}'),
-                  onTap: () => _escolherHora(
-                    _prefs.horaResumo,
-                    (h) => _salvar(_prefs.copyWith(horaResumo: h)),
-                  ),
-                ),
-                ListTile(
-                  enabled: _prefs.ativo,
-                  leading: const Icon(Icons.local_fire_department_outlined),
-                  title: const Text('Aviso de sequência em risco'),
-                  trailing: Text('${_prefs.horaStreak}'),
-                  onTap: () => _escolherHora(
-                    _prefs.horaStreak,
-                    (h) => _salvar(_prefs.copyWith(horaStreak: h)),
-                  ),
-                ),
-                SwitchListTile(
-                  secondary: const Icon(Icons.bedtime_outlined),
-                  title: const Text('Horário de silêncio'),
-                  subtitle: Text(
-                    '${_prefs.silencioInicio} às ${_prefs.silencioFim} — '
-                    'lembretes nesse período chegam no fim da janela',
-                  ),
-                  value: _prefs.silencioAtivo,
-                  onChanged: !_prefs.ativo
-                      ? null
-                      : (v) => _salvar(_prefs.copyWith(silencioAtivo: v)),
-                ),
-                if (_prefs.silencioAtivo)
-                  Padding(
-                    padding: const EdgeInsets.symmetric(horizontal: 16),
-                    child: Row(
-                      children: [
-                        TextButton(
-                          onPressed: !_prefs.ativo
-                              ? null
-                              : () => _escolherHora(
-                                  _prefs.silencioInicio,
-                                  (h) => _salvar(
-                                    _prefs.copyWith(silencioInicio: h),
-                                  ),
-                                ),
-                          child: Text('Início ${_prefs.silencioInicio}'),
-                        ),
-                        TextButton(
-                          onPressed: !_prefs.ativo
-                              ? null
-                              : () => _escolherHora(
-                                  _prefs.silencioFim,
-                                  (h) =>
-                                      _salvar(_prefs.copyWith(silencioFim: h)),
-                                ),
-                          child: Text('Fim ${_prefs.silencioFim}'),
-                        ),
-                      ],
-                    ),
-                  ),
-                ListTile(
-                  enabled: _prefs.ativo,
-                  leading: const Icon(Icons.event_note_outlined),
-                  title: const Text('Antecedência dos prazos'),
-                  subtitle: Text(_dias(_prefs.antecedenciaPrazosDias)),
-                  onTap: () => _editarDias(
-                    _prefs.antecedenciaPrazosDias,
-                    const [7, 3, 2, 1, 0],
-                    (l) => _salvar(_prefs.copyWith(antecedenciaPrazosDias: l)),
-                  ),
-                ),
-                ListTile(
-                  enabled: _prefs.ativo,
-                  leading: const Icon(Icons.flag_outlined),
-                  title: const Text('Contagem da prova'),
-                  subtitle: Text(_dias(_prefs.antecedenciaProvaDias)),
-                  onTap: () => _editarDias(
-                    _prefs.antecedenciaProvaDias,
-                    const [60, 30, 15, 7, 3, 1],
-                    (l) => _salvar(_prefs.copyWith(antecedenciaProvaDias: l)),
-                  ),
-                ),
-                const Divider(),
-                ValueListenableBuilder<List<Lembrete>>(
-                  valueListenable: _servico.ultimos,
-                  builder: (context, lista, _) => ExpansionTile(
-                    title: Text('Próximos lembretes (${lista.length})'),
-                    children: [
-                      for (final l in lista.take(20))
-                        ListTile(
-                          dense: true,
-                          title: Text(l.titulo),
-                          subtitle: Text(l.corpo),
-                          trailing: Text(
-                            '${l.quando.day.toString().padLeft(2, '0')}/'
-                            '${l.quando.month.toString().padLeft(2, '0')} '
-                            '${l.quando.hour.toString().padLeft(2, '0')}:'
-                            '${l.quando.minute.toString().padLeft(2, '0')}',
-                          ),
-                        ),
-                    ],
-                  ),
-                ),
+                _proximos(),
                 const SizedBox(height: 32),
               ],
             ),

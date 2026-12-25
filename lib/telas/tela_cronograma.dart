@@ -3,6 +3,9 @@ import 'package:flutter/material.dart';
 import '../db/app_storage.dart';
 import '../cronometro_screen.dart';
 import '../log_utils.dart';
+import '../desktop/layout_desktop.dart';
+
+part 'tela_cronograma_desktop.dart';
 
 class TelaCronograma extends StatefulWidget {
   final Map<String, dynamic> concurso;
@@ -238,67 +241,77 @@ class _TelaCronogramaState extends State<TelaCronograma> {
   }
 
   Future<void> _abrirConfiguracao() async {
-    await showModalBottomSheet(
-      context: context,
-      isScrollControlled: true,
-      builder: (context) => StatefulBuilder(
-        builder: (context, setStateDialog) => Padding(
-          padding: EdgeInsets.only(
-            left: 20,
-            right: 20,
-            top: 20,
-            bottom: MediaQuery.of(context).viewInsets.bottom + 20,
-          ),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              const Text(
-                'Horas disponíveis por dia',
-                style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold),
-              ),
-              const SizedBox(height: 12),
-              ..._dias.map(
-                (dia) => Padding(
-                  padding: const EdgeInsets.only(bottom: 8),
-                  child: Row(
-                    children: [
-                      SizedBox(width: 80, child: Text(dia.rotulo)),
-                      Expanded(
-                        child: Slider(
-                          value: dia.horas.clamp(0, 8),
-                          min: 0,
-                          max: 8,
-                          divisions: 16,
-                          label: '${dia.horas}h',
-                          onChanged: (v) => setStateDialog(() => dia.horas = v),
-                        ),
+    Widget folha(BuildContext context) => StatefulBuilder(
+      builder: (context, setStateDialog) => Padding(
+        padding: EdgeInsets.only(
+          left: 20,
+          right: 20,
+          top: 20,
+          bottom: MediaQuery.of(context).viewInsets.bottom + 20,
+        ),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            const Text(
+              'Horas disponíveis por dia',
+              style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold),
+            ),
+            const SizedBox(height: 12),
+            ..._dias.map(
+              (dia) => Padding(
+                padding: const EdgeInsets.only(bottom: 8),
+                child: Row(
+                  children: [
+                    SizedBox(width: 80, child: Text(dia.rotulo)),
+                    Expanded(
+                      child: Slider(
+                        value: dia.horas.clamp(0, 8),
+                        min: 0,
+                        max: 8,
+                        divisions: 16,
+                        label: '${dia.horas}h',
+                        onChanged: (v) => setStateDialog(() => dia.horas = v),
                       ),
-                      SizedBox(
-                        width: 36,
-                        child: Text('${dia.horas}h', textAlign: TextAlign.end),
-                      ),
-                    ],
-                  ),
+                    ),
+                    SizedBox(
+                      width: 36,
+                      child: Text('${dia.horas}h', textAlign: TextAlign.end),
+                    ),
+                  ],
                 ),
               ),
-              const SizedBox(height: 12),
-              SizedBox(
-                width: double.infinity,
-                child: ElevatedButton(
-                  onPressed: () async {
-                    await _salvarConfig();
-                    _calcular();
-                    if (!context.mounted) return;
-                    Navigator.pop(context);
-                  },
-                  child: const Text('Salvar e recalcular'),
-                ),
+            ),
+            const SizedBox(height: 12),
+            SizedBox(
+              width: double.infinity,
+              child: ElevatedButton(
+                onPressed: () async {
+                  await _salvarConfig();
+                  _calcular();
+                  if (!context.mounted) return;
+                  Navigator.pop(context);
+                },
+                child: const Text('Salvar e recalcular'),
               ),
-            ],
-          ),
+            ),
+          ],
         ),
       ),
+    );
+    if (usarLayoutDesktop()) {
+      await showDialog<void>(
+        context: context,
+        builder: (context) =>
+            Dialog(child: SizedBox(width: 520, child: folha(context))),
+      );
+      _atualizar(() {});
+      return;
+    }
+    await showModalBottomSheet<void>(
+      context: context,
+      isScrollControlled: true,
+      builder: folha,
     );
   }
 
@@ -314,8 +327,12 @@ class _TelaCronogramaState extends State<TelaCronograma> {
     );
   }
 
+  void _atualizar(VoidCallback mudanca) => setState(mudanca);
+
   @override
   Widget build(BuildContext context) {
+    if (usarLayoutDesktop()) return _construirDesktop(context);
+
     final totalHorasSemana = _dias.fold<double>(0, (a, d) => a + d.horas);
     return DefaultTabController(
       length: _dias.length,

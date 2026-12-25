@@ -2,6 +2,10 @@ import 'package:flutter/material.dart';
 import 'package:tracker_editais/servicos/agrupador_materias_service.dart';
 import 'package:tracker_editais/servicos/vinculo_materias_service.dart';
 import 'package:tracker_editais/log_utils.dart';
+import '../desktop/componentes_desktop.dart';
+import '../desktop/layout_desktop.dart';
+
+part 'tela_materias_agrupadas_desktop.dart';
 
 class TelaMateriasAgrupadas extends StatefulWidget {
   const TelaMateriasAgrupadas({super.key});
@@ -13,6 +17,10 @@ class TelaMateriasAgrupadas extends StatefulWidget {
 class _TelaMateriasAgrupadasState extends State<TelaMateriasAgrupadas>
     with SingleTickerProviderStateMixin {
   late TabController _tabController;
+
+  // Seleção do computador.
+  String? _concursoAberto;
+  bool _verSugestoes = false;
   bool _carregando = true;
   List<GrupoMateriaSimilar> _gruposSimilares = [];
   Map<String, ConteudoConcurso> _materiasAgrupadas = {};
@@ -68,8 +76,12 @@ class _TelaMateriasAgrupadasState extends State<TelaMateriasAgrupadas>
     super.dispose();
   }
 
+  void _atualizar(VoidCallback mudanca) => setState(mudanca);
+
   @override
   Widget build(BuildContext context) {
+    if (usarLayoutDesktop()) return _construirDesktop(context);
+
     return Scaffold(
       appBar: AppBar(
         title: const Text('Gerenciador de Matérias'),
