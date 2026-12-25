@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../desktop/layout_desktop.dart';
 import 'package:tracker_editais/servicos/simulados_progresso_service.dart';
 
 class TelaDashboardSimulados extends StatefulWidget {
@@ -38,6 +39,158 @@ class _TelaDashboardSimuladosState extends State<TelaDashboardSimulados> {
     );
   }
 
+  List<Widget> _secaoResumo() => [
+    // Card de Estatísticas Gerais
+    FutureBuilder<EstatisticasSimulado>(
+      future: _futureEstatisticas,
+      builder: (context, snapshot) {
+        if (!snapshot.hasData) {
+          return const SizedBox(
+            height: 120,
+            child: Center(child: CircularProgressIndicator()),
+          );
+        }
+
+        final stats = snapshot.data!;
+        if (!stats.temDados) {
+          return _construirCardVazio();
+        }
+
+        return _construirCardEstatisticas(stats);
+      },
+    ),
+    const SizedBox(height: 24),
+
+    // Recomendações
+    FutureBuilder<List<Recomendacao>>(
+      future: _futureRecomendacoes,
+      builder: (context, snapshot) {
+        if (!snapshot.hasData) return const SizedBox.shrink();
+
+        final recomendacoes = snapshot.data!;
+        if (recomendacoes.isEmpty) return const SizedBox.shrink();
+
+        return Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            const Text(
+              'RECOMENDAÇÕES',
+              style: TextStyle(
+                fontSize: 12,
+                fontWeight: FontWeight.bold,
+                color: Colors.grey,
+                letterSpacing: 1,
+              ),
+            ),
+            const SizedBox(height: 12),
+            ...recomendacoes
+                .take(3)
+                .map((rec) => _construirCardRecomendacao(rec)),
+            const SizedBox(height: 24),
+          ],
+        );
+      },
+    ),
+  ];
+
+  List<Widget> _secaoDetalhe() => [
+    // Análise por Matéria
+    const Text(
+      'DESEMPENHO POR MATÉRIA',
+      style: TextStyle(
+        fontSize: 12,
+        fontWeight: FontWeight.bold,
+        color: Colors.grey,
+        letterSpacing: 1,
+      ),
+    ),
+    const SizedBox(height: 12),
+    FutureBuilder<List<AnaliseMateria>>(
+      future: _futureAnalises,
+      builder: (context, snapshot) {
+        if (!snapshot.hasData) {
+          return const Center(child: CircularProgressIndicator());
+        }
+
+        final analises = snapshot.data!;
+        if (analises.isEmpty) {
+          return Card(
+            child: Padding(
+              padding: const EdgeInsets.all(32),
+              child: Column(
+                children: [
+                  Icon(Icons.info_outline, size: 48, color: Colors.grey[400]),
+                  const SizedBox(height: 12),
+                  const Text(
+                    'Nenhuma análise disponível',
+                    style: TextStyle(color: Colors.grey),
+                  ),
+                ],
+              ),
+            ),
+          );
+        }
+
+        return Column(
+          children: analises
+              .map((analise) => _construirCardAnaliseMateria(analise))
+              .toList(),
+        );
+      },
+    ),
+    const SizedBox(height: 24),
+
+    // Histórico de Simulados
+    const Text(
+      'HISTÓRICO DE SIMULADOS',
+      style: TextStyle(
+        fontSize: 12,
+        fontWeight: FontWeight.bold,
+        color: Colors.grey,
+        letterSpacing: 1,
+      ),
+    ),
+    const SizedBox(height: 12),
+    FutureBuilder<List<SimuladoCompleto>>(
+      future: _futureSimulados,
+      builder: (context, snapshot) {
+        if (!snapshot.hasData) {
+          return const Center(child: CircularProgressIndicator());
+        }
+
+        final simulados = snapshot.data!;
+        if (simulados.isEmpty) {
+          return Card(
+            child: Padding(
+              padding: const EdgeInsets.all(32),
+              child: Column(
+                children: [
+                  Icon(
+                    Icons.assignment_outlined,
+                    size: 48,
+                    color: Colors.grey[400],
+                  ),
+                  const SizedBox(height: 12),
+                  const Text(
+                    'Nenhum simulado cadastrado',
+                    style: TextStyle(color: Colors.grey),
+                  ),
+                ],
+              ),
+            ),
+          );
+        }
+
+        return Column(
+          children: simulados
+              .take(5)
+              .map((sim) => _construirCardSimulado(sim))
+              .toList(),
+        );
+      },
+    ),
+  ];
+
   @override
   Widget build(BuildContext context) {
     return Scaffold(
@@ -51,163 +204,26 @@ class _TelaDashboardSimuladosState extends State<TelaDashboardSimulados> {
         },
         child: SingleChildScrollView(
           padding: const EdgeInsets.all(16),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              // Card de Estatísticas Gerais
-              FutureBuilder<EstatisticasSimulado>(
-                future: _futureEstatisticas,
-                builder: (context, snapshot) {
-                  if (!snapshot.hasData) {
-                    return const SizedBox(
-                      height: 120,
-                      child: Center(child: CircularProgressIndicator()),
-                    );
-                  }
-
-                  final stats = snapshot.data!;
-                  if (!stats.temDados) {
-                    return _construirCardVazio();
-                  }
-
-                  return _construirCardEstatisticas(stats);
-                },
-              ),
-              const SizedBox(height: 24),
-
-              // Recomendações
-              FutureBuilder<List<Recomendacao>>(
-                future: _futureRecomendacoes,
-                builder: (context, snapshot) {
-                  if (!snapshot.hasData) return const SizedBox.shrink();
-
-                  final recomendacoes = snapshot.data!;
-                  if (recomendacoes.isEmpty) return const SizedBox.shrink();
-
-                  return Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      const Text(
-                        'RECOMENDAÇÕES',
-                        style: TextStyle(
-                          fontSize: 12,
-                          fontWeight: FontWeight.bold,
-                          color: Colors.grey,
-                          letterSpacing: 1,
+          child: usarLayoutDesktop()
+              ? Row(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    for (final secao in [_secaoResumo(), _secaoDetalhe()])
+                      Expanded(
+                        child: Padding(
+                          padding: const EdgeInsets.symmetric(horizontal: 8),
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: secao,
+                          ),
                         ),
                       ),
-                      const SizedBox(height: 12),
-                      ...recomendacoes
-                          .take(3)
-                          .map((rec) => _construirCardRecomendacao(rec)),
-                      const SizedBox(height: 24),
-                    ],
-                  );
-                },
-              ),
-
-              // Análise por Matéria
-              const Text(
-                'DESEMPENHO POR MATÉRIA',
-                style: TextStyle(
-                  fontSize: 12,
-                  fontWeight: FontWeight.bold,
-                  color: Colors.grey,
-                  letterSpacing: 1,
+                  ],
+                )
+              : Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [..._secaoResumo(), ..._secaoDetalhe()],
                 ),
-              ),
-              const SizedBox(height: 12),
-              FutureBuilder<List<AnaliseMateria>>(
-                future: _futureAnalises,
-                builder: (context, snapshot) {
-                  if (!snapshot.hasData) {
-                    return const Center(child: CircularProgressIndicator());
-                  }
-
-                  final analises = snapshot.data!;
-                  if (analises.isEmpty) {
-                    return Card(
-                      child: Padding(
-                        padding: const EdgeInsets.all(32),
-                        child: Column(
-                          children: [
-                            Icon(
-                              Icons.info_outline,
-                              size: 48,
-                              color: Colors.grey[400],
-                            ),
-                            const SizedBox(height: 12),
-                            const Text(
-                              'Nenhuma análise disponível',
-                              style: TextStyle(color: Colors.grey),
-                            ),
-                          ],
-                        ),
-                      ),
-                    );
-                  }
-
-                  return Column(
-                    children: analises
-                        .map((analise) => _construirCardAnaliseMateria(analise))
-                        .toList(),
-                  );
-                },
-              ),
-              const SizedBox(height: 24),
-
-              // Histórico de Simulados
-              const Text(
-                'HISTÓRICO DE SIMULADOS',
-                style: TextStyle(
-                  fontSize: 12,
-                  fontWeight: FontWeight.bold,
-                  color: Colors.grey,
-                  letterSpacing: 1,
-                ),
-              ),
-              const SizedBox(height: 12),
-              FutureBuilder<List<SimuladoCompleto>>(
-                future: _futureSimulados,
-                builder: (context, snapshot) {
-                  if (!snapshot.hasData) {
-                    return const Center(child: CircularProgressIndicator());
-                  }
-
-                  final simulados = snapshot.data!;
-                  if (simulados.isEmpty) {
-                    return Card(
-                      child: Padding(
-                        padding: const EdgeInsets.all(32),
-                        child: Column(
-                          children: [
-                            Icon(
-                              Icons.assignment_outlined,
-                              size: 48,
-                              color: Colors.grey[400],
-                            ),
-                            const SizedBox(height: 12),
-                            const Text(
-                              'Nenhum simulado cadastrado',
-                              style: TextStyle(color: Colors.grey),
-                            ),
-                          ],
-                        ),
-                      ),
-                    );
-                  }
-
-                  return Column(
-                    children: simulados
-                        .take(5)
-                        .map((sim) => _construirCardSimulado(sim))
-                        .toList(),
-                  );
-                },
-              ),
-              const SizedBox(height: 32),
-            ],
-          ),
         ),
       ),
     );

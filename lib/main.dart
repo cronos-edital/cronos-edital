@@ -5,6 +5,8 @@ import 'package:tracker_editais/l10n/app_localizations.dart';
 
 import 'app_theme.dart';
 import 'db/app_storage.dart';
+import 'desktop/casca_desktop.dart';
+import 'desktop/layout_desktop.dart';
 import 'domain/models/sessao_foco.dart';
 import 'servicos/android_focus_notification_gateway.dart';
 import 'servicos/focus_notification_gateway.dart';
@@ -126,7 +128,9 @@ class _CronosEditalAppState extends State<CronosEditalApp>
             controller: _sessaoFocoController,
             child: child ?? const SizedBox.shrink(),
           ),
-          home: const TelaInicialMobile(),
+          home: usarLayoutDesktop()
+              ? const CascaDesktop()
+              : const TelaInicialMobile(),
         );
       },
     );

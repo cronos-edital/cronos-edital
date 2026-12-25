@@ -2,6 +2,10 @@ import 'dart:convert';
 import 'package:flutter/material.dart';
 import '../db/app_storage.dart';
 import '../log_utils.dart';
+import '../desktop/componentes_desktop.dart';
+import '../desktop/layout_desktop.dart';
+
+part 'tela_historico_desktop.dart';
 
 class TelaHistorico extends StatefulWidget {
   final Map<String, dynamic> concurso;
@@ -13,6 +17,9 @@ class TelaHistorico extends StatefulWidget {
 
 class _TelaHistoricoState extends State<TelaHistorico> {
   bool _carregando = true;
+
+  /// Dia mostrado no painel do computador.
+  DateTime? _diaAberto;
   List<Map<String, dynamic>> _sessoes = [];
   List<Map<String, dynamic>> _questoes = [];
   List<Map<String, dynamic>> _materias = [];
@@ -173,6 +180,29 @@ class _TelaHistoricoState extends State<TelaHistorico> {
   }
 
   void _abrirDetalheDia(DateTime dia) {
+    if (usarLayoutDesktop()) {
+      setState(() => _diaAberto = dia);
+      return;
+    }
+    showModalBottomSheet(
+      context: context,
+      isScrollControlled: true,
+      builder: (context) => DraggableScrollableSheet(
+        initialChildSize: 0.5,
+        maxChildSize: 0.85,
+        expand: false,
+        builder: (context, scrollController) => Padding(
+          padding: const EdgeInsets.all(20),
+          child: ListView(
+            controller: scrollController,
+            children: _detalheDoDia(context, dia),
+          ),
+        ),
+      ),
+    );
+  }
+
+  List<Widget> _detalheDoDia(BuildContext context, DateTime dia) {
     final key = _key(dia);
     final sessoesDoDia = _sessoes
         .where((s) => (s['data'] ?? '').toString().startsWith(key))
@@ -203,91 +233,65 @@ class _TelaHistoricoState extends State<TelaHistorico> {
       segundosPorMateria[nome] = (segundosPorMateria[nome] ?? 0) + seg;
     }
 
-    showModalBottomSheet(
-      context: context,
-      isScrollControlled: true,
-      builder: (context) => DraggableScrollableSheet(
-        initialChildSize: 0.5,
-        maxChildSize: 0.85,
-        expand: false,
-        builder: (context, scrollController) => Padding(
-          padding: const EdgeInsets.all(20),
-          child: ListView(
-            controller: scrollController,
-            children: [
-              Text(
-                '${dia.day}/${dia.month}/${dia.year}',
-                style: const TextStyle(
-                  fontSize: 18,
-                  fontWeight: FontWeight.bold,
-                ),
-              ),
-              const SizedBox(height: 12),
-              Row(
-                children: [
-                  _chipResumoDia(
-                    'Tempo',
-                    _formatarTempo(segundosTotal),
-                    Icons.timer_outlined,
-                  ),
-                  const SizedBox(width: 8),
-                  _chipResumoDia(
-                    'Questões',
-                    resolvidas.toString(),
-                    Icons.checklist,
-                  ),
-                  const SizedBox(width: 8),
-                  _chipResumoDia(
-                    'Acertos',
-                    resolvidas > 0
-                        ? '${((acertos / resolvidas) * 100).round()}%'
-                        : '—',
-                    Icons.track_changes,
-                  ),
-                ],
-              ),
-              const SizedBox(height: 20),
-              if (segundosPorMateria.isEmpty)
-                const Padding(
-                  padding: EdgeInsets.symmetric(vertical: 16),
-                  child: Text(
-                    'Nenhum estudo registrado neste dia.',
-                    style: TextStyle(color: Colors.grey),
-                  ),
-                )
-              else ...[
-                const Text(
-                  'POR MATÉRIA',
-                  style: TextStyle(
-                    fontSize: 11,
-                    fontWeight: FontWeight.bold,
-                    color: Colors.grey,
-                  ),
-                ),
-                const SizedBox(height: 8),
-                ...segundosPorMateria.entries.map(
-                  (e) => Padding(
-                    padding: const EdgeInsets.only(bottom: 8),
-                    child: Row(
-                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                      children: [
-                        Expanded(
-                          child: Text(e.key, overflow: TextOverflow.ellipsis),
-                        ),
-                        Text(
-                          _formatarTempo(e.value),
-                          style: const TextStyle(fontWeight: FontWeight.bold),
-                        ),
-                      ],
-                    ),
-                  ),
-                ),
-              ],
-            ],
+    return [
+      Text(
+        '${dia.day}/${dia.month}/${dia.year}',
+        style: const TextStyle(fontSize: 18, fontWeight: FontWeight.bold),
+      ),
+      const SizedBox(height: 12),
+      Row(
+        children: [
+          _chipResumoDia(
+            'Tempo',
+            _formatarTempo(segundosTotal),
+            Icons.timer_outlined,
+          ),
+          const SizedBox(width: 8),
+          _chipResumoDia('Questões', resolvidas.toString(), Icons.checklist),
+          const SizedBox(width: 8),
+          _chipResumoDia(
+            'Acertos',
+            resolvidas > 0 ? '${((acertos / resolvidas) * 100).round()}%' : '—',
+            Icons.track_changes,
+          ),
+        ],
+      ),
+      const SizedBox(height: 20),
+      if (segundosPorMateria.isEmpty)
+        const Padding(
+          padding: EdgeInsets.symmetric(vertical: 16),
+          child: Text(
+            'Nenhum estudo registrado neste dia.',
+            style: TextStyle(color: Colors.grey),
+          ),
+        )
+      else ...[
+        const Text(
+          'POR MATÉRIA',
+          style: TextStyle(
+            fontSize: 11,
+            fontWeight: FontWeight.bold,
+            color: Colors.grey,
           ),
         ),
-      ),
-    );
+        const SizedBox(height: 8),
+        ...segundosPorMateria.entries.map(
+          (e) => Padding(
+            padding: const EdgeInsets.only(bottom: 8),
+            child: Row(
+              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+              children: [
+                Expanded(child: Text(e.key, overflow: TextOverflow.ellipsis)),
+                Text(
+                  _formatarTempo(e.value),
+                  style: const TextStyle(fontWeight: FontWeight.bold),
+                ),
+              ],
+            ),
+          ),
+        ),
+      ],
+    ];
   }
 
   Widget _chipResumoDia(String rotulo, String valor, IconData icone) {
@@ -397,41 +401,45 @@ class _TelaHistoricoState extends State<TelaHistorico> {
     );
   }
 
+  Widget _resumos() => Row(
+    children: [
+      _cartaoResumo(
+        'Esta semana',
+        _formatarTempo(_horasSemana),
+        Colors.blue,
+        Icons.calendar_view_week,
+      ),
+      const SizedBox(width: 10),
+      _cartaoResumo(
+        'Este mês',
+        _formatarTempo(_horasMes),
+        Colors.purple,
+        Icons.calendar_month,
+      ),
+      const SizedBox(width: 10),
+      _cartaoResumo(
+        'Sequência',
+        '$_streakAtual dia(s)',
+        Colors.orange,
+        Icons.local_fire_department_outlined,
+      ),
+    ],
+  );
+
   @override
   Widget build(BuildContext context) {
     return Scaffold(
       appBar: AppBar(title: const Text('Histórico')),
       body: _carregando
           ? const Center(child: CircularProgressIndicator())
+          : usarLayoutDesktop()
+          ? _corpoDesktop(context)
           : RefreshIndicator(
               onRefresh: _carregar,
               child: ListView(
                 padding: const EdgeInsets.all(16),
                 children: [
-                  Row(
-                    children: [
-                      _cartaoResumo(
-                        'Esta semana',
-                        _formatarTempo(_horasSemana),
-                        Colors.blue,
-                        Icons.calendar_view_week,
-                      ),
-                      const SizedBox(width: 10),
-                      _cartaoResumo(
-                        'Este mês',
-                        _formatarTempo(_horasMes),
-                        Colors.purple,
-                        Icons.calendar_month,
-                      ),
-                      const SizedBox(width: 10),
-                      _cartaoResumo(
-                        'Sequência',
-                        '$_streakAtual dia(s)',
-                        Colors.orange,
-                        Icons.local_fire_department_outlined,
-                      ),
-                    ],
-                  ),
+                  _resumos(),
                   const SizedBox(height: 24),
                   const Text(
                     'DIAS ESTUDADOS',

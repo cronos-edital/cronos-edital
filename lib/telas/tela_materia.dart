@@ -29,7 +29,12 @@ class TelaMateriaDetalhes extends StatefulWidget {
     this.totalSegundos = 0,
     this.totalResolvidas = 0,
     this.totalAcertos = 0,
+    this.onAlterado,
   });
+
+  /// Quando presente, a matéria é um painel dentro do edital (computador):
+  /// não há o que desempilhar e as mudanças são avisadas por aqui.
+  final VoidCallback? onAlterado;
 
   @override
   State<TelaMateriaDetalhes> createState() => _TelaMateriaDetalhesState();
@@ -103,6 +108,7 @@ class _TelaMateriaDetalhesState extends State<TelaMateriaDetalhes> {
       }
       if (mudou) {
         await prefs.setString('ct_topicos', jsonEncode(dbTopicos));
+        widget.onAlterado?.call();
       }
     }
   }
@@ -154,7 +160,12 @@ class _TelaMateriaDetalhesState extends State<TelaMateriaDetalhes> {
     );
     if (resultado == true && context.mounted) {
       // Se estudou, força o Edital a recarregar as estatísticas voltando "true"
-      Navigator.pop(context, true);
+      final onAlterado = widget.onAlterado;
+      if (onAlterado != null) {
+        onAlterado();
+      } else {
+        Navigator.pop(context, true);
+      }
     }
   }
 
@@ -270,8 +281,10 @@ class _TelaMateriaDetalhesState extends State<TelaMateriaDetalhes> {
         );
       });
 
+    final embutida = widget.onAlterado != null;
+
     return PopScope(
-      canPop: false,
+      canPop: embutida,
       onPopInvokedWithResult: (didPop, result) {
         if (didPop) return;
         // Retorna "_houveAlteracao" para que a tela do Edital saiba se precisa recalcular as estatísticas
@@ -281,10 +294,13 @@ class _TelaMateriaDetalhesState extends State<TelaMateriaDetalhes> {
         appBar: AppBar(
           title: Text(widget.nomeMateria, style: const TextStyle(fontSize: 16)),
           elevation: 1,
-          leading: IconButton(
-            icon: const Icon(Icons.arrow_back),
-            onPressed: () => Navigator.pop(context, _houveAlteracao),
-          ),
+          automaticallyImplyLeading: false,
+          leading: embutida
+              ? null
+              : IconButton(
+                  icon: const Icon(Icons.arrow_back),
+                  onPressed: () => Navigator.pop(context, _houveAlteracao),
+                ),
         ),
         floatingActionButton: FloatingActionButton.extended(
           heroTag: null,

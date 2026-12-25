@@ -3,6 +3,7 @@ import '../servicos/caderno_erros_service.dart';
 import 'dart:async';
 
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 
 import '../domain/models/concurso.dart';
 import '../domain/models/materia.dart';
@@ -11,6 +12,10 @@ import '../domain/repositories/domain_repository.dart';
 import '../modelos/questao.dart';
 import '../servicos/banco_questoes_service.dart';
 import '../servicos/simulado_cronometrado.dart';
+import '../desktop/componentes_desktop.dart';
+import '../desktop/layout_desktop.dart';
+
+part 'tela_simulado_cronometrado_desktop.dart';
 
 /// Simulado cronometrado montado com questões do Banco de Questões
 /// (issue #36). Regras em `docs/questoes/simulado-cronometrado.md`.
@@ -205,6 +210,8 @@ class _TelaSimuladoCronometradoState extends State<TelaSimuladoCronometrado> {
     });
   }
 
+  void _atualizar(VoidCallback mudanca) => setState(mudanca);
+
   @override
   Widget build(BuildContext context) {
     return PopScope(
@@ -230,8 +237,15 @@ class _TelaSimuladoCronometradoState extends State<TelaSimuladoCronometrado> {
         body: _carregando
             ? const Center(child: CircularProgressIndicator())
             : switch (_etapa) {
-                _Etapa.configuracao => _configuracao(),
+                _Etapa.prova when usarLayoutDesktop() => _provaDesktop(),
                 _Etapa.prova => _prova(),
+                _Etapa.configuracao when usarLayoutDesktop() => LarguraMaxima(
+                  child: _configuracao(),
+                ),
+                _Etapa.configuracao => _configuracao(),
+                _Etapa.resultado when usarLayoutDesktop() => LarguraMaxima(
+                  child: _resultado(),
+                ),
                 _Etapa.resultado => _resultado(),
               },
       ),

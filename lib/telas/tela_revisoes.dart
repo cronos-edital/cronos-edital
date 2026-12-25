@@ -2,6 +2,9 @@ import 'dart:convert';
 import 'package:flutter/material.dart';
 import '../db/app_storage.dart';
 import '../log_utils.dart';
+import '../desktop/layout_desktop.dart';
+
+part 'tela_revisoes_desktop.dart';
 
 class TelaRevisoes extends StatefulWidget {
   final Map<String, dynamic> concurso;
@@ -338,39 +341,43 @@ class _TelaRevisoesState extends State<TelaRevisoes>
   }
 
   Future<void> _abrirOpcoesRevisao(Map<String, dynamic> revisao) async {
-    final acao = await showModalBottomSheet<String>(
-      context: context,
-      builder: (context) => SafeArea(
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            ListTile(
-              leading: const Icon(
-                Icons.check_circle_outline,
-                color: Colors.green,
-              ),
-              title: const Text('Revisei'),
-              onTap: () => Navigator.pop(context, 'revisei'),
+    Widget opcoes(BuildContext context) => SafeArea(
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          ListTile(
+            leading: const Icon(
+              Icons.check_circle_outline,
+              color: Colors.green,
             ),
-            ListTile(
-              leading: const Icon(Icons.event_repeat),
-              title: const Text('Adiar'),
-              onTap: () => Navigator.pop(context, 'adiar'),
-            ),
-            ListTile(
-              leading: const Icon(Icons.block),
-              title: const Text('Não revisar mais'),
-              onTap: () => Navigator.pop(context, 'parar'),
-            ),
-            ListTile(
-              leading: const Icon(Icons.delete_outline, color: Colors.red),
-              title: const Text('Excluir'),
-              onTap: () => Navigator.pop(context, 'excluir'),
-            ),
-          ],
-        ),
+            title: const Text('Revisei'),
+            onTap: () => Navigator.pop(context, 'revisei'),
+          ),
+          ListTile(
+            leading: const Icon(Icons.event_repeat),
+            title: const Text('Adiar'),
+            onTap: () => Navigator.pop(context, 'adiar'),
+          ),
+          ListTile(
+            leading: const Icon(Icons.block),
+            title: const Text('Não revisar mais'),
+            onTap: () => Navigator.pop(context, 'parar'),
+          ),
+          ListTile(
+            leading: const Icon(Icons.delete_outline, color: Colors.red),
+            title: const Text('Excluir'),
+            onTap: () => Navigator.pop(context, 'excluir'),
+          ),
+        ],
       ),
     );
+    final acao = usarLayoutDesktop()
+        ? await showDialog<String>(
+            context: context,
+            builder: (context) =>
+                Dialog(child: SizedBox(width: 360, child: opcoes(context))),
+          )
+        : await showModalBottomSheet<String>(context: context, builder: opcoes);
 
     if (acao == 'revisei') {
       final proximaData = await _escolherData(
@@ -441,6 +448,8 @@ class _TelaRevisoesState extends State<TelaRevisoes>
 
   @override
   Widget build(BuildContext context) {
+    if (usarLayoutDesktop()) return _construirDesktop(context);
+
     return Scaffold(
       appBar: AppBar(
         title: const Text('Revisões'),

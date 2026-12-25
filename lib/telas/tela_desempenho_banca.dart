@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../desktop/layout_desktop.dart';
 
 import '../cronometro_screen.dart';
 import '../db/app_storage.dart';
@@ -84,61 +85,90 @@ class _TelaDesempenhoBancaState extends State<TelaDesempenhoBanca> {
       ),
       body: d == null
           ? const Center(child: CircularProgressIndicator())
+          : usarLayoutDesktop()
+          ? _corpoDesktop(d)
           : ListView(
               padding: const EdgeInsets.all(16),
               children: [
-                SegmentedButton<int?>(
-                  segments: const [
-                    ButtonSegment(value: 30, label: Text('30 d')),
-                    ButtonSegment(value: 90, label: Text('90 d')),
-                    ButtonSegment(value: 365, label: Text('1 ano')),
-                    ButtonSegment(value: null, label: Text('Tudo')),
-                  ],
-                  selected: {_dias},
-                  onSelectionChanged: (s) => setState(() => _dias = s.first),
-                ),
-                const SizedBox(height: 16),
-                _titulo('Pontos fracos'),
-                if (d.pontosFracos.isEmpty)
-                  const Text(
-                    'Ainda não há dados suficientes (mínimo de 5 questões por '
-                    'assunto ou erros repetidos no caderno).',
-                  )
-                else
-                  for (final p in d.pontosFracos) _pontoFraco(p),
+                ..._periodo(),
+                ..._fracos(d),
                 const SizedBox(height: 24),
-                _titulo('Por banca'),
-                if (d.porBanca.isEmpty)
-                  const Text('Nenhuma questão registrada no período.'),
-                for (final e in _ordenar(d.porBanca))
-                  ExpansionTile(
-                    tilePadding: EdgeInsets.zero,
-                    title: _barra(e.key, e.value),
-                    children: [
-                      for (final m in _ordenar(d.porBancaMateria[e.key] ?? {}))
-                        Padding(
-                          padding: const EdgeInsets.only(left: 16),
-                          child: _barra(m.key, m.value),
-                        ),
-                      if ((d.tendenciaMensal[e.key] ?? {}).length > 1)
-                        _tendencia(d.tendenciaMensal[e.key]!),
-                    ],
-                  ),
-                const SizedBox(height: 24),
-                _titulo('Por assunto'),
-                if (d.porAssunto.isEmpty)
-                  const Text(
-                    'Registre questões por tópico para ver os assuntos.',
-                  ),
-                for (final e in _ordenar(
-                  d.porAssunto,
-                  crescente: true,
-                ).take(30))
-                  _barra(e.key, e.value),
+                ..._porBancaEAssunto(d),
               ],
             ),
     );
   }
+
+  Widget _corpoDesktop(DesempenhoBanca d) {
+    Widget coluna(List<Widget> filhos) => Expanded(
+      child: ListView(padding: const EdgeInsets.all(16), children: filhos),
+    );
+    return Column(
+      children: [
+        Padding(
+          padding: const EdgeInsets.only(top: 16),
+          child: Column(children: _periodo()),
+        ),
+        Expanded(
+          child: Row(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [coluna(_fracos(d)), coluna(_porBancaEAssunto(d))],
+          ),
+        ),
+      ],
+    );
+  }
+
+  List<Widget> _periodo() => [
+    SegmentedButton<int?>(
+      segments: const [
+        ButtonSegment(value: 30, label: Text('30 d')),
+        ButtonSegment(value: 90, label: Text('90 d')),
+        ButtonSegment(value: 365, label: Text('1 ano')),
+        ButtonSegment(value: null, label: Text('Tudo')),
+      ],
+      selected: {_dias},
+      onSelectionChanged: (s) => setState(() => _dias = s.first),
+    ),
+    const SizedBox(height: 16),
+  ];
+
+  List<Widget> _fracos(DesempenhoBanca d) => [
+    _titulo('Pontos fracos'),
+    if (d.pontosFracos.isEmpty)
+      const Text(
+        'Ainda não há dados suficientes (mínimo de 5 questões por '
+        'assunto ou erros repetidos no caderno).',
+      )
+    else
+      for (final p in d.pontosFracos) _pontoFraco(p),
+  ];
+
+  List<Widget> _porBancaEAssunto(DesempenhoBanca d) => [
+    _titulo('Por banca'),
+    if (d.porBanca.isEmpty)
+      const Text('Nenhuma questão registrada no período.'),
+    for (final e in _ordenar(d.porBanca))
+      ExpansionTile(
+        tilePadding: EdgeInsets.zero,
+        title: _barra(e.key, e.value),
+        children: [
+          for (final m in _ordenar(d.porBancaMateria[e.key] ?? {}))
+            Padding(
+              padding: const EdgeInsets.only(left: 16),
+              child: _barra(m.key, m.value),
+            ),
+          if ((d.tendenciaMensal[e.key] ?? {}).length > 1)
+            _tendencia(d.tendenciaMensal[e.key]!),
+        ],
+      ),
+    const SizedBox(height: 24),
+    _titulo('Por assunto'),
+    if (d.porAssunto.isEmpty)
+      const Text('Registre questões por tópico para ver os assuntos.'),
+    for (final e in _ordenar(d.porAssunto, crescente: true).take(30))
+      _barra(e.key, e.value),
+  ];
 
   List<MapEntry<String, Placar>> _ordenar(
     Map<String, Placar> m, {

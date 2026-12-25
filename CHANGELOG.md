@@ -8,6 +8,11 @@ O formato segue [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/) e o 
 
 Alterações ainda não publicadas.
 
+### Adicionado
+
+- Versão para Linux x86_64 em AppImage.
+- Interface própria para computador, com atalhos de teclado.
+
 ## [1.3.0] - 2026-12-24
 
 ### Adicionado

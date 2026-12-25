@@ -1,10 +1,12 @@
 import 'dart:async';
 import 'dart:convert';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'db/app_storage.dart';
 import 'db/database_helper.dart';
 import 'log_utils.dart';
 import 'widgets/sessao_foco_host.dart';
+import 'desktop/layout_desktop.dart';
 
 enum ModoCronometro { livre, pomodoroFoco, pomodoroPausa, pomodoroLonga }
 
@@ -377,6 +379,347 @@ class _CronometroScreenState extends State<CronometroScreen> {
   // INTERFACE DE USUÁRIO (TELA CHEIA)
   // ===========================================================================
 
+  /// Computador: o que se escolhe fica à esquerda e o relógio ocupa o resto.
+  /// Espaço inicia ou pausa.
+  Widget _corpoDesktop(BuildContext context, bool isLivre) {
+    return CallbackShortcuts(
+      bindings: {
+        const SingleActivator(LogicalKeyboardKey.space): _pausarOuContinuar,
+      },
+      child: Focus(
+        autofocus: true,
+        child: Row(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            SizedBox(
+              width: 400,
+              child: ListView(
+                padding: const EdgeInsets.all(24),
+                children: _ajustesDaSessao(context, isLivre),
+              ),
+            ),
+            const VerticalDivider(width: 1, color: Color(0xFF2A2E3D)),
+            Expanded(
+              child: Center(
+                child: SingleChildScrollView(
+                  padding: const EdgeInsets.all(24),
+                  child: ConstrainedBox(
+                    constraints: const BoxConstraints(maxWidth: 460),
+                    child: Column(
+                      children: [
+                        ..._painelDoRelogio(isLivre),
+                        Text(
+                          'Espaço inicia ou pausa',
+                          style: TextStyle(color: textMuted),
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  List<Widget> _ajustesDaSessao(BuildContext context, bool isLivre) => [
+    // TABS
+    Container(
+      decoration: BoxDecoration(
+        color: cardColor,
+        borderRadius: BorderRadius.circular(12),
+        border: Border.all(color: const Color(0xFF2A2E3D)),
+      ),
+      child: Row(
+        children: [
+          Expanded(
+            child: _buildTab(
+              'Livre',
+              Icons.timer,
+              isLivre,
+              () => _mudarModo(ModoCronometro.livre),
+            ),
+          ),
+          Container(width: 1, height: 24, color: const Color(0xFF2A2E3D)),
+          Expanded(
+            child: _buildTab(
+              'Pomodoro',
+              Icons.local_fire_department,
+              !isLivre,
+              () => _mudarModo(ModoCronometro.pomodoroFoco),
+              iconColor: Colors.redAccent,
+            ),
+          ),
+        ],
+      ),
+    ),
+    const SizedBox(height: 24),
+
+    // DROPDOWNS DE SELEÇÃO
+    _construirDropdown<String?>(
+      hint: 'Concurso',
+      valor: _selectedConcursoId,
+      itens: _concursos
+          .map(
+            (c) => DropdownMenuItem<String?>(
+              value: c['id'],
+              child: Text(c['nome'] ?? ''),
+            ),
+          )
+          .toList(),
+      onChanged: !_isPaused
+          ? null
+          : (novoId) {
+              if (novoId != null) {
+                setState(() => _selectedConcursoId = novoId);
+                _carregarMaterias(novoId);
+              }
+            },
+    ),
+    const SizedBox(height: 12),
+    _construirDropdown<String?>(
+      hint: 'Matéria',
+      valor: _selectedMateriaId,
+      itens: _materias
+          .map(
+            (m) => DropdownMenuItem<String?>(
+              value: m['id'],
+              child: Text(m['nome'] ?? ''),
+            ),
+          )
+          .toList(),
+      onChanged: !_isPaused
+          ? null
+          : (novoId) {
+              if (novoId != null) {
+                setState(() => _selectedMateriaId = novoId);
+                _carregarTopicos(novoId);
+              }
+            },
+    ),
+    const SizedBox(height: 12),
+    _carregandoTopicos
+        ? const Center(
+            child: Padding(
+              padding: EdgeInsets.all(8.0),
+              child: CircularProgressIndicator(),
+            ),
+          )
+        : _construirDropdown<String?>(
+            hint: 'Tópico (opcional)',
+            valor: _selectedTopicoId,
+            itens: [
+              const DropdownMenuItem<String?>(
+                value: null,
+                child: Text('Geral (sem tópico)'),
+              ),
+              ..._topicosDaMateria.map(
+                (t) => DropdownMenuItem<String?>(
+                  value: t['id'].toString(),
+                  child: Text(t['nome'] ?? ''),
+                ),
+              ),
+            ],
+            onChanged: !_isPaused
+                ? null
+                : (novoId) => setState(() => _selectedTopicoId = novoId),
+          ),
+
+    const SizedBox(height: 20),
+
+    // MODO FOCO ASSISTIDO: espelha a sessão em uma
+    // notificação Android persistente (sobrevive ao app
+    // fechado) e oferece atalho ao Bem-estar Digital.
+    SwitchListTile(
+      value: _modoFocoAtivo,
+      onChanged: !_isPaused
+          ? null
+          : (ativo) => setState(() => _modoFocoAtivo = ativo),
+      title: Text('Modo foco assistido', style: TextStyle(color: textColor)),
+      subtitle: const Text(
+        'Mostra uma notificação com pausar/retomar/encerrar '
+        'e ajuda a bloquear distrações.',
+      ),
+      activeThumbColor: const Color(0xFF27ae60),
+    ),
+    if (_modoFocoAtivo &&
+        SessaoFocoHost.controllerOf(context).notificacaoSuportada)
+      Align(
+        alignment: Alignment.centerLeft,
+        child: TextButton.icon(
+          onPressed: () =>
+              SessaoFocoHost.controllerOf(context).abrirBemEstarDigital(),
+          icon: const Icon(Icons.shield_outlined),
+          label: const Text('Configurar bloqueio no Bem-estar Digital'),
+        ),
+      ),
+
+    const SizedBox(height: 20),
+  ];
+
+  List<Widget> _painelDoRelogio(bool isLivre) => [
+    // CICLO POMODORO
+    if (!isLivre) ...[
+      Row(
+        mainAxisAlignment: MainAxisAlignment.center,
+        children: [
+          _buildDot(ativo: _modoAtual == ModoCronometro.pomodoroFoco),
+          _buildDot(),
+          _buildDot(),
+          _buildDot(),
+          const SizedBox(width: 8),
+          Text('ciclo', style: TextStyle(color: textMuted, fontSize: 12)),
+        ],
+      ),
+      const SizedBox(height: 16),
+      Row(
+        mainAxisAlignment: MainAxisAlignment.center,
+        children: [
+          _buildPomodoroCard(
+            'FOCO',
+            '25',
+            Icons.my_location,
+            _modoAtual == ModoCronometro.pomodoroFoco,
+            () => _mudarModo(ModoCronometro.pomodoroFoco),
+            color: Colors.redAccent,
+          ),
+          const SizedBox(width: 8),
+          _buildPomodoroCard(
+            'PAUSA',
+            '5',
+            Icons.coffee,
+            _modoAtual == ModoCronometro.pomodoroPausa,
+            () => _mudarModo(ModoCronometro.pomodoroPausa),
+            color: Colors.blueAccent,
+          ),
+          const SizedBox(width: 8),
+          _buildPomodoroCard(
+            'LONGA',
+            '15',
+            Icons.weekend,
+            _modoAtual == ModoCronometro.pomodoroLonga,
+            () => _mudarModo(ModoCronometro.pomodoroLonga),
+            color: primaryColor,
+          ),
+        ],
+      ),
+      const SizedBox(height: 40),
+    ],
+
+    // RELÓGIO PRINCIPAL
+    Text(
+      _formatarTime(_segundosDisplay),
+      style: const TextStyle(
+        fontSize: 84,
+        fontWeight: FontWeight.bold,
+        color: Colors.white,
+        fontFeatures: [FontFeature.tabularFigures()],
+        height: 1,
+      ),
+    ),
+    const SizedBox(height: 40),
+
+    // CONTROLES PRINCIPAIS
+    Wrap(
+      alignment: WrapAlignment.center,
+      spacing: 24,
+      runSpacing: 16,
+      children: [
+        // Botão Parar / Salvar
+        Semantics(
+          button: true,
+          label: 'Parar e salvar cronômetro',
+          hint: 'Salva o tempo estudado e fecha a tela',
+          child: InkWell(
+            onTap: _pararESalvar,
+            borderRadius: BorderRadius.circular(40),
+            child: Container(
+              width: 56,
+              height: 56,
+              decoration: BoxDecoration(
+                color: cardColor,
+                shape: BoxShape.circle,
+                border: Border.all(color: const Color(0xFF2A2E3D)),
+              ),
+              child: const Center(
+                child: Icon(Icons.stop, color: Colors.white70, size: 24),
+              ),
+            ),
+          ),
+        ),
+        const SizedBox(width: 24),
+        // Botão Play / Pause
+        Semantics(
+          button: true,
+          label: _isPaused ? 'Continuar cronômetro' : 'Pausar cronômetro',
+          hint: 'Inicia ou pausa a contagem de tempo',
+          child: InkWell(
+            onTap: _pausarOuContinuar,
+            borderRadius: BorderRadius.circular(40),
+            child: Container(
+              width: 80,
+              height: 80,
+              decoration: BoxDecoration(
+                color: primaryColor,
+                shape: BoxShape.circle,
+                boxShadow: [
+                  BoxShadow(
+                    color: primaryColor.withValues(alpha: 0.4),
+                    blurRadius: 20,
+                  ),
+                ],
+              ),
+              child: Icon(
+                _isPaused ? Icons.play_arrow : Icons.pause,
+                color: Colors.white,
+                size: 40,
+              ),
+            ),
+          ),
+        ),
+        const SizedBox(width: 24),
+        // Botão Restart / Reset
+        Semantics(
+          button: true,
+          enabled: _modoAtual != ModoCronometro.livre,
+          label: 'Reiniciar cronômetro',
+          hint: 'Reinicia o modo Pomodoro atual',
+          child: InkWell(
+            onTap: _modoAtual == ModoCronometro.livre
+                ? null
+                : () => _mudarModo(_modoAtual),
+            borderRadius: BorderRadius.circular(40),
+            child: Container(
+              width: 56,
+              height: 56,
+              decoration: BoxDecoration(
+                color: cardColor,
+                shape: BoxShape.circle,
+                border: Border.all(
+                  color: _modoAtual == ModoCronometro.livre
+                      ? Colors.transparent
+                      : const Color(0xFF2A2E3D),
+                ),
+              ),
+              child: Center(
+                child: Icon(
+                  Icons.refresh,
+                  color: _modoAtual == ModoCronometro.livre
+                      ? Colors.transparent
+                      : Colors.white70,
+                  size: 24,
+                ),
+              ),
+            ),
+          ),
+        ),
+      ],
+    ),
+    const SizedBox(height: 40),
+  ];
+
   @override
   Widget build(BuildContext context) {
     final isLivre = _modoAtual == ModoCronometro.livre;
@@ -415,335 +758,15 @@ class _CronometroScreenState extends State<CronometroScreen> {
                     style: TextStyle(color: textMuted),
                   ),
                 )
+              : usarLayoutDesktop()
+              ? _corpoDesktop(context, isLivre)
               : SingleChildScrollView(
                   child: Padding(
                     padding: const EdgeInsets.all(24.0),
                     child: Column(
                       children: [
-                        // TABS
-                        Container(
-                          decoration: BoxDecoration(
-                            color: cardColor,
-                            borderRadius: BorderRadius.circular(12),
-                            border: Border.all(color: const Color(0xFF2A2E3D)),
-                          ),
-                          child: Row(
-                            children: [
-                              Expanded(
-                                child: _buildTab(
-                                  'Livre',
-                                  Icons.timer,
-                                  isLivre,
-                                  () => _mudarModo(ModoCronometro.livre),
-                                ),
-                              ),
-                              Container(
-                                width: 1,
-                                height: 24,
-                                color: const Color(0xFF2A2E3D),
-                              ),
-                              Expanded(
-                                child: _buildTab(
-                                  'Pomodoro',
-                                  Icons.local_fire_department,
-                                  !isLivre,
-                                  () => _mudarModo(ModoCronometro.pomodoroFoco),
-                                  iconColor: Colors.redAccent,
-                                ),
-                              ),
-                            ],
-                          ),
-                        ),
-                        const SizedBox(height: 24),
-
-                        // DROPDOWNS DE SELEÇÃO
-                        _construirDropdown<String?>(
-                          hint: 'Concurso',
-                          valor: _selectedConcursoId,
-                          itens: _concursos
-                              .map(
-                                (c) => DropdownMenuItem<String?>(
-                                  value: c['id'],
-                                  child: Text(c['nome'] ?? ''),
-                                ),
-                              )
-                              .toList(),
-                          onChanged: !_isPaused
-                              ? null
-                              : (novoId) {
-                                  if (novoId != null) {
-                                    setState(
-                                      () => _selectedConcursoId = novoId,
-                                    );
-                                    _carregarMaterias(novoId);
-                                  }
-                                },
-                        ),
-                        const SizedBox(height: 12),
-                        _construirDropdown<String?>(
-                          hint: 'Matéria',
-                          valor: _selectedMateriaId,
-                          itens: _materias
-                              .map(
-                                (m) => DropdownMenuItem<String?>(
-                                  value: m['id'],
-                                  child: Text(m['nome'] ?? ''),
-                                ),
-                              )
-                              .toList(),
-                          onChanged: !_isPaused
-                              ? null
-                              : (novoId) {
-                                  if (novoId != null) {
-                                    setState(() => _selectedMateriaId = novoId);
-                                    _carregarTopicos(novoId);
-                                  }
-                                },
-                        ),
-                        const SizedBox(height: 12),
-                        _carregandoTopicos
-                            ? const Center(
-                                child: Padding(
-                                  padding: EdgeInsets.all(8.0),
-                                  child: CircularProgressIndicator(),
-                                ),
-                              )
-                            : _construirDropdown<String?>(
-                                hint: 'Tópico (opcional)',
-                                valor: _selectedTopicoId,
-                                itens: [
-                                  const DropdownMenuItem<String?>(
-                                    value: null,
-                                    child: Text('Geral (sem tópico)'),
-                                  ),
-                                  ..._topicosDaMateria.map(
-                                    (t) => DropdownMenuItem<String?>(
-                                      value: t['id'].toString(),
-                                      child: Text(t['nome'] ?? ''),
-                                    ),
-                                  ),
-                                ],
-                                onChanged: !_isPaused
-                                    ? null
-                                    : (novoId) => setState(
-                                        () => _selectedTopicoId = novoId,
-                                      ),
-                              ),
-
-                        const SizedBox(height: 20),
-
-                        // MODO FOCO ASSISTIDO: espelha a sessão em uma
-                        // notificação Android persistente (sobrevive ao app
-                        // fechado) e oferece atalho ao Bem-estar Digital.
-                        SwitchListTile(
-                          value: _modoFocoAtivo,
-                          onChanged: !_isPaused
-                              ? null
-                              : (ativo) =>
-                                    setState(() => _modoFocoAtivo = ativo),
-                          title: const Text('Modo foco assistido'),
-                          subtitle: const Text(
-                            'Mostra uma notificação com pausar/retomar/encerrar '
-                            'e ajuda a bloquear distrações.',
-                          ),
-                          activeThumbColor: const Color(0xFF27ae60),
-                        ),
-                        if (_modoFocoAtivo &&
-                            SessaoFocoHost.controllerOf(
-                              context,
-                            ).notificacaoSuportada)
-                          Align(
-                            alignment: Alignment.centerLeft,
-                            child: TextButton.icon(
-                              onPressed: () => SessaoFocoHost.controllerOf(
-                                context,
-                              ).abrirBemEstarDigital(),
-                              icon: const Icon(Icons.shield_outlined),
-                              label: const Text(
-                                'Configurar bloqueio no Bem-estar Digital',
-                              ),
-                            ),
-                          ),
-
-                        const SizedBox(height: 20),
-
-                        // CICLO POMODORO
-                        if (!isLivre) ...[
-                          Row(
-                            mainAxisAlignment: MainAxisAlignment.center,
-                            children: [
-                              _buildDot(
-                                ativo:
-                                    _modoAtual == ModoCronometro.pomodoroFoco,
-                              ),
-                              _buildDot(),
-                              _buildDot(),
-                              _buildDot(),
-                              const SizedBox(width: 8),
-                              Text(
-                                'ciclo',
-                                style: TextStyle(
-                                  color: textMuted,
-                                  fontSize: 12,
-                                ),
-                              ),
-                            ],
-                          ),
-                          const SizedBox(height: 16),
-                          Row(
-                            mainAxisAlignment: MainAxisAlignment.center,
-                            children: [
-                              _buildPomodoroCard(
-                                'FOCO',
-                                '25',
-                                Icons.my_location,
-                                _modoAtual == ModoCronometro.pomodoroFoco,
-                                () => _mudarModo(ModoCronometro.pomodoroFoco),
-                                color: Colors.redAccent,
-                              ),
-                              const SizedBox(width: 8),
-                              _buildPomodoroCard(
-                                'PAUSA',
-                                '5',
-                                Icons.coffee,
-                                _modoAtual == ModoCronometro.pomodoroPausa,
-                                () => _mudarModo(ModoCronometro.pomodoroPausa),
-                                color: Colors.blueAccent,
-                              ),
-                              const SizedBox(width: 8),
-                              _buildPomodoroCard(
-                                'LONGA',
-                                '15',
-                                Icons.weekend,
-                                _modoAtual == ModoCronometro.pomodoroLonga,
-                                () => _mudarModo(ModoCronometro.pomodoroLonga),
-                                color: primaryColor,
-                              ),
-                            ],
-                          ),
-                          const SizedBox(height: 40),
-                        ],
-
-                        // RELÓGIO PRINCIPAL
-                        Text(
-                          _formatarTime(_segundosDisplay),
-                          style: const TextStyle(
-                            fontSize: 84,
-                            fontWeight: FontWeight.bold,
-                            color: Colors.white,
-                            fontFeatures: [FontFeature.tabularFigures()],
-                            height: 1,
-                          ),
-                        ),
-                        const SizedBox(height: 40),
-
-                        // CONTROLES PRINCIPAIS
-                        Wrap(
-                          alignment: WrapAlignment.center,
-                          spacing: 24,
-                          runSpacing: 16,
-                          children: [
-                            // Botão Parar / Salvar
-                            Semantics(
-                              button: true,
-                              label: 'Parar e salvar cronômetro',
-                              hint: 'Salva o tempo estudado e fecha a tela',
-                              child: InkWell(
-                                onTap: _pararESalvar,
-                                borderRadius: BorderRadius.circular(40),
-                                child: Container(
-                                  width: 56,
-                                  height: 56,
-                                  decoration: BoxDecoration(
-                                    color: cardColor,
-                                    shape: BoxShape.circle,
-                                    border: Border.all(
-                                      color: const Color(0xFF2A2E3D),
-                                    ),
-                                  ),
-                                  child: const Center(
-                                    child: Icon(
-                                      Icons.stop,
-                                      color: Colors.white70,
-                                      size: 24,
-                                    ),
-                                  ),
-                                ),
-                              ),
-                            ),
-                            const SizedBox(width: 24),
-                            // Botão Play / Pause
-                            Semantics(
-                              button: true,
-                              label: _isPaused
-                                  ? 'Continuar cronômetro'
-                                  : 'Pausar cronômetro',
-                              hint: 'Inicia ou pausa a contagem de tempo',
-                              child: InkWell(
-                                onTap: _pausarOuContinuar,
-                                borderRadius: BorderRadius.circular(40),
-                                child: Container(
-                                  width: 80,
-                                  height: 80,
-                                  decoration: BoxDecoration(
-                                    color: primaryColor,
-                                    shape: BoxShape.circle,
-                                    boxShadow: [
-                                      BoxShadow(
-                                        color: primaryColor.withValues(
-                                          alpha: 0.4,
-                                        ),
-                                        blurRadius: 20,
-                                      ),
-                                    ],
-                                  ),
-                                  child: Icon(
-                                    _isPaused ? Icons.play_arrow : Icons.pause,
-                                    color: Colors.white,
-                                    size: 40,
-                                  ),
-                                ),
-                              ),
-                            ),
-                            const SizedBox(width: 24),
-                            // Botão Restart / Reset
-                            Semantics(
-                              button: true,
-                              enabled: _modoAtual != ModoCronometro.livre,
-                              label: 'Reiniciar cronômetro',
-                              hint: 'Reinicia o modo Pomodoro atual',
-                              child: InkWell(
-                                onTap: _modoAtual == ModoCronometro.livre
-                                    ? null
-                                    : () => _mudarModo(_modoAtual),
-                                borderRadius: BorderRadius.circular(40),
-                                child: Container(
-                                  width: 56,
-                                  height: 56,
-                                  decoration: BoxDecoration(
-                                    color: cardColor,
-                                    shape: BoxShape.circle,
-                                    border: Border.all(
-                                      color: _modoAtual == ModoCronometro.livre
-                                          ? Colors.transparent
-                                          : const Color(0xFF2A2E3D),
-                                    ),
-                                  ),
-                                  child: Center(
-                                    child: Icon(
-                                      Icons.refresh,
-                                      color: _modoAtual == ModoCronometro.livre
-                                          ? Colors.transparent
-                                          : Colors.white70,
-                                      size: 24,
-                                    ),
-                                  ),
-                                ),
-                              ),
-                            ),
-                          ],
-                        ),
-                        const SizedBox(height: 40),
+                        ..._ajustesDaSessao(context, isLivre),
+                        ..._painelDoRelogio(isLivre),
                       ],
                     ),
                   ),

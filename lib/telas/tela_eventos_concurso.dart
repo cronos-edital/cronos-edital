@@ -2,6 +2,9 @@ import 'package:flutter/material.dart';
 
 import '../agenda/agenda_service.dart';
 import '../agenda/evento_concurso.dart';
+import '../desktop/layout_desktop.dart';
+
+part 'tela_eventos_concurso_desktop.dart';
 
 /// Lista e edita os eventos de um concurso (issue #62). Com
 /// [concursoId] vazio, gerencia os eventos pessoais (sem concurso).
@@ -75,6 +78,11 @@ class _TelaEventosConcursoState extends State<TelaEventosConcurso> {
     await _aposAlterar();
   }
 
+  Future<void> _concluir(EventoConcurso evento, bool concluido) async {
+    await AgendaService.salvarEvento(evento.copyWith(concluido: concluido));
+    await _aposAlterar();
+  }
+
   @override
   Widget build(BuildContext context) {
     final hoje = DateTime.now();
@@ -87,13 +95,26 @@ class _TelaEventosConcursoState extends State<TelaEventosConcurso> {
               : 'Eventos — ${widget.nomeConcurso}',
           style: const TextStyle(fontSize: 16),
         ),
+        actions: [
+          if (usarLayoutDesktop())
+            Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 12),
+              child: FilledButton.icon(
+                onPressed: () => _editar(),
+                icon: const Icon(Icons.add),
+                label: const Text('Novo evento'),
+              ),
+            ),
+        ],
       ),
-      floatingActionButton: FloatingActionButton.extended(
-        heroTag: null,
-        onPressed: () => _editar(),
-        icon: const Icon(Icons.add),
-        label: const Text('Evento'),
-      ),
+      floatingActionButton: usarLayoutDesktop()
+          ? null
+          : FloatingActionButton.extended(
+              heroTag: null,
+              onPressed: () => _editar(),
+              icon: const Icon(Icons.add),
+              label: const Text('Evento'),
+            ),
       body: _carregando
           ? const Center(child: CircularProgressIndicator())
           : _eventos.isEmpty
@@ -108,6 +129,8 @@ class _TelaEventosConcursoState extends State<TelaEventosConcurso> {
                 ),
               ),
             )
+          : usarLayoutDesktop()
+          ? _tabelaDesktop(context, hojeDia)
           : ListView.builder(
               padding: const EdgeInsets.only(bottom: 96),
               itemCount: _eventos.length,
@@ -117,12 +140,7 @@ class _TelaEventosConcursoState extends State<TelaEventosConcurso> {
                 return ListTile(
                   leading: Checkbox(
                     value: e.concluido,
-                    onChanged: (v) async {
-                      await AgendaService.salvarEvento(
-                        e.copyWith(concluido: v ?? false),
-                      );
-                      await _aposAlterar();
-                    },
+                    onChanged: (v) => _concluir(e, v ?? false),
                   ),
                   title: Text(
                     e.titulo,

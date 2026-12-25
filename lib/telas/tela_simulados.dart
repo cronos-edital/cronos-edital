@@ -4,6 +4,10 @@ import '../domain/models/materia.dart';
 import '../domain/models/simulado.dart';
 import '../domain/repositories/domain_repository.dart';
 import 'tela_simulado_cronometrado.dart';
+import '../desktop/componentes_desktop.dart';
+import '../desktop/layout_desktop.dart';
+
+part 'tela_simulados_desktop.dart';
 
 class TelaSimulados extends StatefulWidget {
   final Concurso concurso;
@@ -17,6 +21,9 @@ class _TelaSimuladosState extends State<TelaSimulados> {
   bool _carregando = true;
   List<Simulado> _simulados = [];
   List<Materia> _materias = [];
+
+  /// Simulado mostrado no painel do computador.
+  String? _abertoId;
 
   @override
   void initState() {
@@ -286,114 +293,124 @@ class _TelaSimuladosState extends State<TelaSimulados> {
       isScrollControlled: true,
       builder: (context) => Padding(
         padding: const EdgeInsets.all(20),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Row(
+        child: _detalhes(simulado, antes: () => Navigator.pop(context)),
+      ),
+    );
+  }
+
+  /// [antes] fecha a folha quando os detalhes estão nela.
+  Widget _detalhes(Simulado simulado, {VoidCallback? antes}) => Column(
+    mainAxisSize: MainAxisSize.min,
+    crossAxisAlignment: CrossAxisAlignment.start,
+    children: [
+      Row(
+        mainAxisAlignment: MainAxisAlignment.spaceBetween,
+        children: [
+          Expanded(
+            child: Text(
+              simulado.nome,
+              style: const TextStyle(fontSize: 18, fontWeight: FontWeight.bold),
+            ),
+          ),
+          Text(
+            '${_fmtNota(simulado.notaGeral)}%',
+            style: TextStyle(
+              fontSize: 22,
+              fontWeight: FontWeight.bold,
+              color: _corNota(simulado.notaGeral),
+            ),
+          ),
+        ],
+      ),
+      Text(
+        _fmtData(simulado.criadoEm),
+        style: const TextStyle(color: Colors.grey, fontSize: 12),
+      ),
+      if ((simulado.observacoes ?? '').isNotEmpty) ...[
+        const SizedBox(height: 12),
+        Text(simulado.observacoes!, style: const TextStyle(fontSize: 13)),
+      ],
+      if (simulado.notasPorMateria.isNotEmpty) ...[
+        const SizedBox(height: 16),
+        const Text(
+          'POR MATÉRIA',
+          style: TextStyle(
+            fontSize: 11,
+            fontWeight: FontWeight.bold,
+            color: Colors.grey,
+          ),
+        ),
+        const SizedBox(height: 8),
+        ...simulado.notasPorMateria.entries.map((entry) {
+          final materia = _materias
+              .where((item) => item.id == entry.key)
+              .firstOrNull;
+          final nomeMateria = materia?.nome ?? 'Matéria';
+          return Padding(
+            padding: const EdgeInsets.only(bottom: 8),
+            child: Row(
               mainAxisAlignment: MainAxisAlignment.spaceBetween,
               children: [
                 Expanded(
-                  child: Text(
-                    simulado.nome,
-                    style: const TextStyle(
-                      fontSize: 18,
-                      fontWeight: FontWeight.bold,
-                    ),
-                  ),
+                  child: Text(nomeMateria, overflow: TextOverflow.ellipsis),
                 ),
                 Text(
-                  '${_fmtNota(simulado.notaGeral)}%',
+                  '${_fmtNota(entry.value)}%',
                   style: TextStyle(
-                    fontSize: 22,
                     fontWeight: FontWeight.bold,
-                    color: _corNota(simulado.notaGeral),
+                    color: _corNota(entry.value),
                   ),
                 ),
               ],
             ),
-            Text(
-              _fmtData(simulado.criadoEm),
-              style: const TextStyle(color: Colors.grey, fontSize: 12),
+          );
+        }),
+      ],
+      const SizedBox(height: 16),
+      Row(
+        children: [
+          Expanded(
+            child: OutlinedButton.icon(
+              onPressed: () {
+                antes?.call();
+                _abrirFormulario(existente: simulado);
+              },
+              icon: const Icon(Icons.edit_outlined, size: 16),
+              label: const Text('Editar'),
             ),
-            if ((simulado.observacoes ?? '').isNotEmpty) ...[
-              const SizedBox(height: 12),
-              Text(simulado.observacoes!, style: const TextStyle(fontSize: 13)),
-            ],
-            if (simulado.notasPorMateria.isNotEmpty) ...[
-              const SizedBox(height: 16),
-              const Text(
-                'POR MATÉRIA',
-                style: TextStyle(
-                  fontSize: 11,
-                  fontWeight: FontWeight.bold,
-                  color: Colors.grey,
-                ),
+          ),
+          const SizedBox(width: 8),
+          Expanded(
+            child: OutlinedButton.icon(
+              onPressed: () {
+                antes?.call();
+                _excluir(simulado);
+              },
+              style: OutlinedButton.styleFrom(
+                foregroundColor: Colors.red,
+                side: const BorderSide(color: Colors.red),
               ),
-              const SizedBox(height: 8),
-              ...simulado.notasPorMateria.entries.map((entry) {
-                final materia = _materias
-                    .where((item) => item.id == entry.key)
-                    .firstOrNull;
-                final nomeMateria = materia?.nome ?? 'Matéria';
-                return Padding(
-                  padding: const EdgeInsets.only(bottom: 8),
-                  child: Row(
-                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                    children: [
-                      Expanded(
-                        child: Text(
-                          nomeMateria,
-                          overflow: TextOverflow.ellipsis,
-                        ),
-                      ),
-                      Text(
-                        '${_fmtNota(entry.value)}%',
-                        style: TextStyle(
-                          fontWeight: FontWeight.bold,
-                          color: _corNota(entry.value),
-                        ),
-                      ),
-                    ],
-                  ),
-                );
-              }),
-            ],
-            const SizedBox(height: 16),
-            Row(
-              children: [
-                Expanded(
-                  child: OutlinedButton.icon(
-                    onPressed: () {
-                      Navigator.pop(context);
-                      _abrirFormulario(existente: simulado);
-                    },
-                    icon: const Icon(Icons.edit_outlined, size: 16),
-                    label: const Text('Editar'),
-                  ),
-                ),
-                const SizedBox(width: 8),
-                Expanded(
-                  child: OutlinedButton.icon(
-                    onPressed: () {
-                      Navigator.pop(context);
-                      _excluir(simulado);
-                    },
-                    style: OutlinedButton.styleFrom(
-                      foregroundColor: Colors.red,
-                      side: const BorderSide(color: Colors.red),
-                    ),
-                    icon: const Icon(Icons.delete_outline, size: 16),
-                    label: const Text('Excluir'),
-                  ),
-                ),
-              ],
+              icon: const Icon(Icons.delete_outline, size: 16),
+              label: const Text('Excluir'),
             ),
-            const SizedBox(height: 8),
-          ],
+          ),
+        ],
+      ),
+      const SizedBox(height: 8),
+    ],
+  );
+
+  Future<void> _fazerCronometrado() async {
+    await Navigator.push(
+      context,
+      MaterialPageRoute(
+        builder: (_) => TelaSimuladoCronometrado(
+          concurso: widget.concurso,
+          materias: _materias,
         ),
       ),
     );
+    if (mounted) await _carregar();
   }
 
   String _fmtNota(num? valor) {
@@ -403,8 +420,12 @@ class _TelaSimuladosState extends State<TelaSimulados> {
         : nota.toStringAsFixed(1);
   }
 
+  void _atualizar(VoidCallback mudanca) => setState(mudanca);
+
   @override
   Widget build(BuildContext context) {
+    if (usarLayoutDesktop()) return _construirDesktop(context);
+
     return Scaffold(
       appBar: AppBar(
         title: const Text('Simulados'),
@@ -412,18 +433,7 @@ class _TelaSimuladosState extends State<TelaSimulados> {
           IconButton(
             icon: const Icon(Icons.timer_outlined),
             tooltip: 'Fazer simulado cronometrado',
-            onPressed: () async {
-              await Navigator.push(
-                context,
-                MaterialPageRoute(
-                  builder: (_) => TelaSimuladoCronometrado(
-                    concurso: widget.concurso,
-                    materias: _materias,
-                  ),
-                ),
-              );
-              if (mounted) await _carregar();
-            },
+            onPressed: _fazerCronometrado,
           ),
         ],
       ),

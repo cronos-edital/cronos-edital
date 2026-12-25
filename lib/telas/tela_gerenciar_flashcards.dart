@@ -3,6 +3,8 @@ import 'package:flutter/material.dart';
 import '../db/app_storage.dart';
 import '../flashcards_srs.dart' as srs;
 import '../log_utils.dart';
+import '../desktop/componentes_desktop.dart';
+import '../desktop/layout_desktop.dart';
 
 class TelaGerenciarFlashcards extends StatefulWidget {
   final String deckId;
@@ -129,6 +131,111 @@ class _TelaGerenciarFlashcardsState extends State<TelaGerenciarFlashcards> {
     }
   }
 
+  Widget _cartaoDoCard(Map<String, dynamic> card) {
+    final srsInfo = (card['srs'] is Map)
+        ? Map<String, dynamic>.from(card['srs'])
+        : srs.initSrs();
+    final status = srs.statusLegivel(card);
+    final frente = srs.htmlParaTexto(card['front']?.toString());
+    final ease = srsInfo['ease'] is num
+        ? (srsInfo['ease'] as num).toStringAsFixed(2)
+        : '—';
+    final intervalo = srsInfo['interval'] is num
+        ? srs.formatarIntervalo(srsInfo['interval'] as num)
+        : '—';
+    final revisoes = srsInfo['reviews']?.toString() ?? '0';
+    final lapsos = srsInfo['lapses']?.toString() ?? '0';
+
+    return Card(
+      margin: const EdgeInsets.only(bottom: 10),
+      child: Padding(
+        padding: const EdgeInsets.all(12),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Row(
+              children: [
+                Expanded(
+                  child: Text(
+                    frente.isEmpty ? '(sem conteúdo)' : frente,
+                    maxLines: 2,
+                    overflow: TextOverflow.ellipsis,
+                    style: const TextStyle(
+                      fontWeight: FontWeight.bold,
+                      fontSize: 13,
+                    ),
+                  ),
+                ),
+                Container(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 8,
+                    vertical: 3,
+                  ),
+                  decoration: BoxDecoration(
+                    color: _corStatus(status).withValues(alpha: 0.12),
+                    borderRadius: BorderRadius.circular(12),
+                  ),
+                  child: Text(
+                    status,
+                    style: TextStyle(
+                      fontSize: 10,
+                      fontWeight: FontWeight.bold,
+                      color: _corStatus(status),
+                    ),
+                  ),
+                ),
+              ],
+            ),
+            const SizedBox(height: 8),
+            Wrap(
+              spacing: 12,
+              runSpacing: 4,
+              children: [
+                _infoMini('Facilidade', ease),
+                _infoMini('Próx. intervalo', intervalo),
+                _infoMini('Revisões', revisoes),
+                _infoMini('Erros', lapsos),
+              ],
+            ),
+            const Divider(height: 20),
+            Row(
+              mainAxisAlignment: MainAxisAlignment.end,
+              children: [
+                TextButton.icon(
+                  onPressed: () => _resetarProgresso(card),
+                  icon: const Icon(Icons.replay, size: 16),
+                  label: const Text('Resetar', style: TextStyle(fontSize: 12)),
+                ),
+                TextButton.icon(
+                  onPressed: () => _alternarSuspenso(card),
+                  icon: Icon(
+                    card['suspended'] == true
+                        ? Icons.play_circle_outline
+                        : Icons.pause_circle_outline,
+                    size: 16,
+                  ),
+                  label: Text(
+                    card['suspended'] == true ? 'Reativar' : 'Suspender',
+                    style: const TextStyle(fontSize: 12),
+                  ),
+                ),
+                IconButton(
+                  onPressed: () => _excluirCard(card),
+                  icon: const Icon(
+                    Icons.delete_outline,
+                    size: 18,
+                    color: Colors.red,
+                  ),
+                  tooltip: 'Excluir card',
+                ),
+              ],
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     return PopScope(
@@ -154,121 +261,18 @@ class _TelaGerenciarFlashcardsState extends State<TelaGerenciarFlashcards> {
                   style: TextStyle(color: Colors.grey),
                 ),
               )
+            : usarLayoutDesktop()
+            ? SingleChildScrollView(
+                padding: const EdgeInsets.all(16),
+                child: GradeCartoes(
+                  larguraMinima: 380,
+                  children: [for (final card in _cards) _cartaoDoCard(card)],
+                ),
+              )
             : ListView.builder(
                 padding: const EdgeInsets.all(12),
                 itemCount: _cards.length,
-                itemBuilder: (context, index) {
-                  final card = _cards[index];
-                  final srsInfo = (card['srs'] is Map)
-                      ? Map<String, dynamic>.from(card['srs'])
-                      : srs.initSrs();
-                  final status = srs.statusLegivel(card);
-                  final frente = srs.htmlParaTexto(card['front']?.toString());
-                  final ease = srsInfo['ease'] is num
-                      ? (srsInfo['ease'] as num).toStringAsFixed(2)
-                      : '—';
-                  final intervalo = srsInfo['interval'] is num
-                      ? srs.formatarIntervalo(srsInfo['interval'] as num)
-                      : '—';
-                  final revisoes = srsInfo['reviews']?.toString() ?? '0';
-                  final lapsos = srsInfo['lapses']?.toString() ?? '0';
-
-                  return Card(
-                    margin: const EdgeInsets.only(bottom: 10),
-                    child: Padding(
-                      padding: const EdgeInsets.all(12),
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Row(
-                            children: [
-                              Expanded(
-                                child: Text(
-                                  frente.isEmpty ? '(sem conteúdo)' : frente,
-                                  maxLines: 2,
-                                  overflow: TextOverflow.ellipsis,
-                                  style: const TextStyle(
-                                    fontWeight: FontWeight.bold,
-                                    fontSize: 13,
-                                  ),
-                                ),
-                              ),
-                              Container(
-                                padding: const EdgeInsets.symmetric(
-                                  horizontal: 8,
-                                  vertical: 3,
-                                ),
-                                decoration: BoxDecoration(
-                                  color: _corStatus(
-                                    status,
-                                  ).withValues(alpha: 0.12),
-                                  borderRadius: BorderRadius.circular(12),
-                                ),
-                                child: Text(
-                                  status,
-                                  style: TextStyle(
-                                    fontSize: 10,
-                                    fontWeight: FontWeight.bold,
-                                    color: _corStatus(status),
-                                  ),
-                                ),
-                              ),
-                            ],
-                          ),
-                          const SizedBox(height: 8),
-                          Wrap(
-                            spacing: 12,
-                            runSpacing: 4,
-                            children: [
-                              _infoMini('Facilidade', ease),
-                              _infoMini('Próx. intervalo', intervalo),
-                              _infoMini('Revisões', revisoes),
-                              _infoMini('Erros', lapsos),
-                            ],
-                          ),
-                          const Divider(height: 20),
-                          Row(
-                            mainAxisAlignment: MainAxisAlignment.end,
-                            children: [
-                              TextButton.icon(
-                                onPressed: () => _resetarProgresso(card),
-                                icon: const Icon(Icons.replay, size: 16),
-                                label: const Text(
-                                  'Resetar',
-                                  style: TextStyle(fontSize: 12),
-                                ),
-                              ),
-                              TextButton.icon(
-                                onPressed: () => _alternarSuspenso(card),
-                                icon: Icon(
-                                  card['suspended'] == true
-                                      ? Icons.play_circle_outline
-                                      : Icons.pause_circle_outline,
-                                  size: 16,
-                                ),
-                                label: Text(
-                                  card['suspended'] == true
-                                      ? 'Reativar'
-                                      : 'Suspender',
-                                  style: const TextStyle(fontSize: 12),
-                                ),
-                              ),
-                              IconButton(
-                                onPressed: () => _excluirCard(card),
-                                icon: const Icon(
-                                  Icons.delete_outline,
-                                  size: 18,
-                                  color: Colors.red,
-                                ),
-                                tooltip: 'Excluir card',
-                              ),
-                            ],
-                          ),
-                        ],
-                      ),
-                    ),
-                  );
-                },
+                itemBuilder: (context, index) => _cartaoDoCard(_cards[index]),
               ),
       ),
     );

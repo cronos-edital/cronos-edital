@@ -3,6 +3,10 @@ import 'package:flutter/material.dart';
 import '../db/app_storage.dart';
 import '../servicos/metas_service.dart';
 import '../servicos/notificacoes/lembretes_service.dart';
+import '../desktop/componentes_desktop.dart';
+import '../desktop/layout_desktop.dart';
+
+part 'tela_metas_desktop.dart';
 
 /// Cadastro de metas diárias e semanais (issue #78).
 class TelaMetas extends StatefulWidget {
@@ -53,51 +57,73 @@ class _TelaMetasState extends State<TelaMetas> {
     await LembretesService.instancia.reagendar();
   }
 
+  Widget _explicacao() => const Padding(
+    padding: EdgeInsets.all(16),
+    child: Text(
+      'Horas vêm das sessões do cronômetro; questões, dos '
+      'simulados e registros de questões; flashcards, das '
+      'revisões. Cumprir todas as metas diárias conta o dia na '
+      'sua sequência.',
+    ),
+  );
+
+  Widget _linhaMeta(ProgressoMeta p) => ListTile(
+    leading: Icon(
+      p.cumprida ? Icons.check_circle : Icons.flag_outlined,
+      color: p.cumprida ? Colors.green : null,
+    ),
+    title: Text('${p.meta.tipo.rotulo}: ${p.meta.descricao}'),
+    subtitle: Text(
+      '${_concursos[p.meta.concursoId] ?? 'Todos os concursos'}'
+      ' · ${p.texto}',
+    ),
+    onTap: () => _editar(p.meta),
+    trailing: IconButton(
+      icon: const Icon(Icons.delete_outline),
+      tooltip: 'Remover',
+      onPressed: () async {
+        await _servico.remover(p.meta.id);
+        await _carregar();
+      },
+    ),
+  );
+
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      appBar: AppBar(title: const Text('Metas')),
-      floatingActionButton: FloatingActionButton.extended(
-        heroTag: null,
-        onPressed: () => _editar(),
-        icon: const Icon(Icons.add),
-        label: const Text('Meta'),
+      appBar: AppBar(
+        title: const Text('Metas'),
+        actions: [
+          if (usarLayoutDesktop())
+            Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 12),
+              child: FilledButton.icon(
+                onPressed: () => _editar(),
+                icon: const Icon(Icons.add),
+                label: const Text('Nova meta'),
+              ),
+            ),
+        ],
       ),
+      floatingActionButton: usarLayoutDesktop()
+          ? null
+          : FloatingActionButton.extended(
+              heroTag: null,
+              onPressed: () => _editar(),
+              icon: const Icon(Icons.add),
+              label: const Text('Meta'),
+            ),
       body: _carregando
           ? const Center(child: CircularProgressIndicator())
+          : usarLayoutDesktop()
+          ? _corpoDesktop(_explicacao(), [
+              for (final p in _progresso) _linhaMeta(p),
+            ])
           : ListView(
               padding: const EdgeInsets.only(bottom: 96),
               children: [
-                const Padding(
-                  padding: EdgeInsets.all(16),
-                  child: Text(
-                    'Horas vêm das sessões do cronômetro; questões, dos '
-                    'simulados e registros de questões; flashcards, das '
-                    'revisões. Cumprir todas as metas diárias conta o dia na '
-                    'sua sequência.',
-                  ),
-                ),
-                for (final p in _progresso)
-                  ListTile(
-                    leading: Icon(
-                      p.cumprida ? Icons.check_circle : Icons.flag_outlined,
-                      color: p.cumprida ? Colors.green : null,
-                    ),
-                    title: Text('${p.meta.tipo.rotulo}: ${p.meta.descricao}'),
-                    subtitle: Text(
-                      '${_concursos[p.meta.concursoId] ?? 'Todos os concursos'}'
-                      ' · ${p.texto}',
-                    ),
-                    onTap: () => _editar(p.meta),
-                    trailing: IconButton(
-                      icon: const Icon(Icons.delete_outline),
-                      tooltip: 'Remover',
-                      onPressed: () async {
-                        await _servico.remover(p.meta.id);
-                        await _carregar();
-                      },
-                    ),
-                  ),
+                _explicacao(),
+                for (final p in _progresso) _linhaMeta(p),
               ],
             ),
     );

@@ -102,6 +102,19 @@ jobs:
       - name: Build Web release
         run: flutter build web --release
 
+      - name: Install Linux desktop build dependencies
+        shell: bash
+        run: |
+          set -euo pipefail
+          sudo apt-get update
+          sudo apt-get install -y \
+            clang cmake ninja-build pkg-config libgtk-3-dev liblzma-dev \
+            g++ libgstreamer1.0-dev \
+            libgstreamer-plugins-base1.0-dev
+
+      - name: Build Linux release
+        run: flutter build linux --release
+
       - name: Build Android debug
         shell: bash
         run: |

@@ -10,6 +10,10 @@ import '../servicos/recursos_service.dart';
 import '../servicos/agrupador_materias_service.dart';
 import '../log_utils.dart';
 import '../utils/web_blob_opener.dart' as web_blob;
+import '../desktop/componentes_desktop.dart';
+import '../desktop/layout_desktop.dart';
+
+part 'tela_biblioteca_desktop.dart';
 
 /// Tipo MIME por extensão, usado só na versão web pra o navegador saber como
 /// abrir o blob (PDF renderiza, vídeo toca, resto cai pra download).
@@ -773,8 +777,166 @@ class _TelaBibliotecaState extends State<TelaBiblioteca>
     super.dispose();
   }
 
+  void _atualizar(VoidCallback mudanca) => setState(mudanca);
+
+  Widget _menuAdicionar({required Widget child}) => PopupMenuButton<String>(
+    onSelected: (valor) {
+      if (valor == 'pdf') _importarArquivo('pdf', 'PDFs', ['pdf']);
+      if (valor == 'epub') {
+        _importarArquivo('epub', 'Livros EPUB', ['epub']);
+      }
+      if (valor == 'nota') {
+        _importarArquivo('nota', 'Documentos de Texto', ['txt', 'md']);
+      }
+      if (valor == 'video_youtube') _adicionarLinkYoutube();
+      if (valor == 'video_arquivo') {
+        _importarArquivo('video', 'Vídeos', [
+          'mp4',
+          'mkv',
+          'mov',
+          'webm',
+          'avi',
+          'm4v',
+        ]);
+      }
+    },
+    itemBuilder: (context) => [
+      const PopupMenuItem(value: 'pdf', child: Text('Importar PDF')),
+      const PopupMenuItem(value: 'epub', child: Text('Importar EPUB')),
+      const PopupMenuItem(value: 'nota', child: Text('Importar Nota')),
+      const PopupMenuDivider(),
+      const PopupMenuItem(
+        value: 'video_youtube',
+        child: Text('📺 Vídeo do YouTube'),
+      ),
+      const PopupMenuItem(
+        value: 'video_arquivo',
+        child: Text('🎬 Vídeo do dispositivo'),
+      ),
+    ],
+    child: child,
+  );
+
+  Widget _campoBusca() => Padding(
+    padding: const EdgeInsets.all(8),
+    child: TextField(
+      controller: _busca,
+      onChanged: (_) => _carregarRecursos(),
+      decoration: InputDecoration(
+        hintText: 'Buscar recurso...',
+        prefixIcon: const Icon(Icons.search),
+        border: OutlineInputBorder(borderRadius: BorderRadius.circular(8)),
+        isDense: true,
+      ),
+    ),
+  );
+
+  Widget _semRecursos() => Center(
+    child: Column(
+      mainAxisAlignment: MainAxisAlignment.center,
+      children: [
+        Icon(Icons.folder_open, size: 64, color: Colors.grey[300]),
+        const SizedBox(height: 16),
+        const Text('Nenhum recurso encontrado'),
+        const SizedBox(height: 8),
+        Text(
+          '${usarLayoutDesktop() ? 'Use "Adicionar" para incluir' : 'Toque em [+] para adicionar'} PDF, EPUB, '
+          'Vídeo (YouTube/dispositivo) ou Anotações',
+          style: const TextStyle(color: Colors.grey, fontSize: 12),
+        ),
+      ],
+    ),
+  );
+
+  Widget _cartaoRecurso(BuildContext context, Map<String, dynamic> recurso) {
+    final materiaIds = List<String>.from(recurso['materiaIds'] ?? []);
+
+    return Card(
+      margin: const EdgeInsets.symmetric(vertical: 4, horizontal: 0),
+      child: ListTile(
+        leading: Icon(
+          recurso['tipo'] == 'video' && recurso['origem'] == 'youtube'
+              ? Icons.smart_display
+              : RecursosService.obterIconeTipo(recurso['tipo'] ?? 'outro'),
+        ),
+        title: Text(
+          recurso['nome'] ?? 'Sem nome',
+          maxLines: 1,
+          overflow: TextOverflow.ellipsis,
+        ),
+        subtitle: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            if ((recurso['descricao'] ?? '').isNotEmpty)
+              Text(
+                recurso['descricao'],
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: const TextStyle(fontSize: 11),
+              ),
+            const SizedBox(height: 2),
+            Text(
+              recurso['origem'] == 'youtube'
+                  ? '🔗 Link externo (YouTube)'
+                  : 'Tamanho: ${RecursosService.formatarTamanho(recurso['tamanhoBytes'] ?? 0)}',
+              style: TextStyle(fontSize: 11, color: Colors.grey[600]),
+            ),
+            if (materiaIds.isNotEmpty) ...[
+              const SizedBox(height: 4),
+              Wrap(
+                spacing: 4,
+                runSpacing: 2,
+                children: materiaIds.map((mId) {
+                  final nomeMat =
+                      _nomesMateriasCache[mId] ?? 'Matéria vinculada';
+                  return Chip(
+                    label: Text(nomeMat, style: const TextStyle(fontSize: 10)),
+                    visualDensity: VisualDensity.compact,
+                    materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                    padding: EdgeInsets.zero,
+                  );
+                }).toList(),
+              ),
+            ],
+          ],
+        ),
+        isThreeLine: true,
+        trailing: PopupMenuButton(
+          itemBuilder: (context) => [
+            const PopupMenuItem(value: 'abrir', child: Text('Abrir')),
+            const PopupMenuItem(
+              value: 'vincular_mais',
+              child: Text('Vincular a outra matéria'),
+            ),
+            const PopupMenuItem(value: 'deletar', child: Text('Deletar')),
+          ],
+          onSelected: (value) async {
+            if (value == 'abrir') {
+              _abrirRecurso(recurso);
+            } else if (value == 'vincular_mais') {
+              _mostrarDialogVincularMais(recurso);
+            } else if (value == 'deletar') {
+              await RecursosService.deletarRecurso(recurso['id']);
+              _carregarRecursos();
+              if (!context.mounted) return;
+              ScaffoldMessenger.of(context).showSnackBar(
+                const SnackBar(
+                  content: Text('❌ Removido da biblioteca'),
+                  backgroundColor: Colors.red,
+                ),
+              );
+            }
+          },
+        ),
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
+    if (usarLayoutDesktop()) return _construirDesktop(context);
+
     return Scaffold(
       appBar: AppBar(
         title: const Text('📚 Minha Biblioteca'),
@@ -790,211 +952,26 @@ class _TelaBibliotecaState extends State<TelaBiblioteca>
           ],
         ),
       ),
-      floatingActionButton: PopupMenuButton<String>(
-        onSelected: (valor) {
-          if (valor == 'pdf') _importarArquivo('pdf', 'PDFs', ['pdf']);
-          if (valor == 'epub') {
-            _importarArquivo('epub', 'Livros EPUB', ['epub']);
-          }
-          if (valor == 'nota') {
-            _importarArquivo('nota', 'Documentos de Texto', ['txt', 'md']);
-          }
-          if (valor == 'video_youtube') _adicionarLinkYoutube();
-          if (valor == 'video_arquivo') {
-            _importarArquivo('video', 'Vídeos', [
-              'mp4',
-              'mkv',
-              'mov',
-              'webm',
-              'avi',
-              'm4v',
-            ]);
-          }
-        },
-        itemBuilder: (context) => [
-          const PopupMenuItem(value: 'pdf', child: Text('Importar PDF')),
-          const PopupMenuItem(value: 'epub', child: Text('Importar EPUB')),
-          const PopupMenuItem(value: 'nota', child: Text('Importar Nota')),
-          const PopupMenuDivider(),
-          const PopupMenuItem(
-            value: 'video_youtube',
-            child: Text('📺 Vídeo do YouTube'),
-          ),
-          const PopupMenuItem(
-            value: 'video_arquivo',
-            child: Text('🎬 Vídeo do dispositivo'),
-          ),
-        ],
-        child: FloatingActionButton(
+      floatingActionButton: _menuAdicionar(
+        child: const FloatingActionButton(
           heroTag: null,
           onPressed: null,
-          child: const Icon(Icons.add),
+          child: Icon(Icons.add),
         ),
       ),
       body: _carregando
           ? const Center(child: CircularProgressIndicator())
           : Column(
               children: [
-                Padding(
-                  padding: const EdgeInsets.all(8),
-                  child: TextField(
-                    controller: _busca,
-                    onChanged: (_) => _carregarRecursos(),
-                    decoration: InputDecoration(
-                      hintText: 'Buscar recurso...',
-                      prefixIcon: const Icon(Icons.search),
-                      border: OutlineInputBorder(
-                        borderRadius: BorderRadius.circular(8),
-                      ),
-                      isDense: true,
-                    ),
-                  ),
-                ),
+                _campoBusca(),
                 Expanded(
                   child: _recursos.isEmpty
-                      ? Center(
-                          child: Column(
-                            mainAxisAlignment: MainAxisAlignment.center,
-                            children: [
-                              Icon(
-                                Icons.folder_open,
-                                size: 64,
-                                color: Colors.grey[300],
-                              ),
-                              const SizedBox(height: 16),
-                              const Text('Nenhum recurso encontrado'),
-                              const SizedBox(height: 8),
-                              const Text(
-                                'Toque em [+] para adicionar PDF, EPUB, '
-                                'Vídeo (YouTube/dispositivo) ou Anotações',
-                                style: TextStyle(
-                                  color: Colors.grey,
-                                  fontSize: 12,
-                                ),
-                              ),
-                            ],
-                          ),
-                        )
+                      ? _semRecursos()
                       : ListView.builder(
                           padding: const EdgeInsets.all(8).copyWith(bottom: 40),
                           itemCount: _recursos.length,
-                          itemBuilder: (context, index) {
-                            final recurso = _recursos[index];
-                            final materiaIds = List<String>.from(
-                              recurso['materiaIds'] ?? [],
-                            );
-
-                            return Card(
-                              margin: const EdgeInsets.symmetric(
-                                vertical: 4,
-                                horizontal: 0,
-                              ),
-                              child: ListTile(
-                                leading: Icon(
-                                  recurso['tipo'] == 'video' &&
-                                          recurso['origem'] == 'youtube'
-                                      ? Icons.smart_display
-                                      : RecursosService.obterIconeTipo(
-                                          recurso['tipo'] ?? 'outro',
-                                        ),
-                                ),
-                                title: Text(
-                                  recurso['nome'] ?? 'Sem nome',
-                                  maxLines: 1,
-                                  overflow: TextOverflow.ellipsis,
-                                ),
-                                subtitle: Column(
-                                  crossAxisAlignment: CrossAxisAlignment.start,
-                                  mainAxisSize: MainAxisSize.min,
-                                  children: [
-                                    if ((recurso['descricao'] ?? '').isNotEmpty)
-                                      Text(
-                                        recurso['descricao'],
-                                        maxLines: 1,
-                                        overflow: TextOverflow.ellipsis,
-                                        style: const TextStyle(fontSize: 11),
-                                      ),
-                                    const SizedBox(height: 2),
-                                    Text(
-                                      recurso['origem'] == 'youtube'
-                                          ? '🔗 Link externo (YouTube)'
-                                          : 'Tamanho: ${RecursosService.formatarTamanho(recurso['tamanhoBytes'] ?? 0)}',
-                                      style: TextStyle(
-                                        fontSize: 11,
-                                        color: Colors.grey[600],
-                                      ),
-                                    ),
-                                    if (materiaIds.isNotEmpty) ...[
-                                      const SizedBox(height: 4),
-                                      Wrap(
-                                        spacing: 4,
-                                        runSpacing: 2,
-                                        children: materiaIds.map((mId) {
-                                          final nomeMat =
-                                              _nomesMateriasCache[mId] ??
-                                              'Matéria vinculada';
-                                          return Chip(
-                                            label: Text(
-                                              nomeMat,
-                                              style: const TextStyle(
-                                                fontSize: 10,
-                                              ),
-                                            ),
-                                            visualDensity:
-                                                VisualDensity.compact,
-                                            materialTapTargetSize:
-                                                MaterialTapTargetSize
-                                                    .shrinkWrap,
-                                            padding: EdgeInsets.zero,
-                                          );
-                                        }).toList(),
-                                      ),
-                                    ],
-                                  ],
-                                ),
-                                isThreeLine: true,
-                                trailing: PopupMenuButton(
-                                  itemBuilder: (context) => [
-                                    const PopupMenuItem(
-                                      value: 'abrir',
-                                      child: Text('Abrir'),
-                                    ),
-                                    const PopupMenuItem(
-                                      value: 'vincular_mais',
-                                      child: Text('Vincular a outra matéria'),
-                                    ),
-                                    const PopupMenuItem(
-                                      value: 'deletar',
-                                      child: Text('Deletar'),
-                                    ),
-                                  ],
-                                  onSelected: (value) async {
-                                    if (value == 'abrir') {
-                                      _abrirRecurso(recurso);
-                                    } else if (value == 'vincular_mais') {
-                                      _mostrarDialogVincularMais(recurso);
-                                    } else if (value == 'deletar') {
-                                      await RecursosService.deletarRecurso(
-                                        recurso['id'],
-                                      );
-                                      _carregarRecursos();
-                                      if (!context.mounted) return;
-                                      ScaffoldMessenger.of(
-                                        context,
-                                      ).showSnackBar(
-                                        const SnackBar(
-                                          content: Text(
-                                            '❌ Removido da biblioteca',
-                                          ),
-                                          backgroundColor: Colors.red,
-                                        ),
-                                      );
-                                    }
-                                  },
-                                ),
-                              ),
-                            );
-                          },
+                          itemBuilder: (context, index) =>
+                              _cartaoRecurso(context, _recursos[index]),
                         ),
                 ),
               ],

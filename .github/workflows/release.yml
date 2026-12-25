@@ -36,7 +36,7 @@ jobs:
         github.event.workflow_run.head_branch == 'main'
       )
     runs-on: ubuntu-latest
-    timeout-minutes: 35
+    timeout-minutes: 50
     environment: production
 
     steps:
@@ -211,6 +211,40 @@ jobs:
         shell: bash
         run: flutter build web --release --base-href /app/
 
+      - name: Install Linux desktop build dependencies
+        if: steps.version.outputs.publish == 'true'
+        shell: bash
+        run: |
+          set -euo pipefail
+          sudo apt-get update
+          sudo apt-get install -y \
+            clang cmake ninja-build pkg-config libgtk-3-dev liblzma-dev \
+            g++ libgstreamer1.0-dev \
+            libgstreamer-plugins-base1.0-dev
+
+      - name: Build Linux AppImage
+        if: steps.version.outputs.publish == 'true'
+        shell: bash
+        run: ./tool/linux/build_appimage.sh
+
+      - name: Verify Linux AppImage contents
+        if: steps.version.outputs.publish == 'true'
+        shell: bash
+        env:
+          RELEASE_VERSION: ${{ steps.version.outputs.version }}
+        run: |
+          set -euo pipefail
+          appimage="build/linux/x64/release/cronos-edital-v${RELEASE_VERSION}-x86_64.AppImage"
+          test -x "$appimage"
+          extract_dir=$(mktemp -d)
+          cd "$extract_dir"
+          "$OLDPWD/$appimage" --appimage-extract >/dev/null
+          test -x squashfs-root/AppRun
+          test -x squashfs-root/usr/bin/cronos_edital
+          test -s squashfs-root/cronos-edital.desktop
+          test -s squashfs-root/cronos-edital.png
+          cd "$OLDPWD"
+
       - name: Generate dependency reports
         if: steps.version.outputs.publish == 'true'
         shell: bash
@@ -264,7 +298,7 @@ jobs:
         run: |
           set -euo pipefail
           {
-            find build/app/outputs -type f \( -name '*.apk' -o -name '*.aab' \) -print0
+            find build/app/outputs build/linux/x64/release -type f \( -name '*.apk' -o -name '*.aab' -o -name '*.AppImage' \) -print0
             find release-metadata -type f \( -name '*.json' -o -name '*.txt' \) -print0
           } | sort -z | xargs -0 sha256sum > SHA256SUMS.txt
 
@@ -304,6 +338,7 @@ jobs:
           assets=(
             build/app/outputs/flutter-apk/app-release.apk
             build/app/outputs/bundle/release/app-release.aab
+            build/linux/x64/release/cronos-edital-v*-x86_64.AppImage
             release-metadata/flutter-dependencies.json
             release-metadata/android-release-runtime-dependencies.txt
             SHA256SUMS.txt

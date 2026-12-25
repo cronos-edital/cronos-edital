@@ -11,6 +11,10 @@ import 'tela_metas.dart';
 import 'tela_preferencias_notificacoes.dart';
 import 'tela_revisoes.dart';
 import 'tela_cronograma.dart';
+import '../desktop/componentes_desktop.dart';
+import '../desktop/layout_desktop.dart';
+
+part 'tela_agenda_desktop.dart';
 
 enum VisaoAgenda { dia, semana, mes }
 
@@ -203,8 +207,23 @@ class _TelaAgendaState extends State<TelaAgenda> {
     await _carregar();
   }
 
+  void _atualizar(VoidCallback mudanca) => setState(mudanca);
+
+  Future<void> _abrirEventosPessoais() async {
+    await Navigator.push(
+      context,
+      MaterialPageRoute(
+        builder: (_) =>
+            const TelaEventosConcurso(concursoId: '', nomeConcurso: ''),
+      ),
+    );
+    await _carregar();
+  }
+
   @override
   Widget build(BuildContext context) {
+    if (usarLayoutDesktop()) return _construirDesktop(context);
+
     final f = _fontes;
     final (ini, fim) = _intervalo;
     final itens = f == null
@@ -237,18 +256,7 @@ class _TelaAgendaState extends State<TelaAgenda> {
           IconButton(
             icon: const Icon(Icons.person_outline),
             tooltip: 'Eventos pessoais',
-            onPressed: () async {
-              await Navigator.push(
-                context,
-                MaterialPageRoute(
-                  builder: (_) => const TelaEventosConcurso(
-                    concursoId: '',
-                    nomeConcurso: '',
-                  ),
-                ),
-              );
-              await _carregar();
-            },
+            onPressed: _abrirEventosPessoais,
           ),
         ],
       ),

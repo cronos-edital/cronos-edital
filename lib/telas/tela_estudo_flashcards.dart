@@ -1,11 +1,14 @@
 import 'dart:convert';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import '../db/app_storage.dart';
 import '../widgets/conteudo_flashcard.dart';
 import '../flashcards_srs.dart' as srs;
 import '../log_utils.dart';
 import '../srs/revlog.dart';
 import '../srs/srs_config.dart';
+import '../desktop/componentes_desktop.dart';
+import '../desktop/layout_desktop.dart';
 
 class TelaEstudoFlashcards extends StatefulWidget {
   final String concursoId;
@@ -175,6 +178,32 @@ class _TelaEstudoFlashcardsState extends State<TelaEstudoFlashcards> {
     await prefs.setString('ct_flashcard_log', jsonEncode(todoLog));
   }
 
+  /// Espaço vira o card; 1 a 4 avalia.
+  Widget _comTeclado(Widget child) {
+    final avaliacoes = {
+      LogicalKeyboardKey.digit1: 'again',
+      LogicalKeyboardKey.digit2: 'hard',
+      LogicalKeyboardKey.digit3: 'good',
+      LogicalKeyboardKey.digit4: 'easy',
+    };
+    return CallbackShortcuts(
+      bindings: {
+        const SingleActivator(LogicalKeyboardKey.space): () {
+          if (!_terminou &&
+              !_revelado &&
+              (_cardAtual['type'] ?? 'flip') == 'flip') {
+            _revelar();
+          }
+        },
+        for (final tecla in avaliacoes.entries)
+          SingleActivator(tecla.key): () {
+            if (!_terminou && _revelado) _responder(tecla.value);
+          },
+      },
+      child: Focus(autofocus: true, child: child),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     return PopScope(
@@ -195,7 +224,18 @@ class _TelaEstudoFlashcardsState extends State<TelaEstudoFlashcards> {
           ),
         ),
         body: SafeArea(
-          child: _terminou ? _construirResultados() : _construirCard(),
+          child: usarLayoutDesktop()
+              ? _comTeclado(
+                  LarguraMaxima(
+                    largura: 760,
+                    child: _terminou
+                        ? _construirResultados()
+                        : _construirCard(),
+                  ),
+                )
+              : _terminou
+              ? _construirResultados()
+              : _construirCard(),
         ),
       ),
     );
@@ -391,8 +431,10 @@ class _TelaEstudoFlashcardsState extends State<TelaEstudoFlashcards> {
     if (!_revelado) {
       return [
         const SizedBox(height: 8),
-        const Text(
-          'Toque no card para virar',
+        Text(
+          usarLayoutDesktop()
+              ? 'Clique no card ou tecle espaço; depois 1 a 4 para avaliar'
+              : 'Toque no card para virar',
           style: TextStyle(color: Colors.white38, fontSize: 12),
         ),
       ];

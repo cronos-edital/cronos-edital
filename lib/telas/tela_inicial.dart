@@ -30,9 +30,16 @@ import '../widgets/tela_inicial/streak_heatmap_sheet.dart';
 import 'tela_sobre.dart';
 import '../widgets/tela_inicial/sugestao_periodo_sheet.dart';
 import '../widgets/tela_inicial/todos_simulados_sheet.dart';
+import '../desktop/layout_desktop.dart';
+import '../utils/tempo_utils.dart';
+
+part 'tela_inicial_desktop.dart';
 
 class TelaInicialMobile extends StatefulWidget {
-  const TelaInicialMobile({super.key});
+  const TelaInicialMobile({super.key, this.recarregar});
+
+  /// Avisa que os dados mudaram fora desta tela (menu lateral do computador).
+  final Listenable? recarregar;
 
   @override
   State<TelaInicialMobile> createState() => _TelaInicialMobileState();
@@ -58,7 +65,14 @@ class _TelaInicialMobileState extends State<TelaInicialMobile> {
   @override
   void initState() {
     super.initState();
+    widget.recarregar?.addListener(_carregarDadosLocais);
     _carregarDadosLocais();
+  }
+
+  @override
+  void dispose() {
+    widget.recarregar?.removeListener(_carregarDadosLocais);
+    super.dispose();
   }
 
   Future<void> _carregarDadosLocais() async {
@@ -285,6 +299,8 @@ class _TelaInicialMobileState extends State<TelaInicialMobile> {
 
   @override
   Widget build(BuildContext context) {
+    if (usarLayoutDesktop()) return _construirDesktop(context);
+
     final tema = Theme.of(context);
     final onSurface = tema.colorScheme.onSurface;
 

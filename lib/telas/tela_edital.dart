@@ -24,6 +24,7 @@ import '../widgets/agenda/planejamento_reverso_card.dart';
 import 'tela_agenda.dart';
 import 'tela_caderno_erros.dart';
 import 'tela_desempenho_banca.dart';
+import '../desktop/layout_desktop.dart';
 
 class TelaEdital extends StatefulWidget {
   final Concurso concurso;
@@ -58,8 +59,11 @@ class _TelaEditalState extends State<TelaEdital> {
 
   PlanejamentoReverso? _plano;
 
-  Future<void> _carregarEdital() async {
-    setState(() => _carregando = true);
+  /// Matéria aberta no painel da direita (computador).
+  String? _materiaSelecionadaId;
+
+  Future<void> _carregarEdital({bool silencioso = false}) async {
+    if (!silencioso) setState(() => _carregando = true);
 
     final resultado = await EditalController.processarEdital(_concurso.id);
     final plano = await carregarPlanejamentoReverso(_concurso.toJson());
@@ -130,31 +134,68 @@ class _TelaEditalState extends State<TelaEdital> {
     if (resultado == true) await _carregarEdital();
   }
 
+  TelaMateriaDetalhes _detalhesDaMateria(
+    MateriaResumo materia, {
+    Key? key,
+    VoidCallback? onAlterado,
+  }) {
+    return TelaMateriaDetalhes(
+      key: key,
+      onAlterado: onAlterado,
+      nomeMateria: materia.nome,
+      concursoId: _concurso.id,
+      materiaId: materia.id,
+      topicos: _todosTopicos
+          .where((topico) => topico.materiaId == materia.id)
+          .map((topico) => topico.toJson())
+          .toList(),
+      subtopicos: _todosSubtopicos
+          .map((subtopico) => subtopico.toJson())
+          .toList(),
+      questoes: _todasQuestoes.map((questao) => questao.toJson()).toList(),
+      totalSegundos: materia.segundos,
+      totalResolvidas: materia.resolvidas,
+      totalAcertos: materia.acertos,
+    );
+  }
+
   Future<void> _abrirMateria(MateriaResumo materia) async {
-    final topicosDaMateria = _todosTopicos
-        .where((topico) => topico.materiaId == materia.id)
-        .map((topico) => topico.toJson())
-        .toList();
+    if (usarLayoutDesktop()) {
+      setState(() => _materiaSelecionadaId = materia.id);
+      return;
+    }
 
     final resultado = await Navigator.push(
       context,
-      MaterialPageRoute(
-        builder: (context) => TelaMateriaDetalhes(
-          nomeMateria: materia.nome,
-          concursoId: _concurso.id,
-          materiaId: materia.id,
-          topicos: topicosDaMateria,
-          subtopicos: _todosSubtopicos
-              .map((subtopico) => subtopico.toJson())
-              .toList(),
-          questoes: _todasQuestoes.map((questao) => questao.toJson()).toList(),
-          totalSegundos: materia.segundos,
-          totalResolvidas: materia.resolvidas,
-          totalAcertos: materia.acertos,
-        ),
-      ),
+      MaterialPageRoute(builder: (context) => _detalhesDaMateria(materia)),
     );
     if (resultado == true) await _carregarEdital();
+  }
+
+  /// Lista de matérias à esquerda e a matéria escolhida ao lado.
+  Widget _doisPaineis(Widget lista) {
+    final materia =
+        _materiasDesteConcurso
+            .where((m) => m.id == _materiaSelecionadaId)
+            .firstOrNull ??
+        _materiasDesteConcurso.firstOrNull;
+
+    return Row(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        SizedBox(width: 420, child: lista),
+        const VerticalDivider(width: 1),
+        Expanded(
+          child: materia == null
+              ? const Center(child: Text('Nenhuma matéria para mostrar.'))
+              : _detalhesDaMateria(
+                  materia,
+                  key: ValueKey(materia.id),
+                  onAlterado: () => _carregarEdital(silencioso: true),
+                ),
+        ),
+      ],
+    );
   }
 
   Future<void> _abrirVincularMateria() async {
@@ -216,6 +257,7 @@ class _TelaEditalState extends State<TelaEdital> {
 
   @override
   Widget build(BuildContext context) {
+    final desktop = usarLayoutDesktop();
     final diasProva = _calcularDiasProva();
     final horasEstudadas = TempoUtils.formatarDuracao(_totalSegundosConcurso);
     final questoesResolvidas = _totalResolvidasConcurso.toString();
@@ -256,6 +298,13 @@ class _TelaEditalState extends State<TelaEdital> {
         ),
         elevation: 0,
         actions: [
+          if (desktop)
+            TextButton.icon(
+              onPressed: () => _abrirCronometro(),
+              style: TextButton.styleFrom(foregroundColor: Colors.white),
+              icon: const Icon(Icons.play_arrow),
+              label: const Text('Estudar agora'),
+            ),
           IconButton(
             icon: const Icon(Icons.bar_chart_outlined),
             tooltip: 'Histórico',
@@ -270,54 +319,62 @@ class _TelaEditalState extends State<TelaEdital> {
           _menuFerramentas(),
         ],
       ),
-      floatingActionButton: FloatingActionButton.extended(
-        heroTag: null,
-        onPressed: () => _abrirCronometro(),
-        backgroundColor: const Color(0xFF27ae60),
-        icon: const Icon(Icons.play_arrow),
-        label: const Text('Estudar agora'),
-      ),
+      floatingActionButton: desktop
+          ? null
+          : FloatingActionButton.extended(
+              heroTag: null,
+              onPressed: () => _abrirCronometro(),
+              backgroundColor: const Color(0xFF27ae60),
+              icon: const Icon(Icons.play_arrow),
+              label: const Text('Estudar agora'),
+            ),
       body: _carregando
           ? const Center(child: CircularProgressIndicator())
-          : RefreshIndicator(
-              onRefresh: _carregarEdital,
-              child: CustomScrollView(
-                slivers: [
-                  SliverToBoxAdapter(
-                    child: _gradeEstatisticas(
-                      horasEstudadas: horasEstudadas,
-                      questoesResolvidas: questoesResolvidas,
-                      taxaAcertos: taxaAcertos,
-                      topicosConcluidos: topicosConcluidosStr,
-                    ),
-                  ),
-                  if (_plano != null)
+          : _comPaineis(
+              desktop,
+              RefreshIndicator(
+                onRefresh: _carregarEdital,
+                child: CustomScrollView(
+                  slivers: [
                     SliverToBoxAdapter(
-                      child: PlanejamentoReversoCard(plano: _plano!),
+                      child: _gradeEstatisticas(
+                        horasEstudadas: horasEstudadas,
+                        questoesResolvidas: questoesResolvidas,
+                        taxaAcertos: taxaAcertos,
+                        topicosConcluidos: topicosConcluidosStr,
+                      ),
                     ),
-                  if (_segundosNaoAtribuidos > 0)
-                    SliverToBoxAdapter(child: _avisoTempoNaoAtribuido()),
-                  SliverToBoxAdapter(child: _cabecalhoMaterias()),
-                  if (_materiasDesteConcurso.isEmpty)
-                    SliverToBoxAdapter(child: _estadoVazioMaterias())
-                  else
-                    SliverList(
-                      delegate: SliverChildBuilderDelegate((context, index) {
-                        final materia = _materiasDesteConcurso[index];
-                        return MateriaCard(
-                          materia: materia,
-                          onAbrir: () => _abrirMateria(materia),
-                          onEstudar: () =>
-                              _abrirCronometro(materiaId: materia.id),
-                        );
-                      }, childCount: _materiasDesteConcurso.length),
-                    ),
-                  const SliverToBoxAdapter(child: SizedBox(height: 32)),
-                ],
+                    if (_plano != null)
+                      SliverToBoxAdapter(
+                        child: PlanejamentoReversoCard(plano: _plano!),
+                      ),
+                    if (_segundosNaoAtribuidos > 0)
+                      SliverToBoxAdapter(child: _avisoTempoNaoAtribuido()),
+                    SliverToBoxAdapter(child: _cabecalhoMaterias()),
+                    if (_materiasDesteConcurso.isEmpty)
+                      SliverToBoxAdapter(child: _estadoVazioMaterias())
+                    else
+                      SliverList(
+                        delegate: SliverChildBuilderDelegate((context, index) {
+                          final materia = _materiasDesteConcurso[index];
+                          return MateriaCard(
+                            materia: materia,
+                            onAbrir: () => _abrirMateria(materia),
+                            onEstudar: () =>
+                                _abrirCronometro(materiaId: materia.id),
+                          );
+                        }, childCount: _materiasDesteConcurso.length),
+                      ),
+                    const SliverToBoxAdapter(child: SizedBox(height: 32)),
+                  ],
+                ),
               ),
             ),
     );
   }
+
+  Widget _comPaineis(bool desktop, Widget lista) =>
+      desktop ? _doisPaineis(lista) : lista;
 
   Widget _menuFerramentas() {
     return PopupMenuButton<String>(
@@ -532,18 +589,22 @@ class _TelaEditalState extends State<TelaEdital> {
       child: Row(
         mainAxisAlignment: MainAxisAlignment.spaceBetween,
         children: [
-          const Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Text(
-                'Matérias',
-                style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold),
-              ),
-              Text(
-                'Toque para ver os tópicos',
-                style: TextStyle(fontSize: 12, color: Colors.grey),
-              ),
-            ],
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  'Matérias',
+                  style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold),
+                ),
+                Text(
+                  usarLayoutDesktop()
+                      ? 'Clique para ver os tópicos'
+                      : 'Toque para ver os tópicos',
+                  style: const TextStyle(fontSize: 12, color: Colors.grey),
+                ),
+              ],
+            ),
           ),
           Row(
             children: [

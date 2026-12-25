@@ -1,9 +1,12 @@
 import 'dart:convert';
 import 'package:flutter/foundation.dart';
+import 'package:flutter/services.dart' show MissingPluginException;
 import 'package:sqflite/sqflite.dart';
 import 'package:sqflite_common_ffi_web/sqflite_ffi_web.dart';
 import 'package:path/path.dart';
+import 'package:path_provider/path_provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import 'fabrica_sqflite_desktop.dart';
 
 class DatabaseHelper {
   static final DatabaseHelper instance = DatabaseHelper._init();
@@ -12,14 +15,29 @@ class DatabaseHelper {
 
   DatabaseHelper._init();
 
-  static void _configureFactory() {
+  static Future<void> _configureFactory() async {
     if (_factoryConfigured) return;
     if (kIsWeb) {
       // No navegador, o sqflite usa SQLite WASM persistido no IndexedDB.
       // O banco continua sendo a fonte principal, como no Android.
       databaseFactory = databaseFactoryFfiWeb;
+    } else if (defaultTargetPlatform == TargetPlatform.linux) {
+      // No Linux nativo o sqflite padrão não tem driver; usa o SQLite do sistema.
+      databaseFactory = fabricaSqfliteDesktop();
+      await _usarPastaDoUsuario();
     }
     _factoryConfigured = true;
+  }
+
+  /// O padrão do sqflite FFI é `.dart_tool/`, relativo à pasta de onde o app
+  /// foi aberto. No computador o banco fica na pasta de dados do usuário.
+  static Future<void> _usarPastaDoUsuario() async {
+    try {
+      final suporte = await getApplicationSupportDirectory();
+      await databaseFactory.setDatabasesPath(join(suporte.path, 'databases'));
+    } on MissingPluginException {
+      // Testes unitários não têm path_provider e definem a própria pasta.
+    }
   }
 
   static Future<String> resolverNomeBancoParaCompatibilidade() async {
@@ -38,7 +56,7 @@ class DatabaseHelper {
   }
 
   Future<Database> get database async {
-    _configureFactory();
+    await _configureFactory();
     if (_database != null) return _database!;
     final nomeBanco = await resolverNomeBancoParaCompatibilidade();
     _database = await _initDB(nomeBanco);
