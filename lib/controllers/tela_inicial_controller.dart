@@ -3,12 +3,12 @@ import '../domain/models/concurso.dart';
 import '../domain/models/concurso_resumo.dart';
 import '../domain/models/simulado.dart';
 import '../domain/repositories/domain_repository.dart';
-import 'package:tracker_editais/servicos/streak_service.dart';
-import 'package:tracker_editais/servicos/recordes_pessoais_service.dart';
-import 'package:tracker_editais/servicos/ranking_materias_service.dart';
-import 'package:tracker_editais/servicos/indicador_produtividade_service.dart';
-import 'package:tracker_editais/servicos/xp_service.dart';
-import 'package:tracker_editais/servicos/ciclo_estudos_service.dart';
+import 'package:cronos_edital/servicos/streak_service.dart';
+import 'package:cronos_edital/servicos/recordes_pessoais_service.dart';
+import 'package:cronos_edital/servicos/ranking_materias_service.dart';
+import 'package:cronos_edital/servicos/indicador_produtividade_service.dart';
+import 'package:cronos_edital/servicos/xp_service.dart';
+import 'package:cronos_edital/servicos/ciclo_estudos_service.dart';
 
 class TelaInicialData {
   final List<ConcursoResumo> concursos;

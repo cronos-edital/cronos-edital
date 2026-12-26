@@ -1,6 +1,6 @@
 import 'package:flutter_test/flutter_test.dart';
-import 'package:tracker_editais/domain/models/sessao.dart';
-import 'package:tracker_editais/servicos/indicador_produtividade_service.dart';
+import 'package:cronos_edital/domain/models/sessao.dart';
+import 'package:cronos_edital/servicos/indicador_produtividade_service.dart';
 
 Sessao _sessao({
   required String id,

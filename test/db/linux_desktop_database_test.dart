@@ -1,8 +1,8 @@
 import 'package:flutter/foundation.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:sqflite/sqflite.dart';
-import 'package:tracker_editais/db/database_helper.dart';
-import 'package:tracker_editais/db/fabrica_sqflite_desktop.dart';
+import 'package:cronos_edital/db/database_helper.dart';
+import 'package:cronos_edital/db/fabrica_sqflite_desktop.dart';
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();

@@ -1,8 +1,8 @@
 import 'package:flutter_test/flutter_test.dart';
-import 'package:tracker_editais/anki_import.dart';
-import 'package:tracker_editais/srs/fsrs.dart';
-import 'package:tracker_editais/srs/revlog.dart';
-import 'package:tracker_editais/srs/srs_config.dart';
+import 'package:cronos_edital/anki_import.dart';
+import 'package:cronos_edital/srs/fsrs.dart';
+import 'package:cronos_edital/srs/revlog.dart';
+import 'package:cronos_edital/srs/srs_config.dart';
 
 void main() {
   test('revlog do Anki: descarta reagendamento manual e ordena', () {

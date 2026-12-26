@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:tracker_editais/app_theme.dart';
-import 'package:tracker_editais/ui/transicao_profundidade.dart';
+import 'package:cronos_edital/app_theme.dart';
+import 'package:cronos_edital/ui/transicao_profundidade.dart';
 
 Future<void> abrir(WidgetTester tester, {bool semAnimacao = false}) async {
   await tester.pumpWidget(

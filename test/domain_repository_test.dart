@@ -4,7 +4,7 @@ import 'dart:io';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:sqflite_common_ffi/sqflite_ffi.dart';
-import 'package:tracker_editais/domain/repositories/domain_repository.dart';
+import 'package:cronos_edital/domain/repositories/domain_repository.dart';
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
@@ -14,7 +14,7 @@ void main() {
     databaseFactory = databaseFactoryFfi;
 
     final databaseDirectory = Directory.systemTemp.createTempSync(
-      'tracker_editais_domain_repository_',
+      'cronos_edital_domain_repository_',
     );
     await databaseFactory.setDatabasesPath(databaseDirectory.path);
   });

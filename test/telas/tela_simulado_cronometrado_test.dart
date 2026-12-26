@@ -1,12 +1,12 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
-import 'package:tracker_editais/domain/models/concurso.dart';
-import 'package:tracker_editais/domain/models/materia.dart';
-import 'package:tracker_editais/domain/models/simulado.dart';
-import 'package:tracker_editais/modelos/questao.dart';
-import 'package:tracker_editais/servicos/banco_questoes_service.dart';
-import 'package:tracker_editais/telas/tela_simulado_cronometrado.dart';
+import 'package:cronos_edital/domain/models/concurso.dart';
+import 'package:cronos_edital/domain/models/materia.dart';
+import 'package:cronos_edital/domain/models/simulado.dart';
+import 'package:cronos_edital/modelos/questao.dart';
+import 'package:cronos_edital/servicos/banco_questoes_service.dart';
+import 'package:cronos_edital/telas/tela_simulado_cronometrado.dart';
 
 class _BancoFalso extends BancoQuestoesService {
   _BancoFalso(this.questoes);

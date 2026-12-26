@@ -83,8 +83,9 @@ class BuscaOnlineEdital {
   /// Baixa a imagem e devolve como data URI (formato que o app já usa em
   /// `logoBase64`). Recusa o que não for imagem ou for grande demais.
   Future<String> baixarLogoComoDataUri(Uri url) async {
-    if (url.scheme != 'https')
+    if (url.scheme != 'https') {
       throw const FormatException('Só https é aceito.');
+    }
     final resp = await _cliente
         .get(url, headers: _cabecalhos)
         .timeout(_timeout);
@@ -96,8 +97,9 @@ class BuscaOnlineEdital {
       throw const FormatException('Imagem grande demais (máx. 300 KB).');
     }
     final tipo = _tipoImagem(bytes);
-    if (tipo == null)
+    if (tipo == null) {
       throw const FormatException('O arquivo não é PNG, JPEG ou WebP.');
+    }
     return 'data:$tipo;base64,${base64Encode(bytes)}';
   }
 
@@ -106,10 +108,12 @@ class BuscaOnlineEdital {
         b[0] == 0x89 &&
         b[1] == 0x50 &&
         b[2] == 0x4E &&
-        b[3] == 0x47)
+        b[3] == 0x47) {
       return 'image/png';
-    if (b.length > 3 && b[0] == 0xFF && b[1] == 0xD8 && b[2] == 0xFF)
+    }
+    if (b.length > 3 && b[0] == 0xFF && b[1] == 0xD8 && b[2] == 0xFF) {
       return 'image/jpeg';
+    }
     if (b.length > 12 &&
         utf8.decode(b.sublist(0, 4), allowMalformed: true) == 'RIFF' &&
         utf8.decode(b.sublist(8, 12), allowMalformed: true) == 'WEBP') {

@@ -1,5 +1,5 @@
 import 'package:flutter_test/flutter_test.dart';
-import 'package:tracker_editais/servicos/desempenho_banca_service.dart';
+import 'package:cronos_edital/servicos/desempenho_banca_service.dart';
 
 void main() {
   final concursos = [

@@ -1,6 +1,6 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:sqflite_common_ffi/sqflite_ffi.dart';
-import 'package:tracker_editais/db/database_helper.dart';
+import 'package:cronos_edital/db/database_helper.dart';
 
 /// Regressão para a otimização de `substituirColecaoDominios` (ponto de
 /// melhoria 3 da análise): antes, toda escrita numa coleção de domínio

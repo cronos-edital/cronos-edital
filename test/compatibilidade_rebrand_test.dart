@@ -1,7 +1,7 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:sqflite_common_ffi/sqflite_ffi.dart';
-import 'package:tracker_editais/db/database_helper.dart';
-import 'package:tracker_editais/servicos/estatisticas_concursos_service.dart';
+import 'package:cronos_edital/db/database_helper.dart';
+import 'package:cronos_edital/servicos/estatisticas_concursos_service.dart';
 
 void main() {
   setUpAll(() {

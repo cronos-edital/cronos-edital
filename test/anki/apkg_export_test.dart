@@ -3,10 +3,10 @@ import 'dart:typed_data';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:sqflite_common_ffi/sqflite_ffi.dart';
-import 'package:tracker_editais/anki/apkg_export.dart';
-import 'package:tracker_editais/anki/apkg_import.dart';
-import 'package:tracker_editais/anki/apkg_leitor.dart';
-import 'package:tracker_editais/srs/srs_config.dart';
+import 'package:cronos_edital/anki/apkg_export.dart';
+import 'package:cronos_edital/anki/apkg_import.dart';
+import 'package:cronos_edital/anki/apkg_leitor.dart';
+import 'package:cronos_edital/srs/srs_config.dart';
 
 void main() {
   setUpAll(() {

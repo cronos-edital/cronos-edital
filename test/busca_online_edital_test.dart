@@ -1,6 +1,6 @@
 import 'dart:convert';
 
-import 'package:tracker_editais/servicos/busca_online_edital.dart';
+import 'package:cronos_edital/servicos/busca_online_edital.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';

@@ -1,7 +1,7 @@
 import 'package:flutter_test/flutter_test.dart';
-import 'package:tracker_editais/domain/models/sessao.dart';
-import 'package:tracker_editais/domain/models/simulado.dart';
-import 'package:tracker_editais/servicos/xp_service.dart';
+import 'package:cronos_edital/domain/models/sessao.dart';
+import 'package:cronos_edital/domain/models/simulado.dart';
+import 'package:cronos_edital/servicos/xp_service.dart';
 
 Sessao _sessao(int duracaoSegundos) => Sessao(
   id: 'sessao-${duracaoSegundos}_${identityHashCode(duracaoSegundos)}',

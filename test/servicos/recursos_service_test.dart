@@ -2,7 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:sqflite_common_ffi/sqflite_ffi.dart';
-import 'package:tracker_editais/servicos/recursos_service.dart';
+import 'package:cronos_edital/servicos/recursos_service.dart';
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();

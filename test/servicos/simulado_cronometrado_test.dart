@@ -1,10 +1,10 @@
 import 'dart:math';
 
 import 'package:flutter_test/flutter_test.dart';
-import 'package:tracker_editais/domain/models/materia.dart';
-import 'package:tracker_editais/domain/models/simulado.dart';
-import 'package:tracker_editais/modelos/questao.dart';
-import 'package:tracker_editais/servicos/simulado_cronometrado.dart';
+import 'package:cronos_edital/domain/models/materia.dart';
+import 'package:cronos_edital/domain/models/simulado.dart';
+import 'package:cronos_edital/modelos/questao.dart';
+import 'package:cronos_edital/servicos/simulado_cronometrado.dart';
 
 Questao q(
   String id,

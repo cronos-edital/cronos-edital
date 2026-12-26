@@ -2,12 +2,12 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:sqflite_common_ffi/sqflite_ffi.dart';
-import 'package:tracker_editais/agenda/agenda_service.dart';
-import 'package:tracker_editais/agenda/evento_concurso.dart';
-import 'package:tracker_editais/servicos/notificacoes/lembrete.dart';
-import 'package:tracker_editais/servicos/notificacoes/lembretes_service.dart';
-import 'package:tracker_editais/servicos/notificacoes/planejador_lembretes.dart';
-import 'package:tracker_editais/servicos/notificacoes/reminder_scheduler.dart';
+import 'package:cronos_edital/agenda/agenda_service.dart';
+import 'package:cronos_edital/agenda/evento_concurso.dart';
+import 'package:cronos_edital/servicos/notificacoes/lembrete.dart';
+import 'package:cronos_edital/servicos/notificacoes/lembretes_service.dart';
+import 'package:cronos_edital/servicos/notificacoes/planejador_lembretes.dart';
+import 'package:cronos_edital/servicos/notificacoes/reminder_scheduler.dart';
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();

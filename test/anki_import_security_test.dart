@@ -1,7 +1,7 @@
 import 'dart:typed_data';
 
 import 'package:flutter_test/flutter_test.dart';
-import 'package:tracker_editais/anki_import.dart';
+import 'package:cronos_edital/anki_import.dart';
 
 void main() {
   test(

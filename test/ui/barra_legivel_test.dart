@@ -2,7 +2,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:tracker_editais/app_theme.dart';
+import 'package:cronos_edital/app_theme.dart';
 
 import 'tema_realeza_test.dart' show contraste;
 

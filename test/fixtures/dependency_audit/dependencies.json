@@ -1,8 +1,8 @@
 {
-  "root": "tracker_editais",
+  "root": "cronos_edital",
   "packages": [
     {
-      "name": "tracker_editais",
+      "name": "cronos_edital",
       "version": "1.0.3+4",
       "kind": "root",
       "source": "root",

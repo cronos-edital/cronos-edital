@@ -1,8 +1,8 @@
 import 'package:flutter_test/flutter_test.dart';
-import 'package:tracker_editais/domain/models/sessao_foco.dart';
-import 'package:tracker_editais/servicos/focus_notification_gateway.dart';
-import 'package:tracker_editais/servicos/sessao_foco_controller.dart';
-import 'package:tracker_editais/servicos/sessao_foco_repository.dart';
+import 'package:cronos_edital/domain/models/sessao_foco.dart';
+import 'package:cronos_edital/servicos/focus_notification_gateway.dart';
+import 'package:cronos_edital/servicos/sessao_foco_controller.dart';
+import 'package:cronos_edital/servicos/sessao_foco_repository.dart';
 
 void main() {
   final inicio = DateTime.utc(2026, 10, 13, 12);

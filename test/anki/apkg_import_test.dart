@@ -3,11 +3,11 @@ import 'dart:typed_data';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:sqflite_common_ffi/sqflite_ffi.dart';
-import 'package:tracker_editais/anki/anki_template.dart';
-import 'package:tracker_editais/anki/apkg_import.dart';
-import 'package:tracker_editais/anki/apkg_leitor.dart';
-import 'package:tracker_editais/anki/midia_flashcards.dart';
-import 'package:tracker_editais/srs/srs_config.dart';
+import 'package:cronos_edital/anki/anki_template.dart';
+import 'package:cronos_edital/anki/apkg_import.dart';
+import 'package:cronos_edital/anki/apkg_leitor.dart';
+import 'package:cronos_edital/anki/midia_flashcards.dart';
+import 'package:cronos_edital/srs/srs_config.dart';
 
 // Pacotes gerados pelo Anki oficial: tool/anki/gerar_fixtures_apkg.py
 Uint8List _fixture(String n) => File('test/fixtures/anki/$n').readAsBytesSync();

@@ -1,12 +1,12 @@
 import 'package:flutter_test/flutter_test.dart';
-import 'package:tracker_editais/domain/models/concurso.dart';
-import 'package:tracker_editais/domain/models/domain_parse_exception.dart';
-import 'package:tracker_editais/domain/models/materia.dart';
-import 'package:tracker_editais/domain/models/questao.dart';
-import 'package:tracker_editais/domain/models/sessao.dart';
-import 'package:tracker_editais/domain/models/simulado.dart';
-import 'package:tracker_editais/domain/models/subtopico.dart';
-import 'package:tracker_editais/domain/models/topico.dart';
+import 'package:cronos_edital/domain/models/concurso.dart';
+import 'package:cronos_edital/domain/models/domain_parse_exception.dart';
+import 'package:cronos_edital/domain/models/materia.dart';
+import 'package:cronos_edital/domain/models/questao.dart';
+import 'package:cronos_edital/domain/models/sessao.dart';
+import 'package:cronos_edital/domain/models/simulado.dart';
+import 'package:cronos_edital/domain/models/subtopico.dart';
+import 'package:cronos_edital/domain/models/topico.dart';
 
 void main() {
   group('modelos de domínio', () {

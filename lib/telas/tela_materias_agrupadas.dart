@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
-import 'package:tracker_editais/servicos/agrupador_materias_service.dart';
-import 'package:tracker_editais/servicos/vinculo_materias_service.dart';
-import 'package:tracker_editais/log_utils.dart';
+import 'package:cronos_edital/servicos/agrupador_materias_service.dart';
+import 'package:cronos_edital/servicos/vinculo_materias_service.dart';
+import 'package:cronos_edital/log_utils.dart';
 import '../desktop/componentes_desktop.dart';
 import '../desktop/layout_desktop.dart';
 

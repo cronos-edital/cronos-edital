@@ -4,11 +4,11 @@ import 'dart:typed_data';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:sqflite_common_ffi/sqflite_ffi.dart';
-import 'package:tracker_editais/ankidroid/ankidroid_gateway.dart';
-import 'package:tracker_editais/ankidroid/ankidroid_sync_service.dart';
-import 'package:tracker_editais/db/app_storage.dart';
-import 'package:tracker_editais/flashcards_srs.dart' as srs;
-import 'package:tracker_editais/srs/revlog.dart';
+import 'package:cronos_edital/ankidroid/ankidroid_gateway.dart';
+import 'package:cronos_edital/ankidroid/ankidroid_sync_service.dart';
+import 'package:cronos_edital/db/app_storage.dart';
+import 'package:cronos_edital/flashcards_srs.dart' as srs;
+import 'package:cronos_edital/srs/revlog.dart';
 
 /// AnkiDroid em memória: imita o provider (ids, baralhos, busca por CronosId).
 class FakeAnkiDroid implements AnkiDroidGateway {

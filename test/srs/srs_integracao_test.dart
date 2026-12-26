@@ -1,11 +1,11 @@
 import 'dart:math' as math;
 
 import 'package:flutter_test/flutter_test.dart';
-import 'package:tracker_editais/flashcards_srs.dart' as srs;
-import 'package:tracker_editais/srs/fsrs.dart';
-import 'package:tracker_editais/srs/fsrs_otimizador.dart';
-import 'package:tracker_editais/srs/revlog.dart';
-import 'package:tracker_editais/srs/srs_config.dart';
+import 'package:cronos_edital/flashcards_srs.dart' as srs;
+import 'package:cronos_edital/srs/fsrs.dart';
+import 'package:cronos_edital/srs/fsrs_otimizador.dart';
+import 'package:cronos_edital/srs/revlog.dart';
+import 'package:cronos_edital/srs/srs_config.dart';
 
 Map<String, dynamic> _cardNovo([String id = 'c1']) => {
   'id': id,
