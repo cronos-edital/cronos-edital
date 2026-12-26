@@ -21,8 +21,9 @@ class DatabaseHelper {
       // No navegador, o sqflite usa SQLite WASM persistido no IndexedDB.
       // O banco continua sendo a fonte principal, como no Android.
       databaseFactory = databaseFactoryFfiWeb;
-    } else if (defaultTargetPlatform == TargetPlatform.linux) {
-      // No Linux nativo o sqflite padrão não tem driver; usa o SQLite do sistema.
+    } else if (defaultTargetPlatform == TargetPlatform.linux ||
+        defaultTargetPlatform == TargetPlatform.windows) {
+      // No Linux e no Windows o sqflite padrão não tem driver; usa o SQLite FFI.
       databaseFactory = fabricaSqfliteDesktop();
       await _usarPastaDoUsuario();
     }

@@ -26,7 +26,63 @@ env:
   ANDROID_RELEASE_CERT_SHA256: ${{ vars.ANDROID_RELEASE_CERT_SHA256 || secrets.ANDROID_RELEASE_CERT_SHA256 }}
 
 jobs:
+  windows-installer:
+    name: Build Windows installer
+    if: >-
+      github.event_name == 'workflow_dispatch' ||
+      (
+        github.event.workflow_run.conclusion == 'success' &&
+        github.event.workflow_run.event == 'push' &&
+        github.event.workflow_run.head_branch == 'main'
+      )
+    runs-on: windows-latest
+    timeout-minutes: 30
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+        with:
+          ref: ${{ github.event.workflow_run.head_sha || 'main' }}
+          fetch-depth: 0
+
+      - name: Check whether this version is new
+        id: version
+        shell: bash
+        run: |
+          set -euo pipefail
+          semver=$(grep -E '^version:' pubspec.yaml | sed -E 's/^version:[[:space:]]*//; s/\+.*//')
+          if git rev-parse -q --verify "refs/tags/v$semver" >/dev/null; then
+            echo "publish=false" >> "$GITHUB_OUTPUT"
+          else
+            echo "publish=true" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Setup Flutter
+        if: steps.version.outputs.publish == 'true'
+        uses: subosito/flutter-action@1a449444c387b1966244ae4d4f8c696479add0b2 # v2
+        with:
+          flutter-version: ${{ env.FLUTTER_VERSION }}
+          channel: stable
+          cache: true
+
+      - name: Build and test installer
+        if: steps.version.outputs.publish == 'true'
+        shell: pwsh
+        run: |
+          flutter pub get
+          ./tool/windows/build_installer.ps1
+          ./tool/windows/smoke_test.ps1
+
+      - name: Upload installer
+        if: steps.version.outputs.publish == 'true'
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: windows-installer
+          path: build/windows/installer/*-setup.exe
+          if-no-files-found: error
+
   release:
+    needs: windows-installer
     name: Build and publish Android release
     if: >-
       github.event_name == 'workflow_dispatch' ||
@@ -287,6 +343,13 @@ jobs:
             exit 1
           fi
 
+      - name: Download Windows installer
+        if: steps.version.outputs.publish == 'true'
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: windows-installer
+          path: build/windows/installer
+
       - name: Generate release metadata
         if: steps.version.outputs.publish == 'true'
         shell: bash
@@ -298,7 +361,7 @@ jobs:
         run: |
           set -euo pipefail
           {
-            find build/app/outputs build/linux/x64/release -type f \( -name '*.apk' -o -name '*.aab' -o -name '*.AppImage' \) -print0
+            find build/app/outputs build/linux/x64/release build/windows/installer -type f \( -name '*.apk' -o -name '*.aab' -o -name '*.AppImage' -o -name '*-setup.exe' \) -print0
             find release-metadata -type f \( -name '*.json' -o -name '*.txt' \) -print0
           } | sort -z | xargs -0 sha256sum > SHA256SUMS.txt
 
@@ -339,6 +402,7 @@ jobs:
             build/app/outputs/flutter-apk/app-release.apk
             build/app/outputs/bundle/release/app-release.aab
             build/linux/x64/release/cronos-edital-v*-x86_64.AppImage
+            build/windows/installer/cronos-edital-v*-windows-x64-setup.exe
             release-metadata/flutter-dependencies.json
             release-metadata/android-release-runtime-dependencies.txt
             SHA256SUMS.txt
