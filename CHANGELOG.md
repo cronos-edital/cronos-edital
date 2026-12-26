@@ -8,6 +8,14 @@ O formato segue [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/) e o 
 
 Alterações ainda não publicadas.
 
+## [1.6.0] - 2026-12-26
+
+### Adicionado
+- Cadastro de edital: botão "Buscar na Internet" para o ícone do órgão (Wikidata, com reserva na Wikipédia) e busca do valor do cargo, sempre como sugestão editável. Adiciona a permissão INTERNET, usada só nesses botões.
+
+### Alterado
+- Pacote Dart renomeado para `cronos_edital`; removidas as referências ao nome antigo.
+
 ## [1.5.0] - 2026-12-26
 
 ### Adicionado
