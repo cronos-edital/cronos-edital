@@ -8,6 +8,17 @@ O formato segue [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/) e o 
 
 Alterações ainda não publicadas.
 
+## [1.6.1] - 2026-12-26
+
+### Corrigido
+- Cronômetro: a sessão agora é sempre gravada no disco e retomada pelo relógio real ao reabrir a tela ou o app, mesmo se o Android encerrar o app em segundo plano (PDF, vídeo, simulado).
+- Cronômetro: a contagem deixava de somar frações de segundo a cada tick.
+- Cronômetro: ao sair da tela com tempo acumulado há a opção "Manter rodando"; "Descartar" agora descarta também a sessão gravada.
+- Recuperação de sessão: "Continuar" reabre o cronômetro.
+
+### Alterado
+- Modo foco assistido (notificação com o tempo correndo) agora vem ligado por padrão.
+
 ## [1.6.0] - 2026-12-26
 
 ### Adicionado

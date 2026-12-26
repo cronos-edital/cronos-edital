@@ -7,10 +7,15 @@ class SessaoFocoHost extends StatefulWidget {
   final SessaoFocoController controller;
   final Widget child;
 
+  /// Chamado quando o usuário escolhe "Continuar" na recuperação: o app abre
+  /// a tela do cronômetro, que retoma a sessão gravada.
+  final VoidCallback? onContinuar;
+
   const SessaoFocoHost({
     super.key,
     required this.controller,
     required this.child,
+    this.onContinuar,
   });
 
   static SessaoFocoController controllerOf(BuildContext context) {
@@ -98,6 +103,8 @@ class _SessaoFocoHostState extends State<SessaoFocoHost>
 
     if (action == _RecoveryAction.finishAndSave) {
       await widget.controller.encerrarESalvar();
+    } else if (action == _RecoveryAction.continueSession) {
+      widget.onContinuar?.call();
     }
   }
 

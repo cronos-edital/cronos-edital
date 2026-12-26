@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:flutter/material.dart';
+import 'cronometro_screen.dart';
 import 'package:cronos_edital/l10n/app_localizations.dart';
 
 import 'app_theme.dart';
@@ -126,6 +127,9 @@ class _CronosEditalAppState extends State<CronosEditalApp>
           darkTheme: AppTheme.dark,
           builder: (context, child) => SessaoFocoHost(
             controller: _sessaoFocoController,
+            onContinuar: () => _navigatorKey.currentState?.push(
+              MaterialPageRoute<void>(builder: (_) => const CronometroScreen()),
+            ),
             child: child ?? const SizedBox.shrink(),
           ),
           home: usarLayoutDesktop()

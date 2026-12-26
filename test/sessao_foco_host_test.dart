@@ -91,6 +91,36 @@ void main() {
     expect(context.controller.sessaoAtual, isNotNull);
   });
 
+  testWidgets('Continuar chama onContinuar para reabrir o cronômetro', (
+    tester,
+  ) async {
+    var chamadas = 0;
+    final controller = SessaoFocoController(
+      repository: _Repository()..value = snapshot(EstadoSessaoFoco.executando),
+      historicoWriter: _Writer(),
+      notificationGateway: _Gateway(),
+      agora: () => inicio.add(const Duration(minutes: 10)),
+    );
+    await tester.pumpWidget(
+      MaterialApp(
+        home: SessaoFocoHost(
+          controller: controller,
+          onContinuar: () => chamadas++,
+          child: const Scaffold(body: Text('conteúdo')),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.text('Continuar'));
+    await tester.pumpAndSettle();
+    expect(chamadas, 1);
+    expect(controller.sessaoAtual, isNotNull);
+
+    // O tempo vem do relógio: 10 min depois do início, sem depender da tela.
+    expect(controller.duracaoEm(inicio.add(const Duration(minutes: 10))), 600);
+  });
+
   testWidgets('sessão pausada é restaurada sem iniciar contagem', (
     tester,
   ) async {

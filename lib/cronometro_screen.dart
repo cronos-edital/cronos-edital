@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'db/app_storage.dart';
 import 'db/database_helper.dart';
+import 'domain/models/sessao_foco.dart';
 import 'log_utils.dart';
 import 'widgets/sessao_foco_host.dart';
 import 'desktop/layout_desktop.dart';
@@ -26,7 +27,8 @@ class CronometroScreen extends StatefulWidget {
   State<CronometroScreen> createState() => _CronometroScreenState();
 }
 
-class _CronometroScreenState extends State<CronometroScreen> {
+class _CronometroScreenState extends State<CronometroScreen>
+    with WidgetsBindingObserver {
   // Listas de Seleção
   List<Map<String, dynamic>> _concursos = [];
   List<Map<String, dynamic>> _materias = [];
@@ -51,7 +53,10 @@ class _CronometroScreenState extends State<CronometroScreen> {
   // Modo foco assistido: espelha a sessão numa notificação Android que
   // sobrevive ao app fechado. Opcional — o cronômetro local funciona
   // independentemente dele.
-  bool _modoFocoAtivo = false;
+  // Padrão ligado: a notificação com o tempo correndo é a defesa contra o
+  // Android encerrar o app em segundo plano. A sessão é sempre gravada no disco,
+  // com ou sem a notificação.
+  bool _modoFocoAtivo = true;
 
   // Cores do Tema
   final Color bgColor = const Color(0xFF141721);
@@ -63,11 +68,13 @@ class _CronometroScreenState extends State<CronometroScreen> {
   @override
   void initState() {
     super.initState();
+    WidgetsBinding.instance.addObserver(this);
     _inicializarDados();
   }
 
   @override
   void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
     _timer?.cancel();
     super.dispose();
   }
@@ -97,6 +104,50 @@ class _CronometroScreenState extends State<CronometroScreen> {
     if (concursoEscolhido != null) {
       await _carregarMaterias(concursoEscolhido, preSelecionar: true);
     }
+    if (mounted) await _restaurarSessaoAtiva();
+  }
+
+  /// Se há uma sessão em andamento (o app foi fechado/morto pelo Android ou o
+  /// usuário saiu da tela), retoma o cronômetro do ponto em que ela está, pelo
+  /// relógio real. O tempo nunca depende de a tela ter ficado aberta.
+  Future<void> _restaurarSessaoAtiva() async {
+    final controller = SessaoFocoHost.controllerOf(context);
+    final sessao = controller.sessaoAtual;
+    if (sessao == null || sessao.estado == EstadoSessaoFoco.encerradaPendente) {
+      return;
+    }
+    if (!_concursos.any((c) => c['id'].toString() == sessao.concursoId)) return;
+    await _carregarMaterias(sessao.concursoId);
+    if (!mounted) return;
+    final segundos = controller.duracaoEm(DateTime.now());
+    final executando = sessao.estado == EstadoSessaoFoco.executando;
+    setState(() {
+      _selectedConcursoId = sessao.concursoId;
+      if (_materias.any((m) => m['id'].toString() == sessao.materiaId)) {
+        _selectedMateriaId = sessao.materiaId;
+      }
+      _selectedTopicoId = sessao.topicoId;
+      _modoFocoAtivo = sessao.modoFocoAtivo;
+      _modoAtual = ModoCronometro.livre;
+      _segundosTotaisEstudados = segundos;
+      _segundosDisplay = segundos;
+      _isPaused = !executando;
+      _horaUltimoTick = executando ? DateTime.now() : null;
+    });
+    _timer?.cancel();
+    if (executando) {
+      _timer = Timer.periodic(
+        const Duration(seconds: 1),
+        (_) => _contabilizarDecorrido(),
+      );
+    }
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        content: Text(
+          'Sessão retomada: ${_formatarTime(segundos)} de ${sessao.materiaNome}.',
+        ),
+      ),
+    );
   }
 
   Future<void> _carregarMaterias(
@@ -222,14 +273,11 @@ class _CronometroScreenState extends State<CronometroScreen> {
         _timer?.cancel();
         _timer = Timer.periodic(const Duration(seconds: 1), (_) {
           if (!_isPaused && _horaUltimoTick != null) {
-            final agora = DateTime.now();
-            final diff = agora.difference(_horaUltimoTick!).inSeconds;
-            _horaUltimoTick = agora;
-            if (diff > 0) _processarTick(diff);
+            _contabilizarDecorrido();
           }
         });
 
-        if (_modoFocoAtivo) {
+        {
           final controller = SessaoFocoHost.controllerOf(context);
           final nomeConcurso = _concursos.firstWhere(
             (c) => c['id'] == _selectedConcursoId,
@@ -249,21 +297,18 @@ class _CronometroScreenState extends State<CronometroScreen> {
                 materiaId: _selectedMateriaId!,
                 materiaNome: nomeMateria ?? '',
                 topicoId: _selectedTopicoId,
-                modoFocoAtivo: true,
+                modoFocoAtivo: _modoFocoAtivo,
               ),
             );
           }
         }
       } else {
-        if (_horaUltimoTick != null) {
-          final diff = DateTime.now().difference(_horaUltimoTick!).inSeconds;
-          if (diff > 0) _processarTick(diff);
-        }
+        _contabilizarDecorrido();
         _isPaused = true;
         _horaUltimoTick = null;
         _timer?.cancel();
 
-        if (_modoFocoAtivo) {
+        {
           final controller = SessaoFocoHost.controllerOf(context);
           if (controller.sessaoAtual != null) {
             unawaited(controller.pausar());
@@ -271,6 +316,24 @@ class _CronometroScreenState extends State<CronometroScreen> {
         }
       }
     });
+  }
+
+  /// Credita os segundos inteiros decorridos desde o último marco e avança o
+  /// marco só por eles, mantendo a fração para o próximo tick (antes cada tick
+  /// jogava fora até 1 s de tempo).
+  void _contabilizarDecorrido() {
+    final marco = _horaUltimoTick;
+    if (_isPaused || marco == null) return;
+    final diff = DateTime.now().difference(marco).inSeconds;
+    if (diff <= 0) return;
+    _horaUltimoTick = marco.add(Duration(seconds: diff));
+    _processarTick(diff);
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    // Ao voltar de outro app (PDF, vídeo, simulado) mostra o tempo na hora.
+    if (state == AppLifecycleState.resumed && mounted) _contabilizarDecorrido();
   }
 
   void _processarTick(int segundosPassados) {
@@ -301,9 +364,7 @@ class _CronometroScreenState extends State<CronometroScreen> {
   }
 
   Future<void> _pararESalvar() async {
-    final sessaoFocoController = _modoFocoAtivo
-        ? SessaoFocoHost.controllerOf(context)
-        : null;
+    final sessaoFocoController = SessaoFocoHost.controllerOf(context);
 
     if (!_isPaused) {
       _pausarOuContinuar(); // Garante que contabilizou o último segundo
@@ -338,7 +399,7 @@ class _CronometroScreenState extends State<CronometroScreen> {
     final storage = await AppStorage.getInstance();
     await storage.registrarSessaoLocal(sessao);
 
-    if (_modoFocoAtivo && sessaoFocoController != null) {
+    {
       // O histórico já foi gravado pelo fluxo local acima (ID próprio da
       // tela); aqui só limpamos o snapshot/notificação do modo foco.
       if (sessaoFocoController.sessaoAtual != null) {
@@ -728,11 +789,17 @@ class _CronometroScreenState extends State<CronometroScreen> {
       canPop: _segundosTotaisEstudados == 0,
       onPopInvokedWithResult: (didPop, result) async {
         if (didPop) return;
+        final controller = SessaoFocoHost.controllerOf(context);
         final decisao = await _confirmarSaidaComTempoNaoSalvo();
         if (decisao == 'salvar') {
           await _pararESalvar();
-        } else if (decisao == 'descartar' && context.mounted) {
+        } else if (decisao == 'manter' && context.mounted) {
+          // Sai da tela com a sessão gravada: ela segue contando pelo relógio
+          // e volta quando o cronômetro for aberto de novo.
           Navigator.pop(context);
+        } else if (decisao == 'descartar') {
+          await controller.descartar();
+          if (context.mounted) Navigator.pop(context);
         }
       },
       child: Scaffold(
@@ -938,7 +1005,7 @@ class _CronometroScreenState extends State<CronometroScreen> {
       builder: (context) => AlertDialog(
         backgroundColor: cardColor,
         title: const Text(
-          'Sair sem salvar?',
+          'Sair da tela?',
           style: TextStyle(color: Colors.white),
         ),
         content: Text(
@@ -951,6 +1018,13 @@ class _CronometroScreenState extends State<CronometroScreen> {
             child: const Text(
               'Cancelar',
               style: TextStyle(color: Colors.white54),
+            ),
+          ),
+          TextButton(
+            onPressed: () => Navigator.pop(context, 'manter'),
+            child: const Text(
+              'Manter rodando',
+              style: TextStyle(color: Color(0xFFFFD60A)),
             ),
           ),
           TextButton(
