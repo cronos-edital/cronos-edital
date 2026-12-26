@@ -30,7 +30,7 @@ Alterações ainda não publicadas.
 
 ### Removido
 
-- Anúncios, Google Mobile Ads e consentimento UMP. A monetização passa a ser exclusivamente por assinatura.
+- Anúncios, Google Mobile Ads e consentimento UMP.
 
 ## [1.0.3] - 2026-09-23
 
