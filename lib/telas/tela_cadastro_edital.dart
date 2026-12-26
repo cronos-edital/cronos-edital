@@ -545,6 +545,7 @@ class _TelaCadastroEditalState extends State<TelaCadastroEdital> {
                   children: [
                     Image.network(
                       c.url.toString(),
+                      headers: BuscaOnlineEdital.cabecalhosImagem,
                       width: 40,
                       height: 40,
                       fit: BoxFit.contain,
@@ -552,7 +553,15 @@ class _TelaCadastroEditalState extends State<TelaCadastroEdital> {
                           const Icon(Icons.broken_image, size: 40),
                     ),
                     const SizedBox(width: 12),
-                    Expanded(child: Text(c.titulo)),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(c.titulo),
+                          Text(c.fonte, style: const TextStyle(fontSize: 11)),
+                        ],
+                      ),
+                    ),
                   ],
                 ),
               ),
@@ -608,6 +617,10 @@ class _TelaCadastroEditalState extends State<TelaCadastroEdital> {
                     Text(
                       c.valor,
                       style: const TextStyle(fontWeight: FontWeight.bold),
+                    ),
+                    Text(
+                      c.oficial ? '${c.fonte} (site oficial)' : c.fonte,
+                      style: const TextStyle(fontSize: 11),
                     ),
                     Text(
                       c.contexto,
