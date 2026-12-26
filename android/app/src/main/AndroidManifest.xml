@@ -1,4 +1,7 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
+    <!-- Só para "Buscar na Internet" (ícone do órgão e valor do cargo) no cadastro de edital;
+         roda apenas quando o usuário toca no botão. -->
+    <uses-permission android:name="android.permission.INTERNET" />
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
     <!-- Integração com o AnkiDroid (DOCS/ANKIDROID.md): permissão do ContentProvider dele. -->
     <uses-permission android:name="com.ichi2.anki.permission.READ_WRITE_DATABASE" />

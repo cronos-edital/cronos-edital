@@ -54,6 +54,7 @@ dependencies:
   sqflite_common_ffi: ^2.4.3
   audioplayers: ^6.8.1
   web: ^1.1.1
+  http: ^1.7.0
 
 
 dev_dependencies:
