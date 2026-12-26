@@ -8,6 +8,12 @@ O formato segue [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/) e o 
 
 Alterações ainda não publicadas.
 
+## [1.5.0] - 2026-12-26
+
+### Adicionado
+
+- Instalador para Windows 10 e 11 (64 bits), sem exigir administrador.
+
 ## [1.4.0] - 2026-12-25
 
 ### Adicionado
