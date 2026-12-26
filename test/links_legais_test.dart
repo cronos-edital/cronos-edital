@@ -1,6 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:tracker_editais/widgets/links_legais.dart';
+import 'package:cronos_edital/widgets/links_legais.dart';
 
 void main() {
   testWidgets('abre as páginas legais no site oficial do GitHub Pages', (

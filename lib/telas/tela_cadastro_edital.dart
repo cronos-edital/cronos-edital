@@ -2,10 +2,12 @@ import '../agenda/agenda_service.dart';
 import '../agenda/evento_concurso.dart';
 import 'dart:convert';
 import 'package:file_selector/file_selector.dart';
+import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import '../db/app_storage.dart';
 import '../log_utils.dart';
+import '../servicos/busca_online_edital.dart';
 import '../servicos/prompt_extracao_edital.dart';
 import '../desktop/componentes_desktop.dart';
 import '../desktop/layout_desktop.dart';
@@ -54,6 +56,10 @@ class _TelaCadastroEditalState extends State<TelaCadastroEdital> {
   final _nomeController = TextEditingController();
   final _cargoController = TextEditingController();
   final _bancaController = TextEditingController();
+  final _salarioController = TextEditingController();
+  String? _logoBase64;
+  bool _buscando = false;
+  final _busca = BuscaOnlineEdital();
   final _jsonController = TextEditingController();
 
   List<_MateriaTemp> _materiasImportadas = [];
@@ -68,6 +74,8 @@ class _TelaCadastroEditalState extends State<TelaCadastroEdital> {
       _cargoController.text = (existente['cargo'] ?? '').toString();
       _bancaController.text =
           (existente['banca'] ?? existente['instituicao'] ?? '').toString();
+      _salarioController.text = (existente['salario'] ?? '').toString();
+      _logoBase64 = existente['logoBase64']?.toString();
       _isPreEdital = existente['preEdital'] == true;
 
       String? dataStr = existente['data_prova'] ?? existente['dataProva'];
@@ -82,6 +90,8 @@ class _TelaCadastroEditalState extends State<TelaCadastroEdital> {
     _nomeController.dispose();
     _cargoController.dispose();
     _bancaController.dispose();
+    _salarioController.dispose();
+    _busca.fechar();
     _jsonController.dispose();
     super.dispose();
   }
@@ -292,6 +302,10 @@ class _TelaCadastroEditalState extends State<TelaCadastroEdital> {
       'nome': _nomeController.text.trim(),
       'cargo': _cargoController.text.trim(),
       'banca': _bancaController.text.trim(),
+      if (_salarioController.text.trim().isNotEmpty ||
+          (emEdicao && widget.concursoExistente!.containsKey('salario')))
+        'salario': _salarioController.text.trim(),
+      if (_logoBase64 != null) 'logoBase64': _logoBase64,
       'preEdital': _isPreEdital,
       'data_prova': _isPreEdital || _dataProva == null
           ? null
@@ -438,8 +452,198 @@ class _TelaCadastroEditalState extends State<TelaCadastroEdital> {
           border: OutlineInputBorder(),
         ),
       ),
+      const SizedBox(height: 12),
+      TextFormField(
+        controller: _salarioController,
+        keyboardType: TextInputType.text,
+        decoration: InputDecoration(
+          labelText: 'Valor do cargo (remuneração)',
+          hintText: 'Ex.: R\$ 16.040,88',
+          border: const OutlineInputBorder(),
+          suffixIcon: kIsWeb
+              ? null
+              : IconButton(
+                  tooltip: 'Buscar valor na Internet',
+                  icon: const Icon(Icons.search),
+                  onPressed: _buscando ? null : _buscarSalario,
+                ),
+        ),
+      ),
+      const SizedBox(height: 12),
+      _blocoIcone(),
     ],
   );
+
+  Widget _blocoIcone() {
+    Widget previa = const Icon(Icons.account_balance, size: 28);
+    final b64 = _logoBase64;
+    if (b64 != null && b64.contains('base64,')) {
+      try {
+        previa = Image.memory(
+          base64Decode(b64.split('base64,')[1]),
+          width: 48,
+          height: 48,
+          fit: BoxFit.contain,
+        );
+      } catch (e) {
+        logErroTratado('TelaCadastroEdital._blocoIcone', e);
+      }
+    }
+    return Row(
+      children: [
+        SizedBox(width: 48, height: 48, child: Center(child: previa)),
+        const SizedBox(width: 12),
+        Expanded(
+          child: Text(
+            _logoBase64 == null ? 'Ícone do órgão' : 'Ícone do órgão definido',
+          ),
+        ),
+        if (_logoBase64 != null)
+          IconButton(
+            tooltip: 'Remover ícone',
+            icon: const Icon(Icons.close),
+            onPressed: () => setState(() => _logoBase64 = null),
+          ),
+        if (!kIsWeb)
+          OutlinedButton.icon(
+            onPressed: _buscando ? null : _buscarIcone,
+            icon: const Icon(Icons.image_search),
+            label: const Text('Buscar na Internet'),
+          ),
+      ],
+    );
+  }
+
+  void _aviso(String msg) {
+    if (!mounted) return;
+    ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(msg)));
+  }
+
+  Future<void> _buscarIcone() async {
+    final nome = _nomeController.text.trim();
+    if (nome.length < 3) {
+      _aviso('Digite o nome do órgão ou concurso para buscar o ícone.');
+      return;
+    }
+    setState(() => _buscando = true);
+    try {
+      final candidatos = await _busca.buscarLogos(nome);
+      if (!mounted) return;
+      if (candidatos.isEmpty) {
+        _aviso('Nenhum ícone encontrado para "$nome".');
+        return;
+      }
+      final escolhido = await showDialog<LogoCandidato>(
+        context: context,
+        builder: (ctx) => SimpleDialog(
+          title: const Text('Escolha o ícone'),
+          children: [
+            for (final c in candidatos)
+              SimpleDialogOption(
+                onPressed: () => Navigator.pop(ctx, c),
+                child: Row(
+                  children: [
+                    Image.network(
+                      c.url.toString(),
+                      headers: BuscaOnlineEdital.cabecalhosImagem,
+                      width: 40,
+                      height: 40,
+                      fit: BoxFit.contain,
+                      errorBuilder: (_, _, _) =>
+                          const Icon(Icons.broken_image, size: 40),
+                    ),
+                    const SizedBox(width: 12),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(c.titulo),
+                          Text(c.fonte, style: const TextStyle(fontSize: 11)),
+                        ],
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+          ],
+        ),
+      );
+      if (escolhido == null) return;
+      final dataUri = await _busca.baixarLogoComoDataUri(escolhido.url);
+      if (mounted) setState(() => _logoBase64 = dataUri);
+    } catch (e) {
+      logErroTratado('TelaCadastroEdital._buscarIcone', e);
+      _aviso('Não foi possível buscar o ícone. Verifique a conexão.');
+    } finally {
+      if (mounted) setState(() => _buscando = false);
+    }
+  }
+
+  Future<void> _buscarSalario() async {
+    final cargo = _cargoController.text.trim();
+    if (cargo.isEmpty) {
+      _aviso('Preencha o cargo para buscar o valor.');
+      return;
+    }
+    setState(() => _buscando = true);
+    try {
+      final candidatos = await _busca.buscarSalarios(
+        _nomeController.text,
+        cargo,
+      );
+      if (!mounted) return;
+      if (candidatos.isEmpty) {
+        _aviso('Nenhum valor encontrado. Digite manualmente.');
+        return;
+      }
+      final escolhido = await showDialog<SalarioCandidato>(
+        context: context,
+        builder: (ctx) => SimpleDialog(
+          title: const Text('Valores encontrados'),
+          children: [
+            const Padding(
+              padding: EdgeInsets.fromLTRB(24, 0, 24, 8),
+              child: Text(
+                'Vêm de resultados de busca e podem estar errados ou ser de outro cargo. Confira no edital.',
+                style: TextStyle(fontSize: 12),
+              ),
+            ),
+            for (final c in candidatos)
+              SimpleDialogOption(
+                onPressed: () => Navigator.pop(ctx, c),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      c.valor,
+                      style: const TextStyle(fontWeight: FontWeight.bold),
+                    ),
+                    Text(
+                      c.oficial ? '${c.fonte} (site oficial)' : c.fonte,
+                      style: const TextStyle(fontSize: 11),
+                    ),
+                    Text(
+                      c.contexto,
+                      maxLines: 3,
+                      overflow: TextOverflow.ellipsis,
+                      style: const TextStyle(fontSize: 12),
+                    ),
+                  ],
+                ),
+              ),
+          ],
+        ),
+      );
+      if (escolhido != null && mounted) {
+        setState(() => _salarioController.text = escolhido.valor);
+      }
+    } catch (e) {
+      logErroTratado('TelaCadastroEdital._buscarSalario', e);
+      _aviso('Não foi possível buscar o valor. Verifique a conexão.');
+    } finally {
+      if (mounted) setState(() => _buscando = false);
+    }
+  }
 
   Widget _camposData() => Column(
     crossAxisAlignment: CrossAxisAlignment.stretch,

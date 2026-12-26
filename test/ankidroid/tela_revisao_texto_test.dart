@@ -1,5 +1,5 @@
 import 'package:flutter_test/flutter_test.dart';
-import 'package:tracker_editais/telas/tela_revisao_ankidroid.dart';
+import 'package:cronos_edital/telas/tela_revisao_ankidroid.dart';
 
 void main() {
   test('texto do card do AnkiDroid: sem estilo, blocos viram linhas', () {

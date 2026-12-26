@@ -1,6 +1,6 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
-import 'package:tracker_editais/servicos/data_recovery_service.dart';
+import 'package:cronos_edital/servicos/data_recovery_service.dart';
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();

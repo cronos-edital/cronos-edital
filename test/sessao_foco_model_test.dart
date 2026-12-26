@@ -1,5 +1,5 @@
 import 'package:flutter_test/flutter_test.dart';
-import 'package:tracker_editais/domain/models/sessao_foco.dart';
+import 'package:cronos_edital/domain/models/sessao_foco.dart';
 
 void main() {
   final inicio = DateTime.utc(2026, 10, 13, 12);

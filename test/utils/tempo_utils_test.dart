@@ -1,5 +1,5 @@
 import 'package:flutter_test/flutter_test.dart';
-import 'package:tracker_editais/utils/tempo_utils.dart';
+import 'package:cronos_edital/utils/tempo_utils.dart';
 
 void main() {
   group('TempoUtils.formatarDuracao', () {

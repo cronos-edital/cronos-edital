@@ -1,6 +1,6 @@
 import 'package:flutter_test/flutter_test.dart';
-import 'package:tracker_editais/sync/protocol/sync_payload_validator.dart';
-import 'package:tracker_editais/sync/protocol/sync_protocol.dart';
+import 'package:cronos_edital/sync/protocol/sync_payload_validator.dart';
+import 'package:cronos_edital/sync/protocol/sync_protocol.dart';
 
 void main() {
   const validator = SyncPayloadValidator();

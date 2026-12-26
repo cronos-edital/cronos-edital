@@ -6,9 +6,9 @@ import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:sqflite_common_ffi/sqflite_ffi.dart';
-import 'package:tracker_editais/desktop/casca_desktop.dart';
-import 'package:tracker_editais/main.dart';
-import 'package:tracker_editais/telas/tela_materia.dart';
+import 'package:cronos_edital/desktop/casca_desktop.dart';
+import 'package:cronos_edital/main.dart';
+import 'package:cronos_edital/telas/tela_materia.dart';
 
 const _plataforma = TargetPlatformVariant({TargetPlatform.linux});
 

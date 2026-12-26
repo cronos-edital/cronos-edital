@@ -2,9 +2,9 @@ import 'dart:convert';
 
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:tracker_editais/domain/models/sessao_foco.dart';
-import 'package:tracker_editais/servicos/android_focus_notification_gateway.dart';
-import 'package:tracker_editais/servicos/focus_notification_gateway.dart';
+import 'package:cronos_edital/domain/models/sessao_foco.dart';
+import 'package:cronos_edital/servicos/android_focus_notification_gateway.dart';
+import 'package:cronos_edital/servicos/focus_notification_gateway.dart';
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();

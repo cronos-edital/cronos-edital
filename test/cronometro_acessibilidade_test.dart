@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 
-import 'package:tracker_editais/cronometro_flutuante.dart';
+import 'package:cronos_edital/cronometro_flutuante.dart';
 
 void main() {
   testWidgets('cronômetro flutuante se adapta e expõe o botão de salvar', (

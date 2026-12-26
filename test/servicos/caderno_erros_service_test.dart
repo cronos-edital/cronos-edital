@@ -3,11 +3,11 @@ import 'dart:convert';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:sqflite_common_ffi/sqflite_ffi.dart';
-import 'package:tracker_editais/agenda/agenda_service.dart';
-import 'package:tracker_editais/db/app_storage.dart';
-import 'package:tracker_editais/modelos/questao.dart';
-import 'package:tracker_editais/servicos/caderno_erros_service.dart';
-import 'package:tracker_editais/srs/srs_config.dart';
+import 'package:cronos_edital/agenda/agenda_service.dart';
+import 'package:cronos_edital/db/app_storage.dart';
+import 'package:cronos_edital/modelos/questao.dart';
+import 'package:cronos_edital/servicos/caderno_erros_service.dart';
+import 'package:cronos_edital/srs/srs_config.dart';
 
 Questao _q(String id, {int gabarito = 1, List<String>? alt}) => Questao(
   id: id,

@@ -4,12 +4,12 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:sqflite_common_ffi/sqflite_ffi.dart';
-import 'package:tracker_editais/agenda/agenda_service.dart';
-import 'package:tracker_editais/agenda/evento_concurso.dart';
-import 'package:tracker_editais/agenda/ics_export.dart';
-import 'package:tracker_editais/agenda/planejamento_reverso.dart';
-import 'package:tracker_editais/db/app_storage.dart';
-import 'package:tracker_editais/telas/tela_agenda.dart';
+import 'package:cronos_edital/agenda/agenda_service.dart';
+import 'package:cronos_edital/agenda/evento_concurso.dart';
+import 'package:cronos_edital/agenda/ics_export.dart';
+import 'package:cronos_edital/agenda/planejamento_reverso.dart';
+import 'package:cronos_edital/db/app_storage.dart';
+import 'package:cronos_edital/telas/tela_agenda.dart';
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();

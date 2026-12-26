@@ -1,7 +1,7 @@
 import 'package:flutter_test/flutter_test.dart';
-import 'package:tracker_editais/domain/models/materia.dart';
-import 'package:tracker_editais/domain/models/questao.dart';
-import 'package:tracker_editais/servicos/ciclo_estudos_service.dart';
+import 'package:cronos_edital/domain/models/materia.dart';
+import 'package:cronos_edital/domain/models/questao.dart';
+import 'package:cronos_edital/servicos/ciclo_estudos_service.dart';
 
 Materia _materia(String id, String nome) =>
     Materia(id: id, concursoId: 'concurso-1', nome: nome);

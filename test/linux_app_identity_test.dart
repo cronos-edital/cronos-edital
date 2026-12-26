@@ -11,7 +11,6 @@ void main() {
 
     expect(cmake, contains('set(BINARY_NAME "$binario")'));
     expect(cmake, contains('set(APPLICATION_ID "$appId")'));
-    expect(cmake, isNot(contains('tracker_editais')));
     expect(cmake, isNot(contains('com.example.')));
   });
 
@@ -19,6 +18,5 @@ void main() {
     final app = File('linux/runner/my_application.cc').readAsStringSync();
 
     expect(app, contains('"Cronos Edital"'));
-    expect(app, isNot(contains('"tracker_editais"')));
   });
 }

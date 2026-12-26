@@ -2,7 +2,7 @@ import 'dart:math';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:tracker_editais/app_theme.dart';
+import 'package:cronos_edital/app_theme.dart';
 
 double contraste(Color a, Color b) {
   final l1 = a.computeLuminance(), l2 = b.computeLuminance();

@@ -1,7 +1,7 @@
 import 'dart:async';
 
 import 'package:flutter/material.dart';
-import 'package:tracker_editais/l10n/app_localizations.dart';
+import 'package:cronos_edital/l10n/app_localizations.dart';
 
 import 'app_theme.dart';
 import 'db/app_storage.dart';

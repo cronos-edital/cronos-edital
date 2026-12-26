@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 
-import 'package:tracker_editais/main.dart';
+import 'package:cronos_edital/main.dart';
 
 void main() {
   testWidgets('a app inicializa sem quebrar', (WidgetTester tester) async {

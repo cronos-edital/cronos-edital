@@ -1,6 +1,6 @@
 import 'package:flutter/material.dart';
 import '../desktop/layout_desktop.dart';
-import 'package:tracker_editais/servicos/simulados_progresso_service.dart';
+import 'package:cronos_edital/servicos/simulados_progresso_service.dart';
 
 class TelaDashboardSimulados extends StatefulWidget {
   final Map<String, dynamic> concurso;

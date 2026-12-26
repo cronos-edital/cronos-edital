@@ -35,7 +35,7 @@ O projeto foi pensado para transformar o edital em um plano de estudo prático e
 - backup/restauração local dos dados;
 - suporte a tema claro e escuro;
 - persistência local com SQLite;
-- funcionamento 100% offline, sem conta nem servidor.
+- funciona offline, sem conta nem servidor. Única exceção: no cadastro de edital, os botões "Buscar na Internet" (ícone do órgão pela Wikipédia e valor do cargo por busca na web) só acessam a rede quando você toca neles e enviam apenas o nome do órgão/cargo.
 
 ## Cadastrar edital com ajuda de IA
 

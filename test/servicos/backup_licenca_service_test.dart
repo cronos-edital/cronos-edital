@@ -4,10 +4,10 @@ import 'dart:io';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:sqflite_common_ffi/sqflite_ffi.dart';
-import 'package:tracker_editais/db/database_helper.dart';
-import 'package:tracker_editais/modelos/questao.dart';
-import 'package:tracker_editais/servicos/backup_licenca_service.dart';
-import 'package:tracker_editais/servicos/banco_questoes_service.dart';
+import 'package:cronos_edital/db/database_helper.dart';
+import 'package:cronos_edital/modelos/questao.dart';
+import 'package:cronos_edital/servicos/backup_licenca_service.dart';
+import 'package:cronos_edital/servicos/banco_questoes_service.dart';
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();

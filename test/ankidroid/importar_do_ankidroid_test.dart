@@ -1,8 +1,8 @@
 import 'package:flutter_test/flutter_test.dart';
-import 'package:tracker_editais/anki/apkg_import.dart';
-import 'package:tracker_editais/anki/importador_anki.dart';
-import 'package:tracker_editais/ankidroid/importar_do_ankidroid.dart';
-import 'package:tracker_editais/srs/srs_config.dart';
+import 'package:cronos_edital/anki/apkg_import.dart';
+import 'package:cronos_edital/anki/importador_anki.dart';
+import 'package:cronos_edital/ankidroid/importar_do_ankidroid.dart';
+import 'package:cronos_edital/srs/srs_config.dart';
 
 // Formato devolvido por AnkiDroidBridge.readDeck (Kotlin).
 Map<Object?, Object?> _leitura({bool agendamento = true}) => {

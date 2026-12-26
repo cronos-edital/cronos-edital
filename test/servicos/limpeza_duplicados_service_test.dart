@@ -1,9 +1,9 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:sqflite_common_ffi/sqflite_ffi.dart';
-import 'package:tracker_editais/db/app_storage.dart';
-import 'package:tracker_editais/db/database_helper.dart';
-import 'package:tracker_editais/servicos/limpeza_duplicados_service.dart';
+import 'package:cronos_edital/db/app_storage.dart';
+import 'package:cronos_edital/db/database_helper.dart';
+import 'package:cronos_edital/servicos/limpeza_duplicados_service.dart';
 
 /// Issues #23 e #24.
 ///

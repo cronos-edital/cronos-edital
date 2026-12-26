@@ -1,5 +1,5 @@
 import 'package:flutter_test/flutter_test.dart';
-import 'package:tracker_editais/utils/collection_deduplicator.dart';
+import 'package:cronos_edital/utils/collection_deduplicator.dart';
 
 void main() {
   group('CollectionDeduplicator', () {

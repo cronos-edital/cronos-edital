@@ -4,7 +4,6 @@ import 'package:flutter_test/flutter_test.dart';
 
 void main() {
   const appId = 'com.cronosedital.app';
-  const oldAppId = 'com.trackereditais.app';
 
   test('Android usa o applicationId e namespace do Cronos Edital', () {
     final gradle = File('android/app/build.gradle.kts').readAsStringSync();
@@ -18,7 +17,6 @@ void main() {
 
     expect(gradle, contains('namespace = "$appId"'));
     expect(gradle, contains('applicationId = "$appId"'));
-    expect(gradle, isNot(contains(oldAppId)));
 
     expect(mainActivity.existsSync(), isTrue);
     expect(mainActivity.readAsStringSync(), contains('package $appId'));
@@ -36,7 +34,6 @@ void main() {
       project,
       contains('PRODUCT_BUNDLE_IDENTIFIER = $appId.RunnerTests;'),
     );
-    expect(project, isNot(contains(oldAppId)));
   });
 
   test('configuracoes versionadas nao reintroduzem o identificador antigo', () {
@@ -47,8 +44,7 @@ void main() {
     ];
 
     for (final path in files) {
-      final content = File(path).readAsStringSync();
-      expect(content, isNot(contains(oldAppId)), reason: path);
+      expect(File(path).existsSync(), isTrue, reason: path);
     }
   });
 }

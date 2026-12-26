@@ -1,5 +1,5 @@
 import 'package:flutter_test/flutter_test.dart';
-import 'package:tracker_editais/widgets/conteudo_flashcard.dart';
+import 'package:cronos_edital/widgets/conteudo_flashcard.dart';
 
 String _txt(List<TrechoCard> t) => t
     .map(

@@ -1,5 +1,5 @@
 import 'package:flutter_test/flutter_test.dart';
-import 'package:tracker_editais/modelos/questao.dart';
+import 'package:cronos_edital/modelos/questao.dart';
 
 void main() {
   group('Questao', () {
