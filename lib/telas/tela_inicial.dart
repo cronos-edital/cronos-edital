@@ -104,11 +104,11 @@ class _TelaInicialMobileState extends State<TelaInicialMobile> {
         WidgetsBinding.instance.addPostFrameCallback((_) {
           if (!mounted) return;
           ScaffoldMessenger.of(context).showSnackBar(
-            const SnackBar(
+            SnackBar(
               content: Text(
                 '❄️ Você ficou um dia sem estudar, mas congelamos sua sequência automaticamente!',
               ),
-              backgroundColor: Colors.blueAccent,
+              backgroundColor: context.cores.marca,
             ),
           );
         });
@@ -121,7 +121,7 @@ class _TelaInicialMobileState extends State<TelaInicialMobile> {
               content: Text(
                 '🏅 Marco de ${dados.streak!.marcoBatidoAgora} dias seguidos alcançado!',
               ),
-              backgroundColor: Colors.amber.shade800,
+              backgroundColor: context.cores.destaque,
             ),
           );
         });
@@ -208,7 +208,7 @@ class _TelaInicialMobileState extends State<TelaInicialMobile> {
           ),
           TextButton(
             onPressed: () => Navigator.pop(context, true),
-            style: TextButton.styleFrom(foregroundColor: Colors.red),
+            style: TextButton.styleFrom(foregroundColor: context.cores.erro),
             child: const Text('Excluir'),
           ),
         ],
@@ -310,12 +310,12 @@ class _TelaInicialMobileState extends State<TelaInicialMobile> {
         elevation: 0,
         centerTitle: false,
         title: RichText(
-          text: const TextSpan(
+          text: TextSpan(
             children: [
               TextSpan(
                 text: 'Cronos ',
                 style: TextStyle(
-                  color: Colors.blueAccent,
+                  color: Colors.white,
                   fontSize: 20,
                   fontWeight: FontWeight.bold,
                   fontStyle: FontStyle.italic,
@@ -324,7 +324,7 @@ class _TelaInicialMobileState extends State<TelaInicialMobile> {
               TextSpan(
                 text: 'Edital',
                 style: TextStyle(
-                  color: Colors.lightBlue,
+                  color: context.cores.destaque,
                   fontSize: 20,
                   fontWeight: FontWeight.w600,
                 ),
@@ -414,7 +414,7 @@ class _TelaInicialMobileState extends State<TelaInicialMobile> {
                 icon: const Icon(Icons.add, size: 16),
                 label: const Text('Cadastrar Novo Concurso'),
                 style: ElevatedButton.styleFrom(
-                  backgroundColor: Colors.indigo,
+                  backgroundColor: context.cores.marca,
                   foregroundColor: Colors.white,
                   shape: RoundedRectangleBorder(
                     borderRadius: BorderRadius.circular(8),
@@ -453,9 +453,9 @@ class _TelaInicialMobileState extends State<TelaInicialMobile> {
         mainAxisAlignment: MainAxisAlignment.spaceAround,
         children: [
           IconButton(
-            icon: const Icon(
+            icon: Icon(
               Icons.calendar_month_outlined,
-              color: Colors.deepOrange,
+              color: context.cores.alerta,
             ),
             tooltip: 'Agenda',
             onPressed: () => Navigator.push(
@@ -464,12 +464,12 @@ class _TelaInicialMobileState extends State<TelaInicialMobile> {
             ).then((_) => _carregarDadosLocais()),
           ),
           IconButton(
-            icon: const Icon(Icons.quiz_outlined, color: Colors.blueAccent),
+            icon: Icon(Icons.quiz_outlined, color: context.cores.marca),
             tooltip: 'Todos os simulados',
             onPressed: _abrirTodosSimulados,
           ),
           IconButton(
-            icon: const Icon(Icons.school_outlined, color: Colors.indigo),
+            icon: Icon(Icons.school_outlined, color: context.cores.marca),
             tooltip: 'Matérias',
             onPressed: () => Navigator.push(
               context,
@@ -513,15 +513,15 @@ class _TelaInicialMobileState extends State<TelaInicialMobile> {
         Container(
           padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
           decoration: BoxDecoration(
-            color: Colors.blue.withValues(alpha: 0.1),
+            color: context.cores.marca.withValues(alpha: 0.1),
             borderRadius: BorderRadius.circular(16),
           ),
-          child: const Text(
+          child: Text(
             'MURAL DE CONCURSOS',
             style: TextStyle(
               fontSize: 10,
               fontWeight: FontWeight.bold,
-              color: Colors.blueAccent,
+              color: context.cores.marca,
             ),
           ),
         ),
@@ -606,19 +606,23 @@ class _TelaInicialMobileState extends State<TelaInicialMobile> {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              const Row(
+              Row(
                 children: [
                   Text(
                     'CONCURSOS EM FOCO TOTAL',
                     style: TextStyle(
                       fontSize: 10,
                       fontWeight: FontWeight.bold,
-                      color: Colors.blueAccent,
+                      color: context.cores.marca,
                       letterSpacing: 0.5,
                     ),
                   ),
                   SizedBox(width: 4),
-                  Icon(Icons.track_changes, size: 12, color: Colors.redAccent),
+                  Icon(
+                    Icons.track_changes,
+                    size: 12,
+                    color: context.cores.erro,
+                  ),
                 ],
               ),
               const SizedBox(height: 4),

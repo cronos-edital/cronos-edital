@@ -60,7 +60,7 @@ class MateriaCard extends StatelessWidget {
                             child: Icon(
                               Icons.link,
                               size: 13,
-                              color: Colors.blueAccent.withValues(alpha: 0.7),
+                              color: context.cores.marca.withValues(alpha: 0.7),
                             ),
                           ),
                         ],
@@ -112,7 +112,7 @@ class MateriaCard extends StatelessWidget {
                     child: LinearProgressIndicator(
                       value: materia.progressoTopicos,
                       backgroundColor: Theme.of(context).dividerColor,
-                      color: Colors.blue,
+                      color: context.cores.marca,
                       minHeight: 4,
                       borderRadius: BorderRadius.circular(2),
                     ),

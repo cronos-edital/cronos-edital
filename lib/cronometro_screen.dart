@@ -450,7 +450,7 @@ class _CronometroScreenState extends State<CronometroScreen> {
               Icons.local_fire_department,
               !isLivre,
               () => _mudarModo(ModoCronometro.pomodoroFoco),
-              iconColor: Colors.redAccent,
+              iconColor: context.cores.erro,
             ),
           ),
         ],
@@ -584,7 +584,7 @@ class _CronometroScreenState extends State<CronometroScreen> {
             Icons.my_location,
             _modoAtual == ModoCronometro.pomodoroFoco,
             () => _mudarModo(ModoCronometro.pomodoroFoco),
-            color: Colors.redAccent,
+            color: context.cores.erro,
           ),
           const SizedBox(width: 8),
           _buildPomodoroCard(
@@ -593,7 +593,7 @@ class _CronometroScreenState extends State<CronometroScreen> {
             Icons.coffee,
             _modoAtual == ModoCronometro.pomodoroPausa,
             () => _mudarModo(ModoCronometro.pomodoroPausa),
-            color: Colors.blueAccent,
+            color: context.cores.marca,
           ),
           const SizedBox(width: 8),
           _buildPomodoroCard(
@@ -956,9 +956,9 @@ class _CronometroScreenState extends State<CronometroScreen> {
           ),
           TextButton(
             onPressed: () => Navigator.pop(context, 'descartar'),
-            child: const Text(
+            child: Text(
               'Descartar',
-              style: TextStyle(color: Colors.redAccent),
+              style: TextStyle(color: context.cores.erro),
             ),
           ),
           ElevatedButton(

@@ -1,3 +1,4 @@
+import '../../app_theme.dart';
 import 'package:flutter/material.dart';
 
 class StreakHeatmapSheet extends StatelessWidget {
@@ -111,10 +112,10 @@ class StreakHeatmapSheet extends StatelessWidget {
                                     ? Colors.white.withValues(alpha: 0.045)
                                     : Colors.black.withValues(alpha: 0.045))
                               : ratio >= 0.72
-                              ? Colors.deepOrange.shade700
+                              ? context.cores.alerta
                               : ratio >= 0.4
-                              ? Colors.deepOrange.shade400
-                              : Colors.deepOrange.shade100;
+                              ? context.cores.alerta.withValues(alpha: 0.6)
+                              : context.cores.alerta.withValues(alpha: 0.15);
                           return Padding(
                             padding: const EdgeInsets.only(bottom: 3),
                             child: Container(

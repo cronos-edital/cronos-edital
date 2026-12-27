@@ -372,7 +372,7 @@ class _TelaCronogramaState extends State<TelaCronograma> {
                   Container(
                     width: double.infinity,
                     padding: const EdgeInsets.all(12),
-                    color: Colors.blueAccent.withValues(alpha: 0.06),
+                    color: context.cores.marca.withValues(alpha: 0.06),
                     child: Text(
                       'Distribuição baseada em progresso e desempenho em questões — total de ${totalHorasSemana.toStringAsFixed(1)}h/semana. Toque em ⚙️ pra ajustar as horas por dia.',
                       style: const TextStyle(fontSize: 11, color: Colors.grey),
@@ -418,13 +418,13 @@ class _TelaCronogramaState extends State<TelaCronograma> {
           margin: const EdgeInsets.only(bottom: 10),
           child: ListTile(
             leading: CircleAvatar(
-              backgroundColor: Colors.blueAccent.withValues(alpha: 0.12),
+              backgroundColor: context.cores.marca.withValues(alpha: 0.12),
               child: Text(
                 '${a.horas.toStringAsFixed(a.horas.truncateToDouble() == a.horas ? 0 : 1)}h',
-                style: const TextStyle(
+                style: TextStyle(
                   fontSize: 11,
                   fontWeight: FontWeight.bold,
-                  color: Colors.blueAccent,
+                  color: context.cores.marca,
                 ),
               ),
             ),

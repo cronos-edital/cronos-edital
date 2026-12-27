@@ -1,3 +1,4 @@
+import '../../app_theme.dart';
 import 'package:flutter/material.dart';
 
 import '../../servicos/indicador_produtividade_service.dart';
@@ -30,11 +31,11 @@ class IndicadorProdutividadeCard extends StatelessWidget {
               width: 44,
               height: 44,
               decoration: BoxDecoration(
-                color: Colors.indigo.withValues(alpha: 0.12),
+                color: context.cores.marca.withValues(alpha: 0.12),
                 borderRadius: BorderRadius.circular(10),
               ),
               alignment: Alignment.center,
-              child: const Icon(Icons.insights_outlined, color: Colors.indigo),
+              child: Icon(Icons.insights_outlined, color: context.cores.marca),
             ),
             const SizedBox(width: 14),
             Expanded(

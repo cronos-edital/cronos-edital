@@ -38,7 +38,7 @@ extension _EventosDesktop on _TelaEventosConcursoState {
                         '${_br(e.data)}${e.hora == null ? '' : ' ${e.hora}'}',
                         style: TextStyle(
                           color: !e.concluido && e.data.isBefore(hoje)
-                              ? Colors.redAccent
+                              ? context.cores.erro
                               : null,
                         ),
                       ),

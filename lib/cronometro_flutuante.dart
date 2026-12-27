@@ -243,7 +243,7 @@ class CronometroFlutuante {
           ),
           TextButton(
             onPressed: () => Navigator.pop(ctx, true),
-            style: TextButton.styleFrom(foregroundColor: Colors.redAccent),
+            style: TextButton.styleFrom(foregroundColor: context.cores.erro),
             child: const Text('Descartar'),
           ),
         ],
@@ -494,7 +494,7 @@ class _CronometroWidgetUIState extends State<CronometroFlutuanteWidget> {
                           Icons.local_fire_department,
                           !isLivre,
                           () => widget.onMudarModo(ModoCronometro.pomodoroFoco),
-                          iconColor: Colors.redAccent,
+                          iconColor: context.cores.erro,
                         ),
                       ),
                     ],
@@ -544,7 +544,7 @@ class _CronometroWidgetUIState extends State<CronometroFlutuanteWidget> {
                                 () => widget.onMudarModo(
                                   ModoCronometro.pomodoroFoco,
                                 ),
-                                color: Colors.redAccent,
+                                color: context.cores.erro,
                               ),
                               const SizedBox(width: 8),
                               _buildPomodoroCard(
@@ -555,7 +555,7 @@ class _CronometroWidgetUIState extends State<CronometroFlutuanteWidget> {
                                 () => widget.onMudarModo(
                                   ModoCronometro.pomodoroPausa,
                                 ),
-                                color: Colors.blueAccent,
+                                color: context.cores.marca,
                               ),
                               const SizedBox(width: 8),
                               _buildPomodoroCard(

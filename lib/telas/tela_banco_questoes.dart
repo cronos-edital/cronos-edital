@@ -1,3 +1,4 @@
+import '../app_theme.dart';
 import 'dart:io';
 
 import 'package:file_selector/file_selector.dart';
@@ -482,7 +483,7 @@ class _CartaoQuestao extends StatelessWidget {
                         Icon(
                           correta ? Icons.check_circle : Icons.circle_outlined,
                           size: 18,
-                          color: correta ? Colors.green : null,
+                          color: correta ? context.cores.sucesso : null,
                         ),
                         const SizedBox(width: 6),
                         Expanded(child: Text(e.value)),

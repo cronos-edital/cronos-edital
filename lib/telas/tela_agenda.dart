@@ -1,3 +1,4 @@
+import '../app_theme.dart';
 import 'package:flutter/material.dart';
 
 import '../agenda/agenda_service.dart';
@@ -371,7 +372,7 @@ class _TelaAgendaState extends State<TelaAgenda> {
   }
 
   Widget _tile(AgendaItem item) {
-    final (icone, cor) = estiloItemAgenda(item.tipo);
+    final (icone, cor) = estiloItemAgenda(context, item.tipo);
     return ListTile(
       dense: true,
       leading: CircleAvatar(
@@ -383,7 +384,7 @@ class _TelaAgendaState extends State<TelaAgenda> {
         item.hora == null ? item.titulo : '${item.hora} · ${item.titulo}',
         style: TextStyle(
           decoration: item.concluido ? TextDecoration.lineThrough : null,
-          color: item.atrasado ? Colors.redAccent : null,
+          color: item.atrasado ? context.cores.erro : null,
         ),
       ),
       subtitle: item.subtitulo == null || item.subtitulo!.isEmpty
@@ -395,22 +396,22 @@ class _TelaAgendaState extends State<TelaAgenda> {
   }
 }
 
-(IconData, Color) estiloItemAgenda(TipoItemAgenda tipo) {
+(IconData, Color) estiloItemAgenda(BuildContext context, TipoItemAgenda tipo) {
   switch (tipo) {
     case TipoItemAgenda.prova:
-      return (Icons.flag, Colors.red);
+      return (Icons.flag, context.cores.erro);
     case TipoItemAgenda.evento:
-      return (Icons.event_note, Colors.deepOrange);
+      return (Icons.event_note, context.cores.alerta);
     case TipoItemAgenda.revisao:
-      return (Icons.refresh, Colors.indigo);
+      return (Icons.refresh, context.cores.marca);
     case TipoItemAgenda.flashcards:
       return (Icons.style, Colors.teal);
     case TipoItemAgenda.estudo:
-      return (Icons.timer_outlined, Colors.green);
+      return (Icons.timer_outlined, context.cores.sucesso);
     case TipoItemAgenda.cadernoErros:
       return (Icons.error_outline, Colors.purple);
     case TipoItemAgenda.meta:
-      return (Icons.emoji_events_outlined, Colors.amber);
+      return (Icons.emoji_events_outlined, context.cores.destaque);
   }
 }
 
@@ -508,7 +509,7 @@ class _GradeMes extends StatelessWidget {
                               height: 5,
                               margin: const EdgeInsets.symmetric(horizontal: 1),
                               decoration: BoxDecoration(
-                                color: estiloItemAgenda(t).$2,
+                                color: estiloItemAgenda(context, t).$2,
                                 shape: BoxShape.circle,
                               ),
                             ),

@@ -1,3 +1,4 @@
+import '../../app_theme.dart';
 import 'package:flutter/material.dart';
 import '../../servicos/ranking_materias_service.dart';
 import '../../utils/tempo_utils.dart';
@@ -27,9 +28,13 @@ class RankingMateriasCard extends StatelessWidget {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            const Row(
+            Row(
               children: [
-                Icon(Icons.emoji_events_outlined, size: 16, color: Colors.amber),
+                Icon(
+                  Icons.emoji_events_outlined,
+                  size: 16,
+                  color: context.cores.destaque,
+                ),
                 SizedBox(width: 6),
                 Text(
                   'MATÉRIAS MAIS ESTUDADAS',
@@ -45,18 +50,27 @@ class RankingMateriasCard extends StatelessWidget {
             const SizedBox(height: 14),
             ...List.generate(ranking.length, (index) {
               final item = ranking[index];
-              final proporcao = maiorTempo > 0 ? item.segundos / maiorTempo : 0.0;
-              final medalha = index < medalhas.length ? medalhas[index] : '${index + 1}º';
+              final proporcao = maiorTempo > 0
+                  ? item.segundos / maiorTempo
+                  : 0.0;
+              final medalha = index < medalhas.length
+                  ? medalhas[index]
+                  : '${index + 1}º';
 
               return Padding(
-                padding: EdgeInsets.only(bottom: index == ranking.length - 1 ? 0 : 12),
+                padding: EdgeInsets.only(
+                  bottom: index == ranking.length - 1 ? 0 : 12,
+                ),
                 child: Row(
                   children: [
                     SizedBox(
                       width: 28,
                       child: Text(
                         medalha,
-                        style: const TextStyle(fontSize: 13, fontWeight: FontWeight.bold),
+                        style: const TextStyle(
+                          fontSize: 13,
+                          fontWeight: FontWeight.bold,
+                        ),
                       ),
                     ),
                     Expanded(
@@ -70,7 +84,10 @@ class RankingMateriasCard extends StatelessWidget {
                                 child: Text(
                                   item.nome,
                                   overflow: TextOverflow.ellipsis,
-                                  style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w600),
+                                  style: const TextStyle(
+                                    fontSize: 12,
+                                    fontWeight: FontWeight.w600,
+                                  ),
                                 ),
                               ),
                               const SizedBox(width: 8),
@@ -79,10 +96,10 @@ class RankingMateriasCard extends StatelessWidget {
                                   item.segundos,
                                   valorZero: '0h',
                                 ),
-                                style: const TextStyle(
+                                style: TextStyle(
                                   fontSize: 11,
                                   fontWeight: FontWeight.bold,
-                                  color: Colors.blueAccent,
+                                  color: context.cores.marca,
                                 ),
                               ),
                             ],
@@ -94,13 +111,16 @@ class RankingMateriasCard extends StatelessWidget {
                               value: proporcao,
                               minHeight: 5,
                               backgroundColor: Theme.of(context).dividerColor,
-                              color: Colors.amber,
+                              color: context.cores.destaque,
                             ),
                           ),
                           const SizedBox(height: 2),
                           Text(
                             item.concursoNome,
-                            style: const TextStyle(fontSize: 9, color: Colors.grey),
+                            style: const TextStyle(
+                              fontSize: 9,
+                              color: Colors.grey,
+                            ),
                           ),
                         ],
                       ),

@@ -535,7 +535,7 @@ class _TelaFlashcardsMobileState extends State<TelaFlashcardsMobile> {
     ScaffoldMessenger.of(context).showSnackBar(
       SnackBar(
         content: Text(msg),
-        backgroundColor: Colors.red,
+        backgroundColor: context.cores.erro,
         duration: const Duration(seconds: 8),
       ),
     );
@@ -1084,13 +1084,13 @@ class _TelaFlashcardsMobileState extends State<TelaFlashcardsMobile> {
         _cartaoEstatistica(
           'Total de cards',
           '${s.totalCards}',
-          Colors.blue,
+          context.cores.marca,
           Icons.style_outlined,
         ),
         _cartaoEstatistica(
           'Para revisar',
           '${s.due}',
-          Colors.red,
+          context.cores.erro,
           Icons.schedule,
         ),
         _cartaoEstatistica(
@@ -1102,7 +1102,7 @@ class _TelaFlashcardsMobileState extends State<TelaFlashcardsMobile> {
         _cartaoEstatistica(
           'Sequência',
           '${s.streak} dia(s)',
-          Colors.orange,
+          context.cores.alerta,
           Icons.local_fire_department_outlined,
         ),
       ],

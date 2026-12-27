@@ -1,3 +1,4 @@
+import '../../app_theme.dart';
 import 'package:flutter/material.dart';
 import '../../servicos/streak_service.dart';
 
@@ -19,7 +20,7 @@ class StreakCard extends StatelessWidget {
     if (info == null) return const SizedBox.shrink();
 
     final onSurface = Theme.of(context).colorScheme.onSurface;
-    final corFogo = info.diasSeguidos > 0 ? Colors.deepOrange : Colors.grey;
+    final corFogo = info.diasSeguidos > 0 ? context.cores.alerta : Colors.grey;
     final noRecorde =
         info.diasSeguidos > 0 && info.diasSeguidos >= info.recorde;
 
@@ -33,8 +34,8 @@ class StreakCard extends StatelessWidget {
           gradient: info.diasSeguidos > 0
               ? LinearGradient(
                   colors: [
-                    Colors.deepOrange.withValues(alpha: 0.12),
-                    Colors.orange.withValues(alpha: 0.04),
+                    context.cores.alerta.withValues(alpha: 0.12),
+                    context.cores.alerta.withValues(alpha: 0.04),
                   ],
                 )
               : null,
@@ -42,7 +43,7 @@ class StreakCard extends StatelessWidget {
           borderRadius: BorderRadius.circular(12),
           border: Border.all(
             color: info.diasSeguidos > 0
-                ? Colors.deepOrange.withValues(alpha: 0.25)
+                ? context.cores.alerta.withValues(alpha: 0.25)
                 : Theme.of(context).dividerColor,
           ),
         ),
@@ -90,14 +91,18 @@ class StreakCard extends StatelessWidget {
                     const SizedBox(height: 4),
                     Row(
                       children: [
-                        const Icon(Icons.star, size: 13, color: Colors.amber),
+                        Icon(
+                          Icons.star,
+                          size: 13,
+                          color: context.cores.destaque,
+                        ),
                         const SizedBox(width: 3),
                         Text(
                           '$xpTotal XP',
-                          style: const TextStyle(
+                          style: TextStyle(
                             fontSize: 11,
                             fontWeight: FontWeight.bold,
-                            color: Colors.amber,
+                            color: context.cores.destaque,
                           ),
                         ),
                       ],
@@ -115,18 +120,14 @@ class StreakCard extends StatelessWidget {
                   child: Column(
                     mainAxisSize: MainAxisSize.min,
                     children: [
-                      const Icon(
-                        Icons.ac_unit,
-                        size: 18,
-                        color: Colors.lightBlue,
-                      ),
+                      Icon(Icons.ac_unit, size: 18, color: context.cores.marca),
                       const SizedBox(height: 2),
                       Text(
                         '${info.congelamentosDisponiveis}',
-                        style: const TextStyle(
+                        style: TextStyle(
                           fontSize: 12,
                           fontWeight: FontWeight.bold,
-                          color: Colors.lightBlue,
+                          color: context.cores.marca,
                         ),
                       ),
                     ],
