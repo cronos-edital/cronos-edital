@@ -87,8 +87,8 @@ class ConcursoCard extends StatelessWidget {
             decoration: BoxDecoration(
               gradient: LinearGradient(
                 colors: tema.brightness == Brightness.dark
-                    ? [AppBrand.graphiteDark, const Color(0xFF1F2937)]
-                    : [const Color(0xFFEFF4FF), Colors.white],
+                    ? [AppBrand.nightCard, AppBrand.headerDark]
+                    : [const Color(0xFFEEF0FF), Colors.white],
                 begin: Alignment.topLeft,
                 end: Alignment.bottomRight,
               ),

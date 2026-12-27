@@ -4,7 +4,7 @@ import 'package:flutter/rendering.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:cronos_edital/app_theme.dart';
 
-import 'tema_grafite_test.dart' show contraste;
+import 'tema_indigo_ambar_test.dart' show contraste;
 
 Color sobre(Color cor, Color fundo) => Color.alphaBlend(cor, fundo);
 

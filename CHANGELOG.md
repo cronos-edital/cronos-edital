@@ -8,6 +8,9 @@ O formato segue [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/) e o 
 
 Alterações ainda não publicadas.
 
+### Alterado
+- Paleta "Índigo e Âmbar": cabeçalho e progresso em índigo, âmbar como destaque da ação principal, nos temas claro e escuro. Substitui a paleta Grafite da 1.7.1.
+
 ## [1.7.1] - 2026-12-27
 
 ### Alterado
