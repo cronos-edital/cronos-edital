@@ -1,5 +1,7 @@
 import '../app_theme.dart';
 import 'package:flutter/material.dart';
+import 'package:shared_preferences/shared_preferences.dart';
+import '../widgets/tela_inicial/cartao_hoje.dart';
 
 import '../db/app_storage.dart';
 import '../domain/models/concurso_resumo.dart';
@@ -43,6 +45,7 @@ class TelaInicialMobile extends StatefulWidget {
 
 class _TelaInicialMobileState extends State<TelaInicialMobile> {
   bool _carregando = true;
+  bool _desempenhoAberto = false;
   List<ConcursoResumo> _concursos = [];
   int _totalConcursos = 0;
   int _totalSegundosGerais = 0;
@@ -63,12 +66,28 @@ class _TelaInicialMobileState extends State<TelaInicialMobile> {
     super.initState();
     widget.recarregar?.addListener(_carregarDadosLocais);
     _carregarDadosLocais();
+    _lerDesempenhoAberto();
   }
 
   @override
   void dispose() {
     widget.recarregar?.removeListener(_carregarDadosLocais);
     super.dispose();
+  }
+
+  static const _chaveDesempenho = 'inicio_desempenho_aberto';
+
+  Future<void> _lerDesempenhoAberto() async {
+    final prefs = await SharedPreferences.getInstance();
+    final aberto = prefs.getBool(_chaveDesempenho) ?? false;
+    if (!mounted || aberto == _desempenhoAberto) return;
+    setState(() => _desempenhoAberto = aberto);
+  }
+
+  Future<void> _salvarDesempenhoAberto(bool aberto) async {
+    _desempenhoAberto = aberto;
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setBool(_chaveDesempenho, aberto);
   }
 
   Future<void> _carregarDadosLocais() async {
@@ -306,66 +325,20 @@ class _TelaInicialMobileState extends State<TelaInicialMobile> {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            _cabecalhoMural(onSurface),
-            const SizedBox(height: 24),
-            StreakCard(
+            CartaoHoje(
               streak: _streak,
-              onTap: _abrirMiniCalendarioStreak,
-              xpTotal: _xpTotal,
+              sugestao: _sugestao,
+              onEstudar: (materiaId) =>
+                  _abrirCronometro(context, materiaIdInicial: materiaId),
+              onAbrirStreak: _abrirMiniCalendarioStreak,
             ),
             MetasCard(versao: _versaoDados),
-            SugestaoCard(
-              sugestao: _sugestao,
-              onConfigurar: _abrirConfiguracaoPeriodoSugestao,
-              onEstudar: (materiaId) =>
-                  _abrirCronometro(context, materiaIdInicial: materiaId),
-            ),
-            DestaquesCard(destaques: _destaques),
-            CicloEstudosCard(
-              blocos: _cicloEstudos,
-              minutosDisponiveisPorDia: _minutosCicloEstudos,
-              onEstudar: (materiaId) =>
-                  _abrirCronometro(context, materiaIdInicial: materiaId),
-              onAjustarMinutos: (minutos) async {
-                await TelaInicialController.atualizarMinutosCicloEstudos(
-                  minutos,
-                );
-                await _carregarDadosLocais();
-              },
-            ),
-            RankingMateriasCard(ranking: _rankingMaterias),
-            _atalhoTodosSimulados(),
-            EstatisticasGeraisCard(
-              totalSegundos: _totalSegundosGerais,
-              totalQuestoes: _totalQuestoesGerais,
-              totalAcertos: _totalAcertosGerais,
-              totalConcursos: _totalConcursos,
-            ),
-            IndicadorProdutividadeCard(indicador: _indicadorProdutividade),
-            const SizedBox(height: 32),
             _cabecalhoConcursos(tema, onSurface),
             const SizedBox(height: 12),
-            SizedBox(
-              width: double.infinity,
-              child: ElevatedButton.icon(
-                onPressed: _carregando
-                    ? null
-                    : () => _abrirCadastroEdital(context),
-                icon: const Icon(Icons.add, size: 16),
-                label: const Text('Cadastrar Novo Concurso'),
-                style: ElevatedButton.styleFrom(
-                  backgroundColor: context.cores.marca,
-                  foregroundColor: Colors.white,
-                  shape: RoundedRectangleBorder(
-                    borderRadius: BorderRadius.circular(8),
-                  ),
-                  padding: const EdgeInsets.symmetric(vertical: 12),
-                ),
-              ),
-            ),
-            const SizedBox(height: 24),
             _listaConcursos(),
             _novoConcursoCard(tema, onSurface),
+            _atalhoTodosSimulados(),
+            _secaoDesempenho(),
             const SizedBox(height: 32),
           ],
         ),
@@ -373,54 +346,44 @@ class _TelaInicialMobileState extends State<TelaInicialMobile> {
     );
   }
 
-  Widget _cabecalhoMural(Color onSurface) {
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Container(
-          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
-          decoration: BoxDecoration(
-            color: context.cores.marca.withValues(alpha: 0.1),
-            borderRadius: BorderRadius.circular(16),
-          ),
-          child: Text(
-            'MURAL DE CONCURSOS',
-            style: TextStyle(
-              fontSize: 10,
-              fontWeight: FontWeight.bold,
-              color: context.cores.marca,
-            ),
-          ),
+  Widget _secaoDesempenho() {
+    return Theme(
+      data: Theme.of(context).copyWith(dividerColor: Colors.transparent),
+      child: ExpansionTile(
+        key: ValueKey('desempenho-$_desempenhoAberto'),
+        initiallyExpanded: _desempenhoAberto,
+        onExpansionChanged: _salvarDesempenhoAberto,
+        tilePadding: EdgeInsets.zero,
+        title: const Text(
+          'Desempenho',
+          style: TextStyle(fontWeight: FontWeight.bold, fontSize: 16),
         ),
-        const SizedBox(height: 12),
-        RichText(
-          text: TextSpan(
-            children: [
-              TextSpan(
-                text: 'Meus ',
-                style: TextStyle(
-                  color: onSurface,
-                  fontSize: 32,
-                  fontWeight: FontWeight.bold,
-                ),
-              ),
-              const TextSpan(
-                text: 'Concursos',
-                style: TextStyle(
-                  color: Colors.deepPurpleAccent,
-                  fontSize: 32,
-                  fontWeight: FontWeight.bold,
-                ),
-              ),
-            ],
+        subtitle: const Text(
+          'Ciclo, ranking, destaques e estatísticas',
+          style: TextStyle(fontSize: 11),
+        ),
+        children: [
+          DestaquesCard(destaques: _destaques),
+          CicloEstudosCard(
+            blocos: _cicloEstudos,
+            minutosDisponiveisPorDia: _minutosCicloEstudos,
+            onEstudar: (materiaId) =>
+                _abrirCronometro(context, materiaIdInicial: materiaId),
+            onAjustarMinutos: (minutos) async {
+              await TelaInicialController.atualizarMinutosCicloEstudos(minutos);
+              await _carregarDadosLocais();
+            },
           ),
-        ),
-        const SizedBox(height: 8),
-        const Text(
-          'Cada concurso é uma batalha. Guarde cada reprovação, cada aprovação: essa é a história da sua jornada.',
-          style: TextStyle(color: Colors.grey, fontSize: 13, height: 1.4),
-        ),
-      ],
+          RankingMateriasCard(ranking: _rankingMaterias),
+          EstatisticasGeraisCard(
+            totalSegundos: _totalSegundosGerais,
+            totalQuestoes: _totalQuestoesGerais,
+            totalAcertos: _totalAcertosGerais,
+            totalConcursos: _totalConcursos,
+          ),
+          IndicadorProdutividadeCard(indicador: _indicadorProdutividade),
+        ],
+      ),
     );
   }
 
@@ -433,13 +396,15 @@ class _TelaInicialMobileState extends State<TelaInicialMobile> {
         margin: const EdgeInsets.only(bottom: 16),
         padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
         decoration: BoxDecoration(
-          color: Colors.purple.withValues(alpha: 0.08),
+          color: context.cores.marca.withValues(alpha: 0.08),
           borderRadius: BorderRadius.circular(12),
-          border: Border.all(color: Colors.purple.withValues(alpha: 0.25)),
+          border: Border.all(
+            color: context.cores.marca.withValues(alpha: 0.25),
+          ),
         ),
-        child: const Row(
+        child: Row(
           children: [
-            Icon(Icons.quiz_outlined, color: Colors.purple, size: 22),
+            Icon(Icons.quiz_outlined, color: context.cores.marca, size: 22),
             SizedBox(width: 12),
             Expanded(
               child: Column(
@@ -532,12 +497,7 @@ class _TelaInicialMobileState extends State<TelaInicialMobile> {
 
   Widget _listaConcursos() {
     if (_carregando) {
-      return const Center(
-        child: Padding(
-          padding: EdgeInsets.all(32),
-          child: CircularProgressIndicator(),
-        ),
-      );
+      return const _EsqueletoConcursos();
     }
 
     if (_concursos.isEmpty) {
@@ -600,6 +560,32 @@ class _TelaInicialMobileState extends State<TelaInicialMobile> {
             ),
           ],
         ),
+      ),
+    );
+  }
+}
+
+/// Placeholder de carregamento da lista de concursos (no lugar do spinner).
+class _EsqueletoConcursos extends StatelessWidget {
+  const _EsqueletoConcursos();
+
+  @override
+  Widget build(BuildContext context) {
+    final cor = Theme.of(context).dividerColor.withValues(alpha: 0.5);
+    return Semantics(
+      label: 'Carregando concursos',
+      child: Column(
+        children: [
+          for (var i = 0; i < 2; i++)
+            Container(
+              height: 96,
+              margin: const EdgeInsets.only(bottom: 12),
+              decoration: BoxDecoration(
+                color: cor,
+                borderRadius: BorderRadius.circular(16),
+              ),
+            ),
+        ],
       ),
     );
   }

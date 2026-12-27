@@ -74,7 +74,8 @@ void main() {
     () {
       final proibidas = RegExp(
         r'Colors\.(blue|blueAccent|indigo|lightBlue|lightBlueAccent|green|'
-        r'greenAccent|red|redAccent|orange|orangeAccent|deepOrange|amber)\b',
+        r'greenAccent|red|redAccent|orange|orangeAccent|deepOrange|amber|purple|'
+        r'deepPurple|deepPurpleAccent|teal|blueGrey)\b',
       );
       final achados = <String>[];
       for (final f in Directory('lib').listSync(recursive: true)) {

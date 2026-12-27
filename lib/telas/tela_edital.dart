@@ -526,7 +526,7 @@ class _TelaEditalState extends State<TelaEdital> {
                   subtitulo: '',
                   titulo: 'QUESTÕES RESOLVIDAS',
                   icone: Icons.checklist,
-                  corIcone: Colors.deepPurpleAccent,
+                  corIcone: context.cores.marca,
                 ),
               ),
             ],

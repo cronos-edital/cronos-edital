@@ -35,6 +35,8 @@ class CronosCores extends ThemeExtension<CronosCores> {
     required this.sucesso,
     required this.alerta,
     required this.erro,
+    required this.flashcard,
+    required this.caderno,
   });
 
   final Color superficie;
@@ -46,6 +48,10 @@ class CronosCores extends ThemeExtension<CronosCores> {
   final Color alerta;
   final Color erro;
 
+  /// Categorias de conteudo na agenda (nao entram na regra 60/30/10).
+  final Color flashcard;
+  final Color caderno;
+
   static const claro = CronosCores(
     superficie: AppBrand.mist,
     marca: AppBrand.deep,
@@ -55,6 +61,8 @@ class CronosCores extends ThemeExtension<CronosCores> {
     sucesso: AppBrand.emerald,
     alerta: Color(0xFFB45309),
     erro: Color(0xFFB91C1C),
+    flashcard: Color(0xFF0F766E),
+    caderno: Color(0xFF7E22CE),
   );
 
   static const escuro = CronosCores(
@@ -66,6 +74,8 @@ class CronosCores extends ThemeExtension<CronosCores> {
     sucesso: Color(0xFF34D399),
     alerta: Color(0xFFFBBF24),
     erro: Color(0xFFF87171),
+    flashcard: Color(0xFF2DD4BF),
+    caderno: Color(0xFFC084FC),
   );
 
   @override
@@ -78,6 +88,8 @@ class CronosCores extends ThemeExtension<CronosCores> {
     Color? sucesso,
     Color? alerta,
     Color? erro,
+    Color? flashcard,
+    Color? caderno,
   }) => CronosCores(
     superficie: superficie ?? this.superficie,
     marca: marca ?? this.marca,
@@ -87,6 +99,8 @@ class CronosCores extends ThemeExtension<CronosCores> {
     sucesso: sucesso ?? this.sucesso,
     alerta: alerta ?? this.alerta,
     erro: erro ?? this.erro,
+    flashcard: flashcard ?? this.flashcard,
+    caderno: caderno ?? this.caderno,
   );
 
   @override
@@ -101,6 +115,8 @@ class CronosCores extends ThemeExtension<CronosCores> {
       sucesso: Color.lerp(sucesso, other.sucesso, t)!,
       alerta: Color.lerp(alerta, other.alerta, t)!,
       erro: Color.lerp(erro, other.erro, t)!,
+      flashcard: Color.lerp(flashcard, other.flashcard, t)!,
+      caderno: Color.lerp(caderno, other.caderno, t)!,
     );
   }
 }

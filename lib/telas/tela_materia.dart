@@ -541,12 +541,12 @@ class _TelaMateriaDetalhesState extends State<TelaMateriaDetalhes> {
 
                                       if (recursosTopico.isNotEmpty) ...[
                                         const Divider(height: 24),
-                                        const Text(
+                                        Text(
                                           'MATERIAIS E PDFS DO TÓPICO',
                                           style: TextStyle(
                                             fontSize: 10,
                                             fontWeight: FontWeight.bold,
-                                            color: Colors.blueGrey,
+                                            color: context.cores.marca,
                                           ),
                                         ),
                                         const SizedBox(height: 6),

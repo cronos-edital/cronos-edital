@@ -405,11 +405,11 @@ class _TelaAgendaState extends State<TelaAgenda> {
     case TipoItemAgenda.revisao:
       return (Icons.refresh, context.cores.marca);
     case TipoItemAgenda.flashcards:
-      return (Icons.style, Colors.teal);
+      return (Icons.style, context.cores.flashcard);
     case TipoItemAgenda.estudo:
       return (Icons.timer_outlined, context.cores.sucesso);
     case TipoItemAgenda.cadernoErros:
-      return (Icons.error_outline, Colors.purple);
+      return (Icons.error_outline, context.cores.caderno);
     case TipoItemAgenda.meta:
       return (Icons.emoji_events_outlined, context.cores.destaque);
   }
