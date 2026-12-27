@@ -45,6 +45,63 @@ class ImportacaoAnki {
   /// Cards com imagem/áudio cuja mídia não veio (importação direta).
   final int midiaAusente;
 
+  /// Copia só com os cards de [ids]: mantém os baralhos necessários (e os
+  /// pais), o histórico e a mídia desses cards.
+  ImportacaoAnki apenas(Set<String> ids) {
+    final cards = [
+      for (final c in cardsNovos)
+        if (ids.contains(c['id'])) c,
+    ];
+    if (cards.length == cardsNovos.length) return this;
+    final porId = {for (final d in decksNovos) d['id'].toString(): d};
+    final decksUsados = <String>{};
+    for (final c in cards) {
+      String? atual = c['deckId']?.toString();
+      while (atual != null && porId.containsKey(atual)) {
+        if (!decksUsados.add(atual)) break;
+        atual = porId[atual]!['parentId']?.toString();
+      }
+    }
+    final nomesMidia = <String>{
+      for (final c in cards) ...?(c['midias'] as List?)?.map((e) => '$e'),
+    };
+    final logFiltrado = [
+      for (final l in log)
+        if (ids.contains(l['cardId']?.toString())) l,
+    ];
+    final proporcao = cardsNovos.isEmpty
+        ? 0.0
+        : cards.length / cardsNovos.length;
+    final semHistorico = agendadosSemHistorico == 0
+        ? 0
+        : (agendadosSemHistorico * proporcao).round();
+    return ImportacaoAnki(
+      decksNovos: [
+        for (final d in decksNovos)
+          if (decksUsados.contains(d['id'].toString())) d,
+      ],
+      cardsNovos: cards,
+      log: logFiltrado,
+      midias: {
+        for (final e in midias.entries)
+          if (nomesMidia.contains(e.key)) e.key: e.value,
+      },
+      duplicados: duplicados,
+      semConteudo: semConteudo,
+      tiposIgnorados: tiposIgnorados,
+      midiaIgnorada: midiaIgnorada,
+      revisoes: semHistorico > 0
+          ? (revisoes * proporcao).round()
+          : logFiltrado.length,
+      agendadosSemHistorico: semHistorico,
+      midiaAusente: midiaAusente == 0
+          ? 0
+          : cards
+                .where((c) => (c['midias'] as List?)?.isNotEmpty == true)
+                .length,
+    );
+  }
+
   int get suspensos => cardsNovos.where((c) => c['suspended'] == true).length;
   int get comMidia => cardsNovos
       .where((c) => (c['midias'] as List?)?.isNotEmpty == true)

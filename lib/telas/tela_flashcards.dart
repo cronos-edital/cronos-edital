@@ -11,6 +11,7 @@ import '../anki/apkg_import.dart';
 import '../anki/apkg_leitor.dart' show LimitesApkg, RevisaoAnki;
 import '../anki/importador_anki.dart';
 import '../ankidroid/importar_do_ankidroid.dart';
+import '../widgets/selecao_importacao_anki.dart';
 import 'tela_estudo_flashcards.dart';
 import 'tela_novo_flashcard.dart';
 import 'tela_gerenciar_flashcards.dart';

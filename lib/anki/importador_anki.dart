@@ -35,6 +35,10 @@ class ImportadorAnki {
     }
   }
 
+  /// Baralhos que o app já tem (para dar nome aos cards em baralhos reaproveitados).
+  List<Map<String, dynamic>> get decksExistentes =>
+      _lista('ct_flashcard_decks');
+
   /// Só lê e converte (para a tela de confirmação).
   Future<ImportacaoAnki> preparar(
     Uint8List bytes, {

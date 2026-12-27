@@ -190,22 +190,7 @@ extension _FlashcardsImportacao on _TelaFlashcardsMobileState {
         _mostrarErro('Nenhum baralho encontrado no AnkiDroid.');
         return;
       }
-      final escolhido = await showDialog<BaralhoAnkiDroid>(
-        context: context,
-        builder: (ctx) => SimpleDialog(
-          title: const Text('Baralho do AnkiDroid'),
-          children: [
-            for (final b in baralhos)
-              SimpleDialogOption(
-                onPressed: () => Navigator.pop(ctx, b),
-                child: Padding(
-                  padding: EdgeInsets.only(left: 16.0 * b.nivel),
-                  child: Text(b.caminho.last),
-                ),
-              ),
-          ],
-        ),
-      );
+      final escolhido = await escolherBaralhoAnkiDroid(context, baralhos);
       if (escolhido == null || !mounted) return;
       showDialog(
         context: context,
@@ -243,26 +228,14 @@ extension _FlashcardsImportacao on _TelaFlashcardsMobileState {
         return;
       }
       if (!mounted) return;
-      final confirmar = await showDialog<bool>(
-        context: context,
-        builder: (context) => AlertDialog(
-          title: const Text('Importar do AnkiDroid'),
-          content: SingleChildScrollView(
-            child: Text(resumoImportacaoAnki(resultado, escolhido.nome)),
-          ),
-          actions: [
-            TextButton(
-              onPressed: () => Navigator.pop(context, false),
-              child: const Text('Cancelar'),
-            ),
-            ElevatedButton(
-              onPressed: () => Navigator.pop(context, true),
-              child: const Text('Importar'),
-            ),
-          ],
-        ),
+      final selecionado = await selecionarCardsAnki(
+        context,
+        resultado: resultado,
+        origem: escolhido.nome,
+        decksExistentes: importador.decksExistentes,
       );
-      if (confirmar != true) return;
+      if (selecionado == null) return;
+      resultado = selecionado;
       await importador.gravar(resultado);
       await _carregar();
       if (mounted) {
@@ -345,26 +318,14 @@ extension _FlashcardsImportacao on _TelaFlashcardsMobileState {
         return;
       }
       if (!mounted) return;
-      final confirmar = await showDialog<bool>(
-        context: context,
-        builder: (context) => AlertDialog(
-          title: const Text('Importar do Anki'),
-          content: SingleChildScrollView(
-            child: Text(resumoImportacaoAnki(resultado, arquivo.name)),
-          ),
-          actions: [
-            TextButton(
-              onPressed: () => Navigator.pop(context, false),
-              child: const Text('Cancelar'),
-            ),
-            ElevatedButton(
-              onPressed: () => Navigator.pop(context, true),
-              child: const Text('Importar'),
-            ),
-          ],
-        ),
+      final selecionado = await selecionarCardsAnki(
+        context,
+        resultado: resultado,
+        origem: arquivo.name,
+        decksExistentes: importador.decksExistentes,
       );
-      if (confirmar != true) return;
+      if (selecionado == null) return;
+      resultado = selecionado;
       await importador.gravar(resultado);
       await _carregar(sincronizarAnki: true);
       if (mounted) {
