@@ -8,6 +8,17 @@ O formato segue [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/) e o 
 
 Alterações ainda não publicadas.
 
+## [1.7.0] - 2026-12-27
+
+### Adicionado
+- Celular: barra de navegação inferior (Início, Estudar, Agenda, Questões, Mais), com uma pilha de telas por aba e selo de sessão ativa em "Estudar". A aba "Mais" reúne matérias, biblioteca, metas, notificações, tema e sobre.
+- Início reorganizado: cartão "Hoje" com a ação principal, concursos logo abaixo e a seção "Desempenho" recolhida (o estado é lembrado). Carregamento com esqueleto no lugar do indicador giratório.
+
+### Alterado
+- Tema "Realeza" com papéis de cor na regra 60/30/10 (neutro, marca e destaque dourado), com cores de estado separadas e contraste AA verificado nos temas claro e escuro.
+- Cores decorativas fixas migradas para os papéis do tema; título da barra superior em branco e dourado.
+- Organização interna das telas de flashcards, biblioteca e cronômetro (sem mudança de comportamento).
+
 ## [1.6.0] - 2026-12-26
 
 ### Adicionado
