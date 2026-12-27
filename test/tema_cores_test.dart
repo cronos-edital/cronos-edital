@@ -102,4 +102,12 @@ void main() {
       );
     },
   );
+
+  test('tela de estudo de flashcards usa o tema (sem cor fixa)', () {
+    final texto = File(
+      'lib/telas/tela_estudo_flashcards.dart',
+    ).readAsStringSync();
+    expect(RegExp(r'Color\(0x').hasMatch(texto), isFalse);
+    expect(RegExp(r'Colors\.white').hasMatch(texto), isFalse);
+  });
 }

@@ -26,12 +26,83 @@ class _TelaGerenciarFlashcardsState extends State<TelaGerenciarFlashcards> {
   bool _carregando = true;
   List<Map<String, dynamic>> _cards = [];
   bool _houveMudanca = false;
+  final TextEditingController _busca = TextEditingController();
+  String _filtro = 'todos';
 
   @override
   void initState() {
     super.initState();
     _carregar();
   }
+
+  @override
+  void dispose() {
+    _busca.dispose();
+    super.dispose();
+  }
+
+  static String _semHtml(Object? v) =>
+      (v ?? '').toString().replaceAll(RegExp(r'<[^>]*>'), ' ').toLowerCase();
+
+  /// Cards que passam na busca (frente/verso) e no filtro de estado.
+  List<Map<String, dynamic>> get _visiveis {
+    final q = _busca.text.trim().toLowerCase();
+    return _cards.where((c) {
+      if (q.isNotEmpty &&
+          !_semHtml(c['front']).contains(q) &&
+          !_semHtml(c['back']).contains(q)) {
+        return false;
+      }
+      return switch (_filtro) {
+        'pendentes' => srs.isDue(c),
+        'suspensos' => c['suspended'] == true,
+        _ => true,
+      };
+    }).toList();
+  }
+
+  Widget _barraBusca() => Padding(
+    padding: const EdgeInsets.fromLTRB(12, 12, 12, 4),
+    child: Column(
+      children: [
+        TextField(
+          controller: _busca,
+          onChanged: (_) => setState(() {}),
+          decoration: InputDecoration(
+            hintText: 'Buscar na frente ou no verso...',
+            prefixIcon: const Icon(Icons.search),
+            suffixIcon: _busca.text.isEmpty
+                ? null
+                : IconButton(
+                    icon: const Icon(Icons.clear),
+                    tooltip: 'Limpar busca',
+                    onPressed: () => setState(_busca.clear),
+                  ),
+            isDense: true,
+            border: OutlineInputBorder(borderRadius: BorderRadius.circular(10)),
+          ),
+        ),
+        const SizedBox(height: 8),
+        Row(
+          children: [
+            for (final (id, rotulo) in [
+              ('todos', 'Todos'),
+              ('pendentes', 'Pendentes'),
+              ('suspensos', 'Suspensos'),
+            ])
+              Padding(
+                padding: const EdgeInsets.only(right: 8),
+                child: ChoiceChip(
+                  label: Text(rotulo),
+                  selected: _filtro == id,
+                  onSelected: (_) => setState(() => _filtro = id),
+                ),
+              ),
+          ],
+        ),
+      ],
+    ),
+  );
 
   Future<void> _carregar() async {
     setState(() => _carregando = true);
@@ -262,21 +333,38 @@ class _TelaGerenciarFlashcardsState extends State<TelaGerenciarFlashcards> {
                   style: TextStyle(color: Colors.grey),
                 ),
               )
-            : usarLayoutDesktop()
-            ? SingleChildScrollView(
-                padding: const EdgeInsets.all(16),
-                child: GradeCartoes(
-                  larguraMinima: 380,
-                  children: [for (final card in _cards) _cartaoDoCard(card)],
-                ),
-              )
-            : ListView.builder(
-                padding: const EdgeInsets.all(12),
-                itemCount: _cards.length,
-                itemBuilder: (context, index) => _cartaoDoCard(_cards[index]),
+            : Column(
+                children: [
+                  _barraBusca(),
+                  Expanded(child: _lista(_visiveis)),
+                ],
               ),
       ),
     );
+  }
+
+  Widget _lista(List<Map<String, dynamic>> cards) {
+    if (cards.isEmpty) {
+      return const Center(
+        child: Text(
+          'Nenhum card encontrado.',
+          style: TextStyle(color: Colors.grey),
+        ),
+      );
+    }
+    return usarLayoutDesktop()
+        ? SingleChildScrollView(
+            padding: const EdgeInsets.all(16),
+            child: GradeCartoes(
+              larguraMinima: 380,
+              children: [for (final card in cards) _cartaoDoCard(card)],
+            ),
+          )
+        : ListView.builder(
+            padding: const EdgeInsets.all(12),
+            itemCount: cards.length,
+            itemBuilder: (context, index) => _cartaoDoCard(cards[index]),
+          );
   }
 
   Widget _infoMini(String rotulo, String valor) {
