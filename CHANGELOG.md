@@ -8,6 +8,12 @@ O formato segue [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/) e o 
 
 Alterações ainda não publicadas.
 
+## [1.8.1] - 2026-12-27
+
+### Adicionado
+- Importação do Anki/AnkiDroid: antes de importar, lista pesquisável dos cards (busca na frente/verso), filtro por baralho em dropdown e caixas para escolher só os cards desejados.
+- Importação do AnkiDroid: a escolha do baralho agora tem campo de busca.
+
 ## [1.8.0] - 2026-12-27
 
 ### Adicionado
