@@ -1,3 +1,4 @@
+import '../app_theme.dart';
 import '../agenda/agenda_service.dart';
 import '../agenda/evento_concurso.dart';
 import 'dart:convert';
@@ -652,7 +653,7 @@ class _TelaCadastroEditalState extends State<TelaCadastroEdital> {
         title: const Text('Modo Pré-Edital'),
         subtitle: const Text('Ainda não há data definida.'),
         value: _isPreEdital,
-        activeThumbColor: Colors.blueAccent,
+        activeThumbColor: context.cores.marca,
         onChanged: (val) {
           setState(() => _isPreEdital = val);
         },
@@ -733,17 +734,17 @@ class _TelaCadastroEditalState extends State<TelaCadastroEdital> {
         const SizedBox(height: 8),
         Text(
           _erroImportacao!,
-          style: const TextStyle(color: Colors.red, fontSize: 12),
+          style: TextStyle(color: context.cores.erro, fontSize: 12),
         ),
       ],
       if (_materiasImportadas.isNotEmpty) ...[
         const SizedBox(height: 16),
         Text(
           '${_materiasImportadas.length} matéria(s) • $_totalTopicosImportados tópico(s) • $_totalSubtopicosImportados subtópico(s) encontrados',
-          style: const TextStyle(
+          style: TextStyle(
             fontSize: 12,
             fontWeight: FontWeight.bold,
-            color: Colors.green,
+            color: context.cores.sucesso,
           ),
         ),
         const SizedBox(height: 8),
@@ -763,8 +764,8 @@ class _TelaCadastroEditalState extends State<TelaCadastroEdital> {
   Widget _resumo(bool emEdicao) => Container(
     padding: const EdgeInsets.all(16),
     decoration: BoxDecoration(
-      color: Colors.blue.withValues(alpha: 0.05),
-      border: Border.all(color: Colors.blueAccent.withValues(alpha: 0.3)),
+      color: context.cores.marca.withValues(alpha: 0.05),
+      border: Border.all(color: context.cores.marca.withValues(alpha: 0.3)),
       borderRadius: BorderRadius.circular(8),
     ),
     child: Column(
@@ -831,7 +832,7 @@ class _TelaCadastroEditalState extends State<TelaCadastroEdital> {
                   child: ElevatedButton(
                     onPressed: _salvando ? null : details.onStepContinue,
                     style: ElevatedButton.styleFrom(
-                      backgroundColor: Colors.blueAccent,
+                      backgroundColor: context.cores.marca,
                       foregroundColor: Colors.white,
                     ),
                     child: _salvando

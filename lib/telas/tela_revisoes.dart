@@ -1,3 +1,4 @@
+import '../app_theme.dart';
 import 'dart:convert';
 import 'package:flutter/material.dart';
 import '../db/app_storage.dart';
@@ -346,9 +347,9 @@ class _TelaRevisoesState extends State<TelaRevisoes>
         mainAxisSize: MainAxisSize.min,
         children: [
           ListTile(
-            leading: const Icon(
+            leading: Icon(
               Icons.check_circle_outline,
-              color: Colors.green,
+              color: context.cores.sucesso,
             ),
             title: const Text('Revisei'),
             onTap: () => Navigator.pop(context, 'revisei'),
@@ -364,7 +365,7 @@ class _TelaRevisoesState extends State<TelaRevisoes>
             onTap: () => Navigator.pop(context, 'parar'),
           ),
           ListTile(
-            leading: const Icon(Icons.delete_outline, color: Colors.red),
+            leading: Icon(Icons.delete_outline, color: context.cores.erro),
             title: const Text('Excluir'),
             onTap: () => Navigator.pop(context, 'excluir'),
           ),
@@ -474,11 +475,11 @@ class _TelaRevisoesState extends State<TelaRevisoes>
               children: [
                 _listaRevisoes(
                   _atrasadas,
-                  corDestaque: Colors.red,
+                  corDestaque: context.cores.erro,
                   mostrarAtraso: true,
                 ),
-                _listaRevisoes(_hoje, corDestaque: Colors.orange),
-                _listaRevisoes(_futuras, corDestaque: Colors.blue),
+                _listaRevisoes(_hoje, corDestaque: context.cores.alerta),
+                _listaRevisoes(_futuras, corDestaque: context.cores.marca),
               ],
             ),
     );

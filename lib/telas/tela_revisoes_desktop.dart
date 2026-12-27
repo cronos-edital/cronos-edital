@@ -39,19 +39,19 @@ extension _RevisoesDesktop on _TelaRevisoesState {
                   'Atrasadas (${_atrasadas.length})',
                   _listaRevisoes(
                     _atrasadas,
-                    corDestaque: Colors.red,
+                    corDestaque: context.cores.erro,
                     mostrarAtraso: true,
                   ),
                 ),
                 const VerticalDivider(width: 1),
                 coluna(
                   'Hoje (${_hoje.length})',
-                  _listaRevisoes(_hoje, corDestaque: Colors.orange),
+                  _listaRevisoes(_hoje, corDestaque: context.cores.alerta),
                 ),
                 const VerticalDivider(width: 1),
                 coluna(
                   'Futuras (${_futuras.length})',
-                  _listaRevisoes(_futuras, corDestaque: Colors.blue),
+                  _listaRevisoes(_futuras, corDestaque: context.cores.marca),
                 ),
               ],
             ),

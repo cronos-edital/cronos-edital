@@ -1,3 +1,4 @@
+import '../app_theme.dart';
 import 'dart:convert';
 import 'package:flutter/material.dart';
 import '../db/app_storage.dart';
@@ -171,12 +172,12 @@ class _TelaHistoricoState extends State<TelaHistorico> {
           : Colors.black.withValues(alpha: 0.045);
     }
     final ratio = _maxSegundosDia > 0 ? segundosNoDia / _maxSegundosDia : 0.0;
-    final base = Colors.green;
-    if (ratio >= 0.9) return base.shade700;
-    if (ratio >= 0.72) return base.shade600;
-    if (ratio >= 0.5) return base.shade500;
-    if (ratio >= 0.28) return base.shade300;
-    return base.shade100;
+    final base = context.cores.sucesso;
+    if (ratio >= 0.9) return base.withValues(alpha: 0.95);
+    if (ratio >= 0.72) return base.withValues(alpha: 0.8);
+    if (ratio >= 0.5) return base.withValues(alpha: 0.62);
+    if (ratio >= 0.28) return base.withValues(alpha: 0.42);
+    return base.withValues(alpha: 0.22);
   }
 
   void _abrirDetalheDia(DateTime dia) {
@@ -304,7 +305,7 @@ class _TelaHistoricoState extends State<TelaHistorico> {
         ),
         child: Column(
           children: [
-            Icon(icone, size: 16, color: Colors.blueAccent),
+            Icon(icone, size: 16, color: context.cores.marca),
             const SizedBox(height: 4),
             Text(
               valor,
@@ -406,7 +407,7 @@ class _TelaHistoricoState extends State<TelaHistorico> {
       _cartaoResumo(
         'Esta semana',
         _formatarTempo(_horasSemana),
-        Colors.blue,
+        context.cores.marca,
         Icons.calendar_view_week,
       ),
       const SizedBox(width: 10),
@@ -420,7 +421,7 @@ class _TelaHistoricoState extends State<TelaHistorico> {
       _cartaoResumo(
         'Sequência',
         '$_streakAtual dia(s)',
-        Colors.orange,
+        context.cores.alerta,
         Icons.local_fire_department_outlined,
       ),
     ],

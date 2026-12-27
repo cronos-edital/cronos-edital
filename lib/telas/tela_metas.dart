@@ -1,3 +1,4 @@
+import '../app_theme.dart';
 import 'package:flutter/material.dart';
 
 import '../db/app_storage.dart';
@@ -70,7 +71,7 @@ class _TelaMetasState extends State<TelaMetas> {
   Widget _linhaMeta(ProgressoMeta p) => ListTile(
     leading: Icon(
       p.cumprida ? Icons.check_circle : Icons.flag_outlined,
-      color: p.cumprida ? Colors.green : null,
+      color: p.cumprida ? context.cores.sucesso : null,
     ),
     title: Text('${p.meta.tipo.rotulo}: ${p.meta.descricao}'),
     subtitle: Text(

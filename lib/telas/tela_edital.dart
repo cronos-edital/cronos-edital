@@ -241,7 +241,7 @@ class _TelaEditalState extends State<TelaEdital> {
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
           content: Text('"${resultado['nome']}" vinculada a este edital.'),
-          backgroundColor: Colors.green,
+          backgroundColor: context.cores.sucesso,
         ),
       );
       await _carregarEdital();
@@ -284,14 +284,14 @@ class _TelaEditalState extends State<TelaEdital> {
                 children: [
                   Text(
                     diasProva,
-                    style: const TextStyle(
+                    style: TextStyle(
                       fontSize: 12,
-                      color: Colors.blueAccent,
+                      color: context.cores.marca,
                       fontWeight: FontWeight.normal,
                     ),
                   ),
                   const SizedBox(width: 4),
-                  const Icon(Icons.edit, size: 12, color: Colors.blueAccent),
+                  Icon(Icons.edit, size: 12, color: context.cores.marca),
                 ],
               ),
             ),
@@ -516,7 +516,7 @@ class _TelaEditalState extends State<TelaEdital> {
                   subtitulo: '',
                   titulo: 'HORAS ESTUDADAS',
                   icone: Icons.timer_outlined,
-                  corIcone: Colors.blue,
+                  corIcone: context.cores.marca,
                 ),
               ),
               const SizedBox(width: 12),
@@ -540,7 +540,7 @@ class _TelaEditalState extends State<TelaEdital> {
                   subtitulo: '',
                   titulo: 'TAXA DE ACERTOS',
                   icone: Icons.track_changes,
-                  corIcone: Colors.redAccent,
+                  corIcone: context.cores.erro,
                 ),
               ),
               const SizedBox(width: 12),
@@ -550,7 +550,7 @@ class _TelaEditalState extends State<TelaEdital> {
                   subtitulo: '',
                   titulo: 'TÓPICOS CONCLUÍDOS',
                   icone: Icons.check_box_outlined,
-                  corIcone: Colors.green,
+                  corIcone: context.cores.sucesso,
                 ),
               ),
             ],
@@ -565,13 +565,13 @@ class _TelaEditalState extends State<TelaEdital> {
       margin: const EdgeInsets.fromLTRB(16, 0, 16, 8),
       padding: const EdgeInsets.all(10),
       decoration: BoxDecoration(
-        color: Colors.orange.withValues(alpha: 0.08),
+        color: context.cores.alerta.withValues(alpha: 0.08),
         borderRadius: BorderRadius.circular(8),
-        border: Border.all(color: Colors.orange.withValues(alpha: 0.3)),
+        border: Border.all(color: context.cores.alerta.withValues(alpha: 0.3)),
       ),
       child: Row(
         children: [
-          const Icon(Icons.info_outline, size: 16, color: Colors.orange),
+          Icon(Icons.info_outline, size: 16, color: context.cores.alerta),
           const SizedBox(width: 8),
           Expanded(
             child: Text(

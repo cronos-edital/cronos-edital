@@ -1,3 +1,4 @@
+import '../app_theme.dart';
 import 'package:flutter/material.dart';
 import 'package:package_info_plus/package_info_plus.dart';
 
@@ -51,15 +52,15 @@ class _TelaSobreState extends State<TelaSobre> {
       ),
       const SizedBox(height: 24),
       Card(
-        color: Colors.blueAccent.withValues(alpha: 0.06),
+        color: context.cores.marca.withValues(alpha: 0.06),
         child: Padding(
-          padding: const EdgeInsets.all(16),
+          padding: EdgeInsets.all(16),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               Row(
-                children: const [
-                  Icon(Icons.favorite_outline, color: Colors.redAccent),
+                children: [
+                  Icon(Icons.favorite_outline, color: context.cores.erro),
                   SizedBox(width: 8),
                   Text(
                     'Apoie o projeto',

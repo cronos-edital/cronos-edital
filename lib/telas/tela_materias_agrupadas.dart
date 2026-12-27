@@ -1,3 +1,4 @@
+import '../app_theme.dart';
 import 'package:flutter/material.dart';
 import 'package:cronos_edital/servicos/agrupador_materias_service.dart';
 import 'package:cronos_edital/servicos/vinculo_materias_service.dart';
@@ -160,15 +161,15 @@ class _TelaMateriasAgrupadasState extends State<TelaMateriasAgrupadas>
           width: 40,
           height: 40,
           decoration: BoxDecoration(
-            color: Colors.blue.withValues(alpha: 0.15),
+            color: context.cores.marca.withValues(alpha: 0.15),
             borderRadius: BorderRadius.circular(8),
           ),
           child: Center(
             child: Text(
               '${conteudo.materias.length}',
-              style: const TextStyle(
+              style: TextStyle(
                 fontWeight: FontWeight.bold,
-                color: Colors.blueAccent,
+                color: context.cores.marca,
               ),
             ),
           ),
@@ -217,10 +218,10 @@ class _TelaMateriasAgrupadasState extends State<TelaMateriasAgrupadas>
                       Wrap(
                         spacing: 8,
                         children: [
-                          _construirBadge(materia.banca, Colors.blue),
+                          _construirBadge(materia.banca, context.cores.marca),
                           _construirBadge(
                             '${materia.topicos.length} tópicos',
-                            Colors.green,
+                            context.cores.sucesso,
                           ),
                         ],
                       ),
@@ -249,15 +250,17 @@ class _TelaMateriasAgrupadasState extends State<TelaMateriasAgrupadas>
                     ),
                     decoration: BoxDecoration(
                       color: isDark
-                          ? Colors.amber.withValues(alpha: 0.15)
-                          : Colors.amber.shade100,
+                          ? context.cores.destaque.withValues(alpha: 0.15)
+                          : context.cores.destaque.withValues(alpha: 0.15),
                       borderRadius: BorderRadius.circular(4),
                     ),
                     child: Text(
                       topico,
                       style: TextStyle(
                         fontSize: 11,
-                        color: isDark ? Colors.amber.shade200 : Colors.black87,
+                        color: isDark
+                            ? context.cores.destaque.withValues(alpha: 0.25)
+                            : Colors.black87,
                       ),
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
@@ -293,7 +296,7 @@ class _TelaMateriasAgrupadasState extends State<TelaMateriasAgrupadas>
             Icon(
               Icons.check_circle_outline,
               size: 64,
-              color: Colors.green[300],
+              color: context.cores.sucesso.withValues(alpha: 0.4),
             ),
             const SizedBox(height: 16),
             Text(
@@ -323,7 +326,9 @@ class _TelaMateriasAgrupadasState extends State<TelaMateriasAgrupadas>
     return Card(
       margin: const EdgeInsets.symmetric(vertical: 8, horizontal: 8),
       elevation: 2,
-      color: isDark ? const Color(0xFF2A2210) : Colors.amber.shade50,
+      color: isDark
+          ? const Color(0xFF2A2210)
+          : context.cores.destaque.withValues(alpha: 0.08),
       child: Padding(
         padding: const EdgeInsets.all(16),
         child: Column(
@@ -338,8 +343,8 @@ class _TelaMateriasAgrupadasState extends State<TelaMateriasAgrupadas>
                   ),
                   decoration: BoxDecoration(
                     color: isDark
-                        ? Colors.amber.shade700
-                        : Colors.amber.shade300,
+                        ? context.cores.destaque
+                        : context.cores.destaque.withValues(alpha: 0.4),
                     borderRadius: BorderRadius.circular(20),
                   ),
                   child: Text(
@@ -441,7 +446,9 @@ class _TelaMateriasAgrupadasState extends State<TelaMateriasAgrupadas>
                     const SizedBox(width: 8),
                     Wrap(
                       spacing: 4,
-                      children: [_construirBadge(materia.banca, Colors.blue)],
+                      children: [
+                        _construirBadge(materia.banca, context.cores.marca),
+                      ],
                     ),
                   ],
                 ),
@@ -458,8 +465,8 @@ class _TelaMateriasAgrupadasState extends State<TelaMateriasAgrupadas>
                         ),
                         decoration: BoxDecoration(
                           color: isDark
-                              ? Colors.green.withValues(alpha: 0.15)
-                              : Colors.green.shade100,
+                              ? context.cores.sucesso.withValues(alpha: 0.15)
+                              : context.cores.sucesso.withValues(alpha: 0.15),
                           borderRadius: BorderRadius.circular(3),
                         ),
                         child: Text(
@@ -467,7 +474,7 @@ class _TelaMateriasAgrupadasState extends State<TelaMateriasAgrupadas>
                           style: TextStyle(
                             fontSize: 10,
                             color: isDark
-                                ? Colors.green.shade200
+                                ? context.cores.sucesso.withValues(alpha: 0.25)
                                 : Colors.black87,
                           ),
                           maxLines: 1,
@@ -492,6 +499,8 @@ class _TelaMateriasAgrupadasState extends State<TelaMateriasAgrupadas>
                                   erroVinculo = null;
                                 });
 
+                                final corSucesso = context.cores.sucesso;
+                                final corErro = context.cores.erro;
                                 try {
                                   // Descobre em qual dos editais do grupo o usuário está vinculando
                                   // O ideal é vincular para os outros concursos do grupo que ainda não possuem essa matéria
@@ -511,7 +520,7 @@ class _TelaMateriasAgrupadasState extends State<TelaMateriasAgrupadas>
 
                                   _mostrarSnackBar(
                                     '✅ Matéria "${materia.nome}" vinculada com sucesso entre os editais!',
-                                    Colors.green,
+                                    corSucesso,
                                   );
 
                                   // Aguarda 1 segundo e recarrega os dados da tela inteira
@@ -535,7 +544,7 @@ class _TelaMateriasAgrupadasState extends State<TelaMateriasAgrupadas>
                                   });
                                   _mostrarSnackBar(
                                     '❌ Erro ao vincular: $e',
-                                    Colors.red,
+                                    corErro,
                                   );
                                 }
                               },
@@ -568,7 +577,7 @@ class _TelaMateriasAgrupadasState extends State<TelaMateriasAgrupadas>
                         style: ElevatedButton.styleFrom(
                           backgroundColor: jaVinculado
                               ? Colors.grey
-                              : Colors.green,
+                              : context.cores.sucesso,
                           foregroundColor: Colors.white,
                           padding: const EdgeInsets.symmetric(vertical: 10),
                           shape: RoundedRectangleBorder(
@@ -601,11 +610,11 @@ class _TelaMateriasAgrupadasState extends State<TelaMateriasAgrupadas>
                     padding: const EdgeInsets.all(8),
                     decoration: BoxDecoration(
                       color: isDark
-                          ? Colors.red.withValues(alpha: 0.15)
-                          : Colors.red.shade100,
+                          ? context.cores.erro.withValues(alpha: 0.15)
+                          : context.cores.erro.withValues(alpha: 0.15),
                       borderRadius: BorderRadius.circular(4),
                       border: Border.all(
-                        color: Colors.red.withValues(alpha: 0.5),
+                        color: context.cores.erro.withValues(alpha: 0.5),
                       ),
                     ),
                     child: Row(
@@ -613,8 +622,8 @@ class _TelaMateriasAgrupadasState extends State<TelaMateriasAgrupadas>
                         Icon(
                           Icons.error_outline,
                           color: isDark
-                              ? Colors.red.shade300
-                              : Colors.red.shade700,
+                              ? context.cores.erro.withValues(alpha: 0.4)
+                              : context.cores.erro,
                           size: 18,
                         ),
                         const SizedBox(width: 8),
@@ -623,8 +632,8 @@ class _TelaMateriasAgrupadasState extends State<TelaMateriasAgrupadas>
                             erroVinculo!,
                             style: TextStyle(
                               color: isDark
-                                  ? Colors.red.shade300
-                                  : Colors.red.shade700,
+                                  ? context.cores.erro.withValues(alpha: 0.4)
+                                  : context.cores.erro,
                               fontSize: 12,
                             ),
                           ),
@@ -633,8 +642,8 @@ class _TelaMateriasAgrupadasState extends State<TelaMateriasAgrupadas>
                           icon: Icon(
                             Icons.close,
                             color: isDark
-                                ? Colors.red.shade300
-                                : Colors.red.shade700,
+                                ? context.cores.erro.withValues(alpha: 0.4)
+                                : context.cores.erro,
                             size: 18,
                           ),
                           onPressed: () =>

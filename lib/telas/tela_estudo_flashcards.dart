@@ -273,22 +273,22 @@ class _TelaEstudoFlashcardsState extends State<TelaEstudoFlashcards> {
               _chipResultado(
                 'Novamente',
                 _resultados['again'] ?? 0,
-                Colors.redAccent,
+                context.cores.erro,
               ),
               _chipResultado(
                 'Difícil',
                 _resultados['hard'] ?? 0,
-                Colors.orangeAccent,
+                context.cores.alerta,
               ),
               _chipResultado(
                 'Bom',
                 _resultados['good'] ?? 0,
-                Colors.lightBlueAccent,
+                context.cores.marca,
               ),
               _chipResultado(
                 'Fácil',
                 _resultados['easy'] ?? 0,
-                Colors.greenAccent,
+                context.cores.sucesso,
               ),
             ],
           ),
@@ -492,8 +492,8 @@ class _TelaEstudoFlashcardsState extends State<TelaEstudoFlashcards> {
         corFundo = context.cores.sucesso.withValues(alpha: 0.12);
         icone = Icons.check_circle;
       } else if (letra == _opcaoSelecionada) {
-        corBorda = Colors.redAccent;
-        corFundo = Colors.redAccent.withValues(alpha: 0.1);
+        corBorda = context.cores.erro;
+        corFundo = context.cores.erro.withValues(alpha: 0.1);
         icone = Icons.cancel;
       }
     } else if (letra == _opcaoSelecionada) {
@@ -581,7 +581,7 @@ class _TelaEstudoFlashcardsState extends State<TelaEstudoFlashcards> {
             color:
                 (resposta == _opcaoSelecionada
                         ? context.cores.sucesso
-                        : Colors.redAccent)
+                        : context.cores.erro)
                     .withValues(alpha: 0.5),
           ),
         ),
@@ -614,13 +614,13 @@ class _TelaEstudoFlashcardsState extends State<TelaEstudoFlashcards> {
       decoration: const BoxDecoration(color: Color(0xFF16181F)),
       child: Row(
         children: [
-          _botaoQualidade('Novamente', 'again', Colors.redAccent),
+          _botaoQualidade('Novamente', 'again', context.cores.erro),
           const SizedBox(width: 8),
-          _botaoQualidade('Difícil', 'hard', Colors.orangeAccent),
+          _botaoQualidade('Difícil', 'hard', context.cores.alerta),
           const SizedBox(width: 8),
-          _botaoQualidade('Bom', 'good', Colors.lightBlueAccent),
+          _botaoQualidade('Bom', 'good', context.cores.marca),
           const SizedBox(width: 8),
-          _botaoQualidade('Fácil', 'easy', Colors.greenAccent),
+          _botaoQualidade('Fácil', 'easy', context.cores.sucesso),
         ],
       ),
     );

@@ -1,3 +1,4 @@
+import '../../app_theme.dart';
 import 'package:flutter/material.dart';
 import '../../controllers/tela_inicial_controller.dart';
 
@@ -83,10 +84,16 @@ class TodosSimuladosSheet extends StatelessWidget {
                                 height: 28,
                                 decoration: BoxDecoration(
                                   color: nota >= 70
-                                      ? Colors.green.withValues(alpha: 0.15)
+                                      ? context.cores.sucesso.withValues(
+                                          alpha: 0.15,
+                                        )
                                       : nota >= 50
-                                      ? Colors.orange.withValues(alpha: 0.15)
-                                      : Colors.red.withValues(alpha: 0.15),
+                                      ? context.cores.alerta.withValues(
+                                          alpha: 0.15,
+                                        )
+                                      : context.cores.erro.withValues(
+                                          alpha: 0.15,
+                                        ),
                                   borderRadius: BorderRadius.circular(8),
                                 ),
                                 child: Center(
@@ -96,10 +103,10 @@ class TodosSimuladosSheet extends StatelessWidget {
                                       fontSize: 9,
                                       fontWeight: FontWeight.bold,
                                       color: nota >= 70
-                                          ? Colors.green
+                                          ? context.cores.sucesso
                                           : nota >= 50
-                                          ? Colors.orange
-                                          : Colors.red,
+                                          ? context.cores.alerta
+                                          : context.cores.erro,
                                     ),
                                   ),
                                 ),

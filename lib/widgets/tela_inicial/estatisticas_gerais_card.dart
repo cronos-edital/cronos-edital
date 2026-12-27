@@ -1,3 +1,4 @@
+import '../../app_theme.dart';
 import 'package:flutter/material.dart';
 import '../../utils/tempo_utils.dart';
 
@@ -51,9 +52,21 @@ class EstatisticasGeraisCard extends StatelessWidget {
             Row(
               mainAxisAlignment: MainAxisAlignment.spaceBetween,
               children: [
-                _ItemEstatistica(valor: tempoDisplay, rotulo: 'Horas totais', cor: Colors.blue),
-                _ItemEstatistica(valor: questoesDisplay, rotulo: 'Questões resolvidas', cor: Colors.orange),
-                _ItemEstatistica(valor: taxaDisplay, rotulo: 'Taxa média de acertos', cor: Colors.green),
+                _ItemEstatistica(
+                  valor: tempoDisplay,
+                  rotulo: 'Horas totais',
+                  cor: context.cores.marca,
+                ),
+                _ItemEstatistica(
+                  valor: questoesDisplay,
+                  rotulo: 'Questões resolvidas',
+                  cor: context.cores.alerta,
+                ),
+                _ItemEstatistica(
+                  valor: taxaDisplay,
+                  rotulo: 'Taxa média de acertos',
+                  cor: context.cores.sucesso,
+                ),
               ],
             ),
             const Padding(
@@ -72,12 +85,28 @@ class EstatisticasGeraisCard extends StatelessWidget {
                       borderRadius: BorderRadius.circular(8),
                       border: Border.all(color: Theme.of(context).dividerColor),
                     ),
-                    child: const Column(
+                    child: Column(
                       children: [
-                        Text('-', style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold, color: Colors.green)),
+                        Text(
+                          '-',
+                          style: TextStyle(
+                            fontSize: 16,
+                            fontWeight: FontWeight.bold,
+                            color: context.cores.sucesso,
+                          ),
+                        ),
                         SizedBox(height: 4),
-                        Text('Último Simulado', style: TextStyle(fontSize: 10, fontWeight: FontWeight.bold)),
-                        Text('média geral: -', style: TextStyle(fontSize: 9, color: Colors.grey)),
+                        Text(
+                          'Último Simulado',
+                          style: TextStyle(
+                            fontSize: 10,
+                            fontWeight: FontWeight.bold,
+                          ),
+                        ),
+                        Text(
+                          'média geral: -',
+                          style: TextStyle(fontSize: 9, color: Colors.grey),
+                        ),
                       ],
                     ),
                   ),
@@ -104,18 +133,33 @@ class _ItemEstatistica extends StatelessWidget {
   final String rotulo;
   final Color cor;
 
-  const _ItemEstatistica({required this.valor, required this.rotulo, required this.cor});
+  const _ItemEstatistica({
+    required this.valor,
+    required this.rotulo,
+    required this.cor,
+  });
 
   @override
   Widget build(BuildContext context) {
     return Column(
       children: [
-        Text(valor, style: TextStyle(fontSize: 20, fontWeight: FontWeight.bold, color: cor)),
+        Text(
+          valor,
+          style: TextStyle(
+            fontSize: 20,
+            fontWeight: FontWeight.bold,
+            color: cor,
+          ),
+        ),
         const SizedBox(height: 4),
         Text(
           rotulo,
           textAlign: TextAlign.center,
-          style: const TextStyle(fontSize: 9, color: Colors.grey, fontWeight: FontWeight.w600),
+          style: const TextStyle(
+            fontSize: 9,
+            color: Colors.grey,
+            fontWeight: FontWeight.w600,
+          ),
         ),
       ],
     );

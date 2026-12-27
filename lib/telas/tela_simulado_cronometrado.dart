@@ -1,3 +1,4 @@
+import '../app_theme.dart';
 import '../log_utils.dart';
 import '../servicos/caderno_erros_service.dart';
 import 'dart:async';
@@ -513,7 +514,7 @@ class _Correcao extends StatelessWidget {
     return ExpansionTile(
       leading: Icon(
         acertou ? Icons.check_circle : Icons.cancel,
-        color: acertou ? Colors.green : Colors.red,
+        color: acertou ? context.cores.sucesso : context.cores.erro,
       ),
       title: Text(
         '$numero. ${questao.enunciado}',

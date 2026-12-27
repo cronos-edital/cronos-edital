@@ -1,3 +1,4 @@
+import '../app_theme.dart';
 import 'dart:convert';
 import 'package:flutter/material.dart';
 import '../db/app_storage.dart';
@@ -114,7 +115,10 @@ class SimuladosProgressoService {
       } catch (e) {
         // Cache local de simulados corrompido: segue com lista vazia — a
         // análise por matéria mostra "sem dados" em vez de travar.
-        logErroTratado('SimuladosProgressoService.obterAnalisesPorMateria[simulados]', e);
+        logErroTratado(
+          'SimuladosProgressoService.obterAnalisesPorMateria[simulados]',
+          e,
+        );
       }
     }
 
@@ -137,7 +141,10 @@ class SimuladosProgressoService {
       } catch (e) {
         // Cache local de matérias corrompido: segue com lista vazia pelo
         // mesmo motivo do bloco de simulados acima.
-        logErroTratado('SimuladosProgressoService.obterAnalisesPorMateria[materias]', e);
+        logErroTratado(
+          'SimuladosProgressoService.obterAnalisesPorMateria[materias]',
+          e,
+        );
       }
     }
 
@@ -313,7 +320,10 @@ class SimuladosProgressoService {
     } catch (e) {
       // Data salva em formato inesperado: mantém `data = DateTime.now()`
       // já atribuído acima como fallback seguro.
-      logErroTratado('SimuladosProgressoService._converterParaSimuladoCompleto', e);
+      logErroTratado(
+        'SimuladosProgressoService._converterParaSimuladoCompleto',
+        e,
+      );
     }
 
     return SimuladoCompleto(
@@ -460,7 +470,7 @@ class Recomendacao {
     required this.tipo,
   });
 
-  Color get corPrioridade {
-    return prioridade == 1 ? Colors.red : Colors.orange;
+  Color corPrioridade(BuildContext context) {
+    return prioridade == 1 ? context.cores.erro : context.cores.alerta;
   }
 }

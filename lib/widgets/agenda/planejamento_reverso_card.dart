@@ -1,3 +1,4 @@
+import '../../app_theme.dart';
 import 'package:flutter/material.dart';
 
 import '../../agenda/planejamento_reverso.dart';
@@ -43,15 +44,15 @@ class PlanejamentoReversoCard extends StatelessWidget {
   final String? titulo;
   final VoidCallback? onAjustado;
 
-  Color _cor() {
+  Color _cor(BuildContext context) {
     switch (plano.status) {
       case StatusRitmo.atrasado:
-        return Colors.redAccent;
+        return context.cores.erro;
       case StatusRitmo.noRitmo:
-        return Colors.lightBlue;
+        return context.cores.marca;
       case StatusRitmo.folgado:
       case StatusRitmo.concluido:
-        return Colors.green;
+        return context.cores.sucesso;
       default:
         return Colors.grey;
     }
@@ -59,7 +60,7 @@ class PlanejamentoReversoCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final cor = _cor();
+    final cor = _cor(context);
     final calculado =
         plano.status == StatusRitmo.atrasado ||
         plano.status == StatusRitmo.noRitmo ||

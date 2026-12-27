@@ -1,3 +1,4 @@
+import '../app_theme.dart';
 import 'dart:convert';
 import 'package:flutter/material.dart';
 import '../db/app_storage.dart';
@@ -102,7 +103,7 @@ class _TelaGerenciarFlashcardsState extends State<TelaGerenciarFlashcards> {
           ),
           TextButton(
             onPressed: () => Navigator.pop(context, true),
-            style: TextButton.styleFrom(foregroundColor: Colors.red),
+            style: TextButton.styleFrom(foregroundColor: context.cores.erro),
             child: const Text('Excluir'),
           ),
         ],
@@ -123,11 +124,11 @@ class _TelaGerenciarFlashcardsState extends State<TelaGerenciarFlashcards> {
       case 'Suspenso':
         return Colors.grey;
       case 'Aprendendo':
-        return Colors.orange;
+        return context.cores.alerta;
       case 'Em revisão':
-        return Colors.green;
+        return context.cores.sucesso;
       default:
-        return Colors.blue;
+        return context.cores.marca;
     }
   }
 
@@ -221,10 +222,10 @@ class _TelaGerenciarFlashcardsState extends State<TelaGerenciarFlashcards> {
                 ),
                 IconButton(
                   onPressed: () => _excluirCard(card),
-                  icon: const Icon(
+                  icon: Icon(
                     Icons.delete_outline,
                     size: 18,
-                    color: Colors.red,
+                    color: context.cores.erro,
                   ),
                   tooltip: 'Excluir card',
                 ),

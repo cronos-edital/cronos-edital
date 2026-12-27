@@ -145,7 +145,7 @@ extension _AgendaDesktop on _TelaAgendaState {
 
   /// Compromisso resumido dentro de uma célula do calendário.
   Widget _etiqueta(AgendaItem item) {
-    final (icone, cor) = estiloItemAgenda(item.tipo);
+    final (icone, cor) = estiloItemAgenda(context, item.tipo);
     final texto = item.hora == null
         ? item.titulo
         : '${item.hora} ${item.titulo}';
@@ -175,7 +175,7 @@ extension _AgendaDesktop on _TelaAgendaState {
                         decoration: item.concluido
                             ? TextDecoration.lineThrough
                             : null,
-                        color: item.atrasado ? Colors.redAccent : null,
+                        color: item.atrasado ? context.cores.erro : null,
                       ),
                     ),
                   ),

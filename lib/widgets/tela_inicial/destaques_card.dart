@@ -1,3 +1,4 @@
+import '../../app_theme.dart';
 import 'package:flutter/material.dart';
 import '../../servicos/recordes_pessoais_service.dart';
 
@@ -18,9 +19,11 @@ class DestaquesCard extends StatelessWidget {
           margin: const EdgeInsets.only(bottom: 12),
           padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
           decoration: BoxDecoration(
-            color: Colors.amber.withValues(alpha: 0.08),
+            color: context.cores.destaque.withValues(alpha: 0.08),
             borderRadius: BorderRadius.circular(12),
-            border: Border.all(color: Colors.amber.withValues(alpha: 0.3)),
+            border: Border.all(
+              color: context.cores.destaque.withValues(alpha: 0.3),
+            ),
           ),
           child: Row(
             children: [
@@ -32,7 +35,10 @@ class DestaquesCard extends StatelessWidget {
                   children: [
                     Text(
                       destaque.titulo,
-                      style: const TextStyle(fontSize: 13, fontWeight: FontWeight.bold),
+                      style: const TextStyle(
+                        fontSize: 13,
+                        fontWeight: FontWeight.bold,
+                      ),
                     ),
                     const SizedBox(height: 2),
                     Text(

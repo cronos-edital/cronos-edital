@@ -1,3 +1,4 @@
+import '../../app_theme.dart';
 import 'package:flutter/material.dart';
 import '../../servicos/recordes_pessoais_service.dart';
 
@@ -23,9 +24,9 @@ class SugestaoCard extends StatelessWidget {
       margin: const EdgeInsets.only(bottom: 12),
       padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
       decoration: BoxDecoration(
-        color: Colors.blueAccent.withValues(alpha: 0.08),
+        color: context.cores.marca.withValues(alpha: 0.08),
         borderRadius: BorderRadius.circular(12),
-        border: Border.all(color: Colors.blueAccent.withValues(alpha: 0.3)),
+        border: Border.all(color: context.cores.marca.withValues(alpha: 0.3)),
       ),
       child: Row(
         children: [
@@ -40,7 +41,10 @@ class SugestaoCard extends StatelessWidget {
                     const Expanded(
                       child: Text(
                         'Hora de manter o ritmo?',
-                        style: TextStyle(fontSize: 13, fontWeight: FontWeight.bold),
+                        style: TextStyle(
+                          fontSize: 13,
+                          fontWeight: FontWeight.bold,
+                        ),
                       ),
                     ),
                     InkWell(
@@ -54,7 +58,10 @@ class SugestaoCard extends StatelessWidget {
                   ],
                 ),
                 const SizedBox(height: 2),
-                Text(item.mensagem, style: const TextStyle(fontSize: 11, color: Colors.grey)),
+                Text(
+                  item.mensagem,
+                  style: const TextStyle(fontSize: 11, color: Colors.grey),
+                ),
               ],
             ),
           ),
@@ -62,13 +69,18 @@ class SugestaoCard extends StatelessWidget {
           ElevatedButton(
             onPressed: () => onEstudar(item.materiaId),
             style: ElevatedButton.styleFrom(
-              backgroundColor: Colors.blueAccent,
+              backgroundColor: context.cores.marca,
               foregroundColor: Colors.white,
               padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
               minimumSize: Size.zero,
-              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(8),
+              ),
             ),
-            child: const Text('Estudar', style: TextStyle(fontSize: 12, fontWeight: FontWeight.bold)),
+            child: const Text(
+              'Estudar',
+              style: TextStyle(fontSize: 12, fontWeight: FontWeight.bold),
+            ),
           ),
         ],
       ),

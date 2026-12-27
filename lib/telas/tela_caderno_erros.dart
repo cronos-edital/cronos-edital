@@ -1,3 +1,4 @@
+import '../app_theme.dart';
 import 'package:flutter/material.dart';
 
 import '../servicos/caderno_erros_service.dart';
@@ -309,9 +310,9 @@ class _TelaRevisaoErroState extends State<_TelaRevisaoErro> {
           color: !_registrado
               ? null
               : i == item.gabarito
-              ? Colors.green.withValues(alpha: 0.15)
+              ? context.cores.sucesso.withValues(alpha: 0.15)
               : i == _escolha
-              ? Colors.red.withValues(alpha: 0.15)
+              ? context.cores.erro.withValues(alpha: 0.15)
               : null,
           child: ListTile(
             leading: CircleAvatar(radius: 14, child: Text(letras[i])),

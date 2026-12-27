@@ -1,3 +1,4 @@
+import '../../app_theme.dart';
 import 'package:flutter/material.dart';
 
 import '../../servicos/metas_service.dart';
@@ -61,7 +62,10 @@ class _MetasCardState extends State<MetasCard> {
             children: [
               Row(
                 children: [
-                  const Icon(Icons.emoji_events_outlined, color: Colors.amber),
+                  Icon(
+                    Icons.emoji_events_outlined,
+                    color: context.cores.destaque,
+                  ),
                   const SizedBox(width: 8),
                   const Expanded(
                     child: Text(
@@ -98,15 +102,17 @@ class _MetasCardState extends State<MetasCard> {
                               item.texto,
                               style: TextStyle(
                                 fontWeight: FontWeight.w600,
-                                color: item.cumprida ? Colors.green : null,
+                                color: item.cumprida
+                                    ? context.cores.sucesso
+                                    : null,
                               ),
                             ),
                             if (item.cumprida)
-                              const Padding(
+                              Padding(
                                 padding: EdgeInsets.only(left: 4),
                                 child: Icon(
                                   Icons.check_circle,
-                                  color: Colors.green,
+                                  color: context.cores.sucesso,
                                   size: 16,
                                 ),
                               ),
@@ -117,7 +123,9 @@ class _MetasCardState extends State<MetasCard> {
                           value: item.fracao,
                           minHeight: 6,
                           borderRadius: BorderRadius.circular(4),
-                          color: item.cumprida ? Colors.green : Colors.amber,
+                          color: item.cumprida
+                              ? context.cores.sucesso
+                              : context.cores.destaque,
                         ),
                       ],
                     ),

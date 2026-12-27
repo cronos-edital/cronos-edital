@@ -1,3 +1,4 @@
+import '../app_theme.dart';
 import 'package:flutter/material.dart';
 
 import '../agenda/agenda_service.dart';
@@ -153,7 +154,9 @@ class _TelaEventosConcursoState extends State<TelaEventosConcurso> {
                   subtitle: Text(
                     '${_br(e.data)}${e.hora == null ? '' : ' às ${e.hora}'}'
                     ' · ${e.tipo.rotulo}${atrasado ? ' · vencido' : ''}',
-                    style: TextStyle(color: atrasado ? Colors.redAccent : null),
+                    style: TextStyle(
+                      color: atrasado ? context.cores.erro : null,
+                    ),
                   ),
                   onTap: () => _editar(e),
                   trailing: IconButton(

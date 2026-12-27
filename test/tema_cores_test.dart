@@ -68,4 +68,26 @@ void main() {
     }
     expect(achados, isEmpty, reason: 'use context.cores.sucesso');
   });
+
+  test(
+    'cores decorativas fixas (azul/verde/vermelho/laranja/ambar) nao voltam',
+    () {
+      final proibidas = RegExp(
+        r'Colors\.(blue|blueAccent|indigo|lightBlue|lightBlueAccent|green|'
+        r'greenAccent|red|redAccent|orange|orangeAccent|deepOrange|amber)\b',
+      );
+      final achados = <String>[];
+      for (final f in Directory('lib').listSync(recursive: true)) {
+        if (f is! File || !f.path.endsWith('.dart')) continue;
+        if (f.path.endsWith('app_theme.dart')) continue;
+        final texto = f.readAsStringSync();
+        if (proibidas.hasMatch(texto)) achados.add(f.path);
+      }
+      expect(
+        achados,
+        isEmpty,
+        reason: 'use context.cores.* (marca/sucesso/erro/alerta/destaque)',
+      );
+    },
+  );
 }

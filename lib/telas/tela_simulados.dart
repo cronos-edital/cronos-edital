@@ -1,3 +1,4 @@
+import '../app_theme.dart';
 import 'package:flutter/material.dart';
 import '../domain/models/concurso.dart';
 import '../domain/models/materia.dart';
@@ -64,9 +65,9 @@ class _TelaSimuladosState extends State<TelaSimulados> {
   }
 
   Color _corNota(num pct) {
-    if (pct >= 70) return Colors.green;
-    if (pct >= 50) return Colors.orange;
-    return Colors.red;
+    if (pct >= 70) return context.cores.sucesso;
+    if (pct >= 50) return context.cores.alerta;
+    return context.cores.erro;
   }
 
   String _fmtData(DateTime data) =>
@@ -96,7 +97,7 @@ class _TelaSimuladosState extends State<TelaSimulados> {
           ),
           TextButton(
             onPressed: () => Navigator.pop(context, true),
-            style: TextButton.styleFrom(foregroundColor: Colors.red),
+            style: TextButton.styleFrom(foregroundColor: context.cores.erro),
             child: const Text('Excluir'),
           ),
         ],
@@ -387,8 +388,8 @@ class _TelaSimuladosState extends State<TelaSimulados> {
                 _excluir(simulado);
               },
               style: OutlinedButton.styleFrom(
-                foregroundColor: Colors.red,
-                side: const BorderSide(color: Colors.red),
+                foregroundColor: context.cores.erro,
+                side: BorderSide(color: context.cores.erro),
               ),
               icon: const Icon(Icons.delete_outline, size: 16),
               label: const Text('Excluir'),
@@ -455,10 +456,10 @@ class _TelaSimuladosState extends State<TelaSimulados> {
                       padding: const EdgeInsets.all(16),
                       margin: const EdgeInsets.only(bottom: 16),
                       decoration: BoxDecoration(
-                        color: Colors.blueAccent.withValues(alpha: 0.08),
+                        color: context.cores.marca.withValues(alpha: 0.08),
                         borderRadius: BorderRadius.circular(12),
                         border: Border.all(
-                          color: Colors.blueAccent.withValues(alpha: 0.25),
+                          color: context.cores.marca.withValues(alpha: 0.25),
                         ),
                       ),
                       child: Row(

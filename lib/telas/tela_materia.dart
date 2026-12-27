@@ -340,7 +340,7 @@ class _TelaMateriaDetalhesState extends State<TelaMateriaDetalhes> {
                     LinearProgressIndicator(
                       value: progresso,
                       backgroundColor: Theme.of(context).dividerColor,
-                      color: Colors.blueAccent,
+                      color: context.cores.marca,
                       minHeight: 8,
                       borderRadius: BorderRadius.circular(4),
                     ),
@@ -417,7 +417,9 @@ class _TelaMateriaDetalhesState extends State<TelaMateriaDetalhes> {
                               borderRadius: BorderRadius.circular(8),
                               side: BorderSide(
                                 color: estudado
-                                    ? Colors.green.withValues(alpha: 0.3)
+                                    ? context.cores.sucesso.withValues(
+                                        alpha: 0.3,
+                                      )
                                     : Colors.transparent,
                               ),
                             ),
@@ -427,7 +429,9 @@ class _TelaMateriaDetalhesState extends State<TelaMateriaDetalhes> {
                                 style: TextStyle(
                                   fontSize: 14,
                                   fontWeight: FontWeight.bold,
-                                  color: estudado ? Colors.green : null,
+                                  color: estudado
+                                      ? context.cores.sucesso
+                                      : null,
                                 ),
                               ),
                               subtitle:
@@ -450,15 +454,15 @@ class _TelaMateriaDetalhesState extends State<TelaMateriaDetalhes> {
                                         vertical: 2,
                                       ),
                                       decoration: BoxDecoration(
-                                        color: Colors.green.withValues(
+                                        color: context.cores.sucesso.withValues(
                                           alpha: 0.1,
                                         ),
                                         borderRadius: BorderRadius.circular(4),
                                       ),
                                       child: Text(
                                         taxaTopico,
-                                        style: const TextStyle(
-                                          color: Colors.green,
+                                        style: TextStyle(
+                                          color: context.cores.sucesso,
                                           fontSize: 12,
                                           fontWeight: FontWeight.bold,
                                         ),
@@ -487,7 +491,7 @@ class _TelaMateriaDetalhesState extends State<TelaMateriaDetalhes> {
                                           ? Icons.check_circle
                                           : Icons.check_circle_outline,
                                       color: estudado
-                                          ? Colors.green
+                                          ? context.cores.sucesso
                                           : Colors.grey,
                                     ),
                                     tooltip: estudado
@@ -552,15 +556,13 @@ class _TelaMateriaDetalhesState extends State<TelaMateriaDetalhes> {
                                               bottom: 4,
                                             ),
                                             decoration: BoxDecoration(
-                                              color: Colors.blue.withValues(
-                                                alpha: 0.05,
-                                              ),
+                                              color: context.cores.marca
+                                                  .withValues(alpha: 0.05),
                                               borderRadius:
                                                   BorderRadius.circular(6),
                                               border: Border.all(
-                                                color: Colors.blue.withValues(
-                                                  alpha: 0.2,
-                                                ),
+                                                color: context.cores.marca
+                                                    .withValues(alpha: 0.2),
                                               ),
                                             ),
                                             child: ListTile(
@@ -570,8 +572,8 @@ class _TelaMateriaDetalhesState extends State<TelaMateriaDetalhes> {
                                                     ? Icons.picture_as_pdf
                                                     : Icons.note,
                                                 color: recurso['tipo'] == 'pdf'
-                                                    ? Colors.red
-                                                    : Colors.blue,
+                                                    ? context.cores.erro
+                                                    : context.cores.marca,
                                                 size: 20,
                                               ),
                                               title: Text(
@@ -595,10 +597,10 @@ class _TelaMateriaDetalhesState extends State<TelaMateriaDetalhes> {
                                                     )
                                                   : null,
                                               trailing: IconButton(
-                                                icon: const Icon(
+                                                icon: Icon(
                                                   Icons.open_in_new,
                                                   size: 16,
-                                                  color: Colors.blue,
+                                                  color: context.cores.marca,
                                                 ),
                                                 tooltip: 'Abrir arquivo',
                                                 onPressed: () =>
@@ -649,7 +651,7 @@ class _TelaMateriaDetalhesState extends State<TelaMateriaDetalhes> {
                                                           .check_circle_outline,
                                                 size: 18,
                                                 color: subEstudado
-                                                    ? Colors.green
+                                                    ? context.cores.sucesso
                                                     : Colors.grey,
                                               ),
                                               padding: EdgeInsets.zero,

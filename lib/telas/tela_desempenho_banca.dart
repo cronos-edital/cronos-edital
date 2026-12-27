@@ -1,3 +1,4 @@
+import '../app_theme.dart';
 import 'package:flutter/material.dart';
 import '../desktop/layout_desktop.dart';
 
@@ -194,8 +195,8 @@ class _TelaDesempenhoBancaState extends State<TelaDesempenhoBanca> {
   );
 
   Color _cor(double taxa) => taxa >= 0.8
-      ? Colors.green
-      : (taxa >= 0.6 ? Colors.orange : Colors.redAccent);
+      ? context.cores.sucesso
+      : (taxa >= 0.6 ? context.cores.alerta : context.cores.erro);
 
   Widget _barra(String rotulo, Placar p) {
     final taxa = p.taxa ?? 0;
@@ -264,7 +265,7 @@ class _TelaDesempenhoBancaState extends State<TelaDesempenhoBanca> {
     final taxa = p.placar.taxa;
     return Card(
       child: ListTile(
-        leading: const Icon(Icons.trending_down, color: Colors.redAccent),
+        leading: Icon(Icons.trending_down, color: context.cores.erro),
         title: Text('${p.materia} › ${p.topico}'),
         subtitle: Text(
           [

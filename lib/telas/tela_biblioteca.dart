@@ -1,3 +1,4 @@
+import '../app_theme.dart';
 import 'dart:io';
 import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/material.dart';
@@ -485,11 +486,11 @@ class _TelaBibliotecaState extends State<TelaBiblioteca>
                   Navigator.pop(context);
                   _carregarRecursos();
                   messenger.showSnackBar(
-                    const SnackBar(
+                    SnackBar(
                       content: Text(
                         '✅ Recurso adicionado e vinculado com sucesso!',
                       ),
-                      backgroundColor: Colors.green,
+                      backgroundColor: context.cores.sucesso,
                     ),
                   );
                 },
@@ -616,11 +617,11 @@ class _TelaBibliotecaState extends State<TelaBiblioteca>
                         Navigator.pop(context);
                         _carregarDadosIniciais();
                         messenger.showSnackBar(
-                          const SnackBar(
+                          SnackBar(
                             content: Text(
                               '✅ Novo vínculo adicionado com sucesso!',
                             ),
-                            backgroundColor: Colors.green,
+                            backgroundColor: context.cores.sucesso,
                           ),
                         );
                       },
@@ -921,9 +922,9 @@ class _TelaBibliotecaState extends State<TelaBiblioteca>
               _carregarRecursos();
               if (!context.mounted) return;
               ScaffoldMessenger.of(context).showSnackBar(
-                const SnackBar(
+                SnackBar(
                   content: Text('❌ Removido da biblioteca'),
-                  backgroundColor: Colors.red,
+                  backgroundColor: context.cores.erro,
                 ),
               );
             }
