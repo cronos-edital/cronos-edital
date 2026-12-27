@@ -39,6 +39,9 @@ class _TelaEstudoFlashcardsState extends State<TelaEstudoFlashcards> {
     'easy': 0,
   };
   bool _houveMudanca = false;
+
+  /// Ultima resposta, para poder desfazer (um nivel).
+  _UltimaResposta? _ultima;
   DateTime _inicioCard = DateTime.now();
 
   /// Algoritmo por baralho (`srsAlgoritmo`); ausente = configuração global.
@@ -70,6 +73,13 @@ class _TelaEstudoFlashcardsState extends State<TelaEstudoFlashcards> {
   AlgoritmoSrs _algoritmoDo(Map card) =>
       _algoritmoPorDeck[card['deckId']?.toString()] ??
       SrsConfig.atual.value.algoritmo;
+
+  Color get _texto => Theme.of(context).colorScheme.onSurface;
+  Color get _textoSuave => Theme.of(context).colorScheme.onSurfaceVariant;
+  Color get _textoFraco =>
+      Theme.of(context).colorScheme.onSurfaceVariant.withValues(alpha: 0.7);
+  Color get _linha => Theme.of(context).dividerColor;
+  Color get _painel => Theme.of(context).cardColor;
 
   Map<String, dynamic> get _cardAtual => _cards[_index];
   bool get _terminou => _index >= _cards.length;
@@ -118,6 +128,12 @@ class _TelaEstudoFlashcardsState extends State<TelaEstudoFlashcards> {
     );
 
     await _persistirCardELog(card, entradaLog);
+    _ultima = _UltimaResposta(
+      card: card,
+      antes: cardAntes,
+      entradaLog: entradaLog,
+      qualidade: qualidade,
+    );
 
     setState(() {
       _resultados[qualidade] = (_resultados[qualidade] ?? 0) + 1;
@@ -126,6 +142,50 @@ class _TelaEstudoFlashcardsState extends State<TelaEstudoFlashcards> {
       _opcaoSelecionada = null;
     });
     _inicioCard = DateTime.now();
+  }
+
+  /// Desfaz a ultima resposta: devolve o card ao estado anterior, tira a
+  /// entrada do log e volta para o mesmo card.
+  Future<void> _desfazer() async {
+    final ultima = _ultima;
+    if (ultima == null) return;
+    _ultima = null;
+    ultima.card
+      ..clear()
+      ..addAll(ultima.antes);
+    await _reverterPersistencia(ultima.card, ultima.entradaLog);
+    if (!mounted) return;
+    setState(() {
+      _resultados[ultima.qualidade] = (_resultados[ultima.qualidade] ?? 1) - 1;
+      if (_index > 0) _index -= 1;
+      _revelado = false;
+      _opcaoSelecionada = null;
+    });
+    _inicioCard = DateTime.now();
+  }
+
+  Future<void> _reverterPersistencia(
+    Map<String, dynamic> card,
+    Map<String, dynamic> entradaLog,
+  ) async {
+    final prefs = await AppStorage.getInstance();
+    try {
+      final cards = jsonDecode(prefs.getString('ct_flashcards') ?? '[]');
+      if (cards is List) {
+        final i = cards.indexWhere((c) => c is Map && c['id'] == card['id']);
+        if (i >= 0) cards[i] = card;
+        await prefs.setString('ct_flashcards', jsonEncode(cards));
+      }
+      final log = jsonDecode(prefs.getString('ct_flashcard_log') ?? '[]');
+      if (log is List) {
+        final alvo = jsonEncode(entradaLog);
+        final i = log.lastIndexWhere((e) => jsonEncode(e) == alvo);
+        if (i >= 0) log.removeAt(i);
+        await prefs.setString('ct_flashcard_log', jsonEncode(log));
+      }
+    } catch (e) {
+      logErroTratado('TelaEstudoFlashcards._reverterPersistencia', e);
+    }
   }
 
   String _normalizarResposta(String? valor) =>
@@ -196,6 +256,9 @@ class _TelaEstudoFlashcardsState extends State<TelaEstudoFlashcards> {
             _revelar();
           }
         },
+        const SingleActivator(LogicalKeyboardKey.keyZ, control: true): () {
+          _desfazer();
+        },
         for (final tecla in avaliacoes.entries)
           SingleActivator(tecla.key): () {
             if (!_terminou && _revelado) _responder(tecla.value);
@@ -214,15 +277,19 @@ class _TelaEstudoFlashcardsState extends State<TelaEstudoFlashcards> {
         // sair no meio da sessão não perde progresso.
       },
       child: Scaffold(
-        backgroundColor: const Color(0xFF101218),
         appBar: AppBar(
           title: Text(widget.titulo, style: const TextStyle(fontSize: 15)),
-          backgroundColor: const Color(0xFF16181F),
-          foregroundColor: Colors.white,
           leading: IconButton(
             icon: const Icon(Icons.close),
             onPressed: () => Navigator.pop(context, _houveMudanca),
           ),
+          actions: [
+            IconButton(
+              icon: const Icon(Icons.undo),
+              tooltip: 'Desfazer última resposta',
+              onPressed: _ultima == null ? null : _desfazer,
+            ),
+          ],
         ),
         body: SafeArea(
           child: usarLayoutDesktop()
@@ -251,10 +318,10 @@ class _TelaEstudoFlashcardsState extends State<TelaEstudoFlashcards> {
         children: [
           Icon(Icons.check_circle, color: context.cores.sucesso, size: 64),
           const SizedBox(height: 16),
-          const Text(
+          Text(
             'Sessão concluída!',
             style: TextStyle(
-              color: Colors.white,
+              color: _texto,
               fontSize: 20,
               fontWeight: FontWeight.bold,
             ),
@@ -262,7 +329,7 @@ class _TelaEstudoFlashcardsState extends State<TelaEstudoFlashcards> {
           const SizedBox(height: 8),
           Text(
             '$total card(s) revisado(s)',
-            style: const TextStyle(color: Colors.white60),
+            style: TextStyle(color: _textoSuave),
           ),
           const SizedBox(height: 24),
           Wrap(
@@ -304,12 +371,9 @@ class _TelaEstudoFlashcardsState extends State<TelaEstudoFlashcards> {
                 ),
               ),
               onPressed: () => Navigator.pop(context, true),
-              child: const Text(
+              child: Text(
                 'Concluir',
-                style: TextStyle(
-                  color: Colors.white,
-                  fontWeight: FontWeight.bold,
-                ),
+                style: TextStyle(color: _texto, fontWeight: FontWeight.bold),
               ),
             ),
           ),
@@ -346,7 +410,7 @@ class _TelaEstudoFlashcardsState extends State<TelaEstudoFlashcards> {
             children: [
               Text(
                 'Card ${_index + 1}/${_cards.length}',
-                style: const TextStyle(color: Colors.white60, fontSize: 12),
+                style: TextStyle(color: _textoSuave, fontSize: 12),
               ),
               Text(
                 tipo == 'quiz'
@@ -354,8 +418,8 @@ class _TelaEstudoFlashcardsState extends State<TelaEstudoFlashcards> {
                     : tipo == 'cespe'
                     ? 'Certo/Errado'
                     : 'Flip',
-                style: const TextStyle(
-                  color: Colors.white38,
+                style: TextStyle(
+                  color: _textoFraco,
                   fontSize: 11,
                   fontWeight: FontWeight.bold,
                 ),
@@ -370,8 +434,8 @@ class _TelaEstudoFlashcardsState extends State<TelaEstudoFlashcards> {
             child: LinearProgressIndicator(
               value: progresso,
               minHeight: 5,
-              backgroundColor: Colors.white12,
-              color: const Color(0xFF7c8cf8),
+              backgroundColor: _linha,
+              color: context.cores.marca,
             ),
           ),
         ),
@@ -387,17 +451,14 @@ class _TelaEstudoFlashcardsState extends State<TelaEstudoFlashcards> {
                     constraints: const BoxConstraints(minHeight: 220),
                     padding: const EdgeInsets.all(24),
                     decoration: BoxDecoration(
-                      color: const Color(0xFF1D2029),
+                      color: _painel,
                       borderRadius: BorderRadius.circular(16),
-                      border: Border.all(color: const Color(0xFF2B2F3B)),
+                      border: Border.all(color: _linha),
                     ),
                     child: Center(
                       child: ConteudoFlashcard(
                         card['front']?.toString(),
-                        estilo: const TextStyle(
-                          color: Colors.white,
-                          fontSize: 18,
-                        ),
+                        estilo: TextStyle(color: _texto, fontSize: 18),
                       ),
                     ),
                   ),
@@ -419,11 +480,11 @@ class _TelaEstudoFlashcardsState extends State<TelaEstudoFlashcards> {
   }
 
   Widget _dicaToqueParaResponder() {
-    return const Padding(
+    return Padding(
       padding: EdgeInsets.only(bottom: 24),
       child: Text(
         'Escolha uma opção acima para revelar o gabarito',
-        style: TextStyle(color: Colors.white38, fontSize: 12),
+        style: TextStyle(color: _textoFraco, fontSize: 12),
       ),
     );
   }
@@ -436,7 +497,7 @@ class _TelaEstudoFlashcardsState extends State<TelaEstudoFlashcards> {
           usarLayoutDesktop()
               ? 'Clique no card ou tecle espaço; depois 1 a 4 para avaliar'
               : 'Toque no card para virar',
-          style: TextStyle(color: Colors.white38, fontSize: 12),
+          style: TextStyle(color: _textoFraco, fontSize: 12),
         ),
       ];
     }
@@ -446,15 +507,13 @@ class _TelaEstudoFlashcardsState extends State<TelaEstudoFlashcards> {
         width: double.infinity,
         padding: const EdgeInsets.all(20),
         decoration: BoxDecoration(
-          color: const Color(0xFF16181F),
+          color: _painel,
           borderRadius: BorderRadius.circular(14),
-          border: Border.all(
-            color: const Color(0xFF7c8cf8).withValues(alpha: 0.4),
-          ),
+          border: Border.all(color: context.cores.marca.withValues(alpha: 0.4)),
         ),
         child: ConteudoFlashcard(
           card['back']?.toString(),
-          estilo: const TextStyle(color: Colors.white70, fontSize: 15),
+          estilo: TextStyle(color: _textoSuave, fontSize: 15),
         ),
       ),
     ];
@@ -482,7 +541,7 @@ class _TelaEstudoFlashcardsState extends State<TelaEstudoFlashcards> {
   }
 
   Widget _opcaoQuiz(String letra, String texto, bool ehCorreta) {
-    Color corBorda = Colors.white24;
+    Color corBorda = _linha;
     Color corFundo = Colors.transparent;
     IconData? icone;
 
@@ -497,7 +556,7 @@ class _TelaEstudoFlashcardsState extends State<TelaEstudoFlashcards> {
         icone = Icons.cancel;
       }
     } else if (letra == _opcaoSelecionada) {
-      corBorda = const Color(0xFF7c8cf8);
+      corBorda = context.cores.marca;
     }
 
     return InkWell(
@@ -515,15 +574,12 @@ class _TelaEstudoFlashcardsState extends State<TelaEstudoFlashcards> {
           children: [
             CircleAvatar(
               radius: 12,
-              backgroundColor: Colors.white12,
-              child: Text(
-                letra,
-                style: const TextStyle(fontSize: 11, color: Colors.white),
-              ),
+              backgroundColor: _linha,
+              child: Text(letra, style: TextStyle(fontSize: 11, color: _texto)),
             ),
             const SizedBox(width: 10),
             Expanded(
-              child: Text(texto, style: const TextStyle(color: Colors.white)),
+              child: Text(texto, style: TextStyle(color: _texto)),
             ),
             if (icone != null) Icon(icone, color: corBorda, size: 20),
           ],
@@ -543,12 +599,9 @@ class _TelaEstudoFlashcardsState extends State<TelaEstudoFlashcards> {
                 onPressed: () => _selecionarOpcaoQuiz('CERTO'),
                 style: OutlinedButton.styleFrom(
                   padding: const EdgeInsets.symmetric(vertical: 14),
-                  side: const BorderSide(color: Colors.white24),
+                  side: BorderSide(color: _linha),
                 ),
-                child: const Text(
-                  'CERTO',
-                  style: TextStyle(color: Colors.white),
-                ),
+                child: Text('CERTO', style: TextStyle(color: _texto)),
               ),
             ),
             const SizedBox(width: 12),
@@ -557,12 +610,9 @@ class _TelaEstudoFlashcardsState extends State<TelaEstudoFlashcards> {
                 onPressed: () => _selecionarOpcaoQuiz('ERRADO'),
                 style: OutlinedButton.styleFrom(
                   padding: const EdgeInsets.symmetric(vertical: 14),
-                  side: const BorderSide(color: Colors.white24),
+                  side: BorderSide(color: _linha),
                 ),
-                child: const Text(
-                  'ERRADO',
-                  style: TextStyle(color: Colors.white),
-                ),
+                child: Text('ERRADO', style: TextStyle(color: _texto)),
               ),
             ),
           ],
@@ -575,7 +625,7 @@ class _TelaEstudoFlashcardsState extends State<TelaEstudoFlashcards> {
         width: double.infinity,
         padding: const EdgeInsets.all(16),
         decoration: BoxDecoration(
-          color: const Color(0xFF16181F),
+          color: _painel,
           borderRadius: BorderRadius.circular(12),
           border: Border.all(
             color:
@@ -590,16 +640,13 @@ class _TelaEstudoFlashcardsState extends State<TelaEstudoFlashcards> {
           children: [
             Text(
               'Gabarito: $resposta',
-              style: const TextStyle(
-                color: Colors.white,
-                fontWeight: FontWeight.bold,
-              ),
+              style: TextStyle(color: _texto, fontWeight: FontWeight.bold),
             ),
             if (explicacao.isNotEmpty) ...[
               const SizedBox(height: 8),
               Text(
                 explicacao,
-                style: const TextStyle(color: Colors.white60, fontSize: 13),
+                style: TextStyle(color: _textoSuave, fontSize: 13),
               ),
             ],
           ],
@@ -611,7 +658,7 @@ class _TelaEstudoFlashcardsState extends State<TelaEstudoFlashcards> {
   Widget _construirBotoesQualidade() {
     return Container(
       padding: const EdgeInsets.fromLTRB(16, 12, 16, 16),
-      decoration: const BoxDecoration(color: Color(0xFF16181F)),
+      decoration: BoxDecoration(color: _painel),
       child: Row(
         children: [
           _botaoQualidade('Novamente', 'again', context.cores.erro),
@@ -661,4 +708,19 @@ class _TelaEstudoFlashcardsState extends State<TelaEstudoFlashcards> {
       ),
     );
   }
+}
+
+/// Estado guardado para desfazer a ultima resposta.
+class _UltimaResposta {
+  _UltimaResposta({
+    required this.card,
+    required this.antes,
+    required this.entradaLog,
+    required this.qualidade,
+  });
+
+  final Map<String, dynamic> card;
+  final Map<String, dynamic> antes;
+  final Map<String, dynamic> entradaLog;
+  final String qualidade;
 }
