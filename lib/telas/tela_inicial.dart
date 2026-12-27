@@ -8,15 +8,11 @@ import '../servicos/indicador_produtividade_service.dart';
 import '../servicos/recordes_pessoais_service.dart';
 import '../servicos/ranking_materias_service.dart';
 import '../servicos/ciclo_estudos_service.dart';
-import 'tela_agenda.dart';
+import 'seletor_tema.dart';
 import 'tela_preferencias_notificacoes.dart';
 import 'tela_edital.dart' as edital_tela;
 import 'tela_cadastro_edital.dart' as cadastro_tela;
-import 'tela_materias_agrupadas.dart';
-import 'tela_biblioteca.dart';
 import '../cronometro_screen.dart';
-import '../theme_controller.dart';
-import 'tela_banco_questoes.dart';
 import '../controllers/tela_inicial_controller.dart';
 import '../widgets/tela_inicial/concurso_card.dart';
 import '../widgets/tela_inicial/ciclo_estudos_card.dart';
@@ -28,7 +24,6 @@ import '../widgets/tela_inicial/metas_card.dart';
 import '../widgets/tela_inicial/streak_card.dart';
 import '../widgets/tela_inicial/sugestao_card.dart';
 import '../widgets/tela_inicial/streak_heatmap_sheet.dart';
-import 'tela_sobre.dart';
 import '../widgets/tela_inicial/sugestao_periodo_sheet.dart';
 import '../widgets/tela_inicial/todos_simulados_sheet.dart';
 import '../desktop/layout_desktop.dart';
@@ -227,47 +222,8 @@ class _TelaInicialMobileState extends State<TelaInicialMobile> {
     }
   }
 
-  Future<void> _abrirSeletorDeTema(BuildContext context) async {
-    final modoAtual = ThemeController.instance.modeNotifier.value;
-    final escolhido = await showDialog<ThemeMode>(
-      context: context,
-      builder: (context) => AlertDialog(
-        title: const Text('Tema do app'),
-        content: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            RadioGroup<ThemeMode>(
-              groupValue: modoAtual,
-              onChanged: (v) => Navigator.pop(context, v),
-              child: Column(
-                children: [
-                  const RadioListTile<ThemeMode>(
-                    title: Text('Automático (segue o sistema)'),
-                    value: ThemeMode.system,
-                  ),
-                  const RadioListTile<ThemeMode>(
-                    title: Text('Claro'),
-                    value: ThemeMode.light,
-                  ),
-                  const RadioListTile<ThemeMode>(
-                    title: Text('Escuro'),
-                    value: ThemeMode.dark,
-                  ),
-                ],
-              ),
-            ),
-          ],
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(context),
-            child: const Text('Fechar'),
-          ),
-        ],
-      ),
-    );
-    if (escolhido != null) await ThemeController.instance.definir(escolhido);
-  }
+  Future<void> _abrirSeletorDeTema(BuildContext context) =>
+      abrirSeletorDeTema(context);
 
   Future<void> _abrirCadastroEdital(BuildContext context) async {
     if (_carregando) return;
@@ -343,29 +299,13 @@ class _TelaInicialMobileState extends State<TelaInicialMobile> {
               ),
             ),
           ),
-          IconButton(
-            icon: const Icon(Icons.info_outline),
-            tooltip: 'Sobre',
-            onPressed: () => Navigator.push(
-              context,
-              MaterialPageRoute(builder: (context) => const TelaSobre()),
-            ),
-          ),
         ],
-      ),
-      floatingActionButton: FloatingActionButton.extended(
-        heroTag: null,
-        onPressed: () => _abrirCronometro(context),
-        backgroundColor: context.cores.sucesso,
-        icon: const Icon(Icons.timer_outlined),
-        label: const Text('Estudar'),
       ),
       body: SingleChildScrollView(
         padding: const EdgeInsets.all(16),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            _atalhosTopo(tema),
             _cabecalhoMural(onSurface),
             const SizedBox(height: 24),
             StreakCard(
@@ -429,79 +369,6 @@ class _TelaInicialMobileState extends State<TelaInicialMobile> {
             const SizedBox(height: 32),
           ],
         ),
-      ),
-    );
-  }
-
-  Widget _atalhosTopo(ThemeData tema) {
-    return Container(
-      margin: const EdgeInsets.only(bottom: 20),
-      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 8),
-      decoration: BoxDecoration(
-        color: tema.cardColor,
-        borderRadius: BorderRadius.circular(16),
-        border: Border.all(color: tema.dividerColor),
-        boxShadow: [
-          BoxShadow(
-            color: Colors.black.withValues(alpha: 0.03),
-            blurRadius: 8,
-            offset: const Offset(0, 2),
-          ),
-        ],
-      ),
-      child: Row(
-        mainAxisAlignment: MainAxisAlignment.spaceAround,
-        children: [
-          IconButton(
-            icon: Icon(
-              Icons.calendar_month_outlined,
-              color: context.cores.alerta,
-            ),
-            tooltip: 'Agenda',
-            onPressed: () => Navigator.push(
-              context,
-              MaterialPageRoute(builder: (context) => const TelaAgenda()),
-            ).then((_) => _carregarDadosLocais()),
-          ),
-          IconButton(
-            icon: Icon(Icons.quiz_outlined, color: context.cores.marca),
-            tooltip: 'Todos os simulados',
-            onPressed: _abrirTodosSimulados,
-          ),
-          IconButton(
-            icon: Icon(Icons.school_outlined, color: context.cores.marca),
-            tooltip: 'Matérias',
-            onPressed: () => Navigator.push(
-              context,
-              MaterialPageRoute(
-                builder: (context) => const TelaMateriasAgrupadas(),
-              ),
-            ).then((_) => _carregarDadosLocais()),
-          ),
-          IconButton(
-            icon: const Icon(Icons.quiz_outlined, color: Colors.deepPurple),
-            tooltip: 'Banco de Questões',
-            onPressed: () => Navigator.push(
-              context,
-              MaterialPageRoute(
-                builder: (context) => const TelaBancoQuestoes(),
-              ),
-            ),
-          ),
-          IconButton(
-            icon: const Icon(Icons.menu_book_outlined, color: Colors.teal),
-            tooltip: 'Minha Biblioteca',
-            onPressed: () => Navigator.push(
-              context,
-              MaterialPageRoute(builder: (context) => const TelaBiblioteca()),
-            ),
-          ),
-          IconButton(
-            icon: const Icon(Icons.brightness_6_outlined),
-            tooltip: 'Tema',
-            onPressed: () => _abrirSeletorDeTema(context),
-          ),
-        ],
       ),
     );
   }

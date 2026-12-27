@@ -6,6 +6,7 @@ import 'package:cronos_edital/l10n/app_localizations.dart';
 import 'app_theme.dart';
 import 'db/app_storage.dart';
 import 'desktop/casca_desktop.dart';
+import 'mobile/casca_mobile.dart';
 import 'desktop/layout_desktop.dart';
 import 'domain/models/sessao_foco.dart';
 import 'servicos/android_focus_notification_gateway.dart';
@@ -14,7 +15,6 @@ import 'servicos/sessao_foco_controller.dart';
 import 'servicos/sessao_foco_repository.dart';
 import 'servicos/notificacoes/lembretes_service.dart';
 import 'srs/srs_config.dart';
-import 'telas/tela_inicial.dart';
 import 'theme_controller.dart';
 import 'widgets/sessao_foco_host.dart';
 
@@ -130,7 +130,7 @@ class _CronosEditalAppState extends State<CronosEditalApp>
           ),
           home: usarLayoutDesktop()
               ? const CascaDesktop()
-              : const TelaInicialMobile(),
+              : const CascaMobile(),
         );
       },
     );

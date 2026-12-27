@@ -9,7 +9,7 @@ void main() {
     // Celular abre a tela de toque e computador a casca de desktop, sem portão.
     expect(source, contains('home: usarLayoutDesktop()'));
     expect(source, contains('? const CascaDesktop()'));
-    expect(source, contains(': const TelaInicialMobile()'));
+    expect(source, contains(': const CascaMobile()'));
     expect(source, isNot(contains('TelaLicenca')));
     expect(source, isNot(contains('LicencaService')));
     expect(source, isNot(contains('_PortaoDeLicenca')));

@@ -50,7 +50,6 @@ void main() {
       await tester.pumpWidget(const MaterialApp(home: TelaInicialMobile()));
       await tester.pump(const Duration(seconds: 2));
 
-      expect(find.byTooltip('Todos os simulados'), findsOneWidget);
       expect(find.text('Todos os simulados'), findsOneWidget);
     },
   );
