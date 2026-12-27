@@ -116,7 +116,7 @@ class EstatisticasGeraisCard extends StatelessWidget {
                   child: _ItemEstatistica(
                     valor: totalConcursos.toString(),
                     rotulo: 'Concursos realizados',
-                    cor: Colors.deepPurple,
+                    cor: context.cores.marca,
                   ),
                 ),
               ],

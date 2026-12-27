@@ -1096,7 +1096,7 @@ class _TelaFlashcardsMobileState extends State<TelaFlashcardsMobile> {
         _cartaoEstatistica(
           'Novos hoje',
           '${s.newToday}',
-          Colors.purple,
+          context.cores.marca,
           Icons.fiber_new_outlined,
         ),
         _cartaoEstatistica(

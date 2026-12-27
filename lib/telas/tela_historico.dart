@@ -414,7 +414,7 @@ class _TelaHistoricoState extends State<TelaHistorico> {
       _cartaoResumo(
         'Este mês',
         _formatarTempo(_horasMes),
-        Colors.purple,
+        context.cores.marca,
         Icons.calendar_month,
       ),
       const SizedBox(width: 10),

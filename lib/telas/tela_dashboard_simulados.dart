@@ -282,7 +282,7 @@ class _TelaDashboardSimuladosState extends State<TelaDashboardSimulados> {
                     gradient: LinearGradient(
                       colors: [
                         context.cores.marca.withValues(alpha: 0.2),
-                        Colors.purple.withValues(alpha: 0.1),
+                        context.cores.marca.withValues(alpha: 0.1),
                       ],
                     ),
                   ),
