@@ -8,6 +8,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'package:sqflite_common_ffi/sqflite_ffi.dart';
 import 'package:cronos_edital/desktop/casca_desktop.dart';
 import 'package:cronos_edital/main.dart';
+import 'package:cronos_edital/mobile/casca_mobile.dart';
 import 'package:cronos_edital/telas/tela_materia.dart';
 
 const _plataforma = TargetPlatformVariant({TargetPlatform.linux});
@@ -108,6 +109,7 @@ void main() {
     await _abrirApp(tester);
 
     expect(find.byType(CascaDesktop), findsNothing);
-    expect(find.byType(FloatingActionButton), findsOneWidget);
+    expect(find.byType(CascaMobile), findsOneWidget);
+    expect(find.byType(NavigationBar), findsOneWidget);
   });
 }

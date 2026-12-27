@@ -4,7 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:sqflite_common_ffi/sqflite_ffi.dart';
-import 'package:cronos_edital/telas/tela_inicial.dart';
+import 'package:cronos_edital/telas/tela_mais.dart';
 import 'package:cronos_edital/telas/tela_novo_flashcard.dart';
 
 void main() {
@@ -23,9 +23,9 @@ void main() {
       'ct_questoes': jsonEncode([]),
     });
 
-    await tester.pumpWidget(const MaterialApp(home: TelaInicialMobile()));
+    await tester.pumpWidget(const MaterialApp(home: TelaMais()));
     await tester.pump(const Duration(seconds: 2));
-    await tester.tap(find.byTooltip('Tema'));
+    await tester.tap(find.text('Tema'));
     await tester.pump();
 
     expect(find.byType(RadioGroup<ThemeMode>), findsOneWidget);
