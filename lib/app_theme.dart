@@ -18,6 +18,99 @@ class AppBrand {
   static const muted = Color(0xFF5B6B8C);
 }
 
+/// Papeis de cor do app (regra 60/30/10).
+///
+/// - 60% neutro: [superficie] (fundo, cartoes, listas, texto).
+/// - 30% marca: [marca] (AppBar, navegacao, botoes primarios, progresso).
+/// - 10% destaque: [destaque] (acao principal, aba ativa, streak).
+/// Fora da regra ficam as cores de estado: [sucesso], [alerta], [erro].
+@immutable
+class CronosCores extends ThemeExtension<CronosCores> {
+  const CronosCores({
+    required this.superficie,
+    required this.marca,
+    required this.onMarca,
+    required this.destaque,
+    required this.onDestaque,
+    required this.sucesso,
+    required this.alerta,
+    required this.erro,
+  });
+
+  final Color superficie;
+  final Color marca;
+  final Color onMarca;
+  final Color destaque;
+  final Color onDestaque;
+  final Color sucesso;
+  final Color alerta;
+  final Color erro;
+
+  static const claro = CronosCores(
+    superficie: AppBrand.mist,
+    marca: AppBrand.deep,
+    onMarca: Colors.white,
+    destaque: AppBrand.gold,
+    onDestaque: AppBrand.deep,
+    sucesso: AppBrand.emerald,
+    alerta: Color(0xFFB45309),
+    erro: Color(0xFFB91C1C),
+  );
+
+  static const escuro = CronosCores(
+    superficie: Color(0xFF071030),
+    marca: AppBrand.sky,
+    onMarca: Color(0xFF071030),
+    destaque: AppBrand.gold,
+    onDestaque: AppBrand.deep,
+    sucesso: Color(0xFF34D399),
+    alerta: Color(0xFFFBBF24),
+    erro: Color(0xFFF87171),
+  );
+
+  @override
+  CronosCores copyWith({
+    Color? superficie,
+    Color? marca,
+    Color? onMarca,
+    Color? destaque,
+    Color? onDestaque,
+    Color? sucesso,
+    Color? alerta,
+    Color? erro,
+  }) => CronosCores(
+    superficie: superficie ?? this.superficie,
+    marca: marca ?? this.marca,
+    onMarca: onMarca ?? this.onMarca,
+    destaque: destaque ?? this.destaque,
+    onDestaque: onDestaque ?? this.onDestaque,
+    sucesso: sucesso ?? this.sucesso,
+    alerta: alerta ?? this.alerta,
+    erro: erro ?? this.erro,
+  );
+
+  @override
+  CronosCores lerp(ThemeExtension<CronosCores>? other, double t) {
+    if (other is! CronosCores) return this;
+    return CronosCores(
+      superficie: Color.lerp(superficie, other.superficie, t)!,
+      marca: Color.lerp(marca, other.marca, t)!,
+      onMarca: Color.lerp(onMarca, other.onMarca, t)!,
+      destaque: Color.lerp(destaque, other.destaque, t)!,
+      onDestaque: Color.lerp(onDestaque, other.onDestaque, t)!,
+      sucesso: Color.lerp(sucesso, other.sucesso, t)!,
+      alerta: Color.lerp(alerta, other.alerta, t)!,
+      erro: Color.lerp(erro, other.erro, t)!,
+    );
+  }
+}
+
+extension CronosCoresContexto on BuildContext {
+  /// Papeis de cor do tema atual (cai no tema claro se nao houver extensao).
+  CronosCores get cores =>
+      Theme.of(this).extension<CronosCores>() ?? CronosCores.claro;
+}
+
 /// Tema "Realeza": azul profundo com destaques em dourado.
 class AppTheme {
   AppTheme._();
@@ -55,6 +148,7 @@ class AppTheme {
       useMaterial3: true,
       brightness: brilho,
       colorScheme: colorScheme,
+      extensions: [claro ? CronosCores.claro : CronosCores.escuro],
       scaffoldBackgroundColor: claro ? AppBrand.mist : const Color(0xFF071030),
       primaryColor: colorScheme.primary,
       pageTransitionsTheme: PageTransitionsTheme(

@@ -1,3 +1,4 @@
+import '../app_theme.dart';
 import 'package:flutter/material.dart';
 
 import '../ankidroid/ankidroid_gateway.dart';
@@ -37,7 +38,7 @@ class _TelaRevisaoAnkiDroidState extends State<TelaRevisaoAnkiDroid> {
   static const _cores = [
     Color(0xFFc0392b),
     Color(0xFFe67e22),
-    Color(0xFF27ae60),
+    AppBrand.emerald,
     Color(0xFF2980b9),
   ];
 

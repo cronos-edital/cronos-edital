@@ -1,3 +1,4 @@
+import '../app_theme.dart';
 import 'dart:convert';
 import 'package:file_selector/file_selector.dart';
 import 'package:file_picker/file_picker.dart';
@@ -1121,7 +1122,7 @@ class _TelaFlashcardsMobileState extends State<TelaFlashcardsMobile> {
           )
         else if (node.cardsTotal > 0)
           IconButton(
-            icon: const Icon(Icons.play_circle_fill, color: Color(0xFF27ae60)),
+            icon: Icon(Icons.play_circle_fill, color: context.cores.sucesso),
             tooltip: tooltipEstudar,
             onPressed: () => _estudar(deckNode: node, escopo: 'due'),
           ),
@@ -1338,7 +1339,7 @@ class _TelaFlashcardsMobileState extends State<TelaFlashcardsMobile> {
               onPressed: () => _estudar(deckNode: null, escopo: 'due'),
               icon: const Icon(Icons.style),
               label: const Text('Revisar pendentes'),
-              backgroundColor: const Color(0xFF27ae60),
+              backgroundColor: context.cores.sucesso,
               foregroundColor: Colors.white,
             ),
     );

@@ -1,3 +1,4 @@
+import '../app_theme.dart';
 import 'dart:io';
 import 'dart:convert';
 import 'package:flutter/material.dart';
@@ -305,7 +306,7 @@ class _TelaMateriaDetalhesState extends State<TelaMateriaDetalhes> {
         floatingActionButton: FloatingActionButton.extended(
           heroTag: null,
           onPressed: () => _abrirCronometro(context),
-          backgroundColor: const Color(0xFF27ae60),
+          backgroundColor: context.cores.sucesso,
           icon: const Icon(Icons.play_arrow),
           label: const Text('Estudar esta matéria'),
         ),
@@ -466,9 +467,9 @@ class _TelaMateriaDetalhesState extends State<TelaMateriaDetalhes> {
                                     const SizedBox(width: 8),
                                   ],
                                   IconButton(
-                                    icon: const Icon(
+                                    icon: Icon(
                                       Icons.play_circle_outline,
-                                      color: Color(0xFF27ae60),
+                                      color: context.cores.sucesso,
                                     ),
                                     tooltip: 'Iniciar estudo deste tópico',
                                     padding: EdgeInsets.zero,

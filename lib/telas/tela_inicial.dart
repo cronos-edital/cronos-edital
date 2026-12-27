@@ -1,3 +1,4 @@
+import '../app_theme.dart';
 import 'package:flutter/material.dart';
 
 import '../db/app_storage.dart';
@@ -355,7 +356,7 @@ class _TelaInicialMobileState extends State<TelaInicialMobile> {
       floatingActionButton: FloatingActionButton.extended(
         heroTag: null,
         onPressed: () => _abrirCronometro(context),
-        backgroundColor: const Color(0xFF27ae60),
+        backgroundColor: context.cores.sucesso,
         icon: const Icon(Icons.timer_outlined),
         label: const Text('Estudar'),
       ),

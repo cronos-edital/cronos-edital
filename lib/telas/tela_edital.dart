@@ -1,3 +1,4 @@
+import '../app_theme.dart';
 import 'package:flutter/material.dart';
 import 'tela_materia.dart';
 import '../cronometro_screen.dart';
@@ -324,7 +325,7 @@ class _TelaEditalState extends State<TelaEdital> {
           : FloatingActionButton.extended(
               heroTag: null,
               onPressed: () => _abrirCronometro(),
-              backgroundColor: const Color(0xFF27ae60),
+              backgroundColor: context.cores.sucesso,
               icon: const Icon(Icons.play_arrow),
               label: const Text('Estudar agora'),
             ),
