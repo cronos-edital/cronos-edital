@@ -91,18 +91,14 @@ class StreakCard extends StatelessWidget {
                     const SizedBox(height: 4),
                     Row(
                       children: [
-                        Icon(
-                          Icons.star,
-                          size: 13,
-                          color: context.cores.destaque,
-                        ),
+                        Icon(Icons.star, size: 13, color: context.cores.realce),
                         const SizedBox(width: 3),
                         Text(
                           '$xpTotal XP',
                           style: TextStyle(
                             fontSize: 11,
                             fontWeight: FontWeight.bold,
-                            color: context.cores.destaque,
+                            color: context.cores.realce,
                           ),
                         ),
                       ],

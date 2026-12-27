@@ -250,8 +250,8 @@ class _TelaMateriasAgrupadasState extends State<TelaMateriasAgrupadas>
                     ),
                     decoration: BoxDecoration(
                       color: isDark
-                          ? context.cores.destaque.withValues(alpha: 0.15)
-                          : context.cores.destaque.withValues(alpha: 0.15),
+                          ? context.cores.realce.withValues(alpha: 0.15)
+                          : context.cores.realce.withValues(alpha: 0.15),
                       borderRadius: BorderRadius.circular(4),
                     ),
                     child: Text(
@@ -259,7 +259,7 @@ class _TelaMateriasAgrupadasState extends State<TelaMateriasAgrupadas>
                       style: TextStyle(
                         fontSize: 11,
                         color: isDark
-                            ? context.cores.destaque.withValues(alpha: 0.25)
+                            ? context.cores.realce.withValues(alpha: 0.25)
                             : Colors.black87,
                       ),
                       maxLines: 1,
@@ -328,7 +328,7 @@ class _TelaMateriasAgrupadasState extends State<TelaMateriasAgrupadas>
       elevation: 2,
       color: isDark
           ? const Color(0xFF2A2210)
-          : context.cores.destaque.withValues(alpha: 0.08),
+          : context.cores.realce.withValues(alpha: 0.08),
       child: Padding(
         padding: const EdgeInsets.all(16),
         child: Column(
@@ -343,8 +343,8 @@ class _TelaMateriasAgrupadasState extends State<TelaMateriasAgrupadas>
                   ),
                   decoration: BoxDecoration(
                     color: isDark
-                        ? context.cores.destaque
-                        : context.cores.destaque.withValues(alpha: 0.4),
+                        ? context.cores.realce
+                        : context.cores.realce.withValues(alpha: 0.4),
                     borderRadius: BorderRadius.circular(20),
                   ),
                   child: Text(

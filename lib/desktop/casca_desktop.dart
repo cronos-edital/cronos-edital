@@ -162,7 +162,7 @@ class _MenuLateral extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Material(
-      color: AppBrand.navy,
+      color: AppBrand.graphite,
       child: SizedBox(
         width: 220,
         child: Column(
@@ -216,8 +216,8 @@ class _MenuLateral extends StatelessWidget {
                 child: FilledButton.icon(
                   onPressed: onEstudar,
                   style: FilledButton.styleFrom(
-                    backgroundColor: AppBrand.gold,
-                    foregroundColor: AppBrand.deep,
+                    backgroundColor: AppBrand.lime,
+                    foregroundColor: AppBrand.onLime,
                   ),
                   icon: const Icon(Icons.timer_outlined),
                   label: const Text('Estudar'),
@@ -244,7 +244,7 @@ class _SessaoEmAndamento extends StatelessWidget {
     return ListTile(
       dense: true,
       textColor: Colors.white,
-      iconColor: AppBrand.gold,
+      iconColor: AppBrand.lime,
       leading: Icon(pausada ? Icons.pause_circle : Icons.play_circle),
       title: Text(
         sessao.materiaNome,

@@ -19,10 +19,10 @@ class DestaquesCard extends StatelessWidget {
           margin: const EdgeInsets.only(bottom: 12),
           padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
           decoration: BoxDecoration(
-            color: context.cores.destaque.withValues(alpha: 0.08),
+            color: context.cores.realce.withValues(alpha: 0.08),
             borderRadius: BorderRadius.circular(12),
             border: Border.all(
-              color: context.cores.destaque.withValues(alpha: 0.3),
+              color: context.cores.realce.withValues(alpha: 0.3),
             ),
           ),
           child: Row(
