@@ -32,6 +32,9 @@ void main() {
             tema.scaffoldBackgroundColor,
           ],
           'onMarca sobre marca': [cores.onMarca, cores.marca],
+          'onCabecalho sobre cabecalho': [cores.onCabecalho, cores.cabecalho],
+          'realce sobre superficie': [cores.realce, tema.colorScheme.surface],
+          'marca sobre superficie': [cores.marca, tema.colorScheme.surface],
           'onDestaque sobre destaque': [cores.onDestaque, cores.destaque],
           'onPrimary sobre primary': [
             tema.colorScheme.onPrimary,
@@ -48,7 +51,15 @@ void main() {
       });
 
       test('cores de estado legiveis sobre a superficie (>= 3:1)', () {
-        for (final c in [cores.sucesso, cores.alerta, cores.erro]) {
+        for (final c in [
+          cores.sucesso,
+          cores.alerta,
+          cores.erro,
+          cores.flashcard,
+          cores.caderno,
+          cores.simulado,
+          cores.revisao,
+        ]) {
           expect(
             _contraste(c, tema.colorScheme.surface),
             greaterThanOrEqualTo(3.0),

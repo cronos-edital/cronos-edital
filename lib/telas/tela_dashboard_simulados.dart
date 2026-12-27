@@ -262,7 +262,7 @@ class _TelaDashboardSimuladosState extends State<TelaDashboardSimulados> {
                           style: TextStyle(
                             fontSize: 32,
                             fontWeight: FontWeight.bold,
-                            color: context.cores.marca,
+                            color: context.cores.simulado,
                           ),
                         ),
                         const SizedBox(width: 8),
@@ -281,8 +281,8 @@ class _TelaDashboardSimuladosState extends State<TelaDashboardSimulados> {
                     shape: BoxShape.circle,
                     gradient: LinearGradient(
                       colors: [
-                        context.cores.marca.withValues(alpha: 0.2),
-                        context.cores.marca.withValues(alpha: 0.1),
+                        context.cores.simulado.withValues(alpha: 0.2),
+                        context.cores.simulado.withValues(alpha: 0.1),
                       ],
                     ),
                   ),
@@ -295,7 +295,7 @@ class _TelaDashboardSimuladosState extends State<TelaDashboardSimulados> {
                           style: TextStyle(
                             fontSize: 28,
                             fontWeight: FontWeight.bold,
-                            color: context.cores.marca,
+                            color: context.cores.simulado,
                           ),
                         ),
                         const Text(

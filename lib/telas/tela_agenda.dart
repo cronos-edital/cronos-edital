@@ -403,7 +403,7 @@ class _TelaAgendaState extends State<TelaAgenda> {
     case TipoItemAgenda.evento:
       return (Icons.event_note, context.cores.alerta);
     case TipoItemAgenda.revisao:
-      return (Icons.refresh, context.cores.marca);
+      return (Icons.refresh, context.cores.revisao);
     case TipoItemAgenda.flashcards:
       return (Icons.style, context.cores.flashcard);
     case TipoItemAgenda.estudo:
@@ -411,7 +411,7 @@ class _TelaAgendaState extends State<TelaAgenda> {
     case TipoItemAgenda.cadernoErros:
       return (Icons.error_outline, context.cores.caderno);
     case TipoItemAgenda.meta:
-      return (Icons.emoji_events_outlined, context.cores.destaque);
+      return (Icons.emoji_events_outlined, context.cores.realce);
   }
 }
 

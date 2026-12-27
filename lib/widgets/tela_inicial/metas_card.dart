@@ -64,7 +64,7 @@ class _MetasCardState extends State<MetasCard> {
                 children: [
                   Icon(
                     Icons.emoji_events_outlined,
-                    color: context.cores.destaque,
+                    color: context.cores.realce,
                   ),
                   const SizedBox(width: 8),
                   const Expanded(
@@ -125,7 +125,7 @@ class _MetasCardState extends State<MetasCard> {
                           borderRadius: BorderRadius.circular(4),
                           color: item.cumprida
                               ? context.cores.sucesso
-                              : context.cores.destaque,
+                              : context.cores.realce,
                         ),
                       ],
                     ),

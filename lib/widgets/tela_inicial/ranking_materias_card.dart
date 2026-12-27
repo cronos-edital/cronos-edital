@@ -33,7 +33,7 @@ class RankingMateriasCard extends StatelessWidget {
                 Icon(
                   Icons.emoji_events_outlined,
                   size: 16,
-                  color: context.cores.destaque,
+                  color: context.cores.realce,
                 ),
                 SizedBox(width: 6),
                 Text(
@@ -111,7 +111,7 @@ class RankingMateriasCard extends StatelessWidget {
                               value: proporcao,
                               minHeight: 5,
                               backgroundColor: Theme.of(context).dividerColor,
-                              color: context.cores.destaque,
+                              color: context.cores.realce,
                             ),
                           ),
                           const SizedBox(height: 2),

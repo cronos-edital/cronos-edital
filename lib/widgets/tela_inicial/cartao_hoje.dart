@@ -28,7 +28,7 @@ class CartaoHoje extends StatelessWidget {
     final dias = streak?.diasSeguidos ?? 0;
     final materia = sugestao?.materiaNome;
     final estiloClaro = TextStyle(
-      color: cores.onMarca.withValues(alpha: 0.85),
+      color: cores.onCabecalho.withValues(alpha: 0.85),
       fontSize: 13,
     );
 
@@ -40,7 +40,7 @@ class CartaoHoje extends StatelessWidget {
         margin: const EdgeInsets.only(bottom: 20),
         padding: const EdgeInsets.all(20),
         decoration: BoxDecoration(
-          color: cores.marca,
+          color: cores.cabecalho,
           borderRadius: BorderRadius.circular(20),
         ),
         child: Column(
@@ -51,7 +51,7 @@ class CartaoHoje extends StatelessWidget {
                 Text(
                   'HOJE',
                   style: TextStyle(
-                    color: cores.onMarca,
+                    color: cores.onCabecalho,
                     fontSize: 11,
                     fontWeight: FontWeight.bold,
                     letterSpacing: 1.2,
@@ -76,7 +76,7 @@ class CartaoHoje extends StatelessWidget {
                           Text(
                             '$dias ${dias == 1 ? 'dia' : 'dias'}',
                             style: TextStyle(
-                              color: cores.onMarca,
+                              color: cores.onCabecalho,
                               fontWeight: FontWeight.bold,
                             ),
                           ),
@@ -92,7 +92,7 @@ class CartaoHoje extends StatelessWidget {
                   ? 'Meta de presença do dia cumprida'
                   : 'Você ainda não estudou hoje',
               style: TextStyle(
-                color: cores.onMarca,
+                color: cores.onCabecalho,
                 fontSize: 20,
                 fontWeight: FontWeight.bold,
               ),

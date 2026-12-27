@@ -8,6 +8,9 @@ O formato segue [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/) e o 
 
 Alterações ainda não publicadas.
 
+### Alterado
+- Nova paleta "Grafite": cabeçalho grafite, azul de marca nos progressos e lima como destaque da ação principal, nos temas claro e escuro. Simulado, revisão, flashcard e caderno de erros voltam a ter cores de categoria próprias.
+
 ## [1.7.0] - 2026-12-27
 
 ### Adicionado

@@ -135,7 +135,6 @@ class _TelaInicialMobileState extends State<TelaInicialMobile> {
               content: Text(
                 '🏅 Marco de ${dados.streak!.marcoBatidoAgora} dias seguidos alcançado!',
               ),
-              backgroundColor: context.cores.destaque,
             ),
           );
         });
@@ -396,15 +395,15 @@ class _TelaInicialMobileState extends State<TelaInicialMobile> {
         margin: const EdgeInsets.only(bottom: 16),
         padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
         decoration: BoxDecoration(
-          color: context.cores.marca.withValues(alpha: 0.08),
+          color: context.cores.simulado.withValues(alpha: 0.08),
           borderRadius: BorderRadius.circular(12),
           border: Border.all(
-            color: context.cores.marca.withValues(alpha: 0.25),
+            color: context.cores.simulado.withValues(alpha: 0.25),
           ),
         ),
         child: Row(
           children: [
-            Icon(Icons.quiz_outlined, color: context.cores.marca, size: 22),
+            Icon(Icons.quiz_outlined, color: context.cores.simulado, size: 22),
             SizedBox(width: 12),
             Expanded(
               child: Column(

@@ -39,10 +39,11 @@ void main() {
     });
   }
 
-  test('usa as cores da proposta Realeza', () {
-    expect(AppTheme.light.colorScheme.primary, const Color(0xFF1D4ED8));
-    expect(AppTheme.light.scaffoldBackgroundColor, const Color(0xFFF3F6FC));
-    expect(AppTheme.dark.scaffoldBackgroundColor, const Color(0xFF071030));
-    expect(AppTheme.light.appBarTheme.backgroundColor, const Color(0xFF0B1F5C));
+  test('usa as cores da paleta Grafite', () {
+    expect(AppTheme.light.colorScheme.primary, const Color(0xFF2563EB));
+    expect(AppTheme.light.scaffoldBackgroundColor, const Color(0xFFF5F5F7));
+    expect(AppTheme.dark.scaffoldBackgroundColor, const Color(0xFF0C0C0E));
+    expect(AppTheme.light.appBarTheme.backgroundColor, const Color(0xFF18181B));
+    expect(CronosCores.claro.destaque, const Color(0xFFA3E635));
   });
 }
