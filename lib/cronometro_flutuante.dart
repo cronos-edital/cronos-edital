@@ -1,3 +1,4 @@
+import 'app_theme.dart';
 import 'dart:async';
 import 'package:flutter/material.dart';
 import 'db/app_storage.dart';
@@ -209,7 +210,7 @@ class CronometroFlutuante {
               'Estudo de ${_formatarS(_segundosTotaisEstudados)} salvo!',
               style: const TextStyle(color: Colors.white),
             ),
-            backgroundColor: const Color(0xFF27ae60),
+            backgroundColor: context.cores.sucesso,
             duration: const Duration(seconds: 3),
           ),
         );
@@ -761,10 +762,10 @@ class _CronometroWidgetUIState extends State<CronometroFlutuanteWidget> {
       width: 8,
       height: 8,
       decoration: BoxDecoration(
-        color: ativo ? const Color(0xFF27ae60) : Colors.transparent,
+        color: ativo ? context.cores.sucesso : Colors.transparent,
         shape: BoxShape.circle,
         border: Border.all(
-          color: ativo ? const Color(0xFF27ae60) : const Color(0xFF3B4053),
+          color: ativo ? context.cores.sucesso : const Color(0xFF3B4053),
           width: 1.5,
         ),
       ),

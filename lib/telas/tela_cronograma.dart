@@ -1,3 +1,4 @@
+import '../app_theme.dart';
 import 'dart:convert';
 import 'package:flutter/material.dart';
 import '../db/app_storage.dart';
@@ -436,10 +437,7 @@ class _TelaCronogramaState extends State<TelaCronograma> {
               style: const TextStyle(fontSize: 11),
             ),
             trailing: IconButton(
-              icon: const Icon(
-                Icons.play_circle_fill,
-                color: Color(0xFF27ae60),
-              ),
+              icon: Icon(Icons.play_circle_fill, color: context.cores.sucesso),
               tooltip: 'Iniciar estudo',
               onPressed: () => _abrirCronometroPara(a.materiaId),
             ),

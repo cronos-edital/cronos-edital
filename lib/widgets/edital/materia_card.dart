@@ -1,3 +1,4 @@
+import '../../app_theme.dart';
 import 'package:flutter/material.dart';
 import '../../domain/models/materia_resumo.dart';
 import '../../utils/tempo_utils.dart';
@@ -87,9 +88,9 @@ class MateriaCard extends StatelessWidget {
                 crossAxisAlignment: CrossAxisAlignment.end,
                 children: [
                   IconButton(
-                    icon: const Icon(
+                    icon: Icon(
                       Icons.play_circle_fill,
-                      color: Color(0xFF27ae60),
+                      color: context.cores.sucesso,
                       size: 26,
                     ),
                     padding: EdgeInsets.zero,

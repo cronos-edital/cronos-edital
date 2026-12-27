@@ -1,3 +1,4 @@
+import 'app_theme.dart';
 import 'dart:async';
 import 'dart:convert';
 import 'package:flutter/material.dart';
@@ -353,7 +354,7 @@ class _CronometroScreenState extends State<CronometroScreen> {
             'Estudo de ${_formatarTime(_segundosTotaisEstudados)} salvo!',
             style: const TextStyle(color: Colors.white),
           ),
-          backgroundColor: const Color(0xFF27ae60),
+          backgroundColor: context.cores.sucesso,
         ),
       );
     }
@@ -542,7 +543,7 @@ class _CronometroScreenState extends State<CronometroScreen> {
         'Mostra uma notificação com pausar/retomar/encerrar '
         'e ajuda a bloquear distrações.',
       ),
-      activeThumbColor: const Color(0xFF27ae60),
+      activeThumbColor: context.cores.sucesso,
     ),
     if (_modoFocoAtivo &&
         SessaoFocoHost.controllerOf(context).notificacaoSuportada)
@@ -857,10 +858,10 @@ class _CronometroScreenState extends State<CronometroScreen> {
       width: 8,
       height: 8,
       decoration: BoxDecoration(
-        color: ativo ? const Color(0xFF27ae60) : Colors.transparent,
+        color: ativo ? context.cores.sucesso : Colors.transparent,
         shape: BoxShape.circle,
         border: Border.all(
-          color: ativo ? const Color(0xFF27ae60) : const Color(0xFF3B4053),
+          color: ativo ? context.cores.sucesso : const Color(0xFF3B4053),
           width: 1.5,
         ),
       ),
@@ -963,7 +964,7 @@ class _CronometroScreenState extends State<CronometroScreen> {
           ElevatedButton(
             onPressed: () => Navigator.pop(context, 'salvar'),
             style: ElevatedButton.styleFrom(
-              backgroundColor: const Color(0xFF27ae60),
+              backgroundColor: context.cores.sucesso,
               foregroundColor: Colors.white,
             ),
             child: const Text('Salvar'),

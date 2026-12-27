@@ -1,3 +1,4 @@
+import '../app_theme.dart';
 import 'dart:convert';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -248,7 +249,7 @@ class _TelaEstudoFlashcardsState extends State<TelaEstudoFlashcards> {
       child: Column(
         mainAxisAlignment: MainAxisAlignment.center,
         children: [
-          const Icon(Icons.check_circle, color: Color(0xFF27ae60), size: 64),
+          Icon(Icons.check_circle, color: context.cores.sucesso, size: 64),
           const SizedBox(height: 16),
           const Text(
             'Sessão concluída!',
@@ -296,7 +297,7 @@ class _TelaEstudoFlashcardsState extends State<TelaEstudoFlashcards> {
             width: double.infinity,
             child: ElevatedButton(
               style: ElevatedButton.styleFrom(
-                backgroundColor: const Color(0xFF27ae60),
+                backgroundColor: context.cores.sucesso,
                 padding: const EdgeInsets.symmetric(vertical: 16),
                 shape: RoundedRectangleBorder(
                   borderRadius: BorderRadius.circular(10),
@@ -487,8 +488,8 @@ class _TelaEstudoFlashcardsState extends State<TelaEstudoFlashcards> {
 
     if (_revelado) {
       if (ehCorreta) {
-        corBorda = const Color(0xFF27ae60);
-        corFundo = const Color(0xFF27ae60).withValues(alpha: 0.12);
+        corBorda = context.cores.sucesso;
+        corFundo = context.cores.sucesso.withValues(alpha: 0.12);
         icone = Icons.check_circle;
       } else if (letra == _opcaoSelecionada) {
         corBorda = Colors.redAccent;
@@ -579,7 +580,7 @@ class _TelaEstudoFlashcardsState extends State<TelaEstudoFlashcards> {
           border: Border.all(
             color:
                 (resposta == _opcaoSelecionada
-                        ? const Color(0xFF27ae60)
+                        ? context.cores.sucesso
                         : Colors.redAccent)
                     .withValues(alpha: 0.5),
           ),
