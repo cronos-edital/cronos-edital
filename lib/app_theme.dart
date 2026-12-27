@@ -8,31 +8,40 @@ class AppBrand {
   static const name = 'Cronos Edital';
   static const tagline = 'Organize seu edital. Evolua seus estudos.';
 
-  /// Grafite (cabecalho, menu lateral, cartao "Hoje").
-  static const graphite = Color(0xFF18181B);
-  static const graphiteDark = Color(0xFF17171A);
+  /// Indigo profundo (texto no claro, menu lateral).
+  static const ink = Color(0xFF1E1B4B);
 
-  /// Azul de marca (progresso, links, selecao).
-  static const blue = Color(0xFF2563EB);
-  static const blueSoft = Color(0xFF60A5FA);
+  /// Cabecalho (AppBar, cartao "Hoje") nos temas claro e escuro.
+  static const header = Color(0xFF4338CA);
+  static const headerDark = Color(0xFF312E81);
 
-  /// Lima de destaque (acao principal, aba ativa). Nunca como texto no claro.
-  static const lime = Color(0xFFA3E635);
-  static const limeSoft = Color(0xFFBEF264);
-  static const onLime = Color(0xFF1A2E05);
+  /// Indigo de marca (progresso, links, selecao).
+  static const indigo = Color(0xFF4F46E5);
+  static const indigoSoft = Color(0xFF818CF8);
+
+  /// Ambar de destaque (acao principal, aba ativa). Nunca como texto no claro.
+  static const amber = Color(0xFFF59E0B);
+  static const amberSoft = Color(0xFFFBBF24);
+  static const onAmber = Color(0xFF1E1B4B);
 
   static const emerald = Color(0xFF059669);
-  static const mist = Color(0xFFF5F5F7);
-  static const border = Color(0xFFE4E4E7);
-  static const muted = Color(0xFF6B6B76);
+  static const mist = Color(0xFFF7F7FB);
+  static const border = Color(0xFFE6E6F2);
+  static const muted = Color(0xFF64648A);
+
+  static const nightBg = Color(0xFF0F0E1F);
+  static const nightCard = Color(0xFF1A1938);
+  static const nightBorder = Color(0xFF2D2C57);
+  static const nightText = Color(0xFFEEF0FF);
+  static const nightMuted = Color(0xFFA5A8D6);
 }
 
 /// Papeis de cor do app (regra 60/30/10).
 ///
 /// - 60% neutro: [superficie] (fundo, cartoes, listas, texto).
-/// - 30% marca: [cabecalho] (grafite: AppBar, cartao Hoje) e [marca]
-///   (azul: progresso, aneis, links).
-/// - 10% destaque: [destaque] (lima: acao principal, aba ativa). Para icone ou
+/// - 30% marca: [cabecalho] (indigo: AppBar, cartao Hoje) e [marca]
+///   (indigo vivo: progresso, aneis, links).
+/// - 10% destaque: [destaque] (ambar: acao principal, aba ativa). Para icone ou
 ///   texto sobre fundo claro use [realce], que tem contraste.
 /// Fora da regra ficam as cores de estado: [sucesso], [alerta], [erro].
 @immutable
@@ -75,37 +84,37 @@ class CronosCores extends ThemeExtension<CronosCores> {
 
   static const claro = CronosCores(
     superficie: AppBrand.mist,
-    cabecalho: AppBrand.graphite,
+    cabecalho: AppBrand.header,
     onCabecalho: Colors.white,
-    marca: AppBrand.blue,
+    marca: AppBrand.indigo,
     onMarca: Colors.white,
-    destaque: AppBrand.lime,
-    onDestaque: AppBrand.onLime,
-    realce: Color(0xFF4D7C0F),
+    destaque: AppBrand.amber,
+    onDestaque: AppBrand.onAmber,
+    realce: Color(0xFFA16207),
     sucesso: AppBrand.emerald,
     alerta: Color(0xFFB45309),
     erro: Color(0xFFB91C1C),
     flashcard: Color(0xFF0F766E),
     caderno: Color(0xFFC2410C),
-    simulado: Color(0xFF7C3AED),
+    simulado: Color(0xFFC026D3),
     revisao: Color(0xFF0891B2),
   );
 
   static const escuro = CronosCores(
-    superficie: Color(0xFF0C0C0E),
-    cabecalho: AppBrand.graphiteDark,
+    superficie: AppBrand.nightBg,
+    cabecalho: AppBrand.headerDark,
     onCabecalho: Colors.white,
-    marca: AppBrand.blueSoft,
-    onMarca: Color(0xFF0C0C0E),
-    destaque: AppBrand.limeSoft,
-    onDestaque: AppBrand.onLime,
-    realce: AppBrand.limeSoft,
+    marca: AppBrand.indigoSoft,
+    onMarca: AppBrand.nightBg,
+    destaque: AppBrand.amberSoft,
+    onDestaque: AppBrand.onAmber,
+    realce: AppBrand.amberSoft,
     sucesso: Color(0xFF34D399),
     alerta: Color(0xFFFBBF24),
     erro: Color(0xFFF87171),
     flashcard: Color(0xFF2DD4BF),
     caderno: Color(0xFFFB923C),
-    simulado: Color(0xFFA78BFA),
+    simulado: Color(0xFFE879F9),
     revisao: Color(0xFF22D3EE),
   );
 
@@ -173,7 +182,7 @@ extension CronosCoresContexto on BuildContext {
       Theme.of(this).extension<CronosCores>() ?? CronosCores.claro;
 }
 
-/// Tema "Grafite": neutros frios, cabecalho grafite, azul de marca e lima de destaque.
+/// Tema "Indigo e Ambar": neutros levemente arroxeados, cabecalho indigo e ambar de destaque.
 class AppTheme {
   AppTheme._();
 
@@ -183,21 +192,21 @@ class AppTheme {
 
   static ThemeData _tema(Brightness brilho) {
     final claro = brilho == Brightness.light;
-    final cartao = claro ? Colors.white : AppBrand.graphiteDark;
-    final texto = claro ? AppBrand.graphite : const Color(0xFFF4F4F5);
-    final borda = claro ? AppBrand.border : const Color(0xFF2A2A2F);
+    final cartao = claro ? Colors.white : AppBrand.nightCard;
+    final texto = claro ? AppBrand.ink : AppBrand.nightText;
+    final borda = claro ? AppBrand.border : AppBrand.nightBorder;
     final colorScheme =
         ColorScheme.fromSeed(
-          seedColor: AppBrand.blue,
+          seedColor: AppBrand.indigo,
           brightness: brilho,
         ).copyWith(
-          primary: claro ? AppBrand.blue : AppBrand.blueSoft,
-          onPrimary: claro ? Colors.white : const Color(0xFF0C0C0E),
-          secondary: claro ? AppBrand.lime : AppBrand.limeSoft,
-          onSecondary: AppBrand.onLime,
+          primary: claro ? AppBrand.indigo : AppBrand.indigoSoft,
+          onPrimary: claro ? Colors.white : AppBrand.nightBg,
+          secondary: claro ? AppBrand.amber : AppBrand.amberSoft,
+          onSecondary: AppBrand.onAmber,
           surface: cartao,
           onSurface: texto,
-          onSurfaceVariant: claro ? AppBrand.muted : const Color(0xFFA1A1AA),
+          onSurfaceVariant: claro ? AppBrand.muted : AppBrand.nightMuted,
           outlineVariant: borda,
         );
     final botao = RoundedRectangleBorder(
@@ -211,7 +220,7 @@ class AppTheme {
       brightness: brilho,
       colorScheme: colorScheme,
       extensions: [claro ? CronosCores.claro : CronosCores.escuro],
-      scaffoldBackgroundColor: claro ? AppBrand.mist : const Color(0xFF0C0C0E),
+      scaffoldBackgroundColor: claro ? AppBrand.mist : AppBrand.nightBg,
       primaryColor: colorScheme.primary,
       pageTransitionsTheme: PageTransitionsTheme(
         builders: {
@@ -220,16 +229,16 @@ class AppTheme {
         },
       ),
       appBarTheme: AppBarTheme(
-        backgroundColor: claro ? AppBrand.graphite : AppBrand.graphiteDark,
+        backgroundColor: claro ? AppBrand.header : AppBrand.headerDark,
         foregroundColor: Colors.white,
         elevation: 0,
         surfaceTintColor: Colors.transparent,
       ),
-      // As abas do app ficam sobre a barra grafite.
+      // As abas do app ficam sobre a barra indigo.
       tabBarTheme: TabBarThemeData(
         labelColor: Colors.white,
         unselectedLabelColor: const Color(0xCCFFFFFF),
-        indicatorColor: claro ? AppBrand.lime : AppBrand.limeSoft,
+        indicatorColor: claro ? AppBrand.amber : AppBrand.amberSoft,
       ),
       cardTheme: CardThemeData(
         color: cartao,
@@ -251,11 +260,11 @@ class AppTheme {
         style: FilledButton.styleFrom(padding: espacoBotao, shape: botao),
       ),
       floatingActionButtonTheme: FloatingActionButtonThemeData(
-        backgroundColor: claro ? AppBrand.lime : AppBrand.limeSoft,
-        foregroundColor: AppBrand.onLime,
+        backgroundColor: claro ? AppBrand.amber : AppBrand.amberSoft,
+        foregroundColor: AppBrand.onAmber,
       ),
       snackBarTheme: SnackBarThemeData(
-        backgroundColor: claro ? AppBrand.graphite : const Color(0xFF26262B),
+        backgroundColor: claro ? AppBrand.ink : const Color(0xFF26254A),
         contentTextStyle: const TextStyle(color: Colors.white),
         behavior: SnackBarBehavior.floating,
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),

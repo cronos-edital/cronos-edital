@@ -8,11 +8,14 @@ O formato segue [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/) e o 
 
 Alterações ainda não publicadas.
 
+## [1.8.0] - 2026-12-27
+
 ### Adicionado
 - Flashcards: botão e atalho Ctrl+Z para desfazer a última resposta (devolve o card ao agendamento anterior e remove a revisão do histórico).
 - Flashcards: busca por texto e filtros (todos, pendentes, suspensos) ao gerenciar um baralho.
 
 ### Alterado
+- Paleta "Índigo e Âmbar": cabeçalho e progresso em índigo, âmbar como destaque da ação principal, nos temas claro e escuro. Substitui a paleta Grafite da 1.7.1.
 - Flashcards: a tela de estudo passa a seguir o tema claro/escuro e as cores do app, em vez de um fundo escuro fixo.
 
 ## [1.7.1] - 2026-12-27
