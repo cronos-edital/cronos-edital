@@ -11,6 +11,80 @@ extension _BibliotecaDialogos on _TelaBibliotecaState {
         host.endsWith('.youtu.be');
   }
 
+  /// Qualquer link http/https: site, aula online, material de apoio.
+  Future<void> _adicionarLink() async {
+    final tituloController = TextEditingController();
+    final urlController = TextEditingController();
+
+    final avancar = await showDialog<bool>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: const Text('🔗 Link'),
+        content: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            TextField(
+              controller: tituloController,
+              decoration: const InputDecoration(
+                labelText: 'Título',
+                hintText: 'Ex: Lei 8.112 no Planalto',
+                border: OutlineInputBorder(),
+                isDense: true,
+              ),
+              textInputAction: TextInputAction.next,
+            ),
+            const SizedBox(height: 12),
+            TextField(
+              controller: urlController,
+              decoration: const InputDecoration(
+                labelText: 'Endereço (https://...)',
+                border: OutlineInputBorder(),
+                isDense: true,
+              ),
+              keyboardType: TextInputType.url,
+            ),
+          ],
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(context, false),
+            child: const Text('Cancelar'),
+          ),
+          ElevatedButton(
+            onPressed: () => Navigator.pop(context, true),
+            child: const Text('Avançar'),
+          ),
+        ],
+      ),
+    );
+    if (avancar != true || !mounted) return;
+
+    var url = urlController.text.trim();
+    if (url.isNotEmpty && !url.contains('://')) url = 'https://$url';
+    final titulo = tituloController.text.trim();
+    if (RecursosService.linkSeguro(url) == null) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('⚠️ Link inválido. Use um endereço http ou https.'),
+        ),
+      );
+      return;
+    }
+    if (titulo.isEmpty) {
+      ScaffoldMessenger.of(
+        context,
+      ).showSnackBar(const SnackBar(content: Text('⚠️ Dê um título ao link.')));
+      return;
+    }
+    _mostrarDialogAdicionarRecurso(
+      nomeArquivo: titulo,
+      caminhoLocal: url,
+      tipo: 'link',
+      origem: 'web',
+    );
+  }
+
   Future<void> _adicionarLinkYoutube() async {
     final tituloController = TextEditingController();
     final urlController = TextEditingController();

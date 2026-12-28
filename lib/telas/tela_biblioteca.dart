@@ -8,6 +8,8 @@ import 'package:url_launcher/url_launcher.dart';
 import '../db/app_storage.dart';
 import 'dart:convert';
 import '../servicos/recursos_service.dart';
+import '../sync/arquivos/sincronizador_arquivos.dart';
+import '../sync/sync_service.dart';
 import '../servicos/agrupador_materias_service.dart';
 import '../log_utils.dart';
 import '../utils/web_blob_opener.dart' as web_blob;
@@ -55,7 +57,7 @@ class _TelaBibliotecaState extends State<TelaBiblioteca>
   @override
   void initState() {
     super.initState();
-    _tabController = TabController(length: 5, vsync: this);
+    _tabController = TabController(length: 6, vsync: this);
     _carregarDadosIniciais();
   }
 
@@ -93,6 +95,7 @@ class _TelaBibliotecaState extends State<TelaBiblioteca>
       if (_tabController.index == 2) tipo = 'epub';
       if (_tabController.index == 3) tipo = 'nota';
       if (_tabController.index == 4) tipo = 'video';
+      if (_tabController.index == 5) tipo = 'link';
 
       final recursos = await RecursosService.listarRecursos(
         tipo: tipo,
@@ -136,6 +139,7 @@ class _TelaBibliotecaState extends State<TelaBiblioteca>
         _importarArquivo('nota', 'Documentos de Texto', ['txt', 'md']);
       }
       if (valor == 'video_youtube') _adicionarLinkYoutube();
+      if (valor == 'link') _adicionarLink();
       if (valor == 'video_arquivo') {
         _importarArquivo('video', 'Vídeos', [
           'mp4',
@@ -155,6 +159,10 @@ class _TelaBibliotecaState extends State<TelaBiblioteca>
       const PopupMenuItem(
         value: 'video_youtube',
         child: Text('📺 Vídeo do YouTube'),
+      ),
+      const PopupMenuItem(
+        value: 'link',
+        child: Text('🔗 Link (site, aula, material)'),
       ),
       const PopupMenuItem(
         value: 'video_arquivo',
@@ -188,7 +196,7 @@ class _TelaBibliotecaState extends State<TelaBiblioteca>
         const SizedBox(height: 8),
         Text(
           '${usarLayoutDesktop() ? 'Use "Adicionar" para incluir' : 'Toque em [+] para adicionar'} PDF, EPUB, '
-          'Vídeo (YouTube/dispositivo) ou Anotações',
+          'Vídeo (YouTube/dispositivo), Link ou Anotações',
           style: const TextStyle(color: Colors.grey, fontSize: 12),
         ),
       ],
@@ -226,6 +234,8 @@ class _TelaBibliotecaState extends State<TelaBiblioteca>
             Text(
               recurso['origem'] == 'youtube'
                   ? '🔗 Link externo (YouTube)'
+                  : recurso['tipo'] == 'link'
+                  ? '🔗 ${RecursosService.linkSeguro(recurso['caminhoLocal']?.toString())?.host ?? 'Link'}'
                   : 'Tamanho: ${RecursosService.formatarTamanho(recurso['tamanhoBytes'] ?? 0)}',
               style: TextStyle(fontSize: 11, color: Colors.grey[600]),
             ),
@@ -296,6 +306,7 @@ class _TelaBibliotecaState extends State<TelaBiblioteca>
             Tab(text: 'EPUBs', icon: Icon(Icons.book)),
             Tab(text: 'Notas', icon: Icon(Icons.note)),
             Tab(text: 'Vídeos', icon: Icon(Icons.smart_display)),
+            Tab(text: 'Links', icon: Icon(Icons.language)),
           ],
         ),
       ),

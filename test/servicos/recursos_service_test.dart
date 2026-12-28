@@ -125,4 +125,71 @@ void main() {
       },
     );
   });
+
+  group('RecursosService links e campos técnicos', () {
+    test('linkSeguro só aceita http/https com host', () {
+      expect(
+        RecursosService.linkSeguro('https://planalto.gov.br/lei'),
+        isNotNull,
+      );
+      expect(RecursosService.linkSeguro(' http://a.com '), isNotNull);
+      expect(RecursosService.linkSeguro('javascript:alert(1)'), isNull);
+      expect(RecursosService.linkSeguro('file:///etc/passwd'), isNull);
+      expect(RecursosService.linkSeguro('intent://x#Intent;end'), isNull);
+      expect(RecursosService.linkSeguro('content://media/x'), isNull);
+      expect(RecursosService.linkSeguro('https://'), isNull);
+      expect(RecursosService.linkSeguro(''), isNull);
+      expect(RecursosService.linkSeguro(null), isNull);
+    });
+
+    test('link é salvo com origem web, sem tentar ler arquivo', () async {
+      await RecursosService.adicionarRecurso(
+        nome: 'Lei 8.112',
+        tipo: 'link',
+        caminhoLocal:
+            'https://www.planalto.gov.br/ccivil_03/leis/l8112cons.htm',
+        origem: 'web',
+      );
+      final l = (await RecursosService.listarRecursos(
+        tipo: 'link',
+      )).firstWhere((r) => r['nome'] == 'Lei 8.112');
+      expect(l['origem'], 'web');
+      expect(l['tamanhoBytes'], 0);
+    });
+
+    test('atualizarCampos grava, remove com nulo e preserva o resto', () async {
+      await RecursosService.adicionarRecurso(
+        nome: 'Apostila.pdf',
+        tipo: 'pdf',
+        caminhoLocal: '/x/apostila.pdf',
+        descricao: 'resumo',
+      );
+      final id =
+          (await RecursosService.listarRecursos(
+                tipo: 'pdf',
+              )).firstWhere((r) => r['nome'] == 'Apostila.pdf')['id']
+              as String;
+
+      await RecursosService.atualizarCampos(id, {
+        'arquivoHash': 'a' * 64,
+        'arquivoTamanho': 10,
+      });
+      var r = (await RecursosService.listarRecursos(
+        tipo: 'pdf',
+      )).firstWhere((x) => x['id'] == id);
+      expect(r['arquivoHash'], 'a' * 64);
+      expect(r['descricao'], 'resumo');
+
+      await RecursosService.atualizarCampos(id, {'arquivoHash': null});
+      r = (await RecursosService.listarRecursos(
+        tipo: 'pdf',
+      )).firstWhere((x) => x['id'] == id);
+      expect(r.containsKey('arquivoHash'), isFalse);
+      expect(r['arquivoTamanho'], 10);
+
+      await RecursosService.atualizarCampos('nao-existe', {
+        'x': 1,
+      }); // não quebra
+    });
+  });
 }

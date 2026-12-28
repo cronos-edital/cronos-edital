@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:io';
 import 'dart:math';
 
 import 'package:flutter/foundation.dart';
@@ -7,6 +8,9 @@ import 'package:url_launcher/url_launcher.dart';
 
 import '../db/app_storage.dart';
 import '../db/database_helper.dart';
+import '../servicos/recursos_service.dart';
+import 'arquivos/biblioteca_arquivos.dart';
+import 'arquivos/sincronizador_arquivos.dart';
 import 'core/sync_engine.dart';
 import 'core/sync_store.dart';
 import 'core/sync_transport.dart';
@@ -111,8 +115,14 @@ class SyncService extends ChangeNotifier {
     WebDavStore? webdav,
     SyncTransport Function(WebDavCredenciais)? transporteWebDav,
     Future<void> Function()? aoReceberDados,
+    BibliotecaArquivos? biblioteca,
+    Future<List<Map<String, dynamic>>> Function()? lerRecursos,
+    Future<void> Function(String, Map<String, dynamic>)? atualizarRecurso,
     this.intervalo = const Duration(seconds: 15),
   }) : _config = config,
+       _biblioteca = biblioteca ?? BibliotecaArquivos(),
+       _lerRecursos = lerRecursos ?? RecursosService.listarRecursos,
+       _atualizarRecurso = atualizarRecurso ?? RecursosService.atualizarCampos,
        _banco = banco ?? (() => DatabaseHelper.instance.database),
        _webdav = webdav ?? _WebDavNoBanco(),
        _transporteWebDav = transporteWebDav ?? _transporteWebDavPadrao,
@@ -149,6 +159,9 @@ class SyncService extends ChangeNotifier {
   final WebDavStore _webdav;
   final SyncTransport Function(WebDavCredenciais) _transporteWebDav;
   final Future<void> Function() _aoReceber;
+  final BibliotecaArquivos _biblioteca;
+  final Future<List<Map<String, dynamic>>> Function() _lerRecursos;
+  final Future<void> Function(String, Map<String, dynamic>) _atualizarRecurso;
   final Duration intervalo;
   late final GoogleAuth _auth;
   SyncTransport Function(GoogleAuth)? _transporte;
@@ -162,6 +175,13 @@ class SyncService extends ChangeNotifier {
   DateTime? ultimoSync;
   String? mensagem;
   ResultadoSync? ultimoResultado;
+
+  /// Envio dos arquivos da biblioteca (PDF, EPUB, notas) na última rodada.
+  ResultadoArquivos? ultimoArquivos;
+  String? avisoArquivos;
+
+  /// Progresso do "Baixar todos" (nulo quando não está baixando).
+  ({int feitos, int total})? baixando;
 
   /// Serviço escolhido (nulo = ainda não conectou nenhum).
   ProvedorSync? provedor;
@@ -229,7 +249,7 @@ class SyncService extends ChangeNotifier {
           '(SELECT COUNT(*) FROM sync_outbox)',
         ),
       );
-      if ((pendentes ?? 0) > 0) unawaited(sincronizar());
+      if ((pendentes ?? 0) > 0) unawaited(sincronizar(completo: false));
     });
   }
 
@@ -361,7 +381,7 @@ class SyncService extends ChangeNotifier {
   }
 
   /// Executa uma sincronização. Ignora chamadas concorrentes.
-  Future<void> sincronizar() async {
+  Future<void> sincronizar({bool completo = true}) async {
     if (_rodando || provedor == null) return;
     if (estado == EstadoSync.desconectado ||
         estado == EstadoSync.naoConfigurado) {
@@ -391,6 +411,11 @@ class SyncService extends ChangeNotifier {
         _publicarEstadoCompleto = false;
       }
       ultimoResultado = r;
+      if (completo ||
+          (r.enviadosPorColecao['ct_recursos'] ?? 0) > 0 ||
+          (r.recebidosPorColecao['ct_recursos'] ?? 0) > 0) {
+        await _enviarArquivos();
+      }
       ultimoSync = DateTime.now();
       await store.salvarConfiguracao(
         'sync.ultimoSync',
@@ -426,6 +451,95 @@ class SyncService extends ChangeNotifier {
       debugPrint('sync: $e');
     } finally {
       _rodando = false;
+      notifyListeners();
+    }
+  }
+
+  /// Arquivos da biblioteca: uma falha aqui não invalida a sincronização dos
+  /// dados, só vira um aviso.
+  Future<void> _enviarArquivos() async {
+    final s = await _sincronizadorArquivos();
+    if (s == null) return;
+    try {
+      ultimoArquivos = await s.enviarPendentes();
+      avisoArquivos = ultimoArquivos!.falhas > 0
+          ? 'Alguns arquivos da biblioteca não puderam ser enviados.'
+          : null;
+    } on GoogleAuthErro {
+      rethrow;
+    } catch (e) {
+      avisoArquivos = 'Os arquivos da biblioteca não foram enviados agora.';
+      debugPrint('sync arquivos: $e');
+    }
+  }
+
+  Future<SincronizadorArquivos?> _sincronizadorArquivos() async {
+    if (provedor == null) return null;
+    if (provedor == ProvedorSync.webdav && _credenciaisWebDav == null) {
+      return null;
+    }
+    final id = await SyncStore(await _banco()).configuracao('sync.deviceId');
+    return SincronizadorArquivos(
+      dispositivoId: id,
+      transporte: _novoTransporte(),
+      arquivos: _biblioteca,
+      lerRecursos: _lerRecursos,
+      atualizarRecurso: _atualizarRecurso,
+    );
+  }
+
+  /// Devolve o arquivo do recurso, baixando da nuvem se só existir lá.
+  Future<File> arquivoParaAbrir(Map<String, dynamic> recurso) async {
+    final s = await _sincronizadorArquivos();
+    if (s == null) {
+      final local = await _biblioteca.arquivoLocal(recurso);
+      if (local != null) return local;
+      throw const ArquivoIndisponivel(
+        'O arquivo original não foi encontrado neste aparelho. Conecte a '
+        'sincronização (Mais → Sincronização) para baixá-lo da nuvem.',
+      );
+    }
+    try {
+      return await s.obter(recurso);
+    } on ArquivoIndisponivel {
+      rethrow;
+    } on GoogleAuthErro {
+      throw const ArquivoIndisponivel(
+        'Não foi possível acessar a conta Google agora. Tente de novo.',
+      );
+    } on DriveErro {
+      throw const ArquivoIndisponivel(
+        'Sem conexão com o Google Drive. Tente de novo.',
+      );
+    } on WebDavErro {
+      throw const ArquivoIndisponivel(
+        'Sem conexão com o servidor. Tente de novo.',
+      );
+    }
+  }
+
+  /// Baixa os arquivos que só existem na nuvem. Devolve quantos baixou.
+  Future<int> baixarTodosArquivos() async {
+    final s = await _sincronizadorArquivos();
+    if (s == null || baixando != null) return 0;
+    baixando = (feitos: 0, total: 0);
+    notifyListeners();
+    try {
+      return await s.baixarTodos(
+        aoAvancar: (f, t) {
+          baixando = (feitos: f, total: t);
+          notifyListeners();
+        },
+      );
+    } on Object catch (e) {
+      debugPrint('baixar arquivos: $e');
+      avisoArquivos = 'Não foi possível baixar todos os arquivos agora.';
+      return 0;
+    } finally {
+      baixando = null;
+      if (ultimoArquivos != null) {
+        ultimoArquivos!.aguardandoDownload = 0;
+      }
       notifyListeners();
     }
   }

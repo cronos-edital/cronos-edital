@@ -16,10 +16,16 @@ class FakeWebDav {
   final arquivos = <String, Uint8List>{}; // caminho completo -> bytes
   final pastas = <String>{'/dav/'};
   final chamadas = <String>[];
+  bool bloquearArquivos = false;
+  bool bloquearTudo = false;
 
   late final cliente = MockClient.streaming((req, corpo) async {
     final bytes = await corpo.toBytes();
     chamadas.add('${req.method} ${req.url.path}');
+    if (bloquearTudo) return _resp(503, req);
+    if (bloquearArquivos && req.url.path.contains('arq__')) {
+      return _resp(503, req);
+    }
     final auth = req.headers['authorization'];
     final esperado = 'Basic ${base64Encode(utf8.encode('$usuario:$senha'))}';
     if (auth != esperado) return _resp(401, req);
@@ -209,5 +215,43 @@ void main() {
     expect(WebDavTransport.validarUrl('a.com/dav'), isNotNull);
     expect(WebDavTransport.validarUrl('ftp://a.com/dav'), isNotNull);
     expect(WebDavTransport.validarUrl(''), isNotNull);
+  });
+
+  group('arquivos da biblioteca', () {
+    final hash = 'c' * 64;
+    final hash2 = 'd' * 64;
+
+    test('grava, lista e lê (inclusive 6 MB)', () async {
+      final f = FakeWebDav();
+      final t = novo(f);
+      final grande = Uint8List.fromList(
+        List.generate(6 * 1024 * 1024, (i) => i % 253),
+      );
+      await t.gravarArquivo(hash, b('pequeno'));
+      await t.gravarArquivo(hash2, grande);
+      expect(await t.listarArquivos(), {hash, hash2});
+      expect(utf8.decode((await t.lerArquivo(hash))!), 'pequeno');
+      expect(await t.lerArquivo(hash2), grande);
+      expect(f.arquivos.keys.where((k) => k.contains('tmp__')), isEmpty);
+    });
+
+    test('reenvio não sobrescreve; hash inválido é recusado', () async {
+      final f = FakeWebDav();
+      final t = novo(f);
+      await t.gravarArquivo(hash, b('um'));
+      await t.gravarArquivo(hash, b('dois'));
+      expect(utf8.decode((await t.lerArquivo(hash))!), 'um');
+      expect(await t.lerArquivo('../x'), isNull);
+      expect(() => t.gravarArquivo('../x', b('x')), throwsArgumentError);
+    });
+
+    test('lotes não aparecem como arquivos e vice-versa', () async {
+      final f = FakeWebDav();
+      final t = novo(f);
+      await t.gravarLote('aaa', 1, b('x'));
+      await t.gravarArquivo(hash, b('y'));
+      expect(await t.seqsPorDispositivo(), {'aaa': 1});
+      expect(await t.listarArquivos(), {hash});
+    });
   });
 }

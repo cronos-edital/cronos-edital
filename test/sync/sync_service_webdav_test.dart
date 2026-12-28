@@ -1,5 +1,10 @@
 import 'dart:convert';
+import 'dart:io';
+import 'dart:typed_data';
 
+import 'package:cronos_edital/sync/arquivos/biblioteca_arquivos.dart';
+import 'package:cronos_edital/sync/arquivos/sincronizador_arquivos.dart';
+import 'package:cronos_edital/sync/core/sync_engine.dart';
 import 'package:cronos_edital/sync/drive/google_auth.dart';
 import 'package:cronos_edital/sync/sync_service.dart';
 import 'package:cronos_edital/sync/webdav/webdav_transport.dart';
@@ -213,6 +218,164 @@ void main() {
     s.dispose();
   });
 
+  group('arquivos da biblioteca pelo serviço', () {
+    late Directory raiz;
+    setUp(() => raiz = Directory.systemTemp.createTempSync('svc_arq'));
+    tearDown(() => raiz.deleteSync(recursive: true));
+
+    SyncService comRecursos(
+      Aparelho ap,
+      FakeWebDav dav,
+      List<Map<String, dynamic>> recursos,
+      String nome,
+    ) => SyncService(
+      auth: GoogleAuth(
+        config: _cfg,
+        store: _TokenMemoria(),
+        abrirNavegador: (_) async => true,
+      ),
+      config: _cfg,
+      banco: () async => ap.db,
+      transporte: (_) => MemoriaTransport(),
+      webdav: _WebDavMemoria(),
+      transporteWebDav: (c) => WebDavTransport(
+        url: Uri.parse(c.url),
+        usuario: c.usuario,
+        senha: c.senha,
+        cliente: dav.cliente,
+      ),
+      aoReceberDados: () async {},
+      biblioteca: BibliotecaArquivos(
+        pasta: () async => Directory('${raiz.path}/$nome-cache'),
+      ),
+      lerRecursos: () async => [for (final r in recursos) Map.of(r)],
+      atualizarRecurso: (id, campos) async {
+        final r = recursos.firstWhere((x) => x['id'] == id);
+        campos.forEach((k, v) => v == null ? r.remove(k) : r[k] = v);
+      },
+      intervalo: const Duration(hours: 1),
+    );
+
+    test('envia o PDF comprimido e outro aparelho abre baixando', () async {
+      final dav = FakeWebDav();
+      final a = await novoAparelho('aaa', MemoriaTransport());
+      final b = await novoAparelho('bbb', MemoriaTransport());
+      final dados = Uint8List.fromList(
+        List.generate(200000, (i) => 65 + i % 7),
+      );
+      final f = File('${raiz.path}/apostila.pdf')..writeAsBytesSync(dados);
+      final recA = <Map<String, dynamic>>[
+        {
+          'id': 'r1',
+          'nome': 'apostila.pdf',
+          'tipo': 'pdf',
+          'origem': 'arquivo',
+          'caminhoLocal': f.path,
+        },
+      ];
+      final sa = comRecursos(a, dav, recA, 'a');
+      await conectar(sa);
+      expect(sa.ultimoArquivos!.enviados, 1);
+      expect(sa.ultimoArquivos!.economia, greaterThan(0.9));
+      expect(sa.avisoArquivos, isNull);
+      expect(dav.arquivos.keys.where((k) => k.contains('arq__')), hasLength(1));
+
+      // B recebe o registro (sem o arquivo) e abre: baixa da nuvem
+      final recB = <Map<String, dynamic>>[
+        {...recA.single, 'caminhoLocal': '/so/no/a/apostila.pdf'},
+      ];
+      final sb = comRecursos(b, dav, recB, 'b');
+      await conectar(sb);
+      expect(sb.ultimoArquivos!.aguardandoDownload, 1);
+      final aberto = await sb.arquivoParaAbrir(recB.single);
+      expect(aberto.readAsBytesSync(), dados);
+      sa.dispose();
+      sb.dispose();
+    });
+
+    test(
+      'falha ao enviar arquivos vira aviso e não derruba a sincronização',
+      () async {
+        final dav = FakeWebDav();
+        final a = await novoAparelho('aaa', MemoriaTransport());
+        await concurso(a, 'c1', 'TRF');
+        final f = File('${raiz.path}/x.pdf')..writeAsBytesSync(Uint8List(2000));
+        final sa = comRecursos(a, dav, [
+          {
+            'id': 'r1',
+            'nome': 'x.pdf',
+            'tipo': 'pdf',
+            'origem': 'arquivo',
+            'caminhoLocal': f.path,
+          },
+        ], 'a');
+        dav.bloquearArquivos = true;
+        await conectar(sa);
+        expect(sa.estado, EstadoSync.ocioso);
+        expect(sa.ultimoResultado!.enviados, 1); // os dados foram
+        expect(sa.avisoArquivos, contains('biblioteca'));
+        dav.bloquearArquivos = false;
+        await sa.sincronizar();
+        expect(sa.avisoArquivos, isNull);
+        expect(sa.ultimoArquivos!.enviados, 1);
+        sa.dispose();
+      },
+    );
+
+    test(
+      'sem sincronização conectada: abre o local e avisa quando falta',
+      () async {
+        final dav = FakeWebDav();
+        final a = await novoAparelho('aaa', MemoriaTransport());
+        final f = File('${raiz.path}/local.pdf')..writeAsBytesSync([1, 2, 3]);
+        final s = comRecursos(a, dav, [], 'a');
+        final ok = await s.arquivoParaAbrir({
+          'id': 'r',
+          'caminhoLocal': f.path,
+          'nome': 'local.pdf',
+        });
+        expect(ok.path, f.path);
+        await expectLater(
+          s.arquivoParaAbrir({
+            'id': 'r',
+            'caminhoLocal': '/nao/existe.pdf',
+            'nome': 'x.pdf',
+            'arquivoHash': 'a' * 64,
+          }),
+          throwsA(
+            isA<ArquivoIndisponivel>().having(
+              (e) => e.motivo,
+              'motivo',
+              contains('Conecte a sincronização'),
+            ),
+          ),
+        );
+        s.dispose();
+      },
+    );
+
+    test(
+      'servidor fora do ar ao baixar: mensagem de conexão, sem exceção crua',
+      () async {
+        final dav = FakeWebDav();
+        final a = await novoAparelho('aaa', MemoriaTransport());
+        final s = comRecursos(a, dav, [], 'a');
+        await conectar(s);
+        dav.bloquearTudo = true;
+        await expectLater(
+          s.arquivoParaAbrir({
+            'id': 'r',
+            'caminhoLocal': '/x.pdf',
+            'nome': 'x.pdf',
+            'arquivoHash': 'a' * 64,
+          }),
+          throwsA(isA<ArquivoIndisponivel>()),
+        );
+        s.dispose();
+      },
+    );
+  });
+
   testWidgets('tela: escolher WebDAV, preencher e conectar', (tester) async {
     final svc = _Falso();
     await tester.pumpWidget(MaterialApp(home: TelaSincronizacao(servico: svc)));
@@ -250,6 +413,37 @@ void main() {
       tester.widget<TextField>(find.byType(TextField).at(2)).obscureText,
       isFalse,
     );
+  });
+
+  testWidgets('tela mostra o resumo dos arquivos e o botão de baixar', (
+    tester,
+  ) async {
+    final svc = _Falso()
+      ..provedor = ProvedorSync.webdav
+      ..estado = EstadoSync.ocioso
+      ..ultimoResultado = ResultadoSync()
+      ..ultimoArquivos = (ResultadoArquivos()
+        ..enviados = 2
+        ..bytesOriginais = 10 * 1024 * 1024
+        ..bytesEnviados = 8 * 1024 * 1024
+        ..grandes = 1
+        ..aguardandoDownload = 3);
+    await tester.pumpWidget(MaterialApp(home: TelaSincronizacao(servico: svc)));
+    expect(
+      find.textContaining(
+        '2 arquivo(s) enviado(s), 10,0 MB → 8,0 MB (20% menor)',
+      ),
+      findsOneWidget,
+    );
+    expect(find.textContaining('1 arquivo(s) acima de 50 MB'), findsOneWidget);
+    await tester.ensureVisible(find.text('Baixar 3 arquivo(s) da biblioteca'));
+    expect(find.text('Baixar 3 arquivo(s) da biblioteca'), findsOneWidget);
+  });
+
+  test('formatarBytes', () {
+    expect(formatarBytes(512), '512 B');
+    expect(formatarBytes(1536), '1,5 KB');
+    expect(formatarBytes(5 * 1024 * 1024), '5,0 MB');
   });
 
   test('o fake de WebDAV exige credenciais (sanidade do teste)', () {

@@ -13,6 +13,9 @@ import 'support.dart';
 class DriveFalso {
   final arquivos = <String, (String, Uint8List)>{}; // id → (nome, dados)
   var seq = 0;
+  var resumableUsado = 0;
+  var multipartUsado = 0;
+  final sessoes = <String, String>{};
   int? falharCom;
   final tokensVistos = <String>{};
 
@@ -40,7 +43,28 @@ class DriveFalso {
           ? http.Response('{}', 404)
           : http.Response.bytes(a.$2, 200);
     }
+    if (req.method == 'POST' &&
+        u.path == '/upload/drive/v3/files' &&
+        u.queryParameters['uploadType'] == 'resumable') {
+      expect(req.headers['X-Upload-Content-Length'], isNotNull);
+      final meta = jsonDecode(req.body) as Map;
+      expect(meta['parents'], ['appDataFolder']);
+      sessoes['s${++seq}'] = meta['name'] as String;
+      resumableUsado++;
+      return http.Response(
+        '{}',
+        200,
+        headers: {'location': 'https://upload.exemplo/sessao/s$seq'},
+      );
+    }
+    if (req.method == 'PUT' && u.host == 'upload.exemplo') {
+      final nome = sessoes[u.pathSegments.last]!;
+      final id = 'id${++seq}';
+      arquivos[id] = (nome, Uint8List.fromList(req.bodyBytes));
+      return http.Response(jsonEncode({'id': id}), 200);
+    }
     if (req.method == 'POST' && u.path == '/upload/drive/v3/files') {
+      multipartUsado++;
       final corpo = req.bodyBytes;
       final texto = latin1.decode(corpo);
       final meta =
@@ -177,5 +201,74 @@ void main() {
       cliente: MockClient(drive.tratar),
     );
     expect(await t.seqsPorDispositivo(), isEmpty);
+  });
+
+  group('arquivos da biblioteca', () {
+    final hash = 'a' * 64;
+    final hash2 = 'b' * 64;
+
+    test('arquivo pequeno usa multipart; grande usa envio resumable', () async {
+      final drive = DriveFalso();
+      final t = DriveTransport(
+        token: () async => 'tok',
+        cliente: MockClient(drive.tratar),
+      );
+      final pequeno = Uint8List.fromList(List.generate(1000, (i) => i % 251));
+      final grande = Uint8List.fromList(
+        List.generate(DriveTransport.limiteMultipart + 1000, (i) => i % 251),
+      );
+      await t.gravarArquivo(hash, pequeno);
+      await t.gravarArquivo(hash2, grande);
+      expect(drive.multipartUsado, 1);
+      expect(drive.resumableUsado, 1);
+      expect(await t.listarArquivos(), {hash, hash2});
+      expect(await t.lerArquivo(hash), pequeno);
+      expect(await t.lerArquivo(hash2), grande);
+      expect(drive.arquivos.values.map((e) => e.$1).toSet(), {
+        'arq__$hash.bin',
+        'arq__$hash2.bin',
+      });
+    });
+
+    test('reenviar o mesmo hash não duplica', () async {
+      final drive = DriveFalso();
+      final t = DriveTransport(
+        token: () async => 'tok',
+        cliente: MockClient(drive.tratar),
+      );
+      await t.gravarArquivo(hash, Uint8List.fromList([1, 2, 3]));
+      await t.gravarArquivo(hash, Uint8List.fromList([9, 9, 9]));
+      expect(drive.arquivos, hasLength(1));
+      expect(await t.lerArquivo(hash), [1, 2, 3]);
+    });
+
+    test(
+      'hash inválido: não lê e não grava; arquivo inexistente é nulo',
+      () async {
+        final drive = DriveFalso();
+        final t = DriveTransport(
+          token: () async => 'tok',
+          cliente: MockClient(drive.tratar),
+        );
+        expect(await t.lerArquivo('../../x'), isNull);
+        expect(await t.lerArquivo(hash), isNull);
+        expect(
+          () => t.gravarArquivo('../../x', Uint8List(1)),
+          throwsArgumentError,
+        );
+      },
+    );
+
+    test('lotes e arquivos convivem sem se confundir', () async {
+      final drive = DriveFalso();
+      final t = DriveTransport(
+        token: () async => 'tok',
+        cliente: MockClient(drive.tratar),
+      );
+      await t.gravarLote('aaa', 1, Uint8List.fromList([1]));
+      await t.gravarArquivo(hash, Uint8List.fromList([2]));
+      expect(await t.seqsPorDispositivo(), {'aaa': 1});
+      expect(await t.listarArquivos(), {hash});
+    });
   });
 }

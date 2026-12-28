@@ -106,11 +106,12 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
-  testWidgets('biblioteca: mostra as 5 abas e o campo de busca', (
+  testWidgets('biblioteca: mostra as 6 abas (com Links) e o campo de busca', (
     tester,
   ) async {
     await _abrir(tester, const TelaBiblioteca());
-    expect(find.byType(Tab), findsNWidgets(5));
+    expect(find.byType(Tab), findsNWidgets(6));
+    expect(find.text('Links'), findsOneWidget);
     expect(find.byType(TextField), findsOneWidget);
     expect(tester.takeException(), isNull);
   });
@@ -124,6 +125,7 @@ void main() {
     expect(find.text('Importar PDF'), findsOneWidget);
     expect(find.text('Importar EPUB'), findsOneWidget);
     expect(find.text('Importar Nota'), findsOneWidget);
+    expect(find.text('🔗 Link (site, aula, material)'), findsOneWidget);
 
     await tester.tap(find.text('📺 Vídeo do YouTube'));
     await _assentar(tester, voltas: 5);

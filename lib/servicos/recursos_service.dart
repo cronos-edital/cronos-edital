@@ -122,7 +122,7 @@ class RecursosService {
     }
 
     int tamanhoBytes = 0;
-    if (!kIsWeb && origem != 'youtube') {
+    if (!kIsWeb && origem != 'youtube' && origem != 'web') {
       try {
         final file = File(caminhoLocal);
         if (await file.exists()) {
@@ -235,6 +235,34 @@ class RecursosService {
     lista[idx]['modificado'] = DateTime.now().toIso8601String();
 
     await prefs.setString(_kRecursos, jsonEncode(lista));
+  }
+
+  /// Grava campos técnicos do recurso (por exemplo, o hash do arquivo para a
+  /// sincronização). Valor nulo remove o campo. Não mexe em `modificado`.
+  static Future<void> atualizarCampos(
+    String recursoId,
+    Map<String, dynamic> campos,
+  ) async {
+    final prefs = await AppStorage.getInstance();
+    final lista = await listarRecursos();
+    final idx = lista.indexWhere((r) => r['id'] == recursoId);
+    if (idx < 0) return;
+    campos.forEach((k, v) {
+      if (v == null) {
+        lista[idx].remove(k);
+      } else {
+        lista[idx][k] = v;
+      }
+    });
+    await prefs.setString(_kRecursos, jsonEncode(lista));
+  }
+
+  /// Só links http/https são abertos: o endereço pode ter vindo de outro
+  /// aparelho pela sincronização.
+  static Uri? linkSeguro(String? texto) {
+    final u = Uri.tryParse((texto ?? '').trim());
+    if (u == null || u.host.isEmpty) return null;
+    return (u.scheme == 'https' || u.scheme == 'http') ? u : null;
   }
 
   /// Deleta o recurso por completo
