@@ -8,6 +8,18 @@ O formato segue [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/) e o 
 
 Alterações ainda não publicadas.
 
+## [1.10.0] - 2026-12-28
+
+### Adicionado
+- Sincronização por servidor WebDAV (Nextcloud, ownCloud e similares) como alternativa ao Google Drive, com escolha do serviço em Mais → Sincronização. Trocar de serviço leva todos os dados para o novo destino.
+- Os PDFs, EPUBs e notas da Biblioteca agora acompanham a sincronização (até 50 MB cada). Os arquivos são comprimidos quando isso compensa e só são baixados quando você os abre, ou pelo botão "Baixar arquivos da biblioteca".
+- Nova aba **Links** na Biblioteca, para guardar qualquer endereço http/https (os links do YouTube já eram sincronizados).
+- A tela de Sincronização mostra o que foi enviado e recebido por tipo de registro e a economia de espaço dos arquivos.
+
+### Corrigido
+- A tela inicial agora atualiza sozinha quando chegam dados de outro aparelho (antes só ao reabrir o app).
+- O login do Google no Android repete a troca do token enquanto o app está em segundo plano.
+
 ## [1.9.1] - 2026-12-28
 
 ### Alterado
