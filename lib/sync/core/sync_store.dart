@@ -64,6 +64,25 @@ class SyncStore {
   Future<void> salvarConfiguracao(String chave, String valor) =>
       _salvarConfig(db, chave, valor);
 
+  Future<void> removerConfiguracao(String chave) =>
+      db.delete('app_settings', where: 'key = ?', whereArgs: [chave]);
+
+  /// Esquece o que sabia do serviço de nuvem anterior (contador de lotes,
+  /// o que já leu de cada aparelho, fila de envio). Os dados e as versões
+  /// dos registros ficam intactos: o próximo envio publica o estado completo
+  /// no novo destino.
+  Future<void> reiniciarEstadoRemoto() async {
+    await db.transaction((txn) async {
+      await txn.delete(
+        'app_settings',
+        where:
+            "key = 'sync.seq' OR key = 'sync.snapshotAplicado' "
+            "OR key LIKE 'sync.visto.%'",
+      );
+      await txn.delete('sync_outbox');
+    });
+  }
+
   Future<HlcClock> carregarRelogio(
     String deviceId, {
     int Function()? agoraMs,

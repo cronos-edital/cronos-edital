@@ -28,6 +28,7 @@ void main() {
         'lib/servicos/busca_online_edital.dart',
         'lib/sync/drive/drive_transport.dart',
         'lib/sync/drive/google_auth.dart',
+        'lib/sync/webdav/webdav_transport.dart',
       ]);
     },
   );

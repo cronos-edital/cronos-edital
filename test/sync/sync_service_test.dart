@@ -49,16 +49,18 @@ void main() {
   }
 
   test(
-    'sem credenciais o serviço fica "não configurado" e não sincroniza',
+    'sem credenciais do Google o serviço oferece só o WebDAV e não sincroniza',
     () async {
       final (svc, _, _) = await montar(
         MemoriaTransport(),
         config: const GoogleOAuthConfig(clientId: '', clientSecret: ''),
       );
       await svc.iniciar();
-      expect(svc.estado, EstadoSync.naoConfigurado);
+      expect(svc.googleDisponivel, isFalse);
+      expect(svc.provedor, isNull);
+      expect(svc.estado, EstadoSync.desconectado);
       await svc.sincronizar();
-      expect(svc.estado, EstadoSync.naoConfigurado);
+      expect(svc.estado, EstadoSync.desconectado);
     },
   );
 

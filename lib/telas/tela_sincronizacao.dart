@@ -2,7 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../sync/sync_service.dart';
 
-/// Configurações → Sincronização (Google Drive).
+/// Configurações → Sincronização (Google Drive ou servidor WebDAV).
 class TelaSincronizacao extends StatefulWidget {
   const TelaSincronizacao({super.key, this.servico});
 
@@ -15,11 +15,17 @@ class TelaSincronizacao extends StatefulWidget {
 class _TelaSincronizacaoState extends State<TelaSincronizacao> {
   SyncService get _s => widget.servico ?? SyncService.instancia;
 
+  final _url = TextEditingController();
+  final _usuario = TextEditingController();
+  final _senha = TextEditingController();
+  bool _mostrarSenha = false;
+  bool _formWebDav = false;
+
   @override
   void initState() {
     super.initState();
     _s.addListener(_atualizar);
-    if (_s.estado == EstadoSync.desconectado && _s.configurado) {
+    if (_s.estado == EstadoSync.desconectado) {
       // Estado inicial ainda não lido (tela aberta antes do bootstrap).
       _s.iniciar();
     }
@@ -32,6 +38,9 @@ class _TelaSincronizacaoState extends State<TelaSincronizacao> {
   @override
   void dispose() {
     _s.removeListener(_atualizar);
+    _url.dispose();
+    _usuario.dispose();
+    _senha.dispose();
     super.dispose();
   }
 
@@ -61,32 +70,31 @@ class _TelaSincronizacaoState extends State<TelaSincronizacao> {
         children: [
           Text(
             'Mantenha o celular e o computador com os mesmos editais, estudos, '
-            'flashcards e metas. Os dados ficam numa pasta oculta do seu '
-            'Google Drive, que só este app enxerga.',
+            'flashcards e metas. Escolha onde guardar: os dados ficam só na '
+            'sua conta ou no seu servidor, nunca em um servidor do app.',
             style: tema.textTheme.bodyMedium,
           ),
           const SizedBox(height: 16),
-          if (s.estado == EstadoSync.naoConfigurado)
-            const _Aviso(
-              icone: Icons.info_outline,
-              texto:
-                  'Esta versão do app foi compilada sem as credenciais do '
-                  'Google, então a sincronização não está disponível.',
-            )
-          else ...[
+          if (conectado) ...[
             Card(
               child: ListTile(
-                leading: Icon(
-                  conectado
-                      ? Icons.cloud_done_outlined
-                      : Icons.cloud_off_outlined,
-                ),
+                leading: const Icon(Icons.cloud_done_outlined),
                 title: Text(
-                  conectado
-                      ? 'Conta Google conectada'
-                      : 'Conta Google não conectada',
+                  s.provedor == ProvedorSync.webdav
+                      ? 'Servidor WebDAV conectado'
+                      : 'Conta Google conectada',
                 ),
-                subtitle: conectado ? Text(_quando(s.ultimoSync)) : null,
+                subtitle: Text(
+                  [
+                    if (s.provedor == ProvedorSync.webdav &&
+                        s.enderecoWebDav != null)
+                      s.enderecoWebDav!,
+                    _quando(s.ultimoSync),
+                  ].join('\n'),
+                ),
+                isThreeLine:
+                    s.provedor == ProvedorSync.webdav &&
+                    s.enderecoWebDav != null,
                 trailing: ocupado
                     ? const SizedBox(
                         width: 20,
@@ -103,54 +111,164 @@ class _TelaSincronizacaoState extends State<TelaSincronizacao> {
                 erro: true,
               ),
             const SizedBox(height: 8),
-            if (!conectado)
-              FilledButton.icon(
-                onPressed: ocupado ? null : s.conectar,
-                icon: const Icon(Icons.login),
-                label: const Text('Conectar conta Google'),
-              )
-            else ...[
-              FilledButton.icon(
-                onPressed: ocupado ? null : s.sincronizar,
-                icon: const Icon(Icons.sync),
-                label: const Text('Sincronizar agora'),
+            FilledButton.icon(
+              onPressed: ocupado ? null : s.sincronizar,
+              icon: const Icon(Icons.sync),
+              label: const Text('Sincronizar agora'),
+            ),
+            const SizedBox(height: 8),
+            OutlinedButton.icon(
+              onPressed: ocupado ? null : () => _confirmarDesconectar(context),
+              icon: const Icon(Icons.link_off),
+              label: const Text('Desconectar'),
+            ),
+            if (s.ultimoResultado != null) ...[
+              const SizedBox(height: 16),
+              Text(
+                'Última sincronização: ${s.ultimoResultado!.enviados} enviados, '
+                '${s.ultimoResultado!.recebidos} recebidos.',
+                style: tema.textTheme.bodySmall,
               ),
-              const SizedBox(height: 8),
-              OutlinedButton.icon(
-                onPressed: ocupado
-                    ? null
-                    : () => _confirmarDesconectar(context),
-                icon: const Icon(Icons.link_off),
-                label: const Text('Desconectar'),
-              ),
-              if (s.ultimoResultado != null) ...[
-                const SizedBox(height: 16),
+              if (s.ultimoResultado!.enviadosPorColecao.isNotEmpty)
                 Text(
-                  'Última sincronização: ${s.ultimoResultado!.enviados} enviados, '
-                  '${s.ultimoResultado!.recebidos} recebidos.',
+                  'Enviados: ${descreverColecoes(s.ultimoResultado!.enviadosPorColecao)}',
                   style: tema.textTheme.bodySmall,
                 ),
-                if (s.ultimoResultado!.enviadosPorColecao.isNotEmpty)
-                  Text(
-                    'Enviados: ${descreverColecoes(s.ultimoResultado!.enviadosPorColecao)}',
-                    style: tema.textTheme.bodySmall,
-                  ),
-                if (s.ultimoResultado!.recebidosPorColecao.isNotEmpty)
-                  Text(
-                    'Recebidos: ${descreverColecoes(s.ultimoResultado!.recebidosPorColecao)}',
-                    style: tema.textTheme.bodySmall,
-                  ),
-              ],
+              if (s.ultimoResultado!.recebidosPorColecao.isNotEmpty)
+                Text(
+                  'Recebidos: ${descreverColecoes(s.ultimoResultado!.recebidosPorColecao)}',
+                  style: tema.textTheme.bodySmall,
+                ),
             ],
-            const SizedBox(height: 24),
-            Text(
-              'A sincronização acontece ao abrir o app e poucos segundos depois '
-              'de cada alteração. Para ver no outro aparelho, abra o app ou '
-              'toque em "Sincronizar agora". Tema, notificações e o cronômetro '
-              'em andamento não são sincronizados.',
-              style: tema.textTheme.bodySmall,
+          ] else ...[
+            if (s.mensagem != null)
+              _Aviso(
+                icone: Icons.error_outline,
+                texto: s.mensagem!,
+                erro: true,
+              ),
+            Card(
+              child: Padding(
+                padding: const EdgeInsets.all(12),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text('Google Drive', style: tema.textTheme.titleMedium),
+                    const SizedBox(height: 4),
+                    Text(
+                      'Pasta oculta do seu Drive, que só este app enxerga.',
+                      style: tema.textTheme.bodySmall,
+                    ),
+                    const SizedBox(height: 8),
+                    if (!s.googleDisponivel)
+                      const _Aviso(
+                        icone: Icons.info_outline,
+                        texto:
+                            'Esta versão do app foi compilada sem as '
+                            'credenciais do Google, então o Google Drive não '
+                            'está disponível.',
+                      )
+                    else
+                      FilledButton.icon(
+                        onPressed: ocupado ? null : s.conectar,
+                        icon: const Icon(Icons.login),
+                        label: const Text('Conectar conta Google'),
+                      ),
+                  ],
+                ),
+              ),
+            ),
+            const SizedBox(height: 8),
+            Card(
+              child: Padding(
+                padding: const EdgeInsets.all(12),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      'Servidor WebDAV (Nextcloud e similares)',
+                      style: tema.textTheme.titleMedium,
+                    ),
+                    const SizedBox(height: 4),
+                    Text(
+                      'Seu próprio servidor ou qualquer serviço com WebDAV. '
+                      'Os arquivos ficam na pasta CronosEdital.',
+                      style: tema.textTheme.bodySmall,
+                    ),
+                    const SizedBox(height: 8),
+                    if (!_formWebDav)
+                      OutlinedButton.icon(
+                        onPressed: () => setState(() => _formWebDav = true),
+                        icon: const Icon(Icons.dns_outlined),
+                        label: const Text('Configurar servidor WebDAV'),
+                      )
+                    else ...[
+                      TextField(
+                        controller: _url,
+                        keyboardType: TextInputType.url,
+                        autocorrect: false,
+                        decoration: const InputDecoration(
+                          labelText: 'Endereço do WebDAV',
+                          hintText:
+                              'https://servidor/remote.php/dav/files/usuario/',
+                        ),
+                      ),
+                      TextField(
+                        controller: _usuario,
+                        autocorrect: false,
+                        decoration: const InputDecoration(labelText: 'Usuário'),
+                      ),
+                      TextField(
+                        controller: _senha,
+                        obscureText: !_mostrarSenha,
+                        autocorrect: false,
+                        enableSuggestions: false,
+                        decoration: InputDecoration(
+                          labelText: 'Senha de aplicativo',
+                          helperText:
+                              'No Nextcloud: Configurações → Segurança → '
+                              'Criar nova senha de aplicativo.',
+                          suffixIcon: IconButton(
+                            icon: Icon(
+                              _mostrarSenha
+                                  ? Icons.visibility_off
+                                  : Icons.visibility,
+                            ),
+                            tooltip: _mostrarSenha
+                                ? 'Ocultar senha'
+                                : 'Mostrar senha',
+                            onPressed: () =>
+                                setState(() => _mostrarSenha = !_mostrarSenha),
+                          ),
+                        ),
+                      ),
+                      const SizedBox(height: 12),
+                      FilledButton.icon(
+                        onPressed: ocupado
+                            ? null
+                            : () => s.conectarWebDav(
+                                url: _url.text,
+                                usuario: _usuario.text,
+                                senha: _senha.text,
+                              ),
+                        icon: const Icon(Icons.link),
+                        label: const Text('Conectar ao servidor'),
+                      ),
+                    ],
+                  ],
+                ),
+              ),
             ),
           ],
+          const SizedBox(height: 24),
+          Text(
+            'A sincronização acontece ao abrir o app e poucos segundos depois '
+            'de cada alteração. Para ver no outro aparelho, abra o app ou '
+            'toque em "Sincronizar agora". Tema, notificações e o cronômetro '
+            'em andamento não são sincronizados. Use o mesmo serviço em todos '
+            'os aparelhos.',
+            style: tema.textTheme.bodySmall,
+          ),
         ],
       ),
     );
@@ -162,8 +280,8 @@ class _TelaSincronizacaoState extends State<TelaSincronizacao> {
       builder: (c) => AlertDialog(
         title: const Text('Desconectar?'),
         content: const Text(
-          'Seus dados continuam neste aparelho e no Drive, mas deixam de ser '
-          'sincronizados até você conectar de novo.',
+          'Seus dados continuam neste aparelho e no serviço escolhido, mas '
+          'deixam de ser sincronizados até você conectar de novo.',
         ),
         actions: [
           TextButton(
