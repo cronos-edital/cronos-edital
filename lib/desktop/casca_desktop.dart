@@ -10,6 +10,7 @@ import '../telas/tela_biblioteca.dart';
 import '../telas/tela_inicial.dart';
 import '../telas/tela_materias_agrupadas.dart';
 import '../telas/tela_preferencias_notificacoes.dart';
+import '../sync/sync_service.dart';
 import '../telas/tela_sincronizacao.dart';
 import '../telas/tela_sobre.dart';
 import '../widgets/sessao_foco_host.dart';
@@ -79,10 +80,20 @@ class _CascaDesktopState extends State<CascaDesktop> {
   NavigatorState? get _navegadorAtual => _navegadores[_atual].currentState;
 
   @override
+  void initState() {
+    super.initState();
+    SyncService.instancia.dadosRecebidos.addListener(_aoReceberDadosSync);
+  }
+
+  @override
   void dispose() {
+    SyncService.instancia.dadosRecebidos.removeListener(_aoReceberDadosSync);
     _recarregarInicio.dispose();
     super.dispose();
   }
+
+  /// Dados vindos de outro aparelho: a tela inicial relê o banco.
+  void _aoReceberDadosSync() => _recarregarInicio.value++;
 
   void _selecionar(int indice) {
     if (indice == _atual) {
