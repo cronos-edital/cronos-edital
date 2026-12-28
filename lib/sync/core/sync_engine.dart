@@ -31,6 +31,8 @@ class ResultadoSync {
     this.retidos = 0,
     this.lotesBaixados = 0,
   });
+  final Map<String, int> enviadosPorColecao = {};
+  final Map<String, int> recebidosPorColecao = {};
   int enviados;
   int recebidos;
   int ignorados;
@@ -95,6 +97,10 @@ class SyncEngine {
         final ops = _decodificar(bytes, esperadoDevice: dev, esperadoSeq: seq);
         final r = await store.aplicar(ops, relogio);
         resultado.recebidos += r.aplicados;
+        r.porColecao.forEach(
+          (c, n) => resultado.recebidosPorColecao[c] =
+              (resultado.recebidosPorColecao[c] ?? 0) + n,
+        );
         resultado.ignorados += r.ignorados;
         resultado.retidos += r.retidos;
         resultado.lotesBaixados++;
@@ -103,7 +109,7 @@ class SyncEngine {
       }
     }
 
-    resultado.enviados = await _enviar();
+    resultado.enviados = await _enviar(resultado.enviadosPorColecao);
     return resultado;
   }
 
@@ -123,6 +129,10 @@ class SyncEngine {
     final ops = _opsDeJson(json);
     final r = await store.aplicar(ops, relogio);
     resultado.recebidos += r.aplicados;
+    r.porColecao.forEach(
+      (c, n) => resultado.recebidosPorColecao[c] =
+          (resultado.recebidosPorColecao[c] ?? 0) + n,
+    );
     resultado.ignorados += r.ignorados;
     resultado.retidos += r.retidos;
     if (cobre is Map) {
@@ -143,7 +153,7 @@ class SyncEngine {
     await store.salvarConfiguracao('sync.snapshotAplicado', '1');
   }
 
-  Future<int> _enviar() async {
+  Future<int> _enviar(Map<String, int> porColecao) async {
     final fila = await store.outbox();
     if (fila.isEmpty) return 0;
     var seq =
@@ -160,6 +170,10 @@ class SyncEngine {
       await store.salvarConfiguracao(_chaveSeq, '$seq');
       await store.limparOutbox(ultimoId);
       enviados += bloco.length;
+      for (final o in bloco) {
+        final c = o['c'] as String;
+        porColecao[c] = (porColecao[c] ?? 0) + 1;
+      }
       bloco = [];
       tamanho = 0;
     }

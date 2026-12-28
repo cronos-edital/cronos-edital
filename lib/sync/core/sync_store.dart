@@ -23,6 +23,14 @@ class ResultadoAplicacao {
   int aplicados;
   int ignorados;
   int retidos;
+
+  /// Registros aplicados, por coleção.
+  final Map<String, int> porColecao = {};
+
+  void contar(String colecao) {
+    aplicados++;
+    porColecao[colecao] = (porColecao[colecao] ?? 0) + 1;
+  }
 }
 
 /// Núcleo de sincronização sobre o banco local, independente de transporte.
@@ -189,7 +197,7 @@ class SyncStore {
       }
       if (local != null) await adapter.apagar(txn, op.id);
       await _gravarMeta(txn, op.colecao, op.id, op.hlc, apagado: true);
-      r.aplicados++;
+      r.contar(op.colecao);
       return;
     }
 
@@ -255,7 +263,7 @@ class SyncStore {
     if (igual) {
       r.ignorados++;
     } else {
-      r.aplicados++;
+      r.contar(op.colecao);
     }
   }
 

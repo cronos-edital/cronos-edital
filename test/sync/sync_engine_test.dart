@@ -49,9 +49,15 @@ void main() {
     await dominio(a, 'ct_flashcard_decks', 'd1', {'nome': 'Deck'});
     final ra = await a.sync();
     expect(ra.enviados, 3);
+    expect(ra.enviadosPorColecao, {
+      'ct_concursos': 1,
+      'ct_flashcards': 1,
+      'ct_flashcard_decks': 1,
+    });
 
     final rb = await b.sync();
     expect(rb.recebidos, 3);
+    expect(rb.recebidosPorColecao['ct_flashcards'], 1);
     expect(
       (await b.q('SELECT nome FROM concursos WHERE id = ?', [
         'c1',

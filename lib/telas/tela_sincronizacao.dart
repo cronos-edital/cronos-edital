@@ -130,6 +130,16 @@ class _TelaSincronizacaoState extends State<TelaSincronizacao> {
                   '${s.ultimoResultado!.recebidos} recebidos.',
                   style: tema.textTheme.bodySmall,
                 ),
+                if (s.ultimoResultado!.enviadosPorColecao.isNotEmpty)
+                  Text(
+                    'Enviados: ${descreverColecoes(s.ultimoResultado!.enviadosPorColecao)}',
+                    style: tema.textTheme.bodySmall,
+                  ),
+                if (s.ultimoResultado!.recebidosPorColecao.isNotEmpty)
+                  Text(
+                    'Recebidos: ${descreverColecoes(s.ultimoResultado!.recebidosPorColecao)}',
+                    style: tema.textTheme.bodySmall,
+                  ),
               ],
             ],
             const SizedBox(height: 24),
@@ -169,6 +179,34 @@ class _TelaSincronizacaoState extends State<TelaSincronizacao> {
     );
     if (ok == true) await _s.desconectar();
   }
+}
+
+const _nomesColecoes = {
+  'ct_concursos': 'editais',
+  'ct_materias': 'matérias',
+  'ct_topicos': 'tópicos',
+  'ct_subtopicos': 'subtópicos',
+  'ct_sessoes': 'sessões de estudo',
+  'ct_questoes': 'questões',
+  'ct_questoes@dominio': 'questões',
+  'ct_excluidos_concursos': 'editais excluídos',
+  'ct_simulados': 'simulados',
+  'ct_recursos': 'materiais',
+  'ct_flashcard_decks': 'baralhos',
+  'ct_flashcards': 'flashcards',
+  'ct_flashcard_log': 'revisões de flashcard',
+  'ct_revisoes': 'revisões',
+  'ct_eventos': 'eventos',
+  'ct_caderno_erros': 'itens do caderno de erros',
+  'ct_metas': 'metas',
+};
+
+/// Ex.: {ct_concursos: 2, ct_sessoes: 5} -> "2 editais, 5 sessões de estudo".
+String descreverColecoes(Map<String, int> m) {
+  final partes = m.entries
+      .where((e) => e.value > 0)
+      .map((e) => '${e.value} ${_nomesColecoes[e.key] ?? e.key}');
+  return partes.join(', ');
 }
 
 class _Aviso extends StatelessWidget {
