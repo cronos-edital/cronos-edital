@@ -21,7 +21,12 @@ if [[ ! "$versao" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
   exit 1
 fi
 
-flutter build linux --release
+defines=()
+if [[ -n "${GOOGLE_CLIENT_ID:-}" ]]; then
+  defines+=("--dart-define=GOOGLE_CLIENT_ID=${GOOGLE_CLIENT_ID}")
+  defines+=("--dart-define=GOOGLE_CLIENT_SECRET=${GOOGLE_CLIENT_SECRET:-}")
+fi
+flutter build linux --release "${defines[@]}"
 
 saida_dir="build/linux/x64/release"
 bundle="build/linux/x64/release/bundle"

@@ -8,6 +8,15 @@ O formato segue [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/) e o 
 
 Alterações ainda não publicadas.
 
+## [1.9.0] - 2026-12-28
+
+### Adicionado
+- Sincronização opcional entre celular e computador pelo seu Google Drive (Mais → Sincronização): editais, matérias, sessões de estudo, questões, simulados, flashcards, revisões, eventos, caderno de erros e metas. Os dados ficam numa pasta oculta do seu Drive que só o app enxerga; não há servidor do projeto. Desligada por padrão.
+- Tema, notificações e o cronômetro em andamento não são sincronizados.
+
+### Alterado
+- Banco de dados atualizado (versão 11) para registrar quais registros mudaram. Nenhum dado é alterado na atualização.
+
 ## [1.8.1] - 2026-12-27
 
 ### Adicionado

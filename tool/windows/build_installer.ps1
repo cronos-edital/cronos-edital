@@ -5,7 +5,12 @@ $linha = Select-String -Path pubspec.yaml -Pattern '^version:\s*(\d+\.\d+\.\d+)\
 if (-not $linha) { throw 'Versao nao encontrada no pubspec.yaml' }
 $versao = $linha.Matches[0].Groups[1].Value
 
-flutter build windows --release
+$defines = @()
+if ($env:GOOGLE_CLIENT_ID) {
+  $defines += "--dart-define=GOOGLE_CLIENT_ID=$($env:GOOGLE_CLIENT_ID)"
+  $defines += "--dart-define=GOOGLE_CLIENT_SECRET=$($env:GOOGLE_CLIENT_SECRET)"
+}
+flutter build windows --release @defines
 if ($LASTEXITCODE -ne 0) { throw 'flutter build windows falhou' }
 
 # Runtime do Visual C++ junto do app: nem todo Windows ja tem.

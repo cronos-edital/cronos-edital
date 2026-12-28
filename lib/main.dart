@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'sync/sync_service.dart';
 import 'package:flutter/material.dart';
 import 'package:cronos_edital/l10n/app_localizations.dart';
 
@@ -71,6 +72,7 @@ Future<void> _inicializarAplicacao() async {
   _lembretesHabilitados = true;
   LembretesService.instancia.escutarAlteracoes();
   unawaited(LembretesService.instancia.reagendar());
+  unawaited(SyncService.instancia.iniciar());
 }
 
 /// Só o app real (via `main`) agenda lembretes; testes que montam o widget
@@ -106,6 +108,7 @@ class _CronosEditalAppState extends State<CronosEditalApp>
     // (revisões feitas, sessão registrada hoje etc.).
     if (state == AppLifecycleState.resumed && _lembretesHabilitados) {
       unawaited(LembretesService.instancia.reagendar());
+      SyncService.instancia.aoVoltarParaPrimeiroPlano();
     }
   }
 
