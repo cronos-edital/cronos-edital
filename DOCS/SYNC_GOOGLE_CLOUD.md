@@ -11,11 +11,9 @@ ficar no código.
    - **Escopos:** adicione apenas `.../auth/drive.appdata`.
    - Publique em **"Em produção"**. Em "Teste", o login expira a cada 7 dias. Como o escopo
      `drive.appdata` não é sensível, não exige verificação do Google.
-4. **Credenciais → Criar credenciais → ID do cliente OAuth** (duas vezes):
-   - **Android:** nome do pacote `com.cronosedital.app` e a
-     impressão digital **SHA-1** da chave de release (`keytool -list -v -keystore <keystore>`).
-     Se usar também builds de debug, crie outro ID com o SHA-1 da chave de debug.
-   - **Computador (Desktop app):** sem campos extras.
-5. Envie ao desenvolvedor, por qualquer canal, os dois **IDs de cliente** (terminam em
-   `.apps.googleusercontent.com`). **Não envie** a chave do keystore nem senhas. O "client secret" do
-   tipo Desktop, se aparecer, também não é segredo real, mas só será usado se o fluxo exigir.
+4. **Credenciais → Criar credenciais → ID do cliente OAuth** (uma vez só):
+   - Tipo: **App para computador** (Desktop app). O mesmo ID serve para Android e desktop,
+     porque o login volta por `http://127.0.0.1`. Não precisa de SHA-1 nem de keystore.
+5. Envie ao desenvolvedor o **ID do cliente** e o **client secret** (apps para computador não os tratam como segredo) (o ID termina em
+   `.apps.googleusercontent.com`). Eles entram no build por `--dart-define=GOOGLE_CLIENT_ID=...`
+   e `--dart-define=GOOGLE_CLIENT_SECRET=...`. **Não envie** keystore nem senhas.
