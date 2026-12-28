@@ -165,6 +165,74 @@ void main() {
     },
   );
 
+  test(
+    'login repete a troca do token enquanto a rede estiver bloqueada (app em segundo plano)',
+    () async {
+      final store = _Store();
+      var tentativas = 0;
+      final auth = GoogleAuth(
+        config: config,
+        store: store,
+        esperaEntreTentativas: const Duration(milliseconds: 5),
+        cliente: MockClient((req) async {
+          if (++tentativas < 4) {
+            throw http.ClientException('Failed host lookup');
+          }
+          return http.Response(
+            jsonEncode({
+              'access_token': 'a',
+              'refresh_token': 'r',
+              'expires_in': 3600,
+            }),
+            200,
+          );
+        }),
+        abrirNavegador: (url) async {
+          final redirect = Uri.parse(url.queryParameters['redirect_uri']!);
+          final c = HttpClient();
+          final req = await c.getUrl(
+            redirect.replace(
+              queryParameters: {
+                'code': 'x',
+                'state': url.queryParameters['state'],
+              },
+            ),
+          );
+          await (await req.close()).drain<void>();
+          c.close();
+          return true;
+        },
+      );
+      await auth.conectar();
+      expect(tentativas, 4);
+      expect(store.token, 'r');
+    },
+  );
+
+  test(
+    'sem rede de verdade: desiste com mensagem que diz o tipo do erro',
+    () async {
+      final auth = GoogleAuth(
+        config: config,
+        store: _Store()..token = 'r',
+        esperaEntreTentativas: const Duration(milliseconds: 1),
+        tentativasDeRede: 3,
+        cliente: MockClient((_) async => throw http.ClientException('x')),
+        abrirNavegador: (_) async => true,
+      );
+      await expectLater(
+        auth.tokenDeAcesso(),
+        throwsA(
+          isA<GoogleAuthErro>().having(
+            (e) => e.mensagem,
+            'msg',
+            contains('ClientException'),
+          ),
+        ),
+      );
+    },
+  );
+
   test('desconectar apaga o token local mesmo sem rede', () async {
     final store = _Store()..token = 'ref1';
     final auth = GoogleAuth(

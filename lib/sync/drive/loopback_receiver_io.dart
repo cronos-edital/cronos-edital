@@ -31,7 +31,7 @@ class _Receiver implements LoopbackReceiver {
   static const _pagina =
       '<!doctype html><meta charset="utf-8"><title>Cronos Edital</title>'
       '<body style="font-family:sans-serif;text-align:center;margin-top:20vh">'
-      '<h2>Conta conectada</h2><p>Você já pode voltar ao Cronos Edital.</p>';
+      '<h2>Quase lá</h2><p>Volte ao Cronos Edital para concluir a conexão.</p>';
 
   @override
   int get porta => _servidor.port;

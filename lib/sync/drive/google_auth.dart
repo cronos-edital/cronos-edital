@@ -48,6 +48,8 @@ class GoogleAuth {
     Future<LoopbackReceiver> Function()? receptor,
     DateTime Function()? agora,
     Random? aleatorio,
+    this.esperaEntreTentativas = const Duration(seconds: 3),
+    this.tentativasDeRede = 20,
   }) : _http = cliente ?? http.Client(),
        _receptor = receptor ?? iniciarLoopbackReceiver,
        _agora = agora ?? DateTime.now,
@@ -65,6 +67,12 @@ class GoogleAuth {
   final Future<LoopbackReceiver> Function() _receptor;
   final DateTime Function() _agora;
   final Random _random;
+
+  /// No Android, enquanto o navegador está na frente o app fica em segundo
+  /// plano e o sistema pode bloquear a rede dele. Por isso a chamada de rede
+  /// do login é repetida até o app voltar ao primeiro plano.
+  final Duration esperaEntreTentativas;
+  final int tentativasDeRede;
 
   String? _acesso;
   DateTime _expira = DateTime.fromMillisecondsSinceEpoch(0);
@@ -130,7 +138,7 @@ class GoogleAuth {
         'code': codigo,
         'code_verifier': verificador,
         'redirect_uri': redirect,
-      });
+      }, tentativas: tentativasDeRede);
       final refresh = json['refresh_token'] as String?;
       if (refresh == null) {
         throw const GoogleAuthErro('O Google não devolveu permissão offline.');
@@ -148,22 +156,33 @@ class GoogleAuth {
     _expira = _agora().add(Duration(seconds: seg - 60));
   }
 
-  Future<Map> _token(Map<String, String> campos) async {
-    final http.Response r;
-    try {
-      r = await _http
-          .post(
-            Uri.parse(_tokenUrl),
-            body: {
-              'client_id': config.clientId,
-              if (config.clientSecret.isNotEmpty)
-                'client_secret': config.clientSecret,
-              ...campos,
-            },
-          )
-          .timeout(const Duration(seconds: 30));
-    } catch (_) {
-      throw const GoogleAuthErro('Sem conexão com o Google.');
+  Future<Map> _token(Map<String, String> campos, {int? tentativas}) async {
+    http.Response? r;
+    Object? ultimoErro;
+    final limite = tentativas ?? 1;
+    for (var i = 0; i < limite && r == null; i++) {
+      if (i > 0) await Future<void>.delayed(esperaEntreTentativas);
+      try {
+        r = await _http
+            .post(
+              Uri.parse(_tokenUrl),
+              body: {
+                'client_id': config.clientId,
+                if (config.clientSecret.isNotEmpty)
+                  'client_secret': config.clientSecret,
+                ...campos,
+              },
+            )
+            .timeout(const Duration(seconds: 20));
+      } catch (e) {
+        ultimoErro = e;
+      }
+    }
+    if (r == null) {
+      throw GoogleAuthErro(
+        'Sem conexão com o Google (${ultimoErro.runtimeType}). '
+        'Verifique a internet e tente de novo.',
+      );
     }
     final dynamic json = jsonDecode(utf8.decode(r.bodyBytes));
     if (r.statusCode != 200) {
