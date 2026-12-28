@@ -207,7 +207,8 @@ class _Falso extends SyncService {
   }
 
   @override
-  Future<void> sincronizar() async => chamadas.add('sincronizar');
+  Future<void> sincronizar({bool completo = true}) async =>
+      chamadas.add('sincronizar');
 
   @override
   Future<void> desconectar() async {

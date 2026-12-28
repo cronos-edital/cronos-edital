@@ -6,6 +6,7 @@ const _tiposBiblioteca = [
   ('EPUBs', Icons.book),
   ('Notas', Icons.note),
   ('Vídeos', Icons.smart_display),
+  ('Links', Icons.language),
 ];
 
 /// Biblioteca no computador: tipos à esquerda, recursos em grade.

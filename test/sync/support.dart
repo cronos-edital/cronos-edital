@@ -33,6 +33,18 @@ class MemoriaTransport implements SyncTransport {
   @override
   Future<void> removerLotesAte(String d, int ate) async =>
       lotes[d]?.removeWhere((seq, _) => seq <= ate);
+
+  final arquivos = <String, Uint8List>{};
+
+  @override
+  Future<Set<String>> listarArquivos() async => arquivos.keys.toSet();
+
+  @override
+  Future<Uint8List?> lerArquivo(String hash) async => arquivos[hash];
+
+  @override
+  Future<void> gravarArquivo(String hash, Uint8List dados) async =>
+      arquivos.putIfAbsent(hash, () => dados);
 }
 
 class Aparelho {

@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import '../sync/arquivos/biblioteca_arquivos.dart';
 import '../sync/sync_service.dart';
 
 /// Configurações → Sincronização (Google Drive ou servidor WebDAV).
@@ -140,6 +141,7 @@ class _TelaSincronizacaoState extends State<TelaSincronizacao> {
                   style: tema.textTheme.bodySmall,
                 ),
             ],
+            ..._blocoArquivos(context, s),
           ] else ...[
             if (s.mensagem != null)
               _Aviso(
@@ -274,6 +276,60 @@ class _TelaSincronizacaoState extends State<TelaSincronizacao> {
     );
   }
 
+  /// Resumo dos PDFs/EPUBs/notas da biblioteca e botão para baixar os que
+  /// só existem na nuvem.
+  List<Widget> _blocoArquivos(BuildContext context, SyncService s) {
+    final tema = Theme.of(context);
+    final a = s.ultimoArquivos;
+    final linhas = <String>[];
+    if (a != null && a.enviados > 0) {
+      linhas.add(
+        'Biblioteca: ${a.enviados} arquivo(s) enviado(s), '
+        '${formatarBytes(a.bytesOriginais)} → ${formatarBytes(a.bytesEnviados)}'
+        '${a.economia >= 0.01 ? ' (${(a.economia * 100).round()}% menor)' : ''}.',
+      );
+    }
+    if (a != null && a.grandes > 0) {
+      linhas.add(
+        '${a.grandes} arquivo(s) acima de '
+        '${BibliotecaArquivos.limiteBytes ~/ (1024 * 1024)} MB não são '
+        'sincronizados.',
+      );
+    }
+    final faltam = a?.aguardandoDownload ?? 0;
+    final baixando = s.baixando;
+    return [
+      if (linhas.isNotEmpty) ...[
+        const SizedBox(height: 4),
+        for (final l in linhas) Text(l, style: tema.textTheme.bodySmall),
+      ],
+      if (s.avisoArquivos != null)
+        _Aviso(icone: Icons.info_outline, texto: s.avisoArquivos!, erro: true),
+      if (faltam > 0 || baixando != null) ...[
+        const SizedBox(height: 8),
+        OutlinedButton.icon(
+          onPressed: baixando != null ? null : s.baixarTodosArquivos,
+          icon: baixando != null
+              ? const SizedBox(
+                  width: 16,
+                  height: 16,
+                  child: CircularProgressIndicator(strokeWidth: 2),
+                )
+              : const Icon(Icons.download_outlined),
+          label: Text(
+            baixando != null
+                ? 'Baixando ${baixando.feitos}/${baixando.total}...'
+                : 'Baixar $faltam arquivo(s) da biblioteca',
+          ),
+        ),
+        Text(
+          'Eles também são baixados sozinhos quando você os abre.',
+          style: tema.textTheme.bodySmall,
+        ),
+      ],
+    ];
+  }
+
   Future<void> _confirmarDesconectar(BuildContext context) async {
     final ok = await showDialog<bool>(
       context: context,
@@ -318,6 +374,15 @@ const _nomesColecoes = {
   'ct_caderno_erros': 'itens do caderno de erros',
   'ct_metas': 'metas',
 };
+
+/// Ex.: 1536 -> "1,5 KB".
+String formatarBytes(int b) {
+  if (b < 1024) return '$b B';
+  final (valor, unidade) = b < 1024 * 1024
+      ? (b / 1024, 'KB')
+      : (b / (1024 * 1024), 'MB');
+  return '${valor.toStringAsFixed(1).replaceAll('.', ',')} $unidade';
+}
 
 /// Ex.: {ct_concursos: 2, ct_sessoes: 5} -> "2 editais, 5 sessões de estudo".
 String descreverColecoes(Map<String, int> m) {

@@ -44,22 +44,23 @@ extension _BibliotecaRecursos on _TelaBibliotecaState {
   }
 
   Future<void> _abrirRecurso(Map<String, dynamic> recurso) async {
-    if (recurso['tipo'] == 'video' && recurso['origem'] == 'youtube') {
-      final url = (recurso['caminhoLocal'] as String?) ?? '';
-      final uri = Uri.tryParse(url);
+    if (recurso['tipo'] == 'link' ||
+        (recurso['tipo'] == 'video' && recurso['origem'] == 'youtube')) {
+      // O endereço pode ter vindo de outro aparelho: só abre http/https.
+      final uri = RecursosService.linkSeguro(
+        recurso['caminhoLocal']?.toString(),
+      );
       bool abriu = false;
       try {
         if (uri != null) {
           abriu = await launchUrl(uri, mode: LaunchMode.externalApplication);
         }
       } catch (e) {
-        logErroTratado('TelaBiblioteca._abrirRecurso.youtube', e);
+        logErroTratado('TelaBiblioteca._abrirRecurso.link', e);
       }
       if (!abriu && mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(
-            content: Text('Não foi possível abrir o vídeo no YouTube.'),
-          ),
+          const SnackBar(content: Text('Não foi possível abrir o link.')),
         );
       }
       return;
@@ -146,27 +147,23 @@ extension _BibliotecaRecursos on _TelaBibliotecaState {
       return;
     }
     try {
-      final caminho = recurso['caminhoLocal'] as String?;
-      if (caminho != null && caminho.isNotEmpty) {
-        final arquivo = File(caminho);
-        if (await arquivo.exists()) {
-          final resultado = await OpenFile.open(caminho);
-          if (resultado.type != ResultType.done && mounted) {
-            ScaffoldMessenger.of(context).showSnackBar(
-              SnackBar(
-                content: Text('Não foi possível abrir: ${resultado.message}'),
-              ),
-            );
-          }
-        } else if (mounted) {
-          ScaffoldMessenger.of(context).showSnackBar(
-            const SnackBar(
-              content: Text(
-                'O arquivo original não foi encontrado no dispositivo.',
-              ),
-            ),
-          );
+      final mensagem = ScaffoldMessenger.of(context);
+      final File arquivo;
+      try {
+        arquivo = await SyncService.instancia.arquivoParaAbrir(recurso);
+      } on ArquivoIndisponivel catch (e) {
+        if (mounted) {
+          mensagem.showSnackBar(SnackBar(content: Text(e.motivo)));
         }
+        return;
+      }
+      final resultado = await OpenFile.open(arquivo.path);
+      if (resultado.type != ResultType.done && mounted) {
+        mensagem.showSnackBar(
+          SnackBar(
+            content: Text('Não foi possível abrir: ${resultado.message}'),
+          ),
+        );
       }
     } catch (e) {
       // Usuário já vê a mensagem de erro na SnackBar abaixo; loga também

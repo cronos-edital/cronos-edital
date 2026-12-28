@@ -3,6 +3,7 @@ import 'dart:typed_data';
 
 import 'package:http/http.dart' as http;
 
+import '../arquivos/codec_arquivo.dart';
 import '../core/sync_transport.dart';
 
 class DriveErro implements Exception {
@@ -32,6 +33,10 @@ class DriveTransport implements SyncTransport {
   static const _api = 'https://www.googleapis.com/drive/v3/files';
   static const _upload = 'https://www.googleapis.com/upload/drive/v3/files';
   static const _timeout = Duration(seconds: 30);
+  static const _tempoArquivo = Duration(minutes: 10);
+
+  /// Acima disso o envio usa o protocolo "resumable" do Drive.
+  static const limiteMultipart = 4 * 1024 * 1024;
 
   static final _reLote = RegExp(
     r'^lote__([A-Za-z0-9_-]{1,64})__(\d{1,9})\.json\.gz$',
@@ -43,10 +48,11 @@ class DriveTransport implements SyncTransport {
   };
 
   Future<http.Response> _enviar(
-    Future<http.Response> Function(Map<String, String> h) chamada,
-  ) async {
+    Future<http.Response> Function(Map<String, String> h) chamada, {
+    Duration tempo = _timeout,
+  }) async {
     try {
-      final r = await chamada(await _cabecalhos()).timeout(_timeout);
+      final r = await chamada(await _cabecalhos()).timeout(tempo);
       if (r.statusCode >= 400) {
         throw DriveErro(r.statusCode, _mensagem(r));
       }
@@ -116,10 +122,43 @@ class DriveTransport implements SyncTransport {
     return (jsonDecode(utf8.decode(r.bodyBytes)) as Map)['id'] as String;
   }
 
-  Future<Uint8List?> _baixar(String id) async {
+  /// Envio em duas etapas: abre uma sessão (metadados) e manda os bytes.
+  Future<void> _criarGrande(String nome, Uint8List dados) async {
+    final meta = jsonEncode({
+      'name': nome,
+      'parents': ['appDataFolder'],
+    });
+    final abrir = await _enviar(
+      (h) => _http.post(
+        Uri.parse('$_upload?uploadType=resumable&fields=id'),
+        headers: {
+          ...h,
+          'Content-Type': 'application/json; charset=UTF-8',
+          'X-Upload-Content-Type': 'application/octet-stream',
+          'X-Upload-Content-Length': '${dados.length}',
+        },
+        body: meta,
+      ),
+    );
+    final destino = abrir.headers['location'];
+    if (destino == null || !destino.startsWith('https://')) {
+      throw const DriveErro(0, 'o Drive não devolveu o endereço de envio');
+    }
+    await _enviar(
+      (h) => _http.put(
+        Uri.parse(destino),
+        headers: {...h, 'Content-Type': 'application/octet-stream'},
+        body: dados,
+      ),
+      tempo: _tempoArquivo,
+    );
+  }
+
+  Future<Uint8List?> _baixar(String id, {Duration tempo = _timeout}) async {
     try {
       final r = await _enviar(
         (h) => _http.get(Uri.parse('$_api/$id?alt=media'), headers: h),
+        tempo: tempo,
       );
       return r.bodyBytes;
     } on DriveErro catch (e) {
@@ -185,6 +224,35 @@ class DriveTransport implements SyncTransport {
     await _criar(nome, dados);
     for (final e in antes) {
       await _apagar(e.value);
+    }
+  }
+
+  static final _reArquivo = RegExp(r'^arq__([0-9a-f]{64})\.bin$');
+
+  @override
+  Future<Set<String>> listarArquivos() async => {
+    for (final n in (await _listar()).keys)
+      if (_reArquivo.firstMatch(n) case final m?) m.group(1)!,
+  };
+
+  @override
+  Future<Uint8List?> lerArquivo(String hash) async {
+    if (!CodecArquivo.hashValido(hash)) return null;
+    final id = (await _listar())['arq__$hash.bin'];
+    return id == null ? null : _baixar(id, tempo: _tempoArquivo);
+  }
+
+  @override
+  Future<void> gravarArquivo(String hash, Uint8List dados) async {
+    if (!CodecArquivo.hashValido(hash)) {
+      throw ArgumentError.value(hash, 'hash', 'SHA-256 inválido');
+    }
+    final nome = 'arq__$hash.bin';
+    if ((await _listar()).containsKey(nome)) return;
+    if (dados.length <= limiteMultipart) {
+      await _criar(nome, dados);
+    } else {
+      await _criarGrande(nome, dados);
     }
   }
 

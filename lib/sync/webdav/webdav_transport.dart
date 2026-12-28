@@ -3,6 +3,7 @@ import 'dart:typed_data';
 
 import 'package:http/http.dart' as http;
 
+import '../arquivos/codec_arquivo.dart';
 import '../core/sync_transport.dart';
 
 class WebDavErro implements Exception {
@@ -37,6 +38,7 @@ class WebDavTransport implements SyncTransport {
   final http.Client _http;
 
   static const _timeout = Duration(seconds: 30);
+  static const _tempoArquivo = Duration(minutes: 10);
 
   static final _reLote = RegExp(
     r'^lote__([A-Za-z0-9_-]{1,64})__(\d{1,9})\.json\.gz$',
@@ -77,14 +79,15 @@ class WebDavTransport implements SyncTransport {
     Map<String, String> extras = const {},
     List<int>? corpo,
     Set<int> aceitos = const {},
+    Duration tempo = _timeout,
   }) async {
     try {
       final req = http.Request(metodo, uri)
         ..headers.addAll({..._cabecalhos, ...extras});
       if (corpo != null) req.bodyBytes = corpo;
       final r = await http.Response.fromStream(
-        await _http.send(req).timeout(_timeout),
-      ).timeout(_timeout);
+        await _http.send(req).timeout(tempo),
+      ).timeout(tempo);
       if (r.statusCode >= 400 && !aceitos.contains(r.statusCode)) {
         throw WebDavErro(r.statusCode, 'resposta ${r.statusCode}');
       }
@@ -148,14 +151,23 @@ class WebDavTransport implements SyncTransport {
     return nomes;
   }
 
-  Future<Uint8List?> _baixar(String nome) async {
-    final r = await _chamar('GET', _arquivo(nome), aceitos: {404});
+  Future<Uint8List?> _baixar(String nome, {Duration tempo = _timeout}) async {
+    final r = await _chamar(
+      'GET',
+      _arquivo(nome),
+      aceitos: {404},
+      tempo: tempo,
+    );
     return r.statusCode == 404 ? null : r.bodyBytes;
   }
 
   /// Envia por um nome temporário e renomeia, para ninguém ler arquivo pela
   /// metade. Se o servidor não suportar MOVE, grava direto.
-  Future<void> _gravar(String nome, Uint8List dados) async {
+  Future<void> _gravar(
+    String nome,
+    Uint8List dados, {
+    Duration tempo = _timeout,
+  }) async {
     await _garantirPasta();
     final tmp = 'tmp__$nome';
     await _chamar(
@@ -163,6 +175,7 @@ class WebDavTransport implements SyncTransport {
       _arquivo(tmp),
       corpo: dados,
       extras: {'Content-Type': 'application/gzip'},
+      tempo: tempo,
     );
     final mover = await _chamar(
       'MOVE',
@@ -176,6 +189,7 @@ class WebDavTransport implements SyncTransport {
         _arquivo(nome),
         corpo: dados,
         extras: {'Content-Type': 'application/gzip'},
+        tempo: tempo,
       );
       await _apagar(tmp);
     }
@@ -227,6 +241,30 @@ class WebDavTransport implements SyncTransport {
     for (final n in antes) {
       await _apagar(n);
     }
+  }
+
+  static final _reArquivo = RegExp(r'^arq__([0-9a-f]{64})\.bin$');
+
+  @override
+  Future<Set<String>> listarArquivos() async => {
+    for (final n in await _listar())
+      if (_reArquivo.firstMatch(n) case final m?) m.group(1)!,
+  };
+
+  @override
+  Future<Uint8List?> lerArquivo(String hash) {
+    if (!CodecArquivo.hashValido(hash)) return Future.value(null);
+    return _baixar('arq__$hash.bin', tempo: _tempoArquivo);
+  }
+
+  @override
+  Future<void> gravarArquivo(String hash, Uint8List dados) async {
+    if (!CodecArquivo.hashValido(hash)) {
+      throw ArgumentError.value(hash, 'hash', 'SHA-256 inválido');
+    }
+    final nome = 'arq__$hash.bin';
+    if ((await _listar()).contains(nome)) return;
+    await _gravar(nome, dados, tempo: _tempoArquivo);
   }
 
   @override
