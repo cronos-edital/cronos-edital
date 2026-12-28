@@ -8,6 +8,11 @@ O formato segue [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/) e o 
 
 Alterações ainda não publicadas.
 
+## [1.9.1] - 2026-12-28
+
+### Alterado
+- Apenas o número de compilação do Android foi elevado (versionCode 2234) para que a atualização instale por cima das versões de teste da sincronização. Nenhuma mudança de funcionamento.
+
 ## [1.9.0] - 2026-12-28
 
 ### Adicionado
