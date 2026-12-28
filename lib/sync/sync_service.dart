@@ -12,8 +12,76 @@ import 'core/sync_store.dart';
 import 'core/sync_transport.dart';
 import 'drive/drive_transport.dart';
 import 'drive/google_auth.dart';
+import 'webdav/webdav_transport.dart';
 
 enum EstadoSync { naoConfigurado, desconectado, ocioso, sincronizando, erro }
+
+/// Para onde os dados são sincronizados.
+enum ProvedorSync {
+  googleDrive('Google Drive'),
+  webdav('WebDAV (Nextcloud e similares)');
+
+  const ProvedorSync(this.nome);
+  final String nome;
+}
+
+/// Endereço e credenciais de um servidor WebDAV.
+class WebDavCredenciais {
+  const WebDavCredenciais({
+    required this.url,
+    required this.usuario,
+    required this.senha,
+  });
+
+  final String url;
+  final String usuario;
+  final String senha;
+
+  /// Identifica o destino: trocar de servidor reinicia o estado remoto.
+  String get identidade => 'webdav:${url.trim().toLowerCase()}|$usuario';
+}
+
+/// Onde as credenciais do WebDAV ficam guardadas.
+abstract class WebDavStore {
+  Future<WebDavCredenciais?> ler();
+  Future<void> salvar(WebDavCredenciais c);
+  Future<void> apagar();
+}
+
+/// Guarda em `app_settings` (fora do backup do Android).
+class _WebDavNoBanco implements WebDavStore {
+  static const _url = 'sync.webdav.url';
+  static const _usuario = 'sync.webdav.usuario';
+  static const _senha = 'sync.webdav.senha';
+
+  @override
+  Future<WebDavCredenciais?> ler() async {
+    final db = DatabaseHelper.instance;
+    final url = await db.lerConfiguracao(_url);
+    final usuario = await db.lerConfiguracao(_usuario);
+    final senha = await db.lerConfiguracao(_senha);
+    if (url == null || url.isEmpty || usuario == null || senha == null) {
+      return null;
+    }
+    return WebDavCredenciais(url: url, usuario: usuario, senha: senha);
+  }
+
+  @override
+  Future<void> salvar(WebDavCredenciais c) async {
+    final db = DatabaseHelper.instance;
+    await db.salvarConfiguracao(_url, c.url);
+    await db.salvarConfiguracao(_usuario, c.usuario);
+    await db.salvarConfiguracao(_senha, c.senha);
+  }
+
+  @override
+  Future<void> apagar() async {
+    final db = DatabaseHelper.instance;
+    await db.removerConfiguracao(_url);
+    await db.removerConfiguracao(_usuario);
+    await db.removerConfiguracao(_senha);
+  }
+}
 
 /// Guarda o refresh token em `app_settings` (fora do backup do Android).
 class _TokenNoBanco implements TokenStore {
@@ -33,17 +101,21 @@ class _TokenNoBanco implements TokenStore {
   Future<void> apagar() => DatabaseHelper.instance.removerConfiguracao(_chave);
 }
 
-/// Orquestra login, gatilhos e execução da sincronização com o Google Drive.
+/// Orquestra login, gatilhos e execução da sincronização.
 class SyncService extends ChangeNotifier {
   SyncService({
     GoogleAuth? auth,
     GoogleOAuthConfig config = GoogleOAuthConfig.doAmbiente,
     Future<Database> Function()? banco,
     SyncTransport Function(GoogleAuth)? transporte,
+    WebDavStore? webdav,
+    SyncTransport Function(WebDavCredenciais)? transporteWebDav,
     Future<void> Function()? aoReceberDados,
     this.intervalo = const Duration(seconds: 15),
   }) : _config = config,
        _banco = banco ?? (() => DatabaseHelper.instance.database),
+       _webdav = webdav ?? _WebDavNoBanco(),
+       _transporteWebDav = transporteWebDav ?? _transporteWebDavPadrao,
        _aoReceber = aoReceberDados ?? _recarregarCache {
     _transporte = transporte;
     _auth =
@@ -62,38 +134,81 @@ class SyncService extends ChangeNotifier {
   static Future<void> _recarregarCache() async =>
       (await AppStorage.getInstance()).recarregarDoBanco();
 
+  static SyncTransport _transporteWebDavPadrao(WebDavCredenciais c) =>
+      WebDavTransport(
+        url: Uri.parse(c.url.trim()),
+        usuario: c.usuario,
+        senha: c.senha,
+      );
+
+  static const _chaveProvedor = 'sync.provedor';
+  static const _chaveDestino = 'sync.destino';
+
   final GoogleOAuthConfig _config;
   final Future<Database> Function() _banco;
+  final WebDavStore _webdav;
+  final SyncTransport Function(WebDavCredenciais) _transporteWebDav;
   final Future<void> Function() _aoReceber;
   final Duration intervalo;
   late final GoogleAuth _auth;
   SyncTransport Function(GoogleAuth)? _transporte;
+  WebDavCredenciais? _credenciaisWebDav;
   Timer? _timer;
   bool _ativo = false;
   bool _rodando = false;
+  bool _publicarEstadoCompleto = false;
 
   EstadoSync estado = EstadoSync.desconectado;
   DateTime? ultimoSync;
   String? mensagem;
   ResultadoSync? ultimoResultado;
 
+  /// Serviço escolhido (nulo = ainda não conectou nenhum).
+  ProvedorSync? provedor;
+
   /// Incrementa a cada vez que chegam dados novos de outro aparelho.
   final dadosRecebidos = ValueNotifier<int>(0);
 
-  bool get configurado => _config.configurado;
+  /// O login do Google só existe em builds com as credenciais embutidas.
+  bool get googleDisponivel => _config.configurado;
+
+  /// Compatibilidade: antes só havia o Google.
+  bool get configurado => googleDisponivel;
+
+  /// Endereço do servidor WebDAV conectado (para exibir na tela).
+  String? get enderecoWebDav => _credenciaisWebDav?.url;
 
   Future<void> iniciar() async {
-    if (!configurado) {
-      estado = EstadoSync.naoConfigurado;
-      notifyListeners();
-      return;
-    }
     final db = await _banco();
-    final ultimo = await SyncStore(db).configuracao('sync.ultimoSync');
+    final store = SyncStore(db);
+    final ultimo = await store.configuracao('sync.ultimoSync');
     ultimoSync = DateTime.tryParse(ultimo);
-    estado = await _auth.conectado
-        ? EstadoSync.ocioso
-        : EstadoSync.desconectado;
+
+    final salvo = await store.configuracao(_chaveProvedor);
+    provedor = switch (salvo) {
+      'webdav' => ProvedorSync.webdav,
+      'google' => ProvedorSync.googleDrive,
+      // Quem já usava o Google antes de existir a escolha de serviço.
+      _ when googleDisponivel && await _auth.conectado =>
+        ProvedorSync.googleDrive,
+      _ => null,
+    };
+
+    switch (provedor) {
+      case ProvedorSync.webdav:
+        _credenciaisWebDav = await _webdav.ler();
+        estado = _credenciaisWebDav == null
+            ? EstadoSync.desconectado
+            : EstadoSync.ocioso;
+      case ProvedorSync.googleDrive:
+        estado = !googleDisponivel
+            ? EstadoSync.naoConfigurado
+            : await _auth.conectado
+            ? EstadoSync.ocioso
+            : EstadoSync.desconectado;
+      case null:
+        estado = EstadoSync.desconectado;
+    }
     notifyListeners();
     if (estado == EstadoSync.ocioso) {
       _ligarGatilhos();
@@ -124,13 +239,15 @@ class SyncService extends ChangeNotifier {
     }
   }
 
+  /// Conecta a conta Google (abre o navegador).
   Future<void> conectar() async {
-    if (!configurado) return;
+    if (!googleDisponivel) return;
     mensagem = null;
     estado = EstadoSync.sincronizando;
     notifyListeners();
     try {
       await _auth.conectar();
+      await _definirDestino(ProvedorSync.googleDrive, 'google');
       estado = EstadoSync.ocioso;
       _ligarGatilhos();
       await sincronizar();
@@ -145,19 +262,112 @@ class SyncService extends ChangeNotifier {
     }
   }
 
+  /// Conecta a um servidor WebDAV depois de testar endereço e credenciais.
+  Future<void> conectarWebDav({
+    required String url,
+    required String usuario,
+    required String senha,
+  }) async {
+    mensagem = null;
+    final problema = WebDavTransport.validarUrl(url);
+    if (problema != null) {
+      mensagem = problema;
+      notifyListeners();
+      return;
+    }
+    if (usuario.trim().isEmpty || senha.isEmpty) {
+      mensagem = 'Informe usuário e senha.';
+      notifyListeners();
+      return;
+    }
+    final cred = WebDavCredenciais(
+      url: url.trim(),
+      usuario: usuario.trim(),
+      senha: senha,
+    );
+    estado = EstadoSync.sincronizando;
+    notifyListeners();
+    try {
+      final t = _transporteWebDav(cred);
+      if (t is WebDavTransport) await t.testar();
+      await _webdav.salvar(cred);
+      _credenciaisWebDav = cred;
+      await _definirDestino(ProvedorSync.webdav, cred.identidade);
+      estado = EstadoSync.ocioso;
+      _ligarGatilhos();
+      await sincronizar();
+    } on WebDavErro catch (e) {
+      estado = EstadoSync.desconectado;
+      mensagem = _mensagemWebDav(e);
+      notifyListeners();
+    }
+  }
+
+  /// Guarda o serviço escolhido. Se o destino mudou, esquece o que sabia do
+  /// anterior e publica o estado completo no novo na próxima sincronização.
+  Future<void> _definirDestino(ProvedorSync p, String destino) async {
+    final store = SyncStore(await _banco());
+    final anterior = await store.configuracao(
+      _chaveDestino,
+      padrao: await store.configuracao('sync.snapshotAplicado') == '1'
+          ? 'google'
+          : '',
+    );
+    provedor = p;
+    await store.salvarConfiguracao(
+      _chaveProvedor,
+      p == ProvedorSync.webdav ? 'webdav' : 'google',
+    );
+    if (anterior.isNotEmpty && anterior != destino) {
+      await store.reiniciarEstadoRemoto();
+      _publicarEstadoCompleto = true;
+    }
+    await store.salvarConfiguracao(_chaveDestino, destino);
+  }
+
   Future<void> desconectar() async {
     _timer?.cancel();
     _ativo = false;
-    await _auth.desconectar();
+    if (provedor == ProvedorSync.webdav) {
+      await _webdav.apagar();
+      _credenciaisWebDav = null;
+    } else {
+      await _auth.desconectar();
+    }
+    final store = SyncStore(await _banco());
+    await store.removerConfiguracao(_chaveProvedor);
+    provedor = null;
     estado = EstadoSync.desconectado;
     mensagem = null;
     notifyListeners();
   }
 
+  String _mensagemWebDav(WebDavErro e) {
+    if (e.semConexao) return 'Sem conexão com o servidor. Tentaremos de novo.';
+    if (e.autorizacao) return 'Usuário ou senha recusados pelo servidor.';
+    if (e.status == 404) {
+      return 'Endereço não encontrado no servidor. Confira a URL.';
+    }
+    if (e.status == 409) return e.mensagem;
+    if (e.status == 507) return 'Sem espaço no servidor.';
+    return 'Erro no servidor WebDAV (${e.status}).';
+  }
+
+  SyncTransport _novoTransporte() {
+    if (provedor == ProvedorSync.webdav) {
+      return _transporteWebDav(_credenciaisWebDav!);
+    }
+    return _transporte!(_auth);
+  }
+
   /// Executa uma sincronização. Ignora chamadas concorrentes.
   Future<void> sincronizar() async {
-    if (_rodando || !configurado) return;
-    if (estado == EstadoSync.desconectado) return;
+    if (_rodando || provedor == null) return;
+    if (estado == EstadoSync.desconectado ||
+        estado == EstadoSync.naoConfigurado) {
+      return;
+    }
+    if (provedor == ProvedorSync.webdav && _credenciaisWebDav == null) return;
     _rodando = true;
     estado = EstadoSync.sincronizando;
     mensagem = null;
@@ -172,11 +382,14 @@ class SyncService extends ChangeNotifier {
       }
       final engine = SyncEngine(
         store: store,
-        transport: _transporte!(_auth),
+        transport: _novoTransporte(),
         deviceId: id,
       );
       final r = await engine.sincronizar();
-      if (await engine.precisaSnapshot()) await engine.publicarSnapshot();
+      if (_publicarEstadoCompleto || await engine.precisaSnapshot()) {
+        await engine.publicarSnapshot();
+        _publicarEstadoCompleto = false;
+      }
       ultimoResultado = r;
       ultimoSync = DateTime.now();
       await store.salvarConfiguracao(
@@ -198,6 +411,9 @@ class SyncService extends ChangeNotifier {
           : e.autorizacao
           ? 'O Google recusou o acesso. Reconecte a conta.'
           : 'Erro no Google Drive (${e.status}).';
+    } on WebDavErro catch (e) {
+      estado = EstadoSync.erro;
+      mensagem = _mensagemWebDav(e);
     } on SyncVersaoIncompativel catch (e) {
       estado = EstadoSync.erro;
       mensagem = e.mensagem;

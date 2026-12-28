@@ -36,7 +36,7 @@ O projeto foi pensado para transformar o edital em um plano de estudo prático e
 - suporte a tema claro e escuro;
 - persistência local com SQLite;
 - funciona offline, sem conta nem servidor. Única exceção: no cadastro de edital, os botões "Buscar na Internet" (ícone do órgão pela Wikipédia e valor do cargo por busca na web) só acessam a rede quando você toca neles e enviam apenas o nome do órgão/cargo.
-- Sincronização opcional (desligada por padrão): se você conectar sua conta Google em Mais → Sincronização, o app grava seus dados numa pasta oculta do SEU Google Drive (escopo `drive.appdata`, que não dá acesso a nenhum outro arquivo seu) para manter celular e computador iguais. Não há servidor do projeto no meio. Desconectar revoga a permissão.
+- Sincronização opcional (desligada por padrão): se você conectar sua conta Google em Mais → Sincronização, o app grava seus dados numa pasta oculta do SEU Google Drive (escopo `drive.appdata`, que não dá acesso a nenhum outro arquivo seu) para manter celular e computador iguais. Em vez do Google, você pode apontar para um servidor WebDAV seu (Nextcloud, ownCloud etc.): os arquivos vão para a pasta `CronosEdital` desse servidor. Não há servidor do projeto no meio. Desconectar revoga a permissão do Google ou apaga as credenciais do WebDAV guardadas no aparelho.
 
 ## Cadastrar edital com ajuda de IA
 
