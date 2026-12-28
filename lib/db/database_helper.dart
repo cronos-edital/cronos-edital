@@ -2,6 +2,7 @@ import 'dart:convert';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart' show MissingPluginException;
 import 'package:sqflite/sqflite.dart';
+import '../sync/core/sync_schema.dart';
 import 'package:sqflite_common_ffi_web/sqflite_ffi_web.dart';
 import 'package:path/path.dart';
 import 'package:path_provider/path_provider.dart';
@@ -70,7 +71,7 @@ class DatabaseHelper {
 
     return await openDatabase(
       path,
-      version: 10,
+      version: 11,
       onCreate: _createDB,
       onUpgrade: _upgradeDB,
       onConfigure: (db) async {
@@ -124,6 +125,10 @@ class DatabaseHelper {
     if (oldVersion < 10) {
       await _createQuestoesTable(db);
       await _createCadernosTable(db);
+    }
+    if (oldVersion < 11) {
+      await SyncSchema.criar(db);
+      await SyncSchema.marcarTudoPendente(db);
     }
   }
 
@@ -207,7 +212,11 @@ class DatabaseHelper {
     await _createSessionIndexes(db);
     await _createQuestoesTable(db);
     await _createCadernosTable(db);
+    await SyncSchema.criar(db);
   }
+
+  @visibleForTesting
+  Future<void> criarEsquemaParaTesting(Database db) => _createDB(db, 11);
 
   /// Banco de questões de concursos cadastradas manualmente pelo usuário
   /// (issue #34) -- não há fonte licenciada/gerada automaticamente; o

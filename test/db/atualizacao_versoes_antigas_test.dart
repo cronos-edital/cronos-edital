@@ -6,7 +6,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:sqflite_common_ffi/sqflite_ffi.dart';
 import 'package:cronos_edital/db/database_helper.dart';
 
-const _versaoAtual = 10;
+const _versaoAtual = 11;
 
 void main() {
   setUpAll(() {
@@ -124,6 +124,42 @@ void main() {
       )).map((linha) => linha['name']);
       expect(tabelas, containsAll(['questoes', 'cadernos']));
       expect((await db.query('sessoes')).single['duracaoSegundos'], 120);
+      await db.close();
+    },
+  );
+
+  test(
+    'atualização da v10 cria o rastreio de sincronização e marca os dados',
+    () async {
+      final db = await _abrirNascidoNaV1();
+      await _semear(db);
+      await db.insert('sessoes', _sessao('s1'));
+      await _atualizar(db, 2);
+      for (final t in [
+        'sync_dirty',
+        'sync_meta',
+        'sync_outbox',
+        'sync_quarantine',
+      ]) {
+        await db.execute('DROP TABLE IF EXISTS $t');
+      }
+
+      await _atualizar(db, 10);
+
+      final dirty = await db.query('sync_dirty');
+      expect(
+        dirty.map((l) => '${l['collection']}:${l['recordId']}'),
+        containsAll(['ct_concursos:c1', 'ct_materias:m1', 'ct_sessoes:s1']),
+      );
+      // Gatilhos ativos depois da migração.
+      await db.update(
+        'sessoes',
+        {'duracaoSegundos': 5},
+        where: 'id = ?',
+        whereArgs: ['s1'],
+      );
+      expect((await db.query('sync_dirty')).length, dirty.length);
+      expect((await db.query('sessoes')).single['duracaoSegundos'], 5);
       await db.close();
     },
   );
