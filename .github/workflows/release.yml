@@ -74,6 +74,9 @@ jobs:
       - name: Build and test installer
         if: steps.version.outputs.publish == 'true'
         shell: pwsh
+        env:
+          GOOGLE_CLIENT_ID: ${{ secrets.GOOGLE_CLIENT_ID }}
+          GOOGLE_CLIENT_SECRET: ${{ secrets.GOOGLE_CLIENT_SECRET }}
         run: |
           flutter pub get
           ./tool/windows/build_installer.ps1
@@ -238,6 +241,8 @@ jobs:
         shell: bash
         env:
           RELEASE_VERSION: ${{ steps.version.outputs.version }}
+          GOOGLE_CLIENT_ID: ${{ secrets.GOOGLE_CLIENT_ID }}
+          GOOGLE_CLIENT_SECRET: ${{ secrets.GOOGLE_CLIENT_SECRET }}
           # O versionCode do Android PRECISA ser monotonico e maior que o de
           # qualquer build ja instalada em qualquer dispositivo -- por isso
           # vem do build-number do pubspec.yaml (ex: 1.1.0+219 -> 219), nunca
@@ -260,13 +265,21 @@ jobs:
             wait "$pid"
           }
 
+          defines=()
+          if [[ -n "${GOOGLE_CLIENT_ID:-}" ]]; then
+            defines+=("--dart-define=GOOGLE_CLIENT_ID=${GOOGLE_CLIENT_ID}")
+            defines+=("--dart-define=GOOGLE_CLIENT_SECRET=${GOOGLE_CLIENT_SECRET:-}")
+          fi
+
           run_with_heartbeat flutter build apk --release \
             --build-name="$RELEASE_VERSION" \
-            --build-number="$BUILD_NUMBER"
+            --build-number="$BUILD_NUMBER" \
+            "${defines[@]}"
 
           run_with_heartbeat flutter build appbundle --release \
             --build-name="$RELEASE_VERSION" \
-            --build-number="$BUILD_NUMBER"
+            --build-number="$BUILD_NUMBER" \
+            "${defines[@]}"
 
       - name: Build installable web app
         if: steps.version.outputs.publish == 'true'
@@ -287,6 +300,9 @@ jobs:
       - name: Build Linux AppImage
         if: steps.version.outputs.publish == 'true'
         shell: bash
+        env:
+          GOOGLE_CLIENT_ID: ${{ secrets.GOOGLE_CLIENT_ID }}
+          GOOGLE_CLIENT_SECRET: ${{ secrets.GOOGLE_CLIENT_SECRET }}
         run: ./tool/linux/build_appimage.sh
 
       - name: Verify Linux AppImage contents
