@@ -4,6 +4,7 @@ import 'package:flutter/services.dart';
 import '../app_theme.dart';
 import '../cronometro_screen.dart';
 import '../domain/models/sessao_foco.dart';
+import '../sync/sync_service.dart';
 import '../telas/tela_agenda.dart';
 import '../telas/tela_banco_questoes.dart';
 import '../telas/tela_inicial.dart';
@@ -44,10 +45,20 @@ class _CascaMobileState extends State<CascaMobile> {
   NavigatorState? get _navegadorAtual => _navegadores[_atual]!.currentState;
 
   @override
+  void initState() {
+    super.initState();
+    SyncService.instancia.dadosRecebidos.addListener(_aoReceberDadosSync);
+  }
+
+  @override
   void dispose() {
+    SyncService.instancia.dadosRecebidos.removeListener(_aoReceberDadosSync);
     _recarregarInicio.dispose();
     super.dispose();
   }
+
+  /// Dados vindos de outro aparelho: a tela inicial relê o banco.
+  void _aoReceberDadosSync() => _recarregarInicio.value++;
 
   Widget _construir(_Aba aba) => switch (aba) {
     _Aba.inicio => TelaInicialMobile(recarregar: _recarregarInicio),
