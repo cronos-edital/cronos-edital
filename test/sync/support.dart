@@ -44,6 +44,9 @@ class Aparelho {
 
   Future<ResultadoSync> sync() => engine.sincronizar();
 
+  SyncEngine engineCom(SyncTransport t) =>
+      SyncEngine(store: store, transport: t, deviceId: id);
+
   Future<List<Map<String, Object?>>> q(String sql, [List<Object?>? a]) =>
       db.rawQuery(sql, a);
 

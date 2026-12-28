@@ -5,6 +5,7 @@ import 'tela_biblioteca.dart';
 import 'tela_materias_agrupadas.dart';
 import 'tela_metas.dart';
 import 'tela_preferencias_notificacoes.dart';
+import 'tela_sincronizacao.dart';
 import 'tela_sobre.dart';
 
 /// Aba "Mais" da barra inferior: telas secundarias e preferencias.
@@ -41,6 +42,12 @@ class TelaMais extends StatelessWidget {
         'Notificações',
         'Lembretes de estudo e revisões',
         () => _abrir(context, const TelaPreferenciasNotificacoes()),
+      ),
+      _ItemMais(
+        Icons.sync,
+        'Sincronização',
+        'Google Drive: celular e computador',
+        () => _abrir(context, const TelaSincronizacao()),
       ),
       _ItemMais(
         Icons.brightness_6_outlined,

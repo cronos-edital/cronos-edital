@@ -190,6 +190,20 @@ class AppStorage {
     await setString(backup.sourceKey, raw);
   }
 
+  /// Recarrega o cache em memória a partir do SQLite. Necessário depois que a
+  /// sincronização grava registros de outro aparelho direto no banco: sem isso,
+  /// a próxima gravação de uma coleção reescreveria a lista antiga do cache e
+  /// apagaria o que acabou de chegar.
+  Future<void> recarregarDoBanco() async {
+    await _writeQueue;
+    for (final key in _colecoes) {
+      _cache[key] = jsonEncode(
+        await DatabaseHelper.instance.lerColecaoDominios(key),
+      );
+    }
+    await atualizarTabelasPrincipaisNoCache();
+  }
+
   Future<void> atualizarTabelasPrincipaisNoCache() async {
     _cache['ct_concursos'] = jsonEncode(
       await DatabaseHelper.instance.getConcursos(),

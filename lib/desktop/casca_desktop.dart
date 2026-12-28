@@ -10,6 +10,7 @@ import '../telas/tela_biblioteca.dart';
 import '../telas/tela_inicial.dart';
 import '../telas/tela_materias_agrupadas.dart';
 import '../telas/tela_preferencias_notificacoes.dart';
+import '../telas/tela_sincronizacao.dart';
 import '../telas/tela_sobre.dart';
 import '../widgets/sessao_foco_host.dart';
 
@@ -40,6 +41,7 @@ final List<_Secao> _secoes = [
     Icons.notifications_none,
     (_) => const TelaPreferenciasNotificacoes(),
   ),
+  _Secao('Sincronização', Icons.sync, (_) => const TelaSincronizacao()),
   _Secao('Sobre', Icons.info_outline, (_) => const TelaSobre()),
 ];
 
