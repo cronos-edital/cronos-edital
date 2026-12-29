@@ -37,33 +37,40 @@ extension _CadastroDesktop on _TelaCadastroEditalState {
         largura: 1200,
         child: SingleChildScrollView(
           padding: const EdgeInsets.all(20),
-          child: Row(
-            crossAxisAlignment: CrossAxisAlignment.start,
+          child: Column(
             children: [
-              Expanded(
-                child: Column(
-                  children: [
-                    secao('Informações gerais', _camposGerais()),
-                    secao('Data da prova', _camposData()),
-                    secao(
-                      'Resumo',
-                      ListenableBuilder(
-                        listenable: Listenable.merge([
-                          _nomeController,
-                          _bancaController,
-                        ]),
-                        builder: (_, _) => _resumo(emEdicao),
+              if (!emEdicao) ...[secao('Como cadastrar', _camposModo())],
+              Row(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Expanded(
+                    child: Column(
+                      children: [
+                        secao('Informações gerais', _camposGerais()),
+                        secao('Data da prova', _camposData()),
+                        secao(
+                          'Resumo',
+                          ListenableBuilder(
+                            listenable: Listenable.merge([
+                              _nomeController,
+                              _bancaController,
+                            ]),
+                            builder: (_, _) => _resumo(emEdicao),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                  if (_mostraImportacao) ...[
+                    const SizedBox(width: 16),
+                    Expanded(
+                      child: secao(
+                        emEdicao ? 'Adicionar matérias' : 'Importar edital',
+                        _camposImportacao(),
                       ),
                     ),
                   ],
-                ),
-              ),
-              const SizedBox(width: 16),
-              Expanded(
-                child: secao(
-                  emEdicao ? 'Adicionar matérias' : 'Importar edital',
-                  _camposImportacao(),
-                ),
+                ],
               ),
             ],
           ),
