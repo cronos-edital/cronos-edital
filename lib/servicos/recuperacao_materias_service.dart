@@ -2,6 +2,7 @@ import 'dart:convert';
 
 import '../db/app_storage.dart';
 import '../db/database_helper.dart';
+import 'classificador_materia.dart';
 import '../log_utils.dart';
 
 /// Recupera matérias apagadas por engano pelas versões <= 1.10.2.
@@ -105,7 +106,6 @@ class RecuperacaoMateriasService {
       if (mid.isEmpty || idsMaterias.contains(mid)) continue;
       orfas.putIfAbsent(mid, () => []).add(t);
     }
-    if (orfas.isEmpty) return 0;
 
     final carimbosConcursos = <String, int>{
       for (final c in concursos)
@@ -122,6 +122,7 @@ class RecuperacaoMateriasService {
     }
 
     final nomesDeQuestoes = await _nomesDoBancoDeQuestoes();
+    final subtopicos = _ler(prefs, 'ct_subtopicos');
 
     final novas = <Map<String, dynamic>>[];
     var contador = 0;
@@ -148,6 +149,7 @@ class RecuperacaoMateriasService {
       var melhorAcerto = 0.0;
       for (final m in materias) {
         if (m['concursoId']?.toString() == concursoId) continue;
+        if (_ehGenerico((m['nome'] ?? '').toString())) continue;
         final deles = topicosPorMateria[m['id'].toString()] ?? const {};
         final comum = nomes.intersection(deles).length;
         if (comum < 2) continue;
@@ -158,6 +160,9 @@ class RecuperacaoMateriasService {
         }
       }
       nome ??= _nomePorQuestoes(nomes, nomesDeQuestoes);
+      nome ??= ClassificadorMateria.nomePorTopicos(
+        _textos(mid, topicos, subtopicos),
+      );
       contador++;
       novas.add({
         'id': mid,
@@ -168,9 +173,87 @@ class RecuperacaoMateriasService {
         'updatedAt': DateTime.now().toIso8601String(),
       });
     }
-    if (novas.isEmpty) return 0;
 
-    await prefs.setString('ct_materias', jsonEncode([...materias, ...novas]));
+    final todas = [...materias, ...novas];
+    var renomeou = false;
+    // Matérias já recuperadas por versão anterior, ainda com nome genérico.
+    for (final m in todas) {
+      if (!_ehGenerico((m['nome'] ?? '').toString())) continue;
+      final achado = ClassificadorMateria.nomePorTopicos(
+        _textos(m['id'].toString(), topicos, subtopicos),
+      );
+      if (achado == null) continue;
+      m['nome'] = achado;
+      m['_renomeada'] = true;
+      renomeou = true;
+    }
+    if (novas.isEmpty && !renomeou) return 0;
+
+    _desduplicarNomes(todas, {
+      ...novas.map((m) => m['id'].toString()),
+      ...todas
+          .where((m) => _ehGenerico((m['nome'] ?? '').toString()) == false)
+          .where((m) => m['_renomeada'] == true)
+          .map((m) => m['id'].toString()),
+    });
+    for (final m in todas) {
+      m.remove('_renomeada');
+    }
+
+    await prefs.setString('ct_materias', jsonEncode(todas));
     return novas.length;
+  }
+
+  static final _reGenerico = RegExp(r'^Matéria recuperada \d+$');
+  static bool _ehGenerico(String nome) => _reGenerico.hasMatch(nome.trim());
+
+  static List<String> _textos(
+    String materiaId,
+    List<Map<String, dynamic>> topicos,
+    List<Map<String, dynamic>> subtopicos,
+  ) {
+    final subPorTopico = <String, List<String>>{};
+    for (final st in subtopicos) {
+      subPorTopico
+          .putIfAbsent((st['topicoId'] ?? '').toString(), () => [])
+          .add((st['nome'] ?? '').toString());
+    }
+    return [
+      for (final t in topicos)
+        if ((t['materiaId'] ?? '').toString() == materiaId)
+          [
+            (t['nome'] ?? '').toString(),
+            ...?subPorTopico[(t['id'] ?? '').toString()],
+          ].join(' '),
+    ];
+  }
+
+  /// Duas matérias recuperadas com o mesmo nome no mesmo edital ficam
+  /// "Nome" e "Nome 2". Só mexe nas matérias de [ids].
+  static void _desduplicarNomes(
+    List<Map<String, dynamic>> materias,
+    Set<String> ids,
+  ) {
+    final usados = <String, Set<String>>{};
+    for (final m in materias) {
+      if (ids.contains(m['id'].toString())) continue;
+      usados
+          .putIfAbsent(m['concursoId'].toString(), () => {})
+          .add(_norm((m['nome'] ?? '').toString()));
+    }
+    for (final m in materias) {
+      if (!ids.contains(m['id'].toString())) continue;
+      if (_ehGenerico((m['nome'] ?? '').toString())) continue;
+      final set = usados.putIfAbsent(m['concursoId'].toString(), () => {});
+      final base = (m['nome'] ?? '').toString();
+      var nome = base;
+      var n = 2;
+      while (set.contains(_norm(nome))) {
+        nome = '$base $n';
+        n++;
+      }
+      set.add(_norm(nome));
+      m['nome'] = nome;
+    }
   }
 }
