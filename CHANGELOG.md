@@ -8,6 +8,13 @@ O formato segue [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/) e o 
 
 Alterações ainda não publicadas.
 
+## [1.10.2] - 2026-12-29
+
+### Corrigido
+- Matérias unidas deixam de aparecer duplicadas em cada edital. As cópias que o vínculo da versão anterior criou dentro de editais que já tinham a mesma matéria são unidas automaticamente ao abrir o app: o tempo estudado, o progresso dos tópicos e os demais registros (revisões, questões, flashcards, recursos) passam para a matéria que ficou, e nada se perde.
+- "Vincular matéria existente" na tela do edital não cria mais uma segunda cópia quando o edital já tem a mesma matéria: as duas são unidas. Só cria a matéria quando o edital realmente não a tinha.
+- O ícone de vínculo no card da matéria agora aparece em todas as matérias unidas (antes não aparecia).
+
 ## [1.10.1] - 2026-12-29
 
 ### Corrigido

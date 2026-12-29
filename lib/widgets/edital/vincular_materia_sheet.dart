@@ -39,13 +39,19 @@ class _VincularMateriaSheetState extends State<VincularMateriaSheet> {
         ? widget.candidatas
         : widget.candidatas.where((candidata) {
             final materia = candidata['materia'] as Map;
-            final nomeMateria = (materia['nome'] ?? '').toString().toLowerCase();
-            final nomeConcurso = (candidata['concursoNome'] ?? '').toString().toLowerCase();
+            final nomeMateria = (materia['nome'] ?? '')
+                .toString()
+                .toLowerCase();
+            final nomeConcurso = (candidata['concursoNome'] ?? '')
+                .toString()
+                .toLowerCase();
             return nomeMateria.contains(termo) || nomeConcurso.contains(termo);
           }).toList();
 
     return Padding(
-      padding: EdgeInsets.only(bottom: MediaQuery.of(context).viewInsets.bottom),
+      padding: EdgeInsets.only(
+        bottom: MediaQuery.of(context).viewInsets.bottom,
+      ),
       child: DraggableScrollableSheet(
         initialChildSize: 0.7,
         maxChildSize: 0.9,
@@ -62,7 +68,7 @@ class _VincularMateriaSheetState extends State<VincularMateriaSheet> {
               ),
               const SizedBox(height: 4),
               const Text(
-                'A matéria é copiada para este edital, com progresso próprio (não afeta o edital de origem).',
+                'Se este edital já tem essa matéria, as duas são unidas. Se não tem, ela é adicionada e vinculada. Em ambos os casos o tempo e o progresso são compartilhados.',
                 style: TextStyle(fontSize: 11, color: Colors.grey),
               ),
               const SizedBox(height: 12),
@@ -79,7 +85,10 @@ class _VincularMateriaSheetState extends State<VincularMateriaSheet> {
               Expanded(
                 child: filtradas.isEmpty
                     ? const Center(
-                        child: Text('Nenhuma matéria encontrada.', style: TextStyle(color: Colors.grey)),
+                        child: Text(
+                          'Nenhuma matéria encontrada.',
+                          style: TextStyle(color: Colors.grey),
+                        ),
                       )
                     : ListView.builder(
                         controller: scrollController,
@@ -88,24 +97,37 @@ class _VincularMateriaSheetState extends State<VincularMateriaSheet> {
                           final candidata = filtradas[index];
                           final materia = candidata['materia'] as Map;
                           final materiaId = materia['id'].toString();
-                          final jaVinculada = widget.jaVinculadas.contains(materiaId);
+                          final jaVinculada = widget.jaVinculadas.contains(
+                            materiaId,
+                          );
 
                           return ListTile(
                             dense: true,
                             leading: const Icon(Icons.link, size: 18),
                             title: Text(
                               (materia['nome'] ?? 'Matéria').toString(),
-                              style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w600),
+                              style: const TextStyle(
+                                fontSize: 13,
+                                fontWeight: FontWeight.w600,
+                              ),
                             ),
                             subtitle: Text(
                               (candidata['concursoNome'] ?? '').toString(),
                               style: const TextStyle(fontSize: 11),
                             ),
                             trailing: jaVinculada
-                                ? const Text('Já vinculada', style: TextStyle(fontSize: 10, color: Colors.grey))
+                                ? const Text(
+                                    'Já vinculada',
+                                    style: TextStyle(
+                                      fontSize: 10,
+                                      color: Colors.grey,
+                                    ),
+                                  )
                                 : null,
                             enabled: !jaVinculada,
-                            onTap: jaVinculada ? null : () => Navigator.pop(context, candidata),
+                            onTap: jaVinculada
+                                ? null
+                                : () => Navigator.pop(context, candidata),
                           );
                         },
                       ),

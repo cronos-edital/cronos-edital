@@ -347,88 +347,175 @@ class VinculoMateriasService {
 
   // ───────────────────────── limpeza de cópias antigas ─────────────────────────
 
-  /// Remove cópias criadas pelo vínculo antigo (id terminado em `_vinc`) que
-  /// só duplicam uma matéria equivalente do MESMO edital e nunca foram usadas
-  /// (sem sessões nem outros registros apontando para elas). O progresso de
-  /// tópicos da cópia é incorporado à matéria mantida. Retorna quantas cópias
-  /// foram removidas.
-  static Future<int> removerCopiasRedundantes() async {
+  /// Compatibilidade: antigo nome de [mesclarCopiasDuplicadas].
+  static Future<int> removerCopiasRedundantes() => mesclarCopiasDuplicadas();
+
+  /// Coleções (além de sessões, tópicos e subtópicos) que guardam ids de
+  /// matérias/tópicos e precisam apontar para a matéria mantida.
+  static const _colecoesComReferencias = [
+    'ct_revisoes',
+    'ct_eventos',
+    'ct_simulados',
+    'ct_recursos',
+    'ct_caderno_erros',
+    'ct_questoes',
+    'ct_flashcards',
+    'ct_flashcard_decks',
+    'ct_flashcard_log',
+  ];
+
+  static bool _mesmaMateria(
+    Map copia,
+    Map candidata,
+    List<Map<String, dynamic>> topicos,
+  ) {
+    if (_chaveNome(copia) == _chaveNome(candidata)) return true;
+    List<String> nomesTopicos(Map m) => [
+      for (final t in topicos)
+        if ((t['materiaId'] ?? '').toString() == m['id'].toString())
+          (t['nome'] ?? t['titulo'] ?? '').toString(),
+    ];
+    return SimilaridadeMaterias.comparar(
+          nomeA: (copia['nome'] ?? '').toString(),
+          topicosA: nomesTopicos(copia),
+          nomeB: (candidata['nome'] ?? '').toString(),
+          topicosB: nomesTopicos(candidata),
+        ).score >=
+        SimilaridadeMaterias.limiarSugestao;
+  }
+
+  /// O vínculo antigo copiava a matéria para os outros editais, mesmo os que
+  /// já tinham a mesma matéria, e deixava duas iguais no mesmo edital.
+  ///
+  /// Une cada cópia (id terminado em `_vinc`) à matéria equivalente do MESMO
+  /// edital: o tempo de estudo (sessões), o progresso dos tópicos e demais
+  /// registros passam para a matéria mantida e só depois a cópia some.
+  /// Cópias sem equivalente no edital (matéria que o edital não tinha) ficam.
+  /// Idempotente. Retorna quantas cópias foram unidas.
+  static Future<int> mesclarCopiasDuplicadas() async {
     final prefs = await AppStorage.getInstance();
     final materias = _ler(prefs, 'ct_materias');
+    if (!materias.any((m) => m['id'].toString().endsWith('_vinc'))) return 0;
     final topicos = _ler(prefs, 'ct_topicos');
     final subtopicos = _ler(prefs, 'ct_subtopicos');
     final sessoes = _ler(prefs, 'ct_sessoes');
-    final referencias = _textoDeReferencias(prefs);
 
-    bool emUso(String materiaId, Set<String> topicoIds) {
-      if (sessoes.any((s) => (s['materiaId'] ?? '').toString() == materiaId)) {
-        return true;
-      }
-      if (referencias.contains(materiaId)) return true;
-      return topicoIds.any(
-        (id) =>
-            sessoes.any((s) => (s['topicoId'] ?? '').toString() == id) ||
-            referencias.contains(id),
-      );
-    }
-
-    final removerMaterias = <String>{};
+    final idMateria = <String, String>{}; // cópia -> mantida
+    final idTopico = <String, String>{}; // tópico da cópia -> tópico mantido
     final removerTopicos = <String>{};
+    final removerSubtopicos = <String>{};
     var mudouTopicos = false;
+    var mudouSubtopicos = false;
 
     for (final copia in materias.where(
       (m) => m['id'].toString().endsWith('_vinc'),
     )) {
       final copiaId = copia['id'].toString();
-      final chave = _chaveNome(copia);
-      final mantida = materias.where((m) {
-        final id = m['id'].toString();
-        return id != copiaId &&
-            !removerMaterias.contains(id) &&
-            _concursoDa(m) == _concursoDa(copia) &&
-            _chaveNome(m) == chave;
-      }).firstOrNull;
-      if (mantida == null) continue;
+      if (idMateria.containsKey(copiaId)) continue;
+      final candidatas =
+          materias.where((m) {
+            final id = m['id'].toString();
+            return id != copiaId &&
+                !idMateria.containsKey(id) &&
+                _concursoDa(m) == _concursoDa(copia) &&
+                _mesmaMateria(copia, m, topicos);
+          }).toList()..sort((a, b) {
+            final ca = a['id'].toString().endsWith('_vinc') ? 1 : 0;
+            final cb = b['id'].toString().endsWith('_vinc') ? 1 : 0;
+            return ca.compareTo(cb);
+          });
+      if (candidatas.isEmpty) continue;
+      final mantida = candidatas.first;
+      final mantidaId = mantida['id'].toString();
+      idMateria[copiaId] = mantidaId;
 
+      if (_vinculoDe(mantida) == null && _vinculoDe(copia) != null) {
+        mantida['vinculoId'] = _vinculoDe(copia);
+      }
+
+      final topicosMantida = topicos
+          .where((t) => (t['materiaId'] ?? '').toString() == mantidaId)
+          .toList();
       final topicosCopia = topicos
           .where((t) => (t['materiaId'] ?? '').toString() == copiaId)
           .toList();
-      final idsTopicosCopia = topicosCopia
-          .map((t) => t['id'].toString())
-          .toSet();
-      if (emUso(copiaId, idsTopicosCopia)) continue;
-
-      final topicosMantida = topicos
-          .where(
-            (t) =>
-                (t['materiaId'] ?? '').toString() == mantida['id'].toString(),
-          )
-          .toList();
       for (final tc in topicosCopia) {
-        if (tc['estudado'] != true) continue;
-        final k = _chaveNome(tc);
-        for (final tm in topicosMantida.where((t) => _chaveNome(t) == k)) {
-          if (tm['estudado'] != true) {
-            tm['estudado'] = true;
-            mudouTopicos = true;
+        final tcId = tc['id'].toString();
+        final par = topicosMantida
+            .where((t) => _chaveNome(t) == _chaveNome(tc))
+            .firstOrNull;
+        if (par == null) {
+          // Conteúdo que só existia na cópia: passa a fazer parte da mantida.
+          tc['materiaId'] = mantidaId;
+          topicosMantida.add(tc);
+          mudouTopicos = true;
+          continue;
+        }
+        idTopico[tcId] = par['id'].toString();
+        if (tc['estudado'] == true && par['estudado'] != true) {
+          par['estudado'] = true;
+        }
+        removerTopicos.add(tcId);
+        mudouTopicos = true;
+        final subsPar = subtopicos
+            .where(
+              (s) => (s['topicoId'] ?? '').toString() == par['id'].toString(),
+            )
+            .toList();
+        for (final sc in subtopicos.where(
+          (s) => (s['topicoId'] ?? '').toString() == tcId,
+        )) {
+          final igual = subsPar
+              .where((s) => _chaveNome(s) == _chaveNome(sc))
+              .firstOrNull;
+          if (igual == null) {
+            sc['topicoId'] = par['id'];
+            subsPar.add(sc);
+          } else {
+            if (sc['estudado'] == true) igual['estudado'] = true;
+            removerSubtopicos.add(sc['id'].toString());
           }
+          mudouSubtopicos = true;
         }
       }
-      removerMaterias.add(copiaId);
-      removerTopicos.addAll(idsTopicosCopia);
     }
 
-    if (removerMaterias.isEmpty) return 0;
+    if (idMateria.isEmpty) return 0;
 
-    await prefs.setString(
-      'ct_materias',
-      jsonEncode(
-        materias
-            .where((m) => !removerMaterias.contains(m['id'].toString()))
-            .toList(),
-      ),
-    );
-    if (mudouTopicos || removerTopicos.isNotEmpty) {
+    // Sessões (tempo estudado) passam para a matéria mantida.
+    final nomePorId = {for (final m in materias) m['id'].toString(): m['nome']};
+    var mudouSessoes = false;
+    for (final s in sessoes) {
+      final antigaMateria = (s['materiaId'] ?? '').toString();
+      final nova = idMateria[antigaMateria];
+      if (nova != null) {
+        s['materiaId'] = nova;
+        if (s['materiaNome'] != null) s['materiaNome'] = nomePorId[nova];
+        mudouSessoes = true;
+      }
+      final novoTopico = idTopico[(s['topicoId'] ?? '').toString()];
+      if (novoTopico != null) {
+        s['topicoId'] = novoTopico;
+        mudouSessoes = true;
+      }
+    }
+
+    // Demais registros que citam os ids antigos.
+    final trocas = {...idMateria, ...idTopico};
+    for (final colecao in _colecoesComReferencias) {
+      final bruto = prefs.getString(colecao);
+      if (bruto == null || bruto.isEmpty) continue;
+      var novo = bruto;
+      trocas.forEach((de, para) {
+        novo = novo.replaceAll('"$de"', '"$para"');
+      });
+      if (novo != bruto) await prefs.setString(colecao, novo);
+    }
+
+    // Grava na ordem que nunca deixa referência órfã: primeiro quem passa a
+    // apontar para a mantida, por último a remoção das cópias.
+    if (mudouSessoes) await prefs.setString('ct_sessoes', jsonEncode(sessoes));
+    if (mudouTopicos) {
       await prefs.setString(
         'ct_topicos',
         jsonEncode(
@@ -438,35 +525,25 @@ class VinculoMateriasService {
         ),
       );
     }
-    final subsRestantes = subtopicos
-        .where(
-          (s) => !removerTopicos.contains((s['topicoId'] ?? '').toString()),
-        )
-        .toList();
-    if (subsRestantes.length != subtopicos.length) {
-      await prefs.setString('ct_subtopicos', jsonEncode(subsRestantes));
+    if (mudouSubtopicos) {
+      await prefs.setString(
+        'ct_subtopicos',
+        jsonEncode(
+          subtopicos
+              .where((s) => !removerSubtopicos.contains(s['id'].toString()))
+              .toList(),
+        ),
+      );
     }
-    return removerMaterias.length;
-  }
-
-  /// Texto único com os registros de domínio que podem citar matérias/tópicos
-  /// (revisões, questões, flashcards…), para checar se um id ainda é usado.
-  static String _textoDeReferencias(AppStorage prefs) {
-    const colecoes = [
-      'ct_revisoes',
-      'ct_eventos',
-      'ct_simulados',
-      'ct_recursos',
-      'ct_caderno_erros',
-      'ct_questoes',
-      'ct_flashcards',
-    ];
-    final sb = StringBuffer();
-    for (final c in colecoes) {
-      final bruto = prefs.getString(c);
-      if (bruto != null) sb.write(bruto);
-    }
-    return sb.toString();
+    await prefs.setString(
+      'ct_materias',
+      jsonEncode(
+        materias
+            .where((m) => !idMateria.containsKey(m['id'].toString()))
+            .toList(),
+      ),
+    );
+    return idMateria.length;
   }
 
   // ───────────────────────── vínculo por cópia (tela do edital) ─────────────────────────
@@ -491,6 +568,28 @@ class VinculoMateriasService {
         .where((m) => m['id'].toString() == materiaOrigemId)
         .firstOrNull;
     if (materiaOrigem == null) return null;
+
+    // Se o edital de destino já tem a mesma matéria, não cria cópia: une as
+    // duas (tempo e progresso passam a ser compartilhados).
+    final equivalente = materias
+        .where(
+          (m) =>
+              _concursoDa(m) == concursoDestinoId &&
+              m['id'].toString() != materiaOrigemId &&
+              _mesmaMateria(materiaOrigem, m, topicos),
+        )
+        .firstOrNull;
+    if (equivalente != null) {
+      final vinculoId = await unirMaterias([
+        materiaOrigemId,
+        equivalente['id'].toString(),
+      ]);
+      if (vinculoId == null) return null;
+      final atualizadas = _ler(prefs, 'ct_materias');
+      return atualizadas
+          .where((m) => m['id'].toString() == equivalente['id'].toString())
+          .firstOrNull;
+    }
 
     final vinculoOrigem = _vinculoDe(materiaOrigem);
     final jaTem = materias.any(

@@ -36,6 +36,7 @@ class _TelaMateriasAgrupadasState extends State<TelaMateriasAgrupadas>
   Future<void> _carregarDados() async {
     setState(() => _carregando = true);
     try {
+      await VinculoMateriasService.mesclarCopiasDuplicadas();
       final similares =
           await AgrupadorMateriasService.obterGruposMateriaSimilar();
       final agrupadas = await AgrupadorMateriasService.obterMateriasAgrupadas();

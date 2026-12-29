@@ -56,7 +56,8 @@ class MateriaCard extends StatelessWidget {
                         if (materia.vinculada) ...[
                           const SizedBox(width: 6),
                           Tooltip(
-                            message: 'Matéria vinculada de outro edital',
+                            message:
+                                'Unida à mesma matéria de outro edital: tempo e progresso são compartilhados',
                             child: Icon(
                               Icons.link,
                               size: 13,
