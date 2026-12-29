@@ -655,17 +655,52 @@ class DatabaseHelper {
   ) async {
     final db = await instance.database;
     await db.transaction((txn) async {
-      await txn.delete('concursos');
+      final ids = <String>{};
       for (final concurso in concursos) {
         final id = concurso['id']?.toString();
         if (id == null || id.isEmpty) continue;
-        await txn.insert(
+        ids.add(id);
+        await _gravarSemApagar(
+          txn,
           'concursos',
           _concursoParaPersistencia(concurso),
-          conflictAlgorithm: ConflictAlgorithm.replace,
         );
       }
+      await _apagarAusentes(txn, 'concursos', ids);
     });
+  }
+
+  /// Grava a linha SEM o "INSERT OR REPLACE": o REPLACE apaga a linha antiga
+  /// e, com chaves estrangeiras ligadas, o ON DELETE CASCADE levaria junto as
+  /// matérias e as sessões de estudo ligadas a ela.
+  static Future<void> _gravarSemApagar(
+    DatabaseExecutor txn,
+    String tabela,
+    Map<String, Object?> valores,
+  ) async {
+    final id = valores['id'];
+    final alteradas = await txn.update(
+      tabela,
+      valores,
+      where: 'id = ?',
+      whereArgs: [id],
+    );
+    if (alteradas == 0) await txn.insert(tabela, valores);
+  }
+
+  /// Remove só o que saiu da lista. Apagar a tabela inteira e regravar
+  /// disparava o CASCADE e os gatilhos de sincronização para tudo.
+  static Future<void> _apagarAusentes(
+    DatabaseExecutor txn,
+    String tabela,
+    Set<String> idsMantidos,
+  ) async {
+    final existentes = await txn.query(tabela, columns: ['id']);
+    for (final linha in existentes) {
+      final id = linha['id']?.toString();
+      if (id == null || idsMantidos.contains(id)) continue;
+      await txn.delete(tabela, where: 'id = ?', whereArgs: [id]);
+    }
   }
 
   static String? _textoOuNulo(Object? valor) {
@@ -678,11 +713,12 @@ class DatabaseHelper {
   ) async {
     final db = await instance.database;
     await db.transaction((txn) async {
-      await txn.delete('materias');
+      final ids = <String>{};
       for (final materia in materias) {
         final id = materia['id']?.toString();
         if (id == null || id.isEmpty) continue;
-        await txn.insert('materias', {
+        ids.add(id);
+        await _gravarSemApagar(txn, 'materias', {
           'id': id,
           'concursoId':
               (materia['concursoId'] ??
@@ -693,8 +729,9 @@ class DatabaseHelper {
           'nome': (materia['nome'] ?? '').toString(),
           'updatedAt': materia['updatedAt']?.toString(),
           'vinculoId': _textoOuNulo(materia['vinculoId']),
-        }, conflictAlgorithm: ConflictAlgorithm.replace);
+        });
       }
+      await _apagarAusentes(txn, 'materias', ids);
     });
   }
 
@@ -703,11 +740,12 @@ class DatabaseHelper {
   ) async {
     final db = await instance.database;
     await db.transaction((txn) async {
-      await txn.delete('sessoes');
+      final ids = <String>{};
       for (final sessao in sessoes) {
         final id = sessao['id']?.toString();
         if (id == null || id.isEmpty) continue;
-        await txn.insert('sessoes', {
+        ids.add(id);
+        await _gravarSemApagar(txn, 'sessoes', {
           'id': id,
           'concursoId': sessao['concursoId']?.toString(),
           'concursoNome': sessao['concursoNome']?.toString(),
@@ -720,8 +758,9 @@ class DatabaseHelper {
           'origem': sessao['origem']?.toString(),
           'sincronizado': sessao['sincronizado'] as int? ?? 0,
           'updatedAt': sessao['updatedAt']?.toString(),
-        }, conflictAlgorithm: ConflictAlgorithm.replace);
+        });
       }
+      await _apagarAusentes(txn, 'sessoes', ids);
     });
   }
 
@@ -763,11 +802,7 @@ class DatabaseHelper {
             )) {
           continue;
         }
-        await txn.insert(
-          'concursos',
-          _concursoParaPersistencia(c),
-          conflictAlgorithm: ConflictAlgorithm.replace,
-        );
+        await _gravarSemApagar(txn, 'concursos', _concursoParaPersistencia(c));
       }
     });
   }
@@ -796,12 +831,12 @@ class DatabaseHelper {
             )) {
           continue;
         }
-        await txn.insert('materias', {
+        await _gravarSemApagar(txn, 'materias', {
           'id': id,
           'concursoId': concursoId,
           'nome': (m['nome'] ?? '').toString(),
           'updatedAt': m['updatedAt']?.toString(),
-        }, conflictAlgorithm: ConflictAlgorithm.replace);
+        });
       }
     });
   }
@@ -853,10 +888,10 @@ class DatabaseHelper {
 
   Future<void> inserirConcursoLocal(Map<String, dynamic> concurso) async {
     final db = await instance.database;
-    await db.insert(
+    await _gravarSemApagar(
+      db,
       'concursos',
       _concursoParaPersistencia(concurso),
-      conflictAlgorithm: ConflictAlgorithm.replace,
     );
   }
 

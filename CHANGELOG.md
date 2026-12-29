@@ -8,6 +8,12 @@ O formato segue [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/) e o 
 
 Alterações ainda não publicadas.
 
+## [1.10.3] - 2026-12-29
+
+### Corrigido
+- Editar um edital e salvar fazia as matérias (e o tempo de estudo ligado a elas) sumirem do banco: ao regravar o edital, o app apagava e recriava os registros, e o banco apagava junto tudo o que dependia deles. Agora só é gravado o que mudou, e matérias e sessões ficam intactas. O mesmo vale ao salvar matérias (por exemplo, ao unir matérias) e sessões.
+- A tela Editar Edital passa a listar as matérias que o edital já tem (antes parecia vazia) e deixa claro que importar só acrescenta matérias novas.
+
 ## [1.10.2] - 2026-12-29
 
 ### Corrigido

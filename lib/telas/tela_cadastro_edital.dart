@@ -65,6 +65,10 @@ class _TelaCadastroEditalState extends State<TelaCadastroEdital> {
 
   List<_MateriaTemp> _materiasImportadas = [];
 
+  /// Matérias que o edital já tem (só na edição), para o usuário ver que elas
+  /// continuam lá e que importar apenas ACRESCENTA novas.
+  List<String> _materiasExistentes = [];
+
   @override
   void initState() {
     super.initState();
@@ -83,7 +87,30 @@ class _TelaCadastroEditalState extends State<TelaCadastroEdital> {
       if (dataStr != null && dataStr.isNotEmpty) {
         _dataProva = DateTime.tryParse(dataStr);
       }
+      _carregarMateriasExistentes(existente['id']?.toString());
     }
+  }
+
+  Future<void> _carregarMateriasExistentes(String? concursoId) async {
+    if (concursoId == null) return;
+    final prefs = await AppStorage.getInstance();
+    final materias = _decodificarLista(
+      prefs.getString('ct_materias'),
+    ).where((m) => (m['concursoId'] ?? '').toString() == concursoId).toList();
+    final topicos = _decodificarLista(prefs.getString('ct_topicos'));
+    final itens = [
+      for (final m in materias)
+        () {
+          final total = topicos
+              .where(
+                (t) => (t['materiaId'] ?? '').toString() == m['id'].toString(),
+              )
+              .length;
+          final nome = (m['nome'] ?? m['titulo'] ?? 'Matéria').toString();
+          return total == 0 ? nome : '$nome ($total tópicos)';
+        }(),
+    ]..sort();
+    if (mounted) setState(() => _materiasExistentes = itens);
   }
 
   @override
@@ -686,6 +713,21 @@ class _TelaCadastroEditalState extends State<TelaCadastroEdital> {
   Widget _camposImportacao() => Column(
     crossAxisAlignment: CrossAxisAlignment.stretch,
     children: [
+      if (widget._emEdicao) ...[
+        Text(
+          _materiasExistentes.isEmpty
+              ? 'Este edital ainda não tem matérias.'
+              : 'Matérias deste edital (${_materiasExistentes.length}) — '
+                    'continuam salvas; importar só acrescenta novas:',
+          style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 13),
+        ),
+        for (final nome in _materiasExistentes)
+          Padding(
+            padding: const EdgeInsets.only(left: 8, top: 2),
+            child: Text('• $nome', style: const TextStyle(fontSize: 12)),
+          ),
+        const SizedBox(height: 16),
+      ],
       OutlinedButton.icon(
         onPressed: _verPromptDeExtracao,
         icon: const Icon(Icons.auto_awesome_outlined),
@@ -785,6 +827,10 @@ class _TelaCadastroEditalState extends State<TelaCadastroEdital> {
         Text(
           'Status: ${_isPreEdital ? "Pré-Edital" : (_dataProva == null ? "Pós-Edital (Sem data)" : "Data: ${_dataProva!.toIso8601String().substring(0, 10)}")}',
         ),
+        if (emEdicao)
+          Text(
+            'Matérias já no edital (mantidas): ${_materiasExistentes.length}',
+          ),
         Text(
           '${emEdicao ? "Novas matérias" : "Matérias importadas"}: ${_materiasImportadas.length}',
         ),
