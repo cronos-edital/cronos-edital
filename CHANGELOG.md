@@ -8,6 +8,11 @@ O formato segue [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/) e o 
 
 Alterações ainda não publicadas.
 
+## [1.10.4] - 2026-12-29
+
+### Corrigido
+- Editais que ficaram sem matérias por causa do bug das versões 1.10.2 e anteriores agora são recuperados sozinhos ao abrir o app: os tópicos e subtópicos que sobraram são ligados de volta a matérias recriadas no edital de origem. O nome vem de outra matéria com os mesmos tópicos ou do banco de questões; sem nenhum dos dois, a matéria volta como "Matéria recuperada N" e pode ser renomeada. O tempo de estudo apagado não volta.
+
 ## [1.10.3] - 2026-12-29
 
 ### Corrigido

@@ -1,4 +1,5 @@
 import '../log_utils.dart';
+import '../servicos/recuperacao_materias_service.dart';
 import '../servicos/vinculo_materias_service.dart';
 import '../db/app_storage.dart';
 import '../domain/models/concurso.dart';
@@ -56,6 +57,7 @@ class SimuladosAgrupadosData {
 
 class TelaInicialController {
   static Future<TelaInicialData> carregarDadosCompletos() async {
+    await _recuperarMateriasOrfas();
     await _mesclarCopiasDeVinculoAntigo();
     final repository = await DomainRepository.create();
     final concursos = await repository.listarConcursos();
@@ -205,6 +207,14 @@ class TelaInicialController {
   /// total (issue #32: "usuário pode regenerar o ciclo manualmente").
   /// Une as cópias que o vínculo antigo deixou duplicadas dentro de um edital.
   /// Nunca bloqueia a tela inicial: em caso de erro só registra.
+  static Future<void> _recuperarMateriasOrfas() async {
+    try {
+      await RecuperacaoMateriasService.recuperarOrfas();
+    } catch (e, st) {
+      logErroTratado('TelaInicialController._recuperarMateriasOrfas', e, st);
+    }
+  }
+
   static Future<void> _mesclarCopiasDeVinculoAntigo() async {
     try {
       await VinculoMateriasService.mesclarCopiasDuplicadas();
