@@ -195,6 +195,7 @@ extension _BibliotecaDialogos on _TelaBibliotecaState {
     String? origem,
     String? conteudoBase64,
     String? mimeType,
+    int? tamanhoBytes,
   }) async {
     Map<String, ConteudoConcurso> concursosAgrupados = {};
     try {
@@ -214,7 +215,7 @@ extension _BibliotecaDialogos on _TelaBibliotecaState {
 
     if (!mounted) return;
 
-    showDialog(
+    await showDialog(
       context: context,
       builder: (context) => StatefulBuilder(
         builder: (context, setStateDialog) {
@@ -389,6 +390,8 @@ extension _BibliotecaDialogos on _TelaBibliotecaState {
                     origem: origem,
                     conteudoBase64: conteudoBase64,
                     mimeType: mimeType,
+                    tamanhoBytes: tamanhoBytes,
+                    pastaId: _pastaAtualId,
                     materiaIds: materiaIdSelecionado != null
                         ? [materiaIdSelecionado!]
                         : [],
@@ -419,6 +422,9 @@ extension _BibliotecaDialogos on _TelaBibliotecaState {
         },
       ),
     );
+    // Cancelou ou fechou sem adicionar: devolve a permissão do documento
+    // apontado, para o sistema não acumular acessos sem uso.
+    await RecursosService.liberarSeNaoUsado(caminhoLocal);
   }
 
   void _mostrarDialogVincularMais(Map<String, dynamic> recurso) async {

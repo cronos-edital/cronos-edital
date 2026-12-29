@@ -3,10 +3,15 @@ import 'dart:io';
 import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/material.dart';
 import '../db/app_storage.dart';
+import 'duplicidade_recursos.dart';
+import 'fonte_documentos.dart';
 import '../log_utils.dart';
 
 /// Serviço para gerenciar PDFs, EPUBs e anotações vinculadas a múltiplas matérias e tópicos
 class RecursosService {
+  /// Fonte de documentos apontados (Android). Pode ser trocada em testes.
+  static FonteDocumentos? fonteDocumentos = fonteDocumentosDaPlataforma();
+
   static const String _kRecursos = 'ct_recursos';
 
   /// Lista todos os recursos com suporte a filtros múltiplos
@@ -100,6 +105,8 @@ class RecursosService {
     String? origem, // 'arquivo' (padrão) ou 'youtube', pra vídeos
     String? conteudoBase64, // Bytes do arquivo (só usado na versão web)
     String? mimeType, // Tipo MIME do arquivo (só usado na versão web)
+    int? tamanhoBytes, // Tamanho já conhecido (documentos apontados)
+    String? pastaId, // Pasta da Biblioteca onde o item é criado
   }) async {
     final prefs = await AppStorage.getInstance();
     final agora = DateTime.now();
@@ -121,22 +128,26 @@ class RecursosService {
       listaTopicos.add(topicoId);
     }
 
-    int tamanhoBytes = 0;
-    if (!kIsWeb && origem != 'youtube' && origem != 'web') {
+    int tamanhoCalculado = tamanhoBytes ?? 0;
+    if (tamanhoBytes == null &&
+        !FonteDocumentos.ehUri(caminhoLocal) &&
+        !kIsWeb &&
+        origem != 'youtube' &&
+        origem != 'web') {
       try {
         final file = File(caminhoLocal);
         if (await file.exists()) {
-          tamanhoBytes = await file.length();
+          tamanhoCalculado = await file.length();
         }
       } catch (e) {
         // Falha ao ler o tamanho do arquivo (ex: já foi movido/apagado fora
-        // do app): mantém `tamanhoBytes = 0`, que é só informativo na UI.
+        // do app): mantém `tamanhoCalculado = 0`, que é só informativo na UI.
         logErroTratado('RecursosService.adicionarRecurso', e);
       }
     } else if (kIsWeb && conteudoBase64 != null) {
       // Na web não existe caminho de arquivo: o tamanho vem dos bytes que
       // já foram lidos e codificados em base64 (~4/3 do tamanho real).
-      tamanhoBytes = (conteudoBase64.length * 3 / 4).round();
+      tamanhoCalculado = (conteudoBase64.length * 3 / 4).round();
     }
 
     final recurso = {
@@ -144,13 +155,14 @@ class RecursosService {
       'nome': nome,
       'tipo': tipo,
       'origem': origem ?? 'arquivo',
-      'tamanhoBytes': tamanhoBytes,
+      'tamanhoBytes': tamanhoCalculado,
       'materiaIds': listaMaterias,
       'topicoIds': listaTopicos,
       'caminhoLocal': caminhoLocal,
       'criado': agora.toIso8601String(),
       'modificado': agora.toIso8601String(),
       'descricao': descricao ?? '',
+      if (pastaId != null && pastaId.isNotEmpty) 'pastaId': pastaId,
       'conteudoBase64': ?conteudoBase64,
       'mimeType': ?mimeType,
     };
@@ -281,13 +293,63 @@ class RecursosService {
     return (u.scheme == 'https' || u.scheme == 'http') ? u : null;
   }
 
-  /// Deleta o recurso por completo
+  /// Deleta o recurso por completo. Se ele apontava para um documento do
+  /// aparelho, só devolve a permissão ao sistema: o arquivo original fica.
   static Future<void> deletarRecurso(String recursoId) async {
     final prefs = await AppStorage.getInstance();
     final lista = await listarRecursos();
 
+    String? uri;
+    for (final r in lista) {
+      if (r['id'] == recursoId) uri = r['caminhoLocal']?.toString();
+    }
     lista.removeWhere((r) => r['id'] == recursoId);
     await prefs.setString(_kRecursos, jsonEncode(lista));
+
+    if (uri != null &&
+        FonteDocumentos.ehUri(uri) &&
+        !lista.any((r) => r['caminhoLocal']?.toString() == uri)) {
+      await fonteDocumentos?.liberar(uri);
+    }
+  }
+
+  /// Devolve a permissão do endereço ao sistema se nenhum item o usa mais.
+  static Future<void> liberarSeNaoUsado(String uri) async {
+    if (!FonteDocumentos.ehUri(uri)) return;
+    final lista = await listarRecursos();
+    if (lista.any((r) => r['caminhoLocal']?.toString() == uri)) return;
+    await fonteDocumentos?.liberar(uri);
+  }
+
+  /// O documento já está na Biblioteca (mesmo endereço) ou parece estar
+  /// (mesmo nome e tamanho)?
+  static Future<Duplicidade?> duplicidadeDe(DocumentoApontado doc) async =>
+      DuplicidadeRecursos.procurar(
+        await listarRecursos(),
+        uri: doc.uri,
+        nome: doc.nome,
+        tamanho: doc.tamanho,
+      );
+
+  /// Aponta o item para outro arquivo, mantendo vínculos, pasta e histórico.
+  static Future<void> reapontar(String recursoId, DocumentoApontado doc) async {
+    final prefs = await AppStorage.getInstance();
+    final lista = await listarRecursos();
+    String? antigo;
+    for (final r in lista) {
+      if (r['id'] != recursoId) continue;
+      antigo = r['caminhoLocal']?.toString();
+      r['caminhoLocal'] = doc.uri;
+      r['tamanhoBytes'] = doc.tamanho;
+      r['modificado'] = DateTime.now().toIso8601String();
+    }
+    await prefs.setString(_kRecursos, jsonEncode(lista));
+    if (antigo != null &&
+        antigo != doc.uri &&
+        FonteDocumentos.ehUri(antigo) &&
+        !lista.any((r) => r['caminhoLocal']?.toString() == antigo)) {
+      await fonteDocumentos?.liberar(antigo);
+    }
   }
 
   /// Formata tamanho em bytes para formato legível

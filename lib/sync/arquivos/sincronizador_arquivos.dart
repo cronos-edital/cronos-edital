@@ -1,6 +1,7 @@
 import 'dart:io';
 import 'dart:typed_data';
 
+import '../../servicos/fonte_documentos.dart';
 import '../core/sync_transport.dart';
 import 'biblioteca_arquivos.dart';
 import 'codec_arquivo.dart';
@@ -50,7 +51,11 @@ class SincronizadorArquivos {
     required this.lerRecursos,
     required this.atualizarRecurso,
     required this.dispositivoId,
+    this.fonte,
   });
+
+  /// Lê documentos apontados (`content://`); nulo fora do Android.
+  final FonteDocumentos? fonte;
 
   /// Identifica este aparelho. O arquivo é registrado como "vindo" do aparelho
   /// que o adicionou; só ele sabe se o original foi substituído.
@@ -75,11 +80,19 @@ class SincronizadorArquivos {
 
     // Passo 1: recursos novos (ou cujo original foi trocado) ganham o hash.
     for (final rec in recursos) {
-      final f = File(rec['caminhoLocal'] as String);
+      final caminho = rec['caminhoLocal'] as String;
       final hashAtual = BibliotecaArquivos.hashDe(rec);
       try {
-        if (!await f.exists()) continue;
-        final tamanho = await f.length();
+        final int tamanho;
+        if (FonteDocumentos.ehUri(caminho)) {
+          final meta = await fonte?.metadados(caminho);
+          if (meta == null) continue; // sumiu, sem permissão ou outro aparelho
+          tamanho = meta.tamanho;
+        } else {
+          final f = File(caminho);
+          if (!await f.exists()) continue;
+          tamanho = await f.length();
+        }
         if (hashAtual != null) {
           // Só o aparelho de origem confere se o original mudou.
           final souOrigem = rec['arquivoOrigem'] == dispositivoId;
@@ -89,7 +102,13 @@ class SincronizadorArquivos {
           r.grandes++;
           continue;
         }
-        final hash = await CodecArquivo.sha256DoArquivo(f);
+        final hash = FonteDocumentos.ehUri(caminho)
+            ? await fonte?.sha256(caminho)
+            : await CodecArquivo.sha256DoArquivo(File(caminho));
+        if (hash == null) {
+          r.falhas++;
+          continue;
+        }
         final campos = {
           'arquivoHash': hash,
           'arquivoTamanho': tamanho,
@@ -109,10 +128,9 @@ class SincronizadorArquivos {
       if (hash == null || naNuvem.contains(hash) || !tentados.add(hash)) {
         continue;
       }
-      final f = await arquivos.arquivoLocal(rec);
-      if (f == null) continue; // só existe em outro aparelho
       try {
-        final bytes = await f.readAsBytes();
+        final bytes = await arquivos.bytesLocais(rec);
+        if (bytes == null) continue; // só existe em outro aparelho
         if (bytes.length > BibliotecaArquivos.limiteBytes) {
           r.grandes++;
           continue;
@@ -140,7 +158,7 @@ class SincronizadorArquivos {
 
     for (final rec in recursos) {
       final hash = BibliotecaArquivos.hashDe(rec);
-      if (hash != null && await arquivos.arquivoLocal(rec) == null) {
+      if (hash != null && !await arquivos.temLocal(rec)) {
         r.aguardandoDownload++;
       }
     }
@@ -192,7 +210,7 @@ class SincronizadorArquivos {
     for (final rec in await lerRecursos()) {
       final hash = BibliotecaArquivos.hashDe(rec);
       if (hash == null || !vistos.add(hash)) continue;
-      if (await arquivos.arquivoLocal(rec) == null) faltam.add(rec);
+      if (!await arquivos.temLocal(rec)) faltam.add(rec);
     }
     var feitos = 0;
     for (final rec in faltam) {

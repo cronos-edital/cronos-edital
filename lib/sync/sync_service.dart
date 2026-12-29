@@ -1,3 +1,4 @@
+import '../servicos/fonte_documentos.dart';
 import 'dart:async';
 import 'dart:io';
 import 'dart:math';
@@ -120,7 +121,9 @@ class SyncService extends ChangeNotifier {
     Future<void> Function(String, Map<String, dynamic>)? atualizarRecurso,
     this.intervalo = const Duration(seconds: 15),
   }) : _config = config,
-       _biblioteca = biblioteca ?? BibliotecaArquivos(),
+       _biblioteca =
+           biblioteca ??
+           BibliotecaArquivos(fonte: fonteDocumentosDaPlataforma()),
        _lerRecursos = lerRecursos ?? RecursosService.listarRecursos,
        _atualizarRecurso = atualizarRecurso ?? RecursosService.atualizarCampos,
        _banco = banco ?? (() => DatabaseHelper.instance.database),
@@ -483,6 +486,7 @@ class SyncService extends ChangeNotifier {
       dispositivoId: id,
       transporte: _novoTransporte(),
       arquivos: _biblioteca,
+      fonte: _biblioteca.fonte,
       lerRecursos: _lerRecursos,
       atualizarRecurso: _atualizarRecurso,
     );

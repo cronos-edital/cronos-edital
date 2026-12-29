@@ -4,6 +4,7 @@ import 'dart:typed_data';
 import 'package:path/path.dart' as p;
 import 'package:path_provider/path_provider.dart';
 
+import '../../servicos/fonte_documentos.dart';
 import 'codec_arquivo.dart';
 
 /// Tipos de recurso da biblioteca cujo arquivo vai para a nuvem. Vídeos do
@@ -12,8 +13,11 @@ const tiposComArquivoSincronizado = {'pdf', 'epub', 'nota'};
 
 /// Arquivos da biblioteca guardados neste aparelho (cópias baixadas da nuvem).
 class BibliotecaArquivos {
-  BibliotecaArquivos({Future<Directory> Function()? pasta})
+  BibliotecaArquivos({Future<Directory> Function()? pasta, this.fonte})
     : _pasta = pasta ?? _pastaPadrao;
+
+  /// Lê documentos apontados (`content://`). Nulo fora do Android.
+  final FonteDocumentos? fonte;
 
   /// Acima disso o arquivo não é enviado (a memória do celular é limitada).
   static const limiteBytes = 50 * 1024 * 1024;
@@ -55,7 +59,10 @@ class BibliotecaArquivos {
   /// cópia baixada. Nulo se só existe na nuvem.
   Future<File?> arquivoLocal(Map<String, dynamic> r) async {
     final caminho = r['caminhoLocal'];
-    if (caminho is String && caminho.isNotEmpty) {
+    // Documento apontado não é um File: quem precisa dele lê pela fonte.
+    if (caminho is String &&
+        caminho.isNotEmpty &&
+        !FonteDocumentos.ehUri(caminho)) {
       final f = File(caminho);
       if (await f.exists()) {
         // Em outro aparelho o mesmo caminho pode ser um arquivo diferente.
@@ -77,5 +84,26 @@ class BibliotecaArquivos {
     await tmp.writeAsBytes(bytes, flush: true);
     await tmp.rename(f.path);
     return f;
+  }
+
+  /// Há uma versão do arquivo utilizável neste aparelho (original, apontado
+  /// ou baixado)?
+  Future<bool> temLocal(Map<String, dynamic> r) async {
+    final caminho = r['caminhoLocal'];
+    if (FonteDocumentos.ehUri(caminho as String?)) {
+      if (await fonte?.metadados(caminho!) != null) return true;
+    }
+    return await arquivoLocal(r) != null;
+  }
+
+  /// Bytes do arquivo neste aparelho, ou `null` se só existe na nuvem.
+  Future<Uint8List?> bytesLocais(Map<String, dynamic> r) async {
+    final caminho = r['caminhoLocal'];
+    if (FonteDocumentos.ehUri(caminho as String?)) {
+      final b = await fonte?.ler(caminho!);
+      if (b != null) return b;
+    }
+    final f = await arquivoLocal(r);
+    return f?.readAsBytes();
   }
 }
