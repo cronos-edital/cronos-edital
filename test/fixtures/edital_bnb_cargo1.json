@@ -1,0 +1,587 @@
+{
+  "orgao": "Banco do Nordeste do Brasil S.A. (BNB)",
+  "banca": "Cebraspe",
+  "cargo": "Especialista Técnico – Analista de Sistemas – Perfil 1: Desenvolvimento de Sistemas",
+  "salario": "R$ 6.269,76",
+  "materias": [
+    {
+      "nome": "Língua Portuguesa",
+      "topicos": [
+        {
+          "nome": "Compreensão e interpretação de textos de gêneros variados",
+          "subtopicos": []
+        },
+        {
+          "nome": "Reconhecimento de tipos e gêneros textuais",
+          "subtopicos": []
+        },
+        {
+          "nome": "Domínio da ortografia oficial",
+          "subtopicos": []
+        },
+        {
+          "nome": "Domínio dos mecanismos de coesão textual",
+          "subtopicos": [
+            "Emprego de elementos de referenciação, substituição e repetição, de conectores e de outros elementos de sequenciação textual",
+            "Emprego de tempos e modos verbais"
+          ]
+        },
+        {
+          "nome": "Domínio da estrutura morfossintática do período",
+          "subtopicos": [
+            "Emprego das classes de palavras",
+            "Relações de coordenação entre orações e entre termos da oração",
+            "Relações de subordinação entre orações e entre termos da oração",
+            "Emprego dos sinais de pontuação",
+            "Concordância verbal e nominal",
+            "Regência verbal e nominal",
+            "Emprego do sinal indicativo de crase",
+            "Colocação dos pronomes átonos"
+          ]
+        },
+        {
+          "nome": "Reescrita de frases e parágrafos do texto",
+          "subtopicos": [
+            "Significação das palavras",
+            "Substituição de palavras ou de trechos de texto",
+            "Reorganização da estrutura de orações e de períodos do texto",
+            "Reescrita de textos de diferentes gêneros e níveis de formalidade"
+          ]
+        }
+      ]
+    },
+    {
+      "nome": "Raciocínio Lógico e Quantitativo",
+      "topicos": [
+        {
+          "nome": "Estruturas lógicas",
+          "subtopicos": []
+        },
+        {
+          "nome": "Lógica de argumentação: analogias, inferências, deduções e conclusões",
+          "subtopicos": []
+        },
+        {
+          "nome": "Lógica sentencial (ou proposicional)",
+          "subtopicos": [
+            "Proposições simples e compostas",
+            "Tabelas-verdade",
+            "Equivalências",
+            "Diagramas lógicos"
+          ]
+        },
+        {
+          "nome": "Lógica de primeira ordem",
+          "subtopicos": []
+        },
+        {
+          "nome": "Princípios de contagem e probabilidade",
+          "subtopicos": []
+        },
+        {
+          "nome": "Conjuntos: regras básicas — pertinência; inclusão; operações de união e intersecção; complemento e diferença de conjuntos; Leis de Morgan —; problemas",
+          "subtopicos": []
+        },
+        {
+          "nome": "Raciocínio lógico envolvendo problemas aritméticos, geométricos e matriciais",
+          "subtopicos": []
+        }
+      ]
+    },
+    {
+      "nome": "Lógica de Programação",
+      "topicos": [
+        {
+          "nome": "Construção de algoritmos",
+          "subtopicos": []
+        },
+        {
+          "nome": "Tipos de dados simples e estruturados",
+          "subtopicos": [
+            "Variáveis e constantes",
+            "Comandos de atribuição, entrada e saída"
+          ]
+        },
+        {
+          "nome": "Avaliação de expressões",
+          "subtopicos": []
+        },
+        {
+          "nome": "Funções pré-definidas",
+          "subtopicos": []
+        },
+        {
+          "nome": "Conceito de bloco de comandos",
+          "subtopicos": []
+        },
+        {
+          "nome": "Estruturas de controle, seleção, repetição e desvio",
+          "subtopicos": []
+        },
+        {
+          "nome": "Operadores e expressões",
+          "subtopicos": []
+        },
+        {
+          "nome": "Passagem de parâmetros; recursividade; conceitos básicos de programação estruturada e orientada a objetos; métodos de ordenação, pesquisa e hashing",
+          "subtopicos": []
+        }
+      ]
+    },
+    {
+      "nome": "Arquitetura de Software",
+      "topicos": [
+        {
+          "nome": "Arquitetura de software",
+          "subtopicos": []
+        },
+        {
+          "nome": "Arquitetura de Aplicações",
+          "subtopicos": []
+        },
+        {
+          "nome": "Padrão arquitetural Model-View-Controller (MVC)",
+          "subtopicos": []
+        },
+        {
+          "nome": "Sistemas de N camadas",
+          "subtopicos": []
+        },
+        {
+          "nome": "Microsserviço",
+          "subtopicos": []
+        },
+        {
+          "nome": "Arquitetura orientada a eventos",
+          "subtopicos": []
+        },
+        {
+          "nome": "Refatoração e Modernização de aplicações",
+          "subtopicos": []
+        },
+        {
+          "nome": "APIs",
+          "subtopicos": []
+        },
+        {
+          "nome": "Arquitetura Cloud Native",
+          "subtopicos": []
+        },
+        {
+          "nome": "Padrões de design de software",
+          "subtopicos": []
+        },
+        {
+          "nome": "Técnicas de componentização de software",
+          "subtopicos": []
+        },
+        {
+          "nome": "Barramento de Serviços Corporativos (ESB)",
+          "subtopicos": []
+        },
+        {
+          "nome": "Interoperabilidade entre aplicações",
+          "subtopicos": []
+        },
+        {
+          "nome": "API Gateway",
+          "subtopicos": []
+        },
+        {
+          "nome": "Conceitos básicos sobre servidores de aplicações",
+          "subtopicos": []
+        },
+        {
+          "nome": "Conteinerização de Aplicação",
+          "subtopicos": []
+        },
+        {
+          "nome": "Frameworks de persistência de dados",
+          "subtopicos": []
+        },
+        {
+          "nome": "Mapeamento objeto-relacional",
+          "subtopicos": []
+        },
+        {
+          "nome": "Serviços de mensageria",
+          "subtopicos": []
+        },
+        {
+          "nome": "Padrões: SOAP, REST, XML, XSLT, UDDI, WSDL, JSON, RMI, XML-HTTPRequest",
+          "subtopicos": []
+        },
+        {
+          "nome": "Conceitos e ferramentas de DevOps",
+          "subtopicos": []
+        },
+        {
+          "nome": "Técnicas de Integração e Implantação Contínua de Código (CI/CD)",
+          "subtopicos": []
+        },
+        {
+          "nome": "Gerência de configuração de software (GIT)",
+          "subtopicos": []
+        },
+        {
+          "nome": "Integração contínua",
+          "subtopicos": []
+        },
+        {
+          "nome": "Arquitetura de Sistemas WEB e WEB Standards (W3C)",
+          "subtopicos": []
+        },
+        {
+          "nome": "Arquitetura de soluções Mobile",
+          "subtopicos": []
+        },
+        {
+          "nome": "Gestão de Ativos",
+          "subtopicos": []
+        }
+      ]
+    },
+    {
+      "nome": "Engenharia de Software",
+      "topicos": [
+        {
+          "nome": "Conceitos e técnicas do projeto de software",
+          "subtopicos": []
+        },
+        {
+          "nome": "Processo interativo e incremental",
+          "subtopicos": []
+        },
+        {
+          "nome": "Práticas ágeis de desenvolvimento de software",
+          "subtopicos": []
+        },
+        {
+          "nome": "Desenvolvimento orientado por comportamento (BDD)",
+          "subtopicos": []
+        },
+        {
+          "nome": "Desenvolvimento guiado por testes (TDD)",
+          "subtopicos": []
+        },
+        {
+          "nome": "Desenvolvimento guiado por testes de aceitação (ATDD)",
+          "subtopicos": []
+        },
+        {
+          "nome": "Elicitação e Gerenciamento de Requisitos",
+          "subtopicos": []
+        },
+        {
+          "nome": "Requisitos e Experiência do Usuário",
+          "subtopicos": []
+        },
+        {
+          "nome": "Histórias do usuário",
+          "subtopicos": []
+        },
+        {
+          "nome": "Critérios de Aceitação",
+          "subtopicos": []
+        },
+        {
+          "nome": "Prototipação",
+          "subtopicos": []
+        },
+        {
+          "nome": "Projeto centrado no usuário de software",
+          "subtopicos": []
+        },
+        {
+          "nome": "Storytelling",
+          "subtopicos": []
+        },
+        {
+          "nome": "Práticas ágeis",
+          "subtopicos": []
+        },
+        {
+          "nome": "Minimum Viable Product (MVP)",
+          "subtopicos": []
+        },
+        {
+          "nome": "Gerenciamento de produtos com métodos ágeis: Scrum e Kanban",
+          "subtopicos": []
+        },
+        {
+          "nome": "Testes de software (unitário, integração, funcional, aceitação, desempenho, carga, vulnerabilidade)",
+          "subtopicos": []
+        },
+        {
+          "nome": "Ferramentas para automatização de testes",
+          "subtopicos": []
+        },
+        {
+          "nome": "Análise por pontos de função (IFPUG e NESMA)",
+          "subtopicos": []
+        }
+      ]
+    },
+    {
+      "nome": "Linguagens e Tecnologias de Programação",
+      "topicos": [
+        {
+          "nome": "Características estruturais das linguagens de programação",
+          "subtopicos": []
+        },
+        {
+          "nome": "Orientação a objetos",
+          "subtopicos": []
+        },
+        {
+          "nome": "Threads",
+          "subtopicos": []
+        },
+        {
+          "nome": "Escalonamento",
+          "subtopicos": []
+        },
+        {
+          "nome": "Primitivas de sincronização e deadlocks",
+          "subtopicos": []
+        },
+        {
+          "nome": "Tratamento de exceções",
+          "subtopicos": []
+        },
+        {
+          "nome": "Java",
+          "subtopicos": []
+        },
+        {
+          "nome": "Spring Boot",
+          "subtopicos": []
+        },
+        {
+          "nome": ".Net Core",
+          "subtopicos": []
+        },
+        {
+          "nome": "Linguagens de desenvolvimento de interfaces ricas (HTML 5, CSS 3)",
+          "subtopicos": []
+        },
+        {
+          "nome": "JavaScript",
+          "subtopicos": []
+        },
+        {
+          "nome": "Python",
+          "subtopicos": []
+        },
+        {
+          "nome": "Protocolo HTTP / HTTPs",
+          "subtopicos": []
+        },
+        {
+          "nome": "Desenvolvimento para plataforma mobile Android, IOS",
+          "subtopicos": []
+        },
+        {
+          "nome": "Ionic",
+          "subtopicos": []
+        },
+        {
+          "nome": "Técnicas de refatoração de software",
+          "subtopicos": []
+        },
+        {
+          "nome": "Tratamento do débito técnico",
+          "subtopicos": []
+        },
+        {
+          "nome": "Conceitos e noções de criptografia simétrica e assimétrica",
+          "subtopicos": []
+        },
+        {
+          "nome": "Assinatura e certificação digital",
+          "subtopicos": []
+        },
+        {
+          "nome": "Robot Process Automation (RPA)",
+          "subtopicos": []
+        },
+        {
+          "nome": "Low/No Code",
+          "subtopicos": []
+        },
+        {
+          "nome": "Inteligência Artificial (IA)",
+          "subtopicos": []
+        },
+        {
+          "nome": "Machine Learning",
+          "subtopicos": []
+        }
+      ]
+    },
+    {
+      "nome": "Bancos de Dados",
+      "topicos": [
+        {
+          "nome": "Arquitetura de dados",
+          "subtopicos": []
+        },
+        {
+          "nome": "Modelagem de dados (conceitual, lógica e física)",
+          "subtopicos": []
+        },
+        {
+          "nome": "Criação e alteração dos modelos lógico e físico de dados",
+          "subtopicos": []
+        },
+        {
+          "nome": "Abordagem relacional",
+          "subtopicos": []
+        },
+        {
+          "nome": "Normalização das estruturas de dados",
+          "subtopicos": []
+        },
+        {
+          "nome": "Integridade referencial",
+          "subtopicos": []
+        },
+        {
+          "nome": "Metadados",
+          "subtopicos": []
+        },
+        {
+          "nome": "Modelagem dimensional",
+          "subtopicos": []
+        },
+        {
+          "nome": "Avaliação de modelos de dados",
+          "subtopicos": []
+        },
+        {
+          "nome": "Técnicas de engenharia reversa para criação e atualização de modelos de dados",
+          "subtopicos": []
+        },
+        {
+          "nome": "Linguagem de consulta estruturada (SQL)",
+          "subtopicos": []
+        },
+        {
+          "nome": "Linguagem de definição de dados (DDL)",
+          "subtopicos": []
+        },
+        {
+          "nome": "Linguagem de manipulação de dados (DML)",
+          "subtopicos": []
+        },
+        {
+          "nome": "Sistema Gerenciador de Banco de Dados (SGBD)",
+          "subtopicos": []
+        },
+        {
+          "nome": "Propriedades de banco de dados: atomicidade, consistência, isolamento e durabilidade",
+          "subtopicos": []
+        },
+        {
+          "nome": "Independência de dados",
+          "subtopicos": []
+        },
+        {
+          "nome": "Transações de bancos de dados",
+          "subtopicos": []
+        },
+        {
+          "nome": "Melhoria de performance de banco de dados",
+          "subtopicos": []
+        },
+        {
+          "nome": "Bancos de dados NoSQL",
+          "subtopicos": []
+        },
+        {
+          "nome": "Integração dos dados (ETL, Transferência de Arquivos e Integração via Base de Dados)",
+          "subtopicos": []
+        },
+        {
+          "nome": "Qualidade de dados e gestão de dados mestres e de referência",
+          "subtopicos": []
+        },
+        {
+          "nome": "Data Lakes e Soluções para Big Data",
+          "subtopicos": []
+        },
+        {
+          "nome": "Construção de relatórios e dashboards interativos em ferramentas de BI",
+          "subtopicos": []
+        },
+        {
+          "nome": "Self BI",
+          "subtopicos": []
+        },
+        {
+          "nome": "Governança de dados",
+          "subtopicos": []
+        },
+        {
+          "nome": "Governança de dados utilizando metodologia do DAMA-DMBoK (Data Management Body of Knowledge)",
+          "subtopicos": []
+        },
+        {
+          "nome": "Noções de administração de SGBD: IBM DB2 e MS SQL Server e PostgreSQL",
+          "subtopicos": []
+        }
+      ]
+    },
+    {
+      "nome": "Computação em Nuvem",
+      "topicos": [
+        {
+          "nome": "Conceitos de computação em nuvem: conceitos básicos",
+          "subtopicos": []
+        },
+        {
+          "nome": "Tipologia (IaaS, PaaS, SaaS)",
+          "subtopicos": []
+        },
+        {
+          "nome": "Modelo: privada, pública, híbrida",
+          "subtopicos": []
+        },
+        {
+          "nome": "Benefícios, alta disponibilidade, escalabilidade, elasticidade, agilidade, recuperação de desastres",
+          "subtopicos": []
+        },
+        {
+          "nome": "Componentes centrais da arquitetura em nuvem: distribuição geográfica, regiões, zonas de disponibilidade, subscrições, grupos de gestão, recursos",
+          "subtopicos": []
+        },
+        {
+          "nome": "Características gerais de identidade, privacidade, conformidade e segurança na nuvem",
+          "subtopicos": []
+        },
+        {
+          "nome": "Infrastructure as Code (IaC)",
+          "subtopicos": []
+        },
+        {
+          "nome": "Automação",
+          "subtopicos": []
+        }
+      ]
+    }
+  ],
+  "eventos": [
+    {
+      "tipo": "inscricao_inicio",
+      "data": "2022-09-30"
+    },
+    {
+      "tipo": "inscricao_fim",
+      "data": "2022-10-19"
+    },
+    {
+      "tipo": "prova",
+      "data": "2022-12-04"
+    }
+  ]
+}

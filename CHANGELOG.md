@@ -8,6 +8,11 @@ O formato segue [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/) e o 
 
 Alterações ainda não publicadas.
 
+## [1.10.6] - 2026-12-29
+
+### Adicionado
+- Importar edital por JSON agora também preenche os dados gerais: `orgao` (ou `nome`) vira o nome, e `banca`, `cargo` e `salario` preenchem os campos correspondentes. Só entram nos campos ainda vazios, então nada que você digitou é sobrescrito. Matérias, tópicos, subtópicos e `eventos` (inscrição e prova) continuam sendo importados como antes.
+
 ## [1.10.5] - 2026-12-29
 
 ### Corrigido
