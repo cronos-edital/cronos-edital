@@ -160,6 +160,22 @@ class RecursosService {
     await prefs.setString(_kRecursos, jsonEncode(lista));
   }
 
+  /// Move o recurso para a pasta [pastaId] (`null` = raiz, "Sem pasta").
+  static Future<void> moverParaPasta(String recursoId, String? pastaId) async {
+    final prefs = await AppStorage.getInstance();
+    final lista = await listarRecursos();
+    for (final r in lista) {
+      if (r['id'].toString() != recursoId) continue;
+      if (pastaId == null || pastaId.isEmpty) {
+        r.remove('pastaId');
+      } else {
+        r['pastaId'] = pastaId;
+      }
+      r['modificado'] = DateTime.now().toIso8601String();
+    }
+    await prefs.setString(_kRecursos, jsonEncode(lista));
+  }
+
   /// Adiciona um vínculo de matéria ou tópico a um recurso existente sem duplicá-lo
   static Future<void> vincularRecursoA(
     String recursoId, {

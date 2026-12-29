@@ -123,6 +123,7 @@ class SyncProtocol {
     'ct_excluidos_concursos': SyncCollectionSchema.genericEntity(),
     'ct_simulados': SyncCollectionSchema.genericEntity(),
     'ct_recursos': SyncCollectionSchema.genericEntity(),
+    'ct_pastas_biblioteca': SyncCollectionSchema.genericEntity(),
     'ct_flashcard_decks': SyncCollectionSchema.genericEntity(),
     'ct_flashcards': SyncCollectionSchema(
       requiredFields: {
