@@ -8,6 +8,14 @@ O formato segue [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/) e o 
 
 Alterações ainda não publicadas.
 
+### Corrigido
+- Gerenciador de Matérias → Sugestões de Vínculo: vincular não cria mais uma cópia da matéria nos outros editais. As matérias equivalentes passam a ser unidas de verdade e o vínculo é salvo (antes se perdia ao gravar e a sugestão nunca "pegava").
+- O tempo estudado e o progresso dos tópicos (e subtópicos) agora são compartilhados entre as matérias vinculadas de editais diferentes. O ranking de matérias conta uma matéria vinculada uma única vez.
+
+### Adicionado
+- Sugestões mais precisas: nomes canônicos ("Português" = "Língua Portuguesa", "Dir. Const." = "Direito Constitucional"), comparação dos tópicos, motivo e nível de confiança em cada sugestão, e botão "Não é a mesma" para não sugerir o par de novo.
+- Botão "Limpar cópias duplicadas" remove as cópias inúteis criadas pelo vínculo antigo (só as que nunca foram usadas).
+
 ## [1.10.0] - 2026-12-28
 
 ### Adicionado

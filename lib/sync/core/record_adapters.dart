@@ -160,6 +160,7 @@ RecordAdapter adapterDaColecao(String logico) {
         'concursoId',
         'nome',
         'updatedAt',
+        'vinculoId',
       ]);
     case 'ct_sessoes':
       return TabelaAdapter(

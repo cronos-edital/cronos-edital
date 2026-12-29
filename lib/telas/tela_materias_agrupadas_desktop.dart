@@ -55,15 +55,22 @@ extension _MateriasDesktop on _TelaMateriasAgrupadasState {
               principal: _verSugestoes
                   ? _gruposSimilares.isEmpty
                         ? _construirAbaSugestoesVinculo()
-                        : SingleChildScrollView(
-                            padding: const EdgeInsets.all(16),
-                            child: GradeCartoes(
-                              larguraMinima: 440,
-                              children: [
-                                for (final grupo in _gruposSimilares)
-                                  _construirCardSugestao(grupo),
-                              ],
-                            ),
+                        : Column(
+                            children: [
+                              _construirAcoesGerais(),
+                              Expanded(
+                                child: SingleChildScrollView(
+                                  padding: const EdgeInsets.all(16),
+                                  child: GradeCartoes(
+                                    larguraMinima: 440,
+                                    children: [
+                                      for (final grupo in _gruposSimilares)
+                                        _construirCardSugestao(grupo),
+                                    ],
+                                  ),
+                                ),
+                              ),
+                            ],
                           )
                   : conteudo == null
                   ? _construirAbaTodasMaterias()

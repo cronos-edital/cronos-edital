@@ -71,7 +71,7 @@ class DatabaseHelper {
 
     return await openDatabase(
       path,
-      version: 11,
+      version: 12,
       onCreate: _createDB,
       onUpgrade: _upgradeDB,
       onConfigure: (db) async {
@@ -130,6 +130,10 @@ class DatabaseHelper {
       await SyncSchema.criar(db);
       await SyncSchema.marcarTudoPendente(db);
     }
+    if (oldVersion < 12) {
+      // Matérias equivalentes entre editais compartilham o mesmo vinculoId.
+      await _adicionarColunas(db, 'materias', ['vinculoId']);
+    }
   }
 
   Future<Set<String>> _colunas(DatabaseExecutor db, String tabela) async {
@@ -185,6 +189,7 @@ class DatabaseHelper {
         concursoId TEXT NOT NULL,
         nome TEXT,
         updatedAt TEXT,
+        vinculoId TEXT,
         FOREIGN KEY (concursoId) REFERENCES concursos(id) ON DELETE CASCADE
       )
     ''');
@@ -663,6 +668,11 @@ class DatabaseHelper {
     });
   }
 
+  static String? _textoOuNulo(Object? valor) {
+    final texto = valor?.toString().trim();
+    return texto == null || texto.isEmpty ? null : texto;
+  }
+
   Future<void> substituirMateriasLocais(
     List<Map<String, dynamic>> materias,
   ) async {
@@ -682,6 +692,7 @@ class DatabaseHelper {
                   .toString(),
           'nome': (materia['nome'] ?? '').toString(),
           'updatedAt': materia['updatedAt']?.toString(),
+          'vinculoId': _textoOuNulo(materia['vinculoId']),
         }, conflictAlgorithm: ConflictAlgorithm.replace);
       }
     });

@@ -99,14 +99,35 @@ class TelaInicialController {
       }
     }
 
+    // Matérias vinculadas entre editais compartilham o tempo estudado: a
+    // sessão também conta para os OUTROS editais que têm a matéria equivalente
+    // (mas só uma vez no total geral).
+    final materiaPorId = {for (final m in materias) m.id: m};
+    final concursosPorVinculo = <String, Set<String>>{};
+    for (final materia in materias) {
+      final vinculoId = materia.extras['vinculoId']?.toString() ?? '';
+      if (vinculoId.isEmpty) continue;
+      concursosPorVinculo
+          .putIfAbsent(vinculoId, () => <String>{})
+          .add(materia.concursoId);
+    }
+
     for (final sessao in sessoes) {
       totalSegundosGerais += sessao.duracaoSegundos;
       final concursoId = sessao.concursoId;
-      segundosPorConcurso.update(
-        concursoId,
-        (total) => total + sessao.duracaoSegundos,
-        ifAbsent: () => sessao.duracaoSegundos,
-      );
+      final creditados = <String>{concursoId};
+      final vinculoId =
+          materiaPorId[sessao.materiaId]?.extras['vinculoId']?.toString() ?? '';
+      if (vinculoId.isNotEmpty) {
+        creditados.addAll(concursosPorVinculo[vinculoId] ?? const {});
+      }
+      for (final creditado in creditados) {
+        segundosPorConcurso.update(
+          creditado,
+          (total) => total + sessao.duracaoSegundos,
+          ifAbsent: () => sessao.duracaoSegundos,
+        );
+      }
     }
 
     for (final questao in questoes) {
