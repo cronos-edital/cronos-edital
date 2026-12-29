@@ -1,3 +1,5 @@
+import '../log_utils.dart';
+import '../servicos/vinculo_materias_service.dart';
 import '../db/app_storage.dart';
 import '../domain/models/concurso.dart';
 import '../domain/models/concurso_resumo.dart';
@@ -54,6 +56,7 @@ class SimuladosAgrupadosData {
 
 class TelaInicialController {
   static Future<TelaInicialData> carregarDadosCompletos() async {
+    await _mesclarCopiasDeVinculoAntigo();
     final repository = await DomainRepository.create();
     final concursos = await repository.listarConcursos();
     final materias = await repository.listarMaterias();
@@ -200,6 +203,20 @@ class TelaInicialController {
   /// Atualiza o tempo diário disponível para o ciclo de estudos. Chamar de
   /// novo [carregarDadosCompletos] depois regenera o ciclo com o novo
   /// total (issue #32: "usuário pode regenerar o ciclo manualmente").
+  /// Une as cópias que o vínculo antigo deixou duplicadas dentro de um edital.
+  /// Nunca bloqueia a tela inicial: em caso de erro só registra.
+  static Future<void> _mesclarCopiasDeVinculoAntigo() async {
+    try {
+      await VinculoMateriasService.mesclarCopiasDuplicadas();
+    } catch (e, st) {
+      logErroTratado(
+        'TelaInicialController._mesclarCopiasDeVinculoAntigo',
+        e,
+        st,
+      );
+    }
+  }
+
   static Future<void> atualizarMinutosCicloEstudos(int minutos) async {
     final prefs = await AppStorage.getInstance();
     await prefs.setInt(_kMinutosCicloEstudos, minutos);

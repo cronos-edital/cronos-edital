@@ -19,7 +19,8 @@ class MateriaResumo {
 
   String get id => materia.id;
   String get nome => materia.nome;
-  bool get vinculada => materia.extras['origemMateriaId'] != null;
+  bool get vinculada =>
+      (materia.extras['vinculoId']?.toString() ?? '').isNotEmpty;
 
   double get progressoTopicos =>
       topicosTotal == 0 ? 0 : topicosConcluidos / topicosTotal;

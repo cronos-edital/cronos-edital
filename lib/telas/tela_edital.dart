@@ -240,7 +240,9 @@ class _TelaEditalState extends State<TelaEdital> {
     if (resultado != null) {
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
-          content: Text('"${resultado['nome']}" vinculada a este edital.'),
+          content: Text(
+            '"${resultado['nome']}" vinculada: tempo e progresso compartilhados.',
+          ),
           backgroundColor: context.cores.sucesso,
         ),
       );

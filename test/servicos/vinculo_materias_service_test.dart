@@ -257,31 +257,210 @@ void main() {
       expect(mantido['estudado'], true);
     });
 
-    test('não remove cópia que tem sessões de estudo', () async {
+    test(
+      'cópia com sessões de estudo é unida e o tempo vai para a mantida',
+      () async {
+        await _semear(
+          concursos: const [],
+          materias: [
+            {
+              'id': '${_id('mDusada')}_vinc',
+              'concursoId': _id('cD'),
+              'nome': 'Matemática',
+            },
+          ],
+          sessoes: [
+            {
+              'id': _id('sess1'),
+              'concursoId': _id('cD'),
+              'materiaId': '${_id('mDusada')}_vinc',
+              'data': '2026-12-01',
+              'duracaoSegundos': 600,
+            },
+          ],
+        );
+        final removidas =
+            await VinculoMateriasService.removerCopiasRedundantes();
+        expect(removidas, 1);
+        final materias = await _ler('ct_materias');
+        expect(
+          materias.any((m) => m['id'] == '${_id('mDusada')}_vinc'),
+          isFalse,
+        );
+        final sessoes = await _ler('ct_sessoes');
+        expect(
+          sessoes.firstWhere((s) => s['id'] == _id('sess1'))['materiaId'],
+          _id('mD'),
+        );
+      },
+    );
+  });
+
+  group('mesclar cópias do vínculo antigo (duplicadas em cada edital)', () {
+    test(
+      'une a cópia à matéria equivalente do mesmo edital sem perder tempo nem progresso',
+      () async {
+        await _semear(
+          concursos: [
+            {'id': _id('cE'), 'nome': 'Edital E', 'banca': 'X'},
+            {'id': _id('cF'), 'nome': 'Edital F', 'banca': 'Y'},
+          ],
+          materias: [
+            {'id': _id('mE'), 'concursoId': _id('cE'), 'nome': 'Informática'},
+            {
+              'id': _id('mF'),
+              'concursoId': _id('cF'),
+              'nome': 'Noções de Informática',
+            },
+            // Cópias criadas pelo botão antigo, uma em cada edital.
+            {
+              'id': '${_id('mEc')}_vinc',
+              'concursoId': _id('cE'),
+              'nome': 'Noções de Informática',
+            },
+            {
+              'id': '${_id('mFc')}_vinc',
+              'concursoId': _id('cF'),
+              'nome': 'Informática',
+            },
+          ],
+          topicos: [
+            _topico('tE1', 'mE', 'Windows'),
+            _topico('tE2', 'mE', 'Excel'),
+            {
+              'id': '${_id('tEc1')}_vinc',
+              'materiaId': '${_id('mEc')}_vinc',
+              'nome': 'Windows',
+              'estudado': true,
+            },
+            {
+              'id': '${_id('tEc3')}_vinc',
+              'materiaId': '${_id('mEc')}_vinc',
+              'nome': 'Redes',
+              'estudado': false,
+            },
+            _topico('tF1', 'mF', 'Windows'),
+            {
+              'id': '${_id('tFc1')}_vinc',
+              'materiaId': '${_id('mFc')}_vinc',
+              'nome': 'Windows',
+            },
+          ],
+          sessoes: [
+            {
+              'id': _id('sc1'),
+              'concursoId': _id('cE'),
+              'materiaId': '${_id('mEc')}_vinc',
+              'topicoId': '${_id('tEc1')}_vinc',
+              'materiaNome': 'Noções de Informática',
+              'data': '2026-12-10',
+              'duracaoSegundos': 900,
+            },
+          ],
+        );
+
+        final mesclou = await VinculoMateriasService.mesclarCopiasDuplicadas();
+        expect(mesclou, 2);
+
+        final materias = await _ler('ct_materias');
+        final ids = materias.map((m) => m['id']).toSet();
+        expect(ids, isNot(contains('${_id('mEc')}_vinc')));
+        expect(ids, isNot(contains('${_id('mFc')}_vinc')));
+        expect(ids, containsAll([_id('mE'), _id('mF')]));
+
+        final topicos = await _ler('ct_topicos');
+        final porId = {for (final t in topicos) t['id']: t};
+        expect(
+          porId[_id('tE1')]!['estudado'],
+          true,
+          reason: 'progresso da cópia preservado',
+        );
+        expect(porId.containsKey('${_id('tEc1')}_vinc'), isFalse);
+        // Tópico que só existia na cópia vira tópico da matéria mantida.
+        expect(porId['${_id('tEc3')}_vinc']!['materiaId'], _id('mE'));
+
+        final sessoes = await _ler('ct_sessoes');
+        final sessao = sessoes.firstWhere((s) => s['id'] == _id('sc1'));
+        expect(sessao['materiaId'], _id('mE'));
+        expect(sessao['topicoId'], _id('tE1'));
+        expect(sessao['duracaoSegundos'], 900);
+      },
+    );
+
+    test('é idempotente', () async {
+      expect(await VinculoMateriasService.mesclarCopiasDuplicadas(), 0);
+    });
+
+    test(
+      'mantém cópia sem equivalente no mesmo edital (matéria que o edital não tinha)',
+      () async {
+        await _semear(
+          concursos: const [],
+          materias: [
+            {
+              'id': '${_id('mFsolo')}_vinc',
+              'concursoId': _id('cF'),
+              'nome': 'Estatística',
+              'vinculoId': 'vx_$_sufixo',
+            },
+          ],
+        );
+        expect(await VinculoMateriasService.mesclarCopiasDuplicadas(), 0);
+        expect(
+          (await _ler(
+            'ct_materias',
+          )).any((m) => m['id'] == '${_id('mFsolo')}_vinc'),
+          isTrue,
+        );
+      },
+    );
+  });
+
+  group('vincularMateria pela tela do edital não duplica', () {
+    test('se o edital já tem a equivalente, une em vez de copiar', () async {
       await _semear(
-        concursos: const [],
+        concursos: [
+          {'id': _id('cG'), 'nome': 'Edital G', 'banca': 'X'},
+          {'id': _id('cH'), 'nome': 'Edital H', 'banca': 'Y'},
+        ],
         materias: [
           {
-            'id': '${_id('mDusada')}_vinc',
-            'concursoId': _id('cD'),
-            'nome': 'Matemática',
+            'id': _id('mG'),
+            'concursoId': _id('cG'),
+            'nome': 'Língua Portuguesa',
           },
-        ],
-        sessoes: [
-          {
-            'id': _id('sess1'),
-            'concursoId': _id('cD'),
-            'materiaId': '${_id('mDusada')}_vinc',
-            'data': '2026-12-01',
-            'duracaoSegundos': 600,
-          },
+          {'id': _id('mH'), 'concursoId': _id('cH'), 'nome': 'Português'},
         ],
       );
-      final removidas = await VinculoMateriasService.removerCopiasRedundantes();
-      expect(removidas, 0);
+      final antes = (await _ler('ct_materias')).length;
+
+      final r = await VinculoMateriasService.vincularMateria(
+        materiaOrigemId: _id('mG'),
+        concursoDestinoId: _id('cH'),
+      );
+
+      expect(r, isNotNull);
+      expect(r!['id'], _id('mH'), reason: 'devolve a matéria existente');
       final materias = await _ler('ct_materias');
-      expect(materias.any((m) => m['id'] == '${_id('mDusada')}_vinc'), isTrue);
+      expect(materias.length, antes);
+      final porId = {for (final m in materias) m['id']: m};
+      expect(porId[_id('mG')]!['vinculoId'], isNotNull);
+      expect(porId[_id('mH')]!['vinculoId'], porId[_id('mG')]!['vinculoId']);
     });
+
+    test(
+      'se o edital não tem a matéria, cria uma única cópia já vinculada',
+      () async {
+        final antes = (await _ler('ct_materias')).length;
+        final r = await VinculoMateriasService.vincularMateria(
+          materiaOrigemId: _id('mG'),
+          concursoDestinoId: _id('cD'),
+        );
+        expect(r, isNotNull);
+        expect((await _ler('ct_materias')).length, antes + 1);
+        expect(r!['vinculoId'], isNotNull);
+      },
+    );
   });
 
   test('DatabaseHelper persiste vinculoId na tabela materias', () async {
