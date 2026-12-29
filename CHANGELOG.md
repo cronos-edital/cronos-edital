@@ -8,6 +8,11 @@ O formato segue [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/) e o 
 
 Alterações ainda não publicadas.
 
+## [1.10.5] - 2026-12-29
+
+### Corrigido
+- Matérias recuperadas voltavam como "Matéria recuperada N". Agora o app deduz o nome pelo conteúdo dos tópicos e subtópicos (Língua Portuguesa, Direito Administrativo, Economia, Bancos de Dados etc.) e também renomeia as que já tinham sido recuperadas com nome genérico. Só são renomeadas as que ainda têm o nome genérico; nomes que você alterou não são tocados. Sem pista clara, mantém o nome genérico para você renomear.
+
 ## [1.10.4] - 2026-12-29
 
 ### Corrigido

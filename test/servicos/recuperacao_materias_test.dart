@@ -163,6 +163,10 @@ void main() {
 
   test('usa o nome da matéria registrado nas questões', () async {
     final db = await DatabaseHelper.instance.database;
+    await db.delete('questoes', where: 'id = ?', whereArgs: ['q1']);
+    addTearDown(
+      () => db.delete('questoes', where: 'id = ?', whereArgs: ['q1']),
+    );
     await db.insert('questoes', {
       'id': 'q1',
       'materia': 'Direito Penal',
@@ -184,5 +188,114 @@ void main() {
     await RecuperacaoMateriasService.recuperarOrfas();
     final m = await _ler('ct_materias');
     expect(m.single['nome'], 'Direito Penal');
+  });
+
+  test('nomeia pelo conteúdo dos tópicos quando não há outra pista', () async {
+    await _gravar('ct_concursos', [
+      {'id': 'concurso_1798236870288', 'nome': 'BACEN'},
+    ]);
+    await _gravar('ct_topicos', [
+      _t(
+        'topico_1798236870290338_0_1',
+        'materia_1798236870290335_0_9',
+        'Atos administrativos',
+      ),
+      _t(
+        'topico_1798236870290339_1_2',
+        'materia_1798236870290335_0_9',
+        'Licitações e contratos',
+      ),
+      _t(
+        'topico_1798236870290400_0_3',
+        'materia_1798236870290361_1_8',
+        'Microeconomia: teoria do consumidor',
+      ),
+      _t(
+        'topico_1798236870290401_0_4',
+        'materia_1798236870290361_1_8',
+        'Inflação',
+      ),
+      _t(
+        'topico_1798236870290500_0_5',
+        'materia_1798236870290399_2_7',
+        'Assunto sem pista',
+      ),
+    ]);
+    await RecuperacaoMateriasService.recuperarOrfas();
+    final nomes = {
+      for (final m in await _ler('ct_materias')) m['id']: m['nome'],
+    };
+    expect(nomes['materia_1798236870290335_0_9'], 'Direito Administrativo');
+    expect(nomes['materia_1798236870290361_1_8'], 'Economia');
+    expect(
+      nomes['materia_1798236870290399_2_7'],
+      startsWith('Matéria recuperada'),
+    );
+  });
+
+  test(
+    'renomeia matérias já recuperadas com nome genérico, só as genéricas',
+    () async {
+      await _gravar('ct_concursos', [
+        {'id': 'concurso_1798236870288', 'nome': 'BACEN'},
+      ]);
+      await _gravar('ct_materias', [
+        {
+          'id': 'materia_1798236870290335_0_9',
+          'concursoId': 'concurso_1798236870288',
+          'nome': 'Matéria recuperada 1',
+        },
+        {
+          'id': 'materia_1798236870290361_1_8',
+          'concursoId': 'concurso_1798236870288',
+          'nome': 'Meu nome',
+        },
+      ]);
+      await _gravar('ct_topicos', [
+        _t(
+          'topico_1798236870290338_0_1',
+          'materia_1798236870290335_0_9',
+          'Atos administrativos',
+        ),
+        _t(
+          'topico_1798236870290339_1_2',
+          'materia_1798236870290335_0_9',
+          'Licitações e contratos',
+        ),
+        _t(
+          'topico_1798236870290400_0_3',
+          'materia_1798236870290361_1_8',
+          'Inflação',
+        ),
+      ]);
+      await RecuperacaoMateriasService.recuperarOrfas();
+      final nomes = {
+        for (final m in await _ler('ct_materias')) m['id']: m['nome'],
+      };
+      expect(nomes['materia_1798236870290335_0_9'], 'Direito Administrativo');
+      expect(nomes['materia_1798236870290361_1_8'], 'Meu nome');
+    },
+  );
+
+  test('duas matérias com o mesmo nome no edital ganham sufixo', () async {
+    await _gravar('ct_concursos', [
+      {'id': 'concurso_1798236870288', 'nome': 'BACEN'},
+    ]);
+    await _gravar('ct_topicos', [
+      _t(
+        'topico_1798236870290338_0_1',
+        'materia_1798236870290335_0_9',
+        'Inflação',
+      ),
+      _t(
+        'topico_1798236870290400_0_3',
+        'materia_1798236870290361_1_8',
+        'Política monetária',
+      ),
+    ]);
+    await RecuperacaoMateriasService.recuperarOrfas();
+    final nomes = (await _ler('ct_materias')).map((m) => m['nome']).toList();
+    expect(nomes.toSet().length, 2);
+    expect(nomes.every((n) => (n as String).startsWith('Economia')), isTrue);
   });
 }
