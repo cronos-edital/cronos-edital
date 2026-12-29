@@ -44,8 +44,102 @@ class _TopicoTemp {
   _TopicoTemp(this.nome, this.subtopicos);
 }
 
+/// Como o usuário quer cadastrar um edital novo.
+enum _ModoCadastro { importar, digitar }
+
+/// Etapas possíveis do cadastro (a lista muda conforme o modo escolhido).
+enum _Passo { modo, importar, gerais, data, resumo }
+
 class _TelaCadastroEditalState extends State<TelaCadastroEdital> {
   int _passoAtual = 0;
+
+  /// Só vale para edital novo; `null` até o usuário escolher.
+  _ModoCadastro? _modo;
+
+  /// Importar JSON ou digitar: edital novo importa só se escolheu importar;
+  /// edição sempre mostra o bloco de matérias (opcional).
+  bool get _mostraImportacao =>
+      widget._emEdicao || _modo == _ModoCadastro.importar;
+
+  List<_Passo> get _passos => widget._emEdicao
+      ? const [_Passo.gerais, _Passo.data, _Passo.importar, _Passo.resumo]
+      : [
+          _Passo.modo,
+          if (_modo == _ModoCadastro.importar) _Passo.importar,
+          _Passo.gerais,
+          _Passo.data,
+          _Passo.resumo,
+        ];
+
+  int get _ultimoPasso => _passos.length - 1;
+
+  void _escolherModo(_ModoCadastro modo) {
+    setState(() {
+      _modo = modo;
+      if (modo == _ModoCadastro.digitar) {
+        // Quem escolhe digitar não leva junto nada que tenha sido importado.
+        _jsonController.clear();
+        _materiasImportadas = [];
+        _eventosJson = null;
+        _nomeArquivoImportado = null;
+        _erroImportacao = null;
+      }
+      // No celular avança para a etapa seguinte; no computador o formulário
+      // é uma página só e o passo atual não é usado.
+      if (!usarLayoutDesktop()) _passoAtual = 1;
+    });
+  }
+
+  Widget _camposModo() => Column(
+    crossAxisAlignment: CrossAxisAlignment.stretch,
+    children: [
+      const Text(
+        'Como você quer cadastrar?',
+        style: TextStyle(fontWeight: FontWeight.bold, fontSize: 15),
+      ),
+      const SizedBox(height: 12),
+      _cartaoModo(
+        icone: Icons.upload_file,
+        titulo: 'Importar de um arquivo JSON',
+        descricao:
+            'Preenche nome, banca, cargo, salário, matérias e tópicos de uma vez.',
+        selecionado: _modo == _ModoCadastro.importar,
+        aoTocar: () => _escolherModo(_ModoCadastro.importar),
+      ),
+      const SizedBox(height: 10),
+      _cartaoModo(
+        icone: Icons.edit_outlined,
+        titulo: 'Digitar manualmente',
+        descricao: 'Você preenche os dados e adiciona as matérias depois.',
+        selecionado: _modo == _ModoCadastro.digitar,
+        aoTocar: () => _escolherModo(_ModoCadastro.digitar),
+      ),
+    ],
+  );
+
+  Widget _cartaoModo({
+    required IconData icone,
+    required String titulo,
+    required String descricao,
+    required bool selecionado,
+    required VoidCallback aoTocar,
+  }) => Card(
+    margin: EdgeInsets.zero,
+    shape: RoundedRectangleBorder(
+      borderRadius: BorderRadius.circular(12),
+      side: BorderSide(
+        color: selecionado ? context.cores.marca : Colors.grey.shade400,
+        width: selecionado ? 2 : 1,
+      ),
+    ),
+    child: ListTile(
+      leading: Icon(icone, color: context.cores.marca),
+      title: Text(titulo, style: const TextStyle(fontWeight: FontWeight.w600)),
+      subtitle: Text(descricao),
+      trailing: selecionado ? const Icon(Icons.check_circle) : null,
+      onTap: aoTocar,
+    ),
+  );
   bool _isPreEdital = false;
   DateTime? _dataProva;
 
@@ -328,7 +422,7 @@ class _TelaCadastroEditalState extends State<TelaCadastroEdital> {
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(content: Text('Preencha ao menos o nome e a banca.')),
       );
-      setState(() => _passoAtual = 0);
+      setState(() => _passoAtual = _passos.indexOf(_Passo.gerais));
       return;
     }
 
@@ -869,9 +963,15 @@ class _TelaCadastroEditalState extends State<TelaCadastroEdital> {
         elevation: 1,
       ),
       body: Stepper(
+        // O Stepper exige número fixo de etapas; mudar de modo muda a lista.
+        key: ValueKey(_passos.length),
         currentStep: _passoAtual,
         onStepContinue: () {
-          if (_passoAtual < 3) {
+          if (_passos[_passoAtual] == _Passo.modo && _modo == null) {
+            _aviso('Escolha como quer cadastrar o edital.');
+            return;
+          }
+          if (_passoAtual < _ultimoPasso) {
             setState(() => _passoAtual += 1);
           } else {
             _salvarEdital();
@@ -906,7 +1006,7 @@ class _TelaCadastroEditalState extends State<TelaCadastroEdital> {
                             ),
                           )
                         : Text(
-                            _passoAtual == 3
+                            _passoAtual == _ultimoPasso
                                 ? (emEdicao
                                       ? '✓ Salvar Alterações'
                                       : '✓ Salvar e Concluir')
@@ -929,38 +1029,58 @@ class _TelaCadastroEditalState extends State<TelaCadastroEdital> {
           );
         },
         steps: [
-          Step(
-            title: const Text('Informações gerais'),
-            subtitle: const Text('Nome, logos e banca'),
-            isActive: _passoAtual >= 0,
-            state: _passoAtual > 0 ? StepState.complete : StepState.indexed,
-            content: _camposGerais(),
-          ),
-          Step(
-            title: const Text('Data da prova'),
-            subtitle: const Text('Timer ou modo pré-edital'),
-            isActive: _passoAtual >= 1,
-            state: _passoAtual > 1 ? StepState.complete : StepState.indexed,
-            content: _camposData(),
-          ),
-          Step(
-            title: Text(emEdicao ? 'Adicionar matérias' : 'Importar edital'),
-            subtitle: Text(
-              emEdicao
-                  ? 'Opcional — arquivo ou texto'
-                  : 'Arquivo .json ou colar texto',
-            ),
-            isActive: _passoAtual >= 2,
-            state: _passoAtual > 2 ? StepState.complete : StepState.indexed,
-            content: _camposImportacao(),
-          ),
-          Step(
-            title: const Text('Revisar e salvar'),
-            isActive: _passoAtual >= 3,
-            content: _resumo(emEdicao),
-          ),
+          for (var i = 0; i < _passos.length; i++) _montarPasso(i, emEdicao),
         ],
       ),
     );
+  }
+
+  Step _montarPasso(int i, bool emEdicao) {
+    final passo = _passos[i];
+    final estado = _passoAtual > i ? StepState.complete : StepState.indexed;
+    switch (passo) {
+      case _Passo.modo:
+        return Step(
+          title: const Text('Como cadastrar'),
+          subtitle: const Text('Importar JSON ou digitar'),
+          isActive: _passoAtual >= i,
+          state: estado,
+          content: _camposModo(),
+        );
+      case _Passo.gerais:
+        return Step(
+          title: const Text('Informações gerais'),
+          subtitle: const Text('Nome, logos e banca'),
+          isActive: _passoAtual >= i,
+          state: estado,
+          content: _camposGerais(),
+        );
+      case _Passo.data:
+        return Step(
+          title: const Text('Data da prova'),
+          subtitle: const Text('Timer ou modo pré-edital'),
+          isActive: _passoAtual >= i,
+          state: estado,
+          content: _camposData(),
+        );
+      case _Passo.importar:
+        return Step(
+          title: Text(emEdicao ? 'Adicionar matérias' : 'Importar edital'),
+          subtitle: Text(
+            emEdicao
+                ? 'Opcional — arquivo ou texto'
+                : 'Arquivo .json ou colar texto',
+          ),
+          isActive: _passoAtual >= i,
+          state: estado,
+          content: _camposImportacao(),
+        );
+      case _Passo.resumo:
+        return Step(
+          title: const Text('Revisar e salvar'),
+          isActive: _passoAtual >= i,
+          content: _resumo(emEdicao),
+        );
+    }
   }
 }

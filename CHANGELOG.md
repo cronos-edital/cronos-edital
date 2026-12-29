@@ -8,6 +8,11 @@ O formato segue [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/) e o 
 
 Alterações ainda não publicadas.
 
+## [1.10.7] - 2026-12-29
+
+### Alterado
+- O cadastro de edital agora começa perguntando como cadastrar: "Importar de um arquivo JSON" ou "Digitar manualmente". Ao importar, a etapa de importação vem logo depois, e nome, banca, cargo e salário do JSON já chegam preenchidos para revisão. Ao digitar, a etapa de importação some. Na edição de um edital existente nada muda.
+
 ## [1.10.6] - 2026-12-29
 
 ### Adicionado

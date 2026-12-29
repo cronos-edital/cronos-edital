@@ -4,6 +4,7 @@ import 'dart:io';
 import 'package:cronos_edital/db/app_storage.dart';
 import 'package:cronos_edital/servicos/cabecalho_edital_json.dart';
 import 'package:cronos_edital/telas/tela_cadastro_edital.dart';
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -11,6 +12,19 @@ import 'package:sqflite_common_ffi/sqflite_ffi.dart';
 
 String _fixture() =>
     File('test/fixtures/edital_bnb_cargo1.json').readAsStringSync();
+
+/// `testWidgets` que roda com a plataforma simulada e a restaura no fim
+/// (o Flutter exige a variável limpa antes de verificar invariantes).
+void Function(String, Future<void> Function(WidgetTester), {bool? skip})
+_testeNa(TargetPlatform plataforma) =>
+    (descricao, corpo, {skip}) => testWidgets(descricao, (tester) async {
+      debugDefaultTargetPlatformOverride = plataforma;
+      try {
+        await corpo(tester);
+      } finally {
+        debugDefaultTargetPlatformOverride = null;
+      }
+    }, skip: skip);
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
@@ -39,7 +53,9 @@ void main() {
     });
   });
 
-  group('tela de cadastro', () {
+  group('tela de cadastro (celular)', () {
+    final testWidgets = _testeNa(TargetPlatform.android);
+
     setUpAll(() async {
       sqfliteFfiInit();
       databaseFactory = databaseFactoryFfi;
@@ -51,6 +67,11 @@ void main() {
       await tester.binding.setSurfaceSize(const Size(500, 1800));
       await tester.pumpWidget(const MaterialApp(home: TelaCadastroEdital()));
       await tester.pump(const Duration(milliseconds: 200));
+    }
+
+    Future<void> escolherImportar(WidgetTester tester) async {
+      await tester.tap(find.text('Importar de um arquivo JSON'));
+      await tester.pump(const Duration(milliseconds: 400));
     }
 
     TextField campo(WidgetTester tester, String rotulo) => tester
@@ -69,6 +90,7 @@ void main() {
       tester,
     ) async {
       await abrir(tester);
+      await escolherImportar(tester);
       await colar(tester, _fixture());
       expect(
         find.textContaining('8 matéria(s) • 125 tópico(s) • 20 subtópico(s)'),
@@ -80,6 +102,7 @@ void main() {
       tester,
     ) async {
       await abrir(tester);
+      await escolherImportar(tester);
       await colar(tester, _fixture());
       expect(
         campo(tester, 'Nome').controller!.text,
@@ -95,10 +118,67 @@ void main() {
 
     testWidgets('não sobrescreve o que o usuário já digitou', (tester) async {
       await abrir(tester);
+      await escolherImportar(tester);
       campo(tester, 'Nome').controller!.text = 'Meu nome';
       await colar(tester, _fixture());
       expect(campo(tester, 'Nome').controller!.text, 'Meu nome');
       expect(campo(tester, 'Banca').controller!.text, 'Cebraspe');
+    });
+
+    testWidgets('começa perguntando como cadastrar, sem campo de JSON antes', (
+      tester,
+    ) async {
+      await abrir(tester);
+      expect(find.text('Como você quer cadastrar?'), findsOneWidget);
+      expect(find.text('Importar de um arquivo JSON'), findsOneWidget);
+      expect(find.text('Digitar manualmente'), findsOneWidget);
+      expect(
+        find.widgetWithText(TextFormField, 'JSON das matérias/tópicos'),
+        findsNothing,
+      );
+    });
+
+    testWidgets('digitar manualmente pula a etapa de importação', (
+      tester,
+    ) async {
+      await abrir(tester);
+      await tester.tap(find.text('Digitar manualmente'));
+      await tester.pump(const Duration(milliseconds: 400));
+      expect(find.text('Informações gerais'), findsOneWidget);
+      expect(find.text('Importar edital'), findsNothing);
+      expect(
+        find.widgetWithText(TextFormField, 'JSON das matérias/tópicos'),
+        findsNothing,
+      );
+    });
+
+    testWidgets('escolher importar mostra a etapa de importação', (
+      tester,
+    ) async {
+      await abrir(tester);
+      await escolherImportar(tester);
+      expect(find.text('Importar edital'), findsOneWidget);
+    });
+  });
+
+  group('tela de cadastro (computador)', () {
+    final testWidgets = _testeNa(TargetPlatform.linux);
+
+    testWidgets('JSON só aparece depois de escolher importar', (tester) async {
+      await tester.binding.setSurfaceSize(const Size(1400, 1400));
+      await tester.pumpWidget(const MaterialApp(home: TelaCadastroEdital()));
+      await tester.pump(const Duration(milliseconds: 200));
+      final json = find.widgetWithText(
+        TextFormField,
+        'JSON das matérias/tópicos',
+      );
+      expect(json, findsNothing);
+      await tester.tap(find.text('Importar de um arquivo JSON'));
+      await tester.pump(const Duration(milliseconds: 300));
+      expect(json, findsOneWidget);
+      await tester.tap(find.text('Digitar manualmente'));
+      await tester.pump(const Duration(milliseconds: 300));
+      expect(json, findsNothing);
     });
   });
 }

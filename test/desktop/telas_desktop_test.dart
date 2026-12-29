@@ -201,6 +201,10 @@ void main() {
 
       expect(find.byType(Stepper), findsNothing);
       expect(find.text('Informações gerais'), findsOneWidget);
+      expect(find.text('Como cadastrar'), findsOneWidget);
+      expect(find.text('Importar edital'), findsNothing);
+      await tester.tap(find.text('Importar de um arquivo JSON'));
+      await _assentar(tester);
       expect(find.text('Importar edital'), findsOneWidget);
       await tester.enterText(find.byType(TextFormField).first, 'Tribunal X');
       await tester.pump();
