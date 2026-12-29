@@ -1,3 +1,4 @@
+import 'package:cronos_edital/servicos/vinculo_materias_service.dart';
 import '../app_theme.dart';
 import 'dart:io';
 import 'dart:convert';
@@ -109,6 +110,11 @@ class _TelaMateriaDetalhesState extends State<TelaMateriaDetalhes> {
       }
       if (mudou) {
         await prefs.setString('ct_topicos', jsonEncode(dbTopicos));
+        // Matérias vinculadas entre editais compartilham o progresso.
+        await VinculoMateriasService.propagarTopicoEstudado(
+          topicoId,
+          novoStatus,
+        );
         widget.onAlterado?.call();
       }
     }
@@ -141,6 +147,10 @@ class _TelaMateriaDetalhesState extends State<TelaMateriaDetalhes> {
       }
       if (mudou) {
         await prefs.setString('ct_subtopicos', jsonEncode(dbSubs));
+        await VinculoMateriasService.propagarSubtopicoEstudado(
+          subtopicoId,
+          novoStatus,
+        );
       }
     }
   }

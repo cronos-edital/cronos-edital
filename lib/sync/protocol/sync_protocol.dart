@@ -52,6 +52,12 @@ class SyncProtocol {
           maxLength: maxShortTextLength,
         ),
       },
+      optionalFields: {
+        'vinculoId': SyncFieldRule(
+          SyncFieldType.string,
+          maxLength: maxIdLength,
+        ),
+      },
       relations: {'concursoId': 'ct_concursos'},
     ),
     'ct_topicos': SyncCollectionSchema(

@@ -6,7 +6,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:sqflite_common_ffi/sqflite_ffi.dart';
 import 'package:cronos_edital/db/database_helper.dart';
 
-const _versaoAtual = 11;
+const _versaoAtual = 12;
 
 void main() {
   setUpAll(() {
@@ -160,6 +160,29 @@ void main() {
       );
       expect((await db.query('sync_dirty')).length, dirty.length);
       expect((await db.query('sessoes')).single['duracaoSegundos'], 5);
+      await db.close();
+    },
+  );
+
+  test(
+    'atualização da v11 acrescenta materias.vinculoId sem perder dados',
+    () async {
+      final db = await _abrirNascidoNaV1();
+      await _semear(db);
+      await db.insert('sessoes', _sessao('s1'));
+      await _atualizar(db, 2);
+      await db.execute('ALTER TABLE materias DROP COLUMN vinculoId');
+
+      await _atualizar(db, 11);
+
+      final materia = (await db.query('materias')).single;
+      expect(materia['id'], 'm1');
+      expect(materia['nome'], 'Matéria');
+      expect(materia.containsKey('vinculoId'), isTrue);
+      expect(materia['vinculoId'], isNull);
+      await db.update('materias', {'vinculoId': 'v1'});
+      expect((await db.query('materias')).single['vinculoId'], 'v1');
+      expect((await db.query('sessoes')).single['duracaoSegundos'], 120);
       await db.close();
     },
   );

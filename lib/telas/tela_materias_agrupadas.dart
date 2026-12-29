@@ -287,41 +287,148 @@ class _TelaMateriasAgrupadasState extends State<TelaMateriasAgrupadas>
     );
   }
 
+  Widget _construirAcoesGerais() {
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(12, 8, 12, 0),
+      child: Align(
+        alignment: Alignment.centerRight,
+        child: TextButton.icon(
+          onPressed: _limparCopiasDuplicadas,
+          icon: const Icon(Icons.cleaning_services_outlined, size: 18),
+          label: const Text('Limpar cópias duplicadas'),
+        ),
+      ),
+    );
+  }
+
+  Future<void> _limparCopiasDuplicadas() async {
+    final confirmar = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: const Text('Limpar cópias duplicadas?'),
+        content: const Text(
+          'O vínculo antigo criava uma cópia da matéria dentro de editais que '
+          'já tinham a mesma matéria. Esta ação remove só as cópias que '
+          'nunca foram usadas (sem sessões de estudo ou registros ligados) e '
+          'mantém o progresso dos tópicos já estudados.',
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(ctx, false),
+            child: const Text('Cancelar'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.pop(ctx, true),
+            child: const Text('Limpar'),
+          ),
+        ],
+      ),
+    );
+    if (confirmar != true || !mounted) return;
+    final corSucesso = context.cores.sucesso;
+    final corErro = context.cores.erro;
+    try {
+      final removidas = await VinculoMateriasService.removerCopiasRedundantes();
+      _mostrarSnackBar(
+        removidas == 0
+            ? 'Nenhuma cópia duplicada para remover.'
+            : '$removidas cópia(s) duplicada(s) removida(s).',
+        corSucesso,
+      );
+      await _carregarDados();
+    } catch (e) {
+      logErroTratado('TelaMateriasAgrupadas._limparCopiasDuplicadas', e);
+      _mostrarSnackBar('❌ Erro ao limpar cópias: $e', corErro);
+    }
+  }
+
+  Future<void> _unirGrupo(GrupoMateriaSimilar grupo) async {
+    final corSucesso = context.cores.sucesso;
+    final corErro = context.cores.erro;
+    try {
+      final vinculoId = await VinculoMateriasService.unirMaterias([
+        for (final m in grupo.materias) m.id,
+      ]);
+      if (vinculoId == null) {
+        _mostrarSnackBar(
+          '❌ Não foi possível unir: há duas matérias do mesmo edital no grupo.',
+          corErro,
+        );
+        return;
+      }
+      _mostrarSnackBar(
+        '✅ "${grupo.nomePrincipal}" unida em ${grupo.materias.length} editais: '
+        'tempo e progresso agora são compartilhados.',
+        corSucesso,
+      );
+      await _carregarDados();
+    } catch (e) {
+      logErroTratado('TelaMateriasAgrupadas._unirGrupo', e);
+      _mostrarSnackBar('❌ Erro ao vincular: $e', corErro);
+    }
+  }
+
+  Future<void> _rejeitarGrupo(GrupoMateriaSimilar grupo) async {
+    final corMarca = context.cores.marca;
+    final corErro = context.cores.erro;
+    try {
+      await VinculoMateriasService.rejeitarGrupo([
+        for (final m in grupo.materias) m.id,
+      ]);
+      _mostrarSnackBar(
+        'Entendido: não vou sugerir essas matérias de novo.',
+        corMarca,
+      );
+      await _carregarDados();
+    } catch (e) {
+      logErroTratado('TelaMateriasAgrupadas._rejeitarGrupo', e);
+      _mostrarSnackBar('❌ Erro: $e', corErro);
+    }
+  }
+
   Widget _construirAbaSugestoesVinculo() {
     if (_gruposSimilares.isEmpty) {
-      return Center(
-        child: Column(
-          mainAxisAlignment: MainAxisAlignment.center,
-          children: [
-            Icon(
-              Icons.check_circle_outline,
-              size: 64,
-              color: context.cores.sucesso.withValues(alpha: 0.4),
+      return Column(
+        children: [
+          _construirAcoesGerais(),
+          Expanded(
+            child: Center(
+              child: Column(
+                mainAxisAlignment: MainAxisAlignment.center,
+                children: [
+                  Icon(
+                    Icons.check_circle_outline,
+                    size: 64,
+                    color: context.cores.sucesso.withValues(alpha: 0.4),
+                  ),
+                  const SizedBox(height: 16),
+                  Text(
+                    'Nenhuma matéria similar encontrada',
+                    style: Theme.of(context).textTheme.titleLarge,
+                  ),
+                  const SizedBox(height: 8),
+                  const Text('Suas matérias já estão bem organizadas!'),
+                ],
+              ),
             ),
-            const SizedBox(height: 16),
-            Text(
-              'Nenhuma matéria similar encontrada',
-              style: Theme.of(context).textTheme.titleLarge,
-            ),
-            const SizedBox(height: 8),
-            const Text('Suas matérias já estão bem organizadas!'),
-          ],
-        ),
+          ),
+        ],
       );
     }
 
     return ListView.builder(
       padding: const EdgeInsets.all(8),
-      itemCount: _gruposSimilares.length,
+      itemCount: _gruposSimilares.length + 1,
       itemBuilder: (context, index) {
-        final grupo = _gruposSimilares[index];
-        return _construirCardSugestao(grupo);
+        if (index == 0) return _construirAcoesGerais();
+        return _construirCardSugestao(_gruposSimilares[index - 1]);
       },
     );
   }
 
   Widget _construirCardSugestao(GrupoMateriaSimilar grupo) {
     final isDark = Theme.of(context).brightness == Brightness.dark;
+    final alta = grupo.altaConfianca;
 
     return Card(
       margin: const EdgeInsets.symmetric(vertical: 8, horizontal: 8),
@@ -369,297 +476,115 @@ class _TelaMateriasAgrupadasState extends State<TelaMateriasAgrupadas>
                 ),
               ],
             ),
-            const SizedBox(height: 16),
-            const Text(
-              'Matérias similares encontradas:',
-              style: TextStyle(fontWeight: FontWeight.bold, fontSize: 13),
-            ),
             const SizedBox(height: 8),
-            ...grupo.materias.map((materia) {
-              return _construirItemSugestao(materia, grupo);
-            }),
+            Text(
+              '${alta ? 'Alta confiança' : 'Confira antes de unir'}'
+              '${grupo.motivo.isEmpty ? '' : ' · ${grupo.motivo}'}',
+              style: TextStyle(
+                fontSize: 12,
+                color: isDark ? Colors.grey[400] : Colors.grey[700],
+              ),
+            ),
+            const SizedBox(height: 12),
+            ...grupo.materias.map(_construirItemSugestao),
+            const SizedBox(height: 8),
+            Row(
+              children: [
+                Expanded(
+                  child: ElevatedButton.icon(
+                    onPressed: () => _unirGrupo(grupo),
+                    icon: const Icon(Icons.link, size: 18),
+                    label: const Text(
+                      'Unir (compartilhar tempo e progresso)',
+                      style: TextStyle(
+                        fontSize: 13,
+                        fontWeight: FontWeight.w600,
+                      ),
+                    ),
+                    style: ElevatedButton.styleFrom(
+                      backgroundColor: context.cores.sucesso,
+                      foregroundColor: Colors.white,
+                      padding: const EdgeInsets.symmetric(vertical: 10),
+                      shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(6),
+                      ),
+                    ),
+                  ),
+                ),
+                const SizedBox(width: 8),
+                TextButton(
+                  onPressed: () => _rejeitarGrupo(grupo),
+                  child: const Text('Não é a mesma'),
+                ),
+              ],
+            ),
           ],
         ),
       ),
     );
   }
 
-  Widget _construirItemSugestao(
-    MateriaDados materia,
-    GrupoMateriaSimilar grupo,
-  ) {
+  Widget _construirItemSugestao(MateriaDados materia) {
     final isDark = Theme.of(context).brightness == Brightness.dark;
-    bool vinculando = false;
-    bool jaVinculado = false;
-    String? erroVinculo;
-
-    return StatefulBuilder(
-      builder: (context, setStateItem) {
-        return Padding(
-          padding: const EdgeInsets.symmetric(vertical: 8),
-          child: Container(
-            decoration: BoxDecoration(
-              border: Border.all(color: Theme.of(context).dividerColor),
-              borderRadius: BorderRadius.circular(8),
-              color: isDark
-                  ? Colors.white.withValues(alpha: 0.05)
-                  : Colors.white,
-            ),
-            padding: const EdgeInsets.all(12),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
+    return Padding(
+      padding: const EdgeInsets.symmetric(vertical: 4),
+      child: Container(
+        decoration: BoxDecoration(
+          border: Border.all(color: Theme.of(context).dividerColor),
+          borderRadius: BorderRadius.circular(8),
+          color: isDark ? Colors.white.withValues(alpha: 0.05) : Colors.white,
+        ),
+        padding: const EdgeInsets.all(12),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Row(
               children: [
-                Row(
-                  children: [
-                    Expanded(
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Text(
-                            materia.nome,
-                            style: const TextStyle(
-                              fontWeight: FontWeight.bold,
-                              fontSize: 14,
-                            ),
-                          ),
-                          const SizedBox(height: 4),
-                          Row(
-                            children: [
-                              Expanded(
-                                child: Text(
-                                  'Edital: ${materia.concursoNome}',
-                                  style: TextStyle(
-                                    fontSize: 12,
-                                    color: isDark
-                                        ? Colors.grey[400]
-                                        : Colors.grey[700],
-                                  ),
-                                  maxLines: 1,
-                                  overflow: TextOverflow.ellipsis,
-                                ),
-                              ),
-                            ],
-                          ),
-                        ],
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        materia.nome,
+                        style: const TextStyle(
+                          fontWeight: FontWeight.bold,
+                          fontSize: 14,
+                        ),
                       ),
-                    ),
-                    const SizedBox(width: 8),
-                    Wrap(
-                      spacing: 4,
-                      children: [
-                        _construirBadge(materia.banca, context.cores.marca),
-                      ],
-                    ),
-                  ],
-                ),
-                if (materia.topicos.isNotEmpty) ...[
-                  const SizedBox(height: 8),
-                  Wrap(
-                    spacing: 4,
-                    runSpacing: 4,
-                    children: materia.topicos.take(3).map((topico) {
-                      return Container(
-                        padding: const EdgeInsets.symmetric(
-                          horizontal: 6,
-                          vertical: 2,
+                      const SizedBox(height: 4),
+                      Text(
+                        'Edital: ${materia.concursoNome}',
+                        style: TextStyle(
+                          fontSize: 12,
+                          color: isDark ? Colors.grey[400] : Colors.grey[700],
                         ),
-                        decoration: BoxDecoration(
-                          color: isDark
-                              ? context.cores.sucesso.withValues(alpha: 0.15)
-                              : context.cores.sucesso.withValues(alpha: 0.15),
-                          borderRadius: BorderRadius.circular(3),
-                        ),
-                        child: Text(
-                          topico,
-                          style: TextStyle(
-                            fontSize: 10,
-                            color: isDark
-                                ? context.cores.sucesso.withValues(alpha: 0.25)
-                                : Colors.black87,
-                          ),
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                        ),
-                      );
-                    }).toList(),
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                      ),
+                    ],
                   ),
-                ],
-                const SizedBox(height: 12),
-                const Divider(height: 1),
-                const SizedBox(height: 12),
-                Row(
-                  children: [
-                    Expanded(
-                      child: ElevatedButton.icon(
-                        onPressed: vinculando || jaVinculado
-                            ? null
-                            : () async {
-                                setStateItem(() {
-                                  vinculando = true;
-                                  erroVinculo = null;
-                                });
-
-                                final corSucesso = context.cores.sucesso;
-                                final corErro = context.cores.erro;
-                                try {
-                                  // Descobre em qual dos editais do grupo o usuário está vinculando
-                                  // O ideal é vincular para os outros concursos do grupo que ainda não possuem essa matéria
-                                  for (final destino in grupo.materias) {
-                                    if (destino.id == materia.id) continue;
-
-                                    await VinculoMateriasService.vincularMateria(
-                                      materiaOrigemId: materia.id,
-                                      concursoDestinoId: destino.concursoId,
-                                    );
-                                  }
-
-                                  setStateItem(() {
-                                    vinculando = false;
-                                    jaVinculado = true;
-                                  });
-
-                                  _mostrarSnackBar(
-                                    '✅ Matéria "${materia.nome}" vinculada com sucesso entre os editais!',
-                                    corSucesso,
-                                  );
-
-                                  // Aguarda 1 segundo e recarrega os dados da tela inteira
-                                  await Future.delayed(
-                                    const Duration(seconds: 1),
-                                  );
-                                  if (mounted) {
-                                    _carregarDados();
-                                  }
-                                } catch (e) {
-                                  // Usuário já vê a mensagem de erro na
-                                  // SnackBar abaixo; loga também para
-                                  // investigar falhas recorrentes de vínculo.
-                                  logErroTratado(
-                                    'TelaMateriasAgrupadas._vincularMateria',
-                                    e,
-                                  );
-                                  setStateItem(() {
-                                    vinculando = false;
-                                    erroVinculo = e.toString();
-                                  });
-                                  _mostrarSnackBar(
-                                    '❌ Erro ao vincular: $e',
-                                    corErro,
-                                  );
-                                }
-                              },
-                        icon: vinculando
-                            ? const SizedBox(
-                                width: 18,
-                                height: 18,
-                                child: CircularProgressIndicator(
-                                  strokeWidth: 2,
-                                  valueColor: AlwaysStoppedAnimation<Color>(
-                                    Colors.white,
-                                  ),
-                                ),
-                              )
-                            : Icon(
-                                jaVinculado ? Icons.check_circle : Icons.link,
-                                size: 18,
-                              ),
-                        label: Text(
-                          jaVinculado
-                              ? '✅ Vinculado!'
-                              : vinculando
-                              ? 'Vinculando...'
-                              : '🔗 Vincular entre editais',
-                          style: const TextStyle(
-                            fontSize: 13,
-                            fontWeight: FontWeight.w600,
-                          ),
-                        ),
-                        style: ElevatedButton.styleFrom(
-                          backgroundColor: jaVinculado
-                              ? Colors.grey
-                              : context.cores.sucesso,
-                          foregroundColor: Colors.white,
-                          padding: const EdgeInsets.symmetric(vertical: 10),
-                          shape: RoundedRectangleBorder(
-                            borderRadius: BorderRadius.circular(6),
-                          ),
-                        ),
-                      ),
-                    ),
-                    const SizedBox(width: 8),
-                    IconButton(
-                      icon: const Icon(Icons.info_outline, size: 20),
-                      tooltip: 'Ver detalhes completos da matéria',
-                      onPressed: vinculando || jaVinculado
-                          ? null
-                          : () {
-                              ScaffoldMessenger.of(context).showSnackBar(
-                                SnackBar(
-                                  content: Text(
-                                    '${materia.nome} - ${materia.topicos.length} tópicos',
-                                  ),
-                                ),
-                              );
-                            },
-                    ),
-                  ],
                 ),
-                if (erroVinculo != null) ...[
-                  const SizedBox(height: 8),
-                  Container(
-                    padding: const EdgeInsets.all(8),
-                    decoration: BoxDecoration(
-                      color: isDark
-                          ? context.cores.erro.withValues(alpha: 0.15)
-                          : context.cores.erro.withValues(alpha: 0.15),
-                      borderRadius: BorderRadius.circular(4),
-                      border: Border.all(
-                        color: context.cores.erro.withValues(alpha: 0.5),
-                      ),
-                    ),
-                    child: Row(
-                      children: [
-                        Icon(
-                          Icons.error_outline,
-                          color: isDark
-                              ? context.cores.erro.withValues(alpha: 0.4)
-                              : context.cores.erro,
-                          size: 18,
-                        ),
-                        const SizedBox(width: 8),
-                        Expanded(
-                          child: Text(
-                            erroVinculo!,
-                            style: TextStyle(
-                              color: isDark
-                                  ? context.cores.erro.withValues(alpha: 0.4)
-                                  : context.cores.erro,
-                              fontSize: 12,
-                            ),
-                          ),
-                        ),
-                        IconButton(
-                          icon: Icon(
-                            Icons.close,
-                            color: isDark
-                                ? context.cores.erro.withValues(alpha: 0.4)
-                                : context.cores.erro,
-                            size: 18,
-                          ),
-                          onPressed: () =>
-                              setStateItem(() => erroVinculo = null),
-                          padding: EdgeInsets.zero,
-                          constraints: const BoxConstraints(),
-                        ),
-                      ],
-                    ),
-                  ),
-                ],
+                const SizedBox(width: 8),
+                _construirBadge(materia.banca, context.cores.marca),
               ],
             ),
-          ),
-        );
-      },
+            if (materia.topicos.isNotEmpty) ...[
+              const SizedBox(height: 8),
+              Text(
+                '${materia.topicos.length} tópicos · '
+                '${materia.topicos.take(3).join(', ')}'
+                '${materia.topicos.length > 3 ? '…' : ''}',
+                style: TextStyle(
+                  fontSize: 11,
+                  color: isDark ? Colors.grey[400] : Colors.black87,
+                ),
+                maxLines: 2,
+                overflow: TextOverflow.ellipsis,
+              ),
+            ],
+          ],
+        ),
+      ),
     );
   }
 

@@ -63,6 +63,28 @@ void main() {
     });
   }
 
+  test(
+    'migra v11 para v12 adicionando materias.vinculoId sem perder dados',
+    () async {
+      final db = await databaseFactory.openDatabase(
+        inMemoryDatabasePath,
+        options: OpenDatabaseOptions(
+          version: 9,
+          onCreate: (db, _) => _criarFixture(db, 9),
+        ),
+      );
+
+      await DatabaseHelper.instance.upgradeDatabaseForTesting(db, 9, 12);
+
+      final colunas = await db.rawQuery('PRAGMA table_info(materias)');
+      expect(colunas.any((row) => row['name'] == 'vinculoId'), isTrue);
+      final materias = await db.query('materias');
+      expect(materias.single['id'], isNotNull);
+      expect(materias.single['vinculoId'], isNull);
+      await db.close();
+    },
+  );
+
   test('migração interrompida faz rollback da alteração parcial', () async {
     final db = await databaseFactory.openDatabase(
       inMemoryDatabasePath,

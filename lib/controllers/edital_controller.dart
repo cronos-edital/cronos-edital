@@ -101,10 +101,36 @@ class EditalController {
       final sessoesDaMateria = sessoesAindaNaoAtribuidas
           .where(sessaoDestaMateria)
           .toList();
-      final segundos = sessoesDaMateria.fold<int>(
-        0,
-        (total, sessao) => total + sessao.duracaoSegundos,
-      );
+      // Matérias vinculadas entre editais compartilham o tempo estudado: soma
+      // também as sessões registradas nas equivalentes de OUTROS editais.
+      final vinculoId = materia.extras['vinculoId']?.toString() ?? '';
+      final idsEquivalentes = vinculoId.isEmpty
+          ? const <String>{}
+          : {
+              for (final outra in todasMaterias)
+                if (outra.id != materia.id &&
+                    outra.concursoId != concursoId &&
+                    outra.extras['vinculoId']?.toString() == vinculoId)
+                  outra.id,
+            };
+      final segundosVinculados = idsEquivalentes.isEmpty
+          ? 0
+          : todasSessoes
+                .where(
+                  (sessao) =>
+                      sessao.concursoId != concursoId &&
+                      idsEquivalentes.contains(sessao.materiaId),
+                )
+                .fold<int>(
+                  0,
+                  (total, sessao) => total + sessao.duracaoSegundos,
+                );
+      final segundos =
+          sessoesDaMateria.fold<int>(
+            0,
+            (total, sessao) => total + sessao.duracaoSegundos,
+          ) +
+          segundosVinculados;
       sessoesAindaNaoAtribuidas.removeWhere(sessaoDestaMateria);
 
       final questoesDaMateria = questoesAindaNaoAtribuidas
