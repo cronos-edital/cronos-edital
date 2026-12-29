@@ -9,6 +9,7 @@ import 'package:flutter/services.dart';
 import '../db/app_storage.dart';
 import '../log_utils.dart';
 import '../servicos/busca_online_edital.dart';
+import '../servicos/cabecalho_edital_json.dart';
 import '../servicos/prompt_extracao_edital.dart';
 import '../desktop/componentes_desktop.dart';
 import '../desktop/layout_desktop.dart';
@@ -150,6 +151,19 @@ class _TelaCadastroEditalState extends State<TelaCadastroEdital> {
     }
   }
 
+  /// Preenche nome, banca, cargo e salário vindos do JSON, mas só nos campos
+  /// ainda vazios: nunca sobrescreve o que o usuário digitou ou já salvou.
+  void _preencherCabecalho(CabecalhoEditalJson c) {
+    void se(TextEditingController ctrl, String? valor) {
+      if (valor != null && ctrl.text.trim().isEmpty) ctrl.text = valor;
+    }
+
+    se(_nomeController, c.nome);
+    se(_bancaController, c.banca);
+    se(_cargoController, c.cargo);
+    se(_salarioController, c.salario);
+  }
+
   void _processarJSON() {
     final texto = _jsonController.text.trim();
     if (texto.isEmpty) {
@@ -162,6 +176,7 @@ class _TelaCadastroEditalState extends State<TelaCadastroEdital> {
     try {
       final decodificado = jsonDecode(texto);
       _eventosJson = decodificado is Map ? decodificado['eventos'] : null;
+      _preencherCabecalho(CabecalhoEditalJson.doJson(decodificado));
       List<dynamic> listaMaterias;
       if (decodificado is Map && decodificado['materias'] is List) {
         listaMaterias = decodificado['materias'] as List;
