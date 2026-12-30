@@ -8,6 +8,18 @@ O formato segue [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/) e o 
 
 Alterações ainda não publicadas.
 
+## [1.11.0] - 2026-12-29
+
+### Adicionado
+- **Pastas e subpastas na Biblioteca** (até 5 níveis): navegue por pastas com o caminho no topo, crie, renomeie, mova e exclua pastas, e mova itens entre elas. Excluir uma pasta não apaga nada: o conteúdo sobe para a pasta de cima. A busca continua valendo em toda a Biblioteca e mostra em que pasta cada resultado está. As pastas acompanham a sincronização.
+- **Importar sem copiar (Android):** PDFs, EPUBs, notas e vídeos agora são importados apontando para o arquivo onde ele já está, sem criar cópia. O app guarda só o endereço e pede acesso apenas àquele arquivo, sem permissão de armazenamento.
+- **Sem duplicados:** ao importar um arquivo que já está na Biblioteca, o app avisa e oferece abrir ou vincular o item existente, em vez de criar outro. Mesmo nome e tamanho também são avisados.
+- **Reapontar arquivo:** se o original for movido ou apagado, o item mostra "Arquivo não encontrado" e permite escolher o arquivo de novo, mantendo vínculos e pasta.
+
+### Observações
+- Itens importados em versões anteriores continuam funcionando enquanto o arquivo existir; use "Reapontar arquivo" para trocá-los pelo original.
+- Linux, Windows e web não mudam.
+
 ## [1.10.7] - 2026-12-29
 
 ### Alterado

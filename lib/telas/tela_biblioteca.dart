@@ -7,6 +7,10 @@ import 'package:open_file/open_file.dart';
 import 'package:url_launcher/url_launcher.dart';
 import '../db/app_storage.dart';
 import 'dart:convert';
+import '../servicos/arvore_pastas.dart';
+import '../servicos/duplicidade_recursos.dart';
+import '../servicos/fonte_documentos.dart';
+import '../servicos/pastas_biblioteca_service.dart';
 import '../servicos/recursos_service.dart';
 import '../sync/arquivos/sincronizador_arquivos.dart';
 import '../sync/sync_service.dart';
@@ -18,6 +22,7 @@ import '../desktop/layout_desktop.dart';
 
 part 'tela_biblioteca_desktop.dart';
 part 'tela_biblioteca_dialogos.dart';
+part 'tela_biblioteca_pastas.dart';
 part 'tela_biblioteca_recursos.dart';
 
 /// Tipo MIME por extensão, usado só na versão web pra o navegador saber como
@@ -53,6 +58,10 @@ class _TelaBibliotecaState extends State<TelaBiblioteca>
   bool _carregando = true;
   List<Map<String, dynamic>> _recursos = [];
   Map<String, String> _nomesMateriasCache = {};
+
+  /// Pasta aberta (`null` = raiz) e a árvore de todas as pastas.
+  String? _pastaAtualId;
+  ArvorePastas _arvore = ArvorePastas(const []);
 
   @override
   void initState() {
@@ -101,9 +110,15 @@ class _TelaBibliotecaState extends State<TelaBiblioteca>
         tipo: tipo,
         busca: _busca.text.isEmpty ? null : _busca.text,
       );
+      final arvore = await PastasBibliotecaService.arvore();
       if (mounted) {
         setState(() {
           _recursos = recursos;
+          _arvore = arvore;
+          // A pasta aberta pode ter sido excluída (aqui ou em outro aparelho).
+          if (_pastaAtualId != null && !arvore.existe(_pastaAtualId!)) {
+            _pastaAtualId = null;
+          }
           _carregando = false;
         });
       }
@@ -138,6 +153,7 @@ class _TelaBibliotecaState extends State<TelaBiblioteca>
       if (valor == 'nota') {
         _importarArquivo('nota', 'Documentos de Texto', ['txt', 'md']);
       }
+      if (valor == 'pasta') _novaPasta();
       if (valor == 'video_youtube') _adicionarLinkYoutube();
       if (valor == 'link') _adicionarLink();
       if (valor == 'video_arquivo') {
@@ -152,6 +168,8 @@ class _TelaBibliotecaState extends State<TelaBiblioteca>
       }
     },
     itemBuilder: (context) => [
+      const PopupMenuItem(value: 'pasta', child: Text('📁 Nova pasta')),
+      const PopupMenuDivider(),
       const PopupMenuItem(value: 'pdf', child: Text('Importar PDF')),
       const PopupMenuItem(value: 'epub', child: Text('Importar EPUB')),
       const PopupMenuItem(value: 'nota', child: Text('Importar Nota')),
@@ -239,6 +257,11 @@ class _TelaBibliotecaState extends State<TelaBiblioteca>
                   : 'Tamanho: ${RecursosService.formatarTamanho(recurso['tamanhoBytes'] ?? 0)}',
               style: TextStyle(fontSize: 11, color: Colors.grey[600]),
             ),
+            if (_buscando && _pastaDe(recurso) != null)
+              Text(
+                '📁 ${_caminhoTexto(_pastaDe(recurso)!)}',
+                style: TextStyle(fontSize: 11, color: Colors.grey[600]),
+              ),
             if (materiaIds.isNotEmpty) ...[
               const SizedBox(height: 4),
               Wrap(
@@ -266,6 +289,15 @@ class _TelaBibliotecaState extends State<TelaBiblioteca>
               value: 'vincular_mais',
               child: Text('Vincular a outra matéria'),
             ),
+            const PopupMenuItem(
+              value: 'mover',
+              child: Text('Mover para pasta'),
+            ),
+            if (FonteDocumentos.ehUri(recurso['caminhoLocal']?.toString()))
+              const PopupMenuItem(
+                value: 'reapontar',
+                child: Text('Reapontar arquivo'),
+              ),
             const PopupMenuItem(value: 'deletar', child: Text('Deletar')),
           ],
           onSelected: (value) async {
@@ -273,6 +305,10 @@ class _TelaBibliotecaState extends State<TelaBiblioteca>
               _abrirRecurso(recurso);
             } else if (value == 'vincular_mais') {
               _mostrarDialogVincularMais(recurso);
+            } else if (value == 'mover') {
+              _moverRecurso(recurso);
+            } else if (value == 'reapontar') {
+              _reapontarRecurso(recurso);
             } else if (value == 'deletar') {
               await RecursosService.deletarRecurso(recurso['id']);
               _carregarRecursos();
@@ -294,46 +330,37 @@ class _TelaBibliotecaState extends State<TelaBiblioteca>
   Widget build(BuildContext context) {
     if (usarLayoutDesktop()) return _construirDesktop(context);
 
-    return Scaffold(
-      appBar: AppBar(
-        title: const Text('📚 Minha Biblioteca'),
-        bottom: TabBar(
-          controller: _tabController,
-          onTap: (_) => _carregarRecursos(),
-          tabs: const [
-            Tab(text: 'Todos', icon: Icon(Icons.all_inclusive)),
-            Tab(text: 'PDFs', icon: Icon(Icons.picture_as_pdf)),
-            Tab(text: 'EPUBs', icon: Icon(Icons.book)),
-            Tab(text: 'Notas', icon: Icon(Icons.note)),
-            Tab(text: 'Vídeos', icon: Icon(Icons.smart_display)),
-            Tab(text: 'Links', icon: Icon(Icons.language)),
-          ],
+    return PopScope(
+      // O botão voltar sobe uma pasta antes de sair da Biblioteca.
+      canPop: _pastaAtualId == null,
+      onPopInvokedWithResult: (didPop, _) {
+        if (!didPop) _subirPasta();
+      },
+      child: Scaffold(
+        appBar: AppBar(
+          title: const Text('📚 Minha Biblioteca'),
+          bottom: TabBar(
+            controller: _tabController,
+            onTap: (_) => _carregarRecursos(),
+            tabs: const [
+              Tab(text: 'Todos', icon: Icon(Icons.all_inclusive)),
+              Tab(text: 'PDFs', icon: Icon(Icons.picture_as_pdf)),
+              Tab(text: 'EPUBs', icon: Icon(Icons.book)),
+              Tab(text: 'Notas', icon: Icon(Icons.note)),
+              Tab(text: 'Vídeos', icon: Icon(Icons.smart_display)),
+              Tab(text: 'Links', icon: Icon(Icons.language)),
+            ],
+          ),
         ),
-      ),
-      floatingActionButton: _menuAdicionar(
-        child: const FloatingActionButton(
-          heroTag: null,
-          onPressed: null,
-          child: Icon(Icons.add),
+        floatingActionButton: _menuAdicionar(
+          child: const FloatingActionButton(
+            heroTag: null,
+            onPressed: null,
+            child: Icon(Icons.add),
+          ),
         ),
+        body: _corpoPastas(context, grade: false),
       ),
-      body: _carregando
-          ? const Center(child: CircularProgressIndicator())
-          : Column(
-              children: [
-                _campoBusca(),
-                Expanded(
-                  child: _recursos.isEmpty
-                      ? _semRecursos()
-                      : ListView.builder(
-                          padding: const EdgeInsets.all(8).copyWith(bottom: 40),
-                          itemCount: _recursos.length,
-                          itemBuilder: (context, index) =>
-                              _cartaoRecurso(context, _recursos[index]),
-                        ),
-                ),
-              ],
-            ),
     );
   }
 }

@@ -366,6 +366,7 @@ const _nomesColecoes = {
   'ct_excluidos_concursos': 'editais excluídos',
   'ct_simulados': 'simulados',
   'ct_recursos': 'materiais',
+  'ct_pastas_biblioteca': 'pastas da biblioteca',
   'ct_flashcard_decks': 'baralhos',
   'ct_flashcards': 'flashcards',
   'ct_flashcard_log': 'revisões de flashcard',

@@ -47,26 +47,7 @@ extension _BibliotecaDesktop on _TelaBibliotecaState {
               ),
           ],
         ),
-        principal: Column(
-          children: [
-            _campoBusca(),
-            Expanded(
-              child: _carregando
-                  ? const Center(child: CircularProgressIndicator())
-                  : _recursos.isEmpty
-                  ? _semRecursos()
-                  : SingleChildScrollView(
-                      padding: const EdgeInsets.all(12),
-                      child: GradeCartoes(
-                        children: [
-                          for (final recurso in _recursos)
-                            _cartaoRecurso(context, recurso),
-                        ],
-                      ),
-                    ),
-            ),
-          ],
-        ),
+        principal: _corpoPastas(context, grade: true),
       ),
     );
   }

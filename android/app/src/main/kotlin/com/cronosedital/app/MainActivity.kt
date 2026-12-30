@@ -6,6 +6,7 @@ import android.content.pm.PackageManager
 import android.os.Build
 import android.provider.Settings
 import com.cronosedital.app.ankidroid.AnkiDroidBridge
+import com.cronosedital.app.documentos.DocumentosBridge
 import com.cronosedital.app.focus.FocusNotificationManager
 import com.cronosedital.app.focus.FocusSessionSnapshot
 import com.cronosedital.app.focus.FocusSessionStore
@@ -20,6 +21,7 @@ class MainActivity : FlutterActivity() {
     private var pendingSnapshot: FocusSessionSnapshot? = null
     private var pendingPermissionResult: MethodChannel.Result? = null
     private val ankiDroid by lazy { AnkiDroidBridge(this) }
+    private val documentos by lazy { DocumentosBridge(this) }
 
     override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
         super.configureFlutterEngine(flutterEngine)
@@ -42,6 +44,8 @@ class MainActivity : FlutterActivity() {
             }
         MethodChannel(flutterEngine.dartExecutor.binaryMessenger, AnkiDroidBridge.CHANNEL)
             .setMethodCallHandler { call, result -> ankiDroid.handle(call, result) }
+        MethodChannel(flutterEngine.dartExecutor.binaryMessenger, DocumentosBridge.CHANNEL)
+            .setMethodCallHandler { call, result -> documentos.handle(call, result) }
         MethodChannel(flutterEngine.dartExecutor.binaryMessenger, REMINDERS_CHANNEL)
             .setMethodCallHandler { call, result ->
                 when (call.method) {
@@ -121,6 +125,13 @@ class MainActivity : FlutterActivity() {
 
         FocusNotificationManager(this).show(snapshot)
         result.success(null)
+    }
+
+    @Deprecated("Deprecated in Java")
+    override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
+        if (documentos.onActivityResult(requestCode, resultCode, data)) return
+        @Suppress("DEPRECATION")
+        super.onActivityResult(requestCode, resultCode, data)
     }
 
     override fun onRequestPermissionsResult(

@@ -7,6 +7,7 @@ import 'package:cronos_edital/sync/arquivos/codec_arquivo.dart';
 import 'package:cronos_edital/sync/arquivos/sincronizador_arquivos.dart';
 import 'package:flutter_test/flutter_test.dart';
 
+import 'fonte_falsa.dart';
 import 'support.dart';
 
 /// Bytes que comprimem bem (texto repetido), como um PDF sem imagens.
@@ -23,8 +24,10 @@ class Celular {
   Celular(this.nome, this.transporte, this.dir) {
     arquivos = BibliotecaArquivos(
       pasta: () async => Directory('${dir.path}/cache'),
+      fonte: fonte,
     );
   }
+  final fonte = FonteDocumentosFalsa();
   final String nome;
   final MemoriaTransport transporte;
   final Directory dir;
@@ -35,6 +38,7 @@ class Celular {
     transporte: transporte,
     dispositivoId: nome,
     arquivos: arquivos,
+    fonte: fonte,
     lerRecursos: () async => [for (final r in recursos) Map.of(r)],
     atualizarRecurso: (id, campos) async {
       final r = recursos.firstWhere((x) => x['id'] == id);
@@ -395,5 +399,75 @@ void main() {
       expect(BibliotecaArquivos.extensaoSegura('x.sh'), 'bin');
       expect(BibliotecaArquivos.extensaoSegura('livro.epub'), 'epub');
     });
+  });
+
+  group('documento apontado (content://)', () {
+    const uri = 'content://docs/a/1';
+
+    Map<String, dynamic> apontado(Celular c, String id, String nome) {
+      final r = <String, dynamic>{
+        'id': id,
+        'nome': nome,
+        'tipo': 'pdf',
+        'origem': 'arquivo',
+        'caminhoLocal': uri,
+      };
+      c.recursos.add(r);
+      return r;
+    }
+
+    test(
+      'envia para a nuvem lendo pelo apontamento, sem criar cópia',
+      () async {
+        a.fonte.por(uri, 'resumo.pdf', compressivel(5000));
+        final r = apontado(a, 'r1', 'resumo.pdf');
+
+        final res = await a.sinc.enviarPendentes();
+
+        expect(res.enviados, 1);
+        expect(res.falhas, 0);
+        expect(
+          r['arquivoHash'],
+          CodecArquivo.sha256Hex(a.fonte.arquivos[uri]!),
+        );
+        expect(Directory('${a.dir.path}/cache').existsSync(), isFalse);
+      },
+    );
+
+    test(
+      'original apagado: não conta como falha nem como aguardando',
+      () async {
+        apontado(a, 'r1', 'resumo.pdf');
+        final res = await a.sinc.enviarPendentes();
+        expect(res.enviados, 0);
+        expect(res.falhas, 0);
+      },
+    );
+
+    test(
+      'outro aparelho baixa da nuvem e guarda só no cache de sincronização',
+      () async {
+        a.fonte.por(uri, 'resumo.pdf', compressivel(5000));
+        apontado(a, 'r1', 'resumo.pdf');
+        await a.sinc.enviarPendentes();
+
+        // B recebe o mesmo registro (o endereço não existe no aparelho B).
+        final rb = Map<String, dynamic>.from(a.recursos.single);
+        b.recursos.add(rb);
+        final f = await b.sinc.obter(rb);
+        expect(f.readAsBytesSync(), a.fonte.arquivos[uri]);
+        expect(f.path, contains('/b/cache/'));
+      },
+    );
+
+    test(
+      'arquivo disponível pelo apontamento não conta como aguardando download',
+      () async {
+        a.fonte.por(uri, 'resumo.pdf', compressivel(5000));
+        apontado(a, 'r1', 'resumo.pdf');
+        final res = await a.sinc.enviarPendentes();
+        expect(res.aguardandoDownload, 0);
+      },
+    );
   });
 }

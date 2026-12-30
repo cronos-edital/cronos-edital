@@ -521,6 +521,7 @@ class DatabaseHelper {
     'ct_excluidos_concursos',
     'ct_simulados',
     'ct_recursos',
+    'ct_pastas_biblioteca',
     'ct_flashcard_decks',
     'ct_flashcards',
     'ct_flashcard_log',
