@@ -39,8 +39,12 @@ Future<void> _semear() async {
   );
 }
 
-Future<void> _abrir(WidgetTester tester, {String? topico}) async {
-  tester.view.physicalSize = const Size(500, 1800);
+Future<void> _abrir(
+  WidgetTester tester, {
+  String? topico,
+  Size tela = const Size(500, 1800),
+}) async {
+  tester.view.physicalSize = tela;
   tester.view.devicePixelRatio = 1;
   addTearDown(tester.view.reset);
   await tester.runAsync(_semear);
@@ -104,5 +108,19 @@ void main() {
     };
     expect(y['Pontuação']!, lessThan(y['Regência']!));
     expect(y['Regência']!, lessThan(y['✓ Crase']!));
+  });
+
+  testWidgets('celular pequeno: iniciar continua visível com o seletor de '
+      'subtópico (relógio fixo embaixo)', (tester) async {
+    const tela = Size(400, 760);
+    await _abrir(tester, topico: 't1', tela: tela);
+    expect(find.byKey(const Key('painel-relogio-fixo')), findsOneWidget);
+    final play = tester.getRect(find.byIcon(Icons.play_arrow).first);
+    expect(play.bottom, lessThanOrEqualTo(tela.height));
+    expect(play.top, greaterThanOrEqualTo(0));
+    // E o toque realmente chega no botão (nada sobreposto).
+    await tester.tap(find.byIcon(Icons.play_arrow).first);
+    await tester.pump();
+    expect(find.byIcon(Icons.pause), findsWidgets);
   });
 }

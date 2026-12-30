@@ -478,16 +478,27 @@ class _CronometroScreenState extends State<CronometroScreen> {
                 )
               : usarLayoutDesktop()
               ? _corpoDesktop(context, isLivre)
-              : SingleChildScrollView(
-                  child: Padding(
-                    padding: const EdgeInsets.all(24.0),
-                    child: Column(
-                      children: [
-                        ..._ajustesDaSessao(context, isLivre),
-                        ..._painelDoRelogio(isLivre),
-                      ],
+              : Column(
+                  children: [
+                    // Seletores e ciclo Pomodoro rolam; o relógio com os
+                    // botões fica sempre visível embaixo.
+                    Expanded(
+                      child: SingleChildScrollView(
+                        padding: const EdgeInsets.fromLTRB(24, 24, 24, 8),
+                        child: Column(
+                          children: [
+                            ..._ajustesDaSessao(context, isLivre),
+                            ..._cartoesPomodoro(isLivre),
+                          ],
+                        ),
+                      ),
                     ),
-                  ),
+                    Padding(
+                      key: const Key('painel-relogio-fixo'),
+                      padding: const EdgeInsets.fromLTRB(24, 0, 24, 16),
+                      child: Column(children: _relogioEControles()),
+                    ),
+                  ],
                 ),
         ),
       ),
