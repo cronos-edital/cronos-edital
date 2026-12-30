@@ -47,22 +47,25 @@ extension _BibliotecaPastas on _TelaBibliotecaState {
         ),
       ),
     );
-    return SingleChildScrollView(
-      key: const Key('caminho-pastas'),
-      scrollDirection: Axis.horizontal,
-      padding: const EdgeInsets.symmetric(horizontal: 8),
-      child: Row(
-        children: [
-          degrau('Biblioteca', null, ultimo: trilha.isEmpty),
-          for (var i = 0; i < trilha.length; i++) ...[
-            const Icon(Icons.chevron_right, size: 16),
-            degrau(
-              trilha[i]['nome'].toString(),
-              trilha[i]['id'].toString(),
-              ultimo: i == trilha.length - 1,
-            ),
+    return Align(
+      alignment: Alignment.centerLeft,
+      child: SingleChildScrollView(
+        key: const Key('caminho-pastas'),
+        scrollDirection: Axis.horizontal,
+        padding: const EdgeInsets.symmetric(horizontal: 8),
+        child: Row(
+          children: [
+            degrau('Biblioteca', null, ultimo: trilha.isEmpty),
+            for (var i = 0; i < trilha.length; i++) ...[
+              const Icon(Icons.chevron_right, size: 16),
+              degrau(
+                trilha[i]['nome'].toString(),
+                trilha[i]['id'].toString(),
+                ultimo: i == trilha.length - 1,
+              ),
+            ],
           ],
-        ],
+        ),
       ),
     );
   }
@@ -118,34 +121,10 @@ extension _BibliotecaPastas on _TelaBibliotecaState {
   Future<String?> _pedirNomePasta({
     required String titulo,
     String inicial = '',
-  }) async {
-    final c = TextEditingController(text: inicial);
-    final nome = await showDialog<String>(
-      context: context,
-      builder: (ctx) => AlertDialog(
-        title: Text(titulo),
-        content: TextField(
-          controller: c,
-          autofocus: true,
-          textCapitalization: TextCapitalization.sentences,
-          decoration: const InputDecoration(labelText: 'Nome da pasta'),
-          onSubmitted: (v) => Navigator.pop(ctx, v),
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(ctx),
-            child: const Text('Cancelar'),
-          ),
-          FilledButton(
-            onPressed: () => Navigator.pop(ctx, c.text),
-            child: const Text('Salvar'),
-          ),
-        ],
-      ),
-    );
-    c.dispose();
-    return nome;
-  }
+  }) => showDialog<String>(
+    context: context,
+    builder: (_) => _DialogoNomePasta(titulo: titulo, inicial: inicial),
+  );
 
   Future<void> _novaPasta() async {
     final nome = await _pedirNomePasta(titulo: 'Nova pasta');
@@ -306,4 +285,49 @@ extension _BibliotecaPastas on _TelaBibliotecaState {
       ],
     );
   }
+}
+
+/// Pergunta o nome de uma pasta. O controlador pertence ao diálogo e só é
+/// descartado quando ele sai da árvore (depois da animação de fechar).
+class _DialogoNomePasta extends StatefulWidget {
+  const _DialogoNomePasta({required this.titulo, required this.inicial});
+
+  final String titulo;
+  final String inicial;
+
+  @override
+  State<_DialogoNomePasta> createState() => _DialogoNomePastaState();
+}
+
+class _DialogoNomePastaState extends State<_DialogoNomePasta> {
+  late final TextEditingController _c = TextEditingController(
+    text: widget.inicial,
+  );
+
+  @override
+  void dispose() {
+    _c.dispose();
+    super.dispose();
+  }
+
+  void _salvar() => Navigator.pop(context, _c.text);
+
+  @override
+  Widget build(BuildContext context) => AlertDialog(
+    title: Text(widget.titulo),
+    content: TextField(
+      controller: _c,
+      autofocus: true,
+      textCapitalization: TextCapitalization.sentences,
+      decoration: const InputDecoration(labelText: 'Nome da pasta'),
+      onSubmitted: (_) => _salvar(),
+    ),
+    actions: [
+      TextButton(
+        onPressed: () => Navigator.pop(context),
+        child: const Text('Cancelar'),
+      ),
+      FilledButton(onPressed: _salvar, child: const Text('Salvar')),
+    ],
+  );
 }
