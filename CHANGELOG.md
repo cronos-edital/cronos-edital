@@ -8,6 +8,15 @@ O formato segue [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/) e o 
 
 Alterações ainda não publicadas.
 
+## [1.12.0] - 2026-12-30
+
+### Adicionado
+- **Subtópico no cronômetro:** ao escolher um tópico que tem subtópicos, aparece o seletor "Subtópico (opcional)". Os pendentes vêm primeiro, os já estudados aparecem com ✓, e um resumo mostra "2 de 5 subtópicos estudados". Ao parar e salvar a sessão, o app pergunta se você terminou o subtópico e, se sim, marca como estudado (também nas matérias vinculadas). A resposta padrão é "Ainda não", porque estudar alguns minutos não significa ter terminado.
+
+### Observações
+- A sessão continua registrando o tópico; o tempo não é dividido por subtópico.
+- O cronômetro flutuante não mudou.
+
 ## [1.11.1] - 2026-12-30
 
 ### Melhorado
