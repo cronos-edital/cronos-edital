@@ -8,6 +8,11 @@ O formato segue [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/) e o 
 
 Alterações ainda não publicadas.
 
+## [1.12.2] - 2026-12-30
+
+### Melhorado
+- **Cronômetro no celular mais compacto:** o relógio e os botões ficaram menores (os botões continuam com área de toque de pelo menos 48 px). Sobra mais espaço para os seletores: no modo Livre, concurso, matéria, tópico, subtópico e o "Modo foco assistido" aparecem inteiros sem rolar. No computador nada mudou.
+
 ## [1.12.1] - 2026-12-30
 
 ### Corrigido
