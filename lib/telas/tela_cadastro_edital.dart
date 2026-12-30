@@ -145,6 +145,9 @@ class _TelaCadastroEditalState extends State<TelaCadastroEdital> {
 
   /// Campo opcional `eventos` do JSON de edital (issue #62).
   Object? _eventosJson;
+
+  /// Explica ao usuário o modo escolhido automaticamente pelas datas do JSON.
+  String? _avisoModoAuto;
   bool _salvando = false;
   String? _erroImportacao;
   String? _nomeArquivoImportado;
@@ -258,6 +261,27 @@ class _TelaCadastroEditalState extends State<TelaCadastroEdital> {
     se(_salarioController, c.salario);
   }
 
+  /// Edital novo vindo de JSON: se a prova já passou (ou todos os eventos já
+  /// passaram) cadastra como Pré-Edital; se há prova futura, preenche a data.
+  /// Nunca sobrescreve uma data que o usuário já escolheu nem mexe em edição.
+  void _aplicarModoPelosEventos() {
+    _avisoModoAuto = null;
+    if (widget._emEdicao || _dataProva != null) return;
+    final sugestao = EventoConcurso.sugerirModo(
+      EventoConcurso.doJsonIa(_eventosJson, concursoId: ''),
+    );
+    if (sugestao == null) return;
+    if (sugestao.preEdital) {
+      _isPreEdital = true;
+      _avisoModoAuto =
+          'As datas do arquivo já passaram: cadastrado como Pré-Edital.';
+    } else {
+      _isPreEdital = false;
+      _dataProva = sugestao.dataProva;
+      _avisoModoAuto = 'Data da prova preenchida pelo arquivo.';
+    }
+  }
+
   void _processarJSON() {
     final texto = _jsonController.text.trim();
     if (texto.isEmpty) {
@@ -271,6 +295,7 @@ class _TelaCadastroEditalState extends State<TelaCadastroEdital> {
       final decodificado = jsonDecode(texto);
       _eventosJson = decodificado is Map ? decodificado['eventos'] : null;
       _preencherCabecalho(CabecalhoEditalJson.doJson(decodificado));
+      _aplicarModoPelosEventos();
       List<dynamic> listaMaterias;
       if (decodificado is Map && decodificado['materias'] is List) {
         listaMaterias = decodificado['materias'] as List;
@@ -791,9 +816,21 @@ class _TelaCadastroEditalState extends State<TelaCadastroEdital> {
         value: _isPreEdital,
         activeThumbColor: context.cores.marca,
         onChanged: (val) {
-          setState(() => _isPreEdital = val);
+          setState(() {
+            _isPreEdital = val;
+            _avisoModoAuto = null;
+          });
         },
       ),
+      if (_avisoModoAuto != null)
+        Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 16),
+          child: Text(
+            _avisoModoAuto!,
+            key: const Key('aviso-modo-auto'),
+            style: Theme.of(context).textTheme.bodySmall,
+          ),
+        ),
       if (!_isPreEdital) ...[
         const SizedBox(height: 16),
         OutlinedButton.icon(

@@ -147,6 +147,39 @@ class EventoConcurso {
     );
   }
 
+  /// Deduz o modo do cadastro a partir dos eventos importados.
+  ///
+  /// - há prova de hoje em diante: pós-edital com a data da primeira delas;
+  /// - só há prova passada, ou não há prova e todos os eventos já passaram:
+  ///   Pré-Edital (edital antigo, sem data de prova a acompanhar);
+  /// - caso contrário (sem eventos, ou sem prova e com evento futuro): `null`,
+  ///   e o usuário escolhe.
+  static SugestaoModo? sugerirModo(
+    List<EventoConcurso> eventos, {
+    DateTime? hoje,
+  }) {
+    if (eventos.isEmpty) return null;
+    final agora = hoje ?? DateTime.now();
+    final dia = DateTime(agora.year, agora.month, agora.day);
+    bool passou(DateTime d) => DateTime(d.year, d.month, d.day).isBefore(dia);
+
+    final provas = eventos.where((e) => e.tipo == TipoEvento.prova).toList()
+      ..sort((a, b) => a.data.compareTo(b.data));
+    final futura = provas.where((e) => !passou(e.data));
+    if (futura.isNotEmpty) {
+      final d = futura.first.data;
+      return SugestaoModo(
+        preEdital: false,
+        dataProva: DateTime(d.year, d.month, d.day),
+      );
+    }
+    if (provas.isNotEmpty) return const SugestaoModo(preEdital: true);
+    if (eventos.every((e) => passou(e.data))) {
+      return const SugestaoModo(preEdital: true);
+    }
+    return null;
+  }
+
   /// Converte o campo opcional `eventos` do JSON de edital gerado por IA.
   ///
   /// Aceita `[{tipo, titulo?, data: "AAAA-MM-DD" | "DD/MM/AAAA", hora?}]`;
@@ -187,6 +220,18 @@ class EventoConcurso {
     }
     return saida;
   }
+}
+
+/// Modo de cadastro deduzido das datas dos eventos de um JSON importado.
+class SugestaoModo {
+  const SugestaoModo({required this.preEdital, this.dataProva});
+
+  /// `true` quando as datas já passaram: o edital entra como Pré-Edital.
+  final bool preEdital;
+
+  /// Data da prova (hoje ou futura) para preencher o cadastro; `null` no
+  /// Pré-Edital.
+  final DateTime? dataProva;
 }
 
 String chaveDia(DateTime d) =>

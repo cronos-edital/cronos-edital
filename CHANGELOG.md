@@ -8,6 +8,11 @@ O formato segue [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/) e o 
 
 Alterações ainda não publicadas.
 
+## [1.11.1] - 2026-12-30
+
+### Melhorado
+- **Importar edital por JSON agora escolhe o modo sozinho pelas datas dos eventos:** se a prova (ou, sem prova, todos os eventos) já passou, o edital é cadastrado como **Pré-Edital**; se há prova de hoje em diante, a data da prova já vem preenchida. Um aviso no passo "Data da prova" explica o que foi feito, e você ainda pode trocar. Uma data que você já escolheu nunca é sobrescrita, e a edição de um edital existente não muda.
+
 ## [1.11.0] - 2026-12-29
 
 ### Adicionado

@@ -125,6 +125,58 @@ void main() {
       expect(campo(tester, 'Banca').controller!.text, 'Cebraspe');
     });
 
+    SwitchListTile modoPreEdital(WidgetTester tester) =>
+        tester.widget<SwitchListTile>(
+          find.widgetWithText(
+            SwitchListTile,
+            'Modo Pré-Edital',
+            skipOffstage: false,
+          ),
+        );
+
+    testWidgets(
+      'eventos já passados: cadastra automaticamente como Pré-Edital',
+      (tester) async {
+        await abrir(tester);
+        await escolherImportar(tester);
+        expect(modoPreEdital(tester).value, isFalse);
+        await colar(tester, _fixture()); // prova em 2022
+        expect(modoPreEdital(tester).value, isTrue);
+        expect(
+          find.byKey(const Key('aviso-modo-auto'), skipOffstage: false),
+          findsOneWidget,
+        );
+      },
+    );
+
+    testWidgets(
+      'prova futura: preenche a data da prova e não marca Pré-Edital',
+      (tester) async {
+        final ano = DateTime.now().year + 1;
+        await abrir(tester);
+        await escolherImportar(tester);
+        await colar(
+          tester,
+          jsonEncode({
+            'materias': [
+              {
+                'nome': 'Português',
+                'topicos': ['Crase'],
+              },
+            ],
+            'eventos': [
+              {'tipo': 'prova', 'data': '$ano-03-14'},
+            ],
+          }),
+        );
+        expect(modoPreEdital(tester).value, isFalse);
+        expect(
+          find.text('Data da Prova: $ano-03-14', skipOffstage: false),
+          findsOneWidget,
+        );
+      },
+    );
+
     testWidgets('começa perguntando como cadastrar, sem campo de JSON antes', (
       tester,
     ) async {
