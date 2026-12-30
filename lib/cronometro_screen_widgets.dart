@@ -146,8 +146,46 @@ extension _CronometroWidgets on _CronometroScreenState {
             ],
             onChanged: !_isPaused
                 ? null
-                : (novoId) => _atualizar(() => _selectedTopicoId = novoId),
+                : (novoId) {
+                    _atualizar(() => _selectedTopicoId = novoId);
+                    _carregarSubtopicos(novoId);
+                  },
           ),
+    if (_subtopicosDoTopico.isNotEmpty) ...[
+      const SizedBox(height: 12),
+      _construirDropdown<String?>(
+        hint: 'Subtópico (opcional)',
+        valor: _selectedSubtopicoId,
+        itens: [
+          const DropdownMenuItem<String?>(
+            value: null,
+            child: Text('Tópico inteiro (sem subtópico)'),
+          ),
+          ..._subtopicosDoTopico.map(
+            (s) => DropdownMenuItem<String?>(
+              value: s['id'].toString(),
+              child: Text(
+                '${SubtopicosService.estaEstudado(s) ? "✓ " : ""}'
+                '${s['nome'] ?? ''}',
+                overflow: TextOverflow.ellipsis,
+              ),
+            ),
+          ),
+        ],
+        onChanged: !_isPaused
+            ? null
+            : (novoId) => _atualizar(() => _selectedSubtopicoId = novoId),
+      ),
+      Padding(
+        padding: const EdgeInsets.only(top: 6, left: 4),
+        child: Text(
+          '${SubtopicosService.resumo(_subtopicosDoTopico).$1} de '
+          '${_subtopicosDoTopico.length} subtópicos estudados',
+          key: const Key('resumo-subtopicos'),
+          style: TextStyle(color: textMuted, fontSize: 12),
+        ),
+      ),
+    ],
 
     const SizedBox(height: 20),
 
