@@ -6,6 +6,7 @@ import 'package:flutter/services.dart';
 import 'db/app_storage.dart';
 import 'db/database_helper.dart';
 import 'log_utils.dart';
+import 'servicos/subtopicos_service.dart';
 import 'widgets/sessao_foco_host.dart';
 import 'desktop/layout_desktop.dart';
 part 'cronometro_screen_widgets.dart';
@@ -38,6 +39,10 @@ class _CronometroScreenState extends State<CronometroScreen> {
   String? _selectedConcursoId;
   String? _selectedMateriaId;
   String? _selectedTopicoId;
+
+  /// Subtópicos do tópico escolhido (pendentes primeiro) e o selecionado.
+  List<Map<String, dynamic>> _subtopicosDoTopico = [];
+  String? _selectedSubtopicoId;
   bool _carregandoTopicos = false;
 
   // Variáveis do Cronômetro
@@ -132,6 +137,8 @@ class _CronometroScreenState extends State<CronometroScreen> {
       setState(() {
         _topicosDaMateria = [];
         _selectedTopicoId = null;
+        _subtopicosDoTopico = [];
+        _selectedSubtopicoId = null;
       });
     }
   }
@@ -172,6 +179,20 @@ class _CronometroScreenState extends State<CronometroScreen> {
       _topicosDaMateria = topicosDaMateria;
       _selectedTopicoId = topicoEscolhido;
       _carregandoTopicos = false;
+    });
+    await _carregarSubtopicos(topicoEscolhido);
+  }
+
+  /// Carrega os subtópicos do tópico (ou limpa se não há tópico/subtópicos).
+  /// Trocar de tópico sempre desfaz a escolha de subtópico.
+  Future<void> _carregarSubtopicos(String? topicoId) async {
+    final subs = topicoId == null
+        ? <Map<String, dynamic>>[]
+        : await SubtopicosService.doTopico(topicoId);
+    if (!mounted) return;
+    setState(() {
+      _subtopicosDoTopico = subs;
+      _selectedSubtopicoId = null;
     });
   }
 
@@ -367,8 +388,42 @@ class _CronometroScreenState extends State<CronometroScreen> {
       if (_modoAtual == ModoCronometro.livre) _segundosDisplay = 0;
     });
 
+    await _perguntarSubtopicoEstudado();
+
     if (mounted) {
       Navigator.pop(context, true);
+    }
+  }
+
+  /// Depois de salvar a sessão, pergunta se o subtópico escolhido já foi
+  /// estudado. Estudar alguns minutos não significa ter terminado o subtópico,
+  /// então a resposta padrão é "Ainda não". Subtópico já estudado não pergunta.
+  Future<void> _perguntarSubtopicoEstudado() async {
+    final id = _selectedSubtopicoId;
+    if (id == null || !mounted) return;
+    final sub = _subtopicosDoTopico.where((s) => s['id'].toString() == id);
+    if (sub.isEmpty || SubtopicosService.estaEstudado(sub.first)) return;
+    final nome = (sub.first['nome'] ?? '').toString();
+
+    final marcar = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: const Text('Marcar como estudado?'),
+        content: Text('Você terminou o subtópico "$nome"?'),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(ctx, false),
+            child: const Text('Ainda não'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.pop(ctx, true),
+            child: const Text('Sim, estudado'),
+          ),
+        ],
+      ),
+    );
+    if (marcar == true) {
+      await SubtopicosService.definirEstudado(id, true);
     }
   }
 

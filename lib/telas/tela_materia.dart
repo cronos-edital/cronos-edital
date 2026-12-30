@@ -1,3 +1,4 @@
+import 'package:cronos_edital/servicos/subtopicos_service.dart';
 import 'package:cronos_edital/servicos/vinculo_materias_service.dart';
 import '../app_theme.dart';
 import 'dart:io';
@@ -133,26 +134,7 @@ class _TelaMateriaDetalhesState extends State<TelaMateriaDetalhes> {
       }
     });
 
-    final prefs = await AppStorage.getInstance();
-    final jsonStr = prefs.getString('ct_subtopicos');
-    if (jsonStr != null && jsonStr.isNotEmpty) {
-      List<dynamic> dbSubs = jsonDecode(jsonStr);
-      bool mudou = false;
-      for (var s in dbSubs) {
-        if (s is Map && s['id'].toString() == subtopicoId) {
-          s['estudado'] = novoStatus;
-          mudou = true;
-          break;
-        }
-      }
-      if (mudou) {
-        await prefs.setString('ct_subtopicos', jsonEncode(dbSubs));
-        await VinculoMateriasService.propagarSubtopicoEstudado(
-          subtopicoId,
-          novoStatus,
-        );
-      }
-    }
+    await SubtopicosService.definirEstudado(subtopicoId, novoStatus);
   }
 
   Future<void> _abrirCronometro(
