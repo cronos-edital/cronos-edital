@@ -278,118 +278,134 @@ extension _CronometroWidgets on _CronometroScreenState {
   /// Relógio e botões (parar, iniciar/pausar). No celular ficam fixos embaixo,
   /// para os controles não sumirem atrás da barra de navegação quando os
   /// seletores ocupam a tela.
-  List<Widget> _relogioEControles() => [
-    // RELÓGIO PRINCIPAL
-    Text(
-      _formatarTime(_segundosDisplay),
-      style: const TextStyle(
-        fontSize: 84,
-        fontWeight: FontWeight.bold,
-        color: Colors.white,
-        fontFeatures: [FontFeature.tabularFigures()],
-        height: 1,
+  ///
+  /// [compacto] (celular): relógio e botões menores, para sobrar espaço aos
+  /// seletores. Os botões mantêm pelo menos 48 px de área de toque.
+  List<Widget> _relogioEControles({bool compacto = false}) {
+    final fonte = compacto ? 48.0 : 84.0;
+    final espaco = compacto ? 12.0 : 40.0;
+    final gap = compacto ? 16.0 : 24.0;
+    final lado = compacto ? 48.0 : 56.0;
+    final ladoPlay = compacto ? 64.0 : 80.0;
+    final iconeLado = compacto ? 22.0 : 24.0;
+    final iconePlay = compacto ? 32.0 : 40.0;
+    return [
+      // RELÓGIO PRINCIPAL
+      Text(
+        _formatarTime(_segundosDisplay),
+        style: TextStyle(
+          fontSize: fonte,
+          fontWeight: FontWeight.bold,
+          color: Colors.white,
+          fontFeatures: [FontFeature.tabularFigures()],
+          height: 1,
+        ),
       ),
-    ),
-    const SizedBox(height: 40),
+      SizedBox(height: espaco),
 
-    // CONTROLES PRINCIPAIS
-    Wrap(
-      alignment: WrapAlignment.center,
-      spacing: 24,
-      runSpacing: 16,
-      children: [
-        // Botão Parar / Salvar
-        Semantics(
-          button: true,
-          label: 'Parar e salvar cronômetro',
-          hint: 'Salva o tempo estudado e fecha a tela',
-          child: InkWell(
-            onTap: _pararESalvar,
-            borderRadius: BorderRadius.circular(40),
-            child: Container(
-              width: 56,
-              height: 56,
-              decoration: BoxDecoration(
-                color: cardColor,
-                shape: BoxShape.circle,
-                border: Border.all(color: const Color(0xFF2A2E3D)),
-              ),
-              child: const Center(
-                child: Icon(Icons.stop, color: Colors.white70, size: 24),
-              ),
-            ),
-          ),
-        ),
-        const SizedBox(width: 24),
-        // Botão Play / Pause
-        Semantics(
-          button: true,
-          label: _isPaused ? 'Continuar cronômetro' : 'Pausar cronômetro',
-          hint: 'Inicia ou pausa a contagem de tempo',
-          child: InkWell(
-            onTap: _pausarOuContinuar,
-            borderRadius: BorderRadius.circular(40),
-            child: Container(
-              width: 80,
-              height: 80,
-              decoration: BoxDecoration(
-                color: primaryColor,
-                shape: BoxShape.circle,
-                boxShadow: [
-                  BoxShadow(
-                    color: primaryColor.withValues(alpha: 0.4),
-                    blurRadius: 20,
+      // CONTROLES PRINCIPAIS
+      Wrap(
+        alignment: WrapAlignment.center,
+        spacing: gap,
+        runSpacing: 8,
+        children: [
+          // Botão Parar / Salvar
+          Semantics(
+            button: true,
+            label: 'Parar e salvar cronômetro',
+            hint: 'Salva o tempo estudado e fecha a tela',
+            child: InkWell(
+              onTap: _pararESalvar,
+              borderRadius: BorderRadius.circular(40),
+              child: Container(
+                width: lado,
+                height: lado,
+                decoration: BoxDecoration(
+                  color: cardColor,
+                  shape: BoxShape.circle,
+                  border: Border.all(color: const Color(0xFF2A2E3D)),
+                ),
+                child: Center(
+                  child: Icon(
+                    Icons.stop,
+                    color: Colors.white70,
+                    size: iconeLado,
                   ),
-                ],
-              ),
-              child: Icon(
-                _isPaused ? Icons.play_arrow : Icons.pause,
-                color: Colors.white,
-                size: 40,
+                ),
               ),
             ),
           ),
-        ),
-        const SizedBox(width: 24),
-        // Botão Restart / Reset
-        Semantics(
-          button: true,
-          enabled: _modoAtual != ModoCronometro.livre,
-          label: 'Reiniciar cronômetro',
-          hint: 'Reinicia o modo Pomodoro atual',
-          child: InkWell(
-            onTap: _modoAtual == ModoCronometro.livre
-                ? null
-                : () => _mudarModo(_modoAtual),
-            borderRadius: BorderRadius.circular(40),
-            child: Container(
-              width: 56,
-              height: 56,
-              decoration: BoxDecoration(
-                color: cardColor,
-                shape: BoxShape.circle,
-                border: Border.all(
-                  color: _modoAtual == ModoCronometro.livre
-                      ? Colors.transparent
-                      : const Color(0xFF2A2E3D),
+          SizedBox(width: gap),
+          // Botão Play / Pause
+          Semantics(
+            button: true,
+            label: _isPaused ? 'Continuar cronômetro' : 'Pausar cronômetro',
+            hint: 'Inicia ou pausa a contagem de tempo',
+            child: InkWell(
+              onTap: _pausarOuContinuar,
+              borderRadius: BorderRadius.circular(40),
+              child: Container(
+                width: ladoPlay,
+                height: ladoPlay,
+                decoration: BoxDecoration(
+                  color: primaryColor,
+                  shape: BoxShape.circle,
+                  boxShadow: [
+                    BoxShadow(
+                      color: primaryColor.withValues(alpha: 0.4),
+                      blurRadius: 20,
+                    ),
+                  ],
                 ),
-              ),
-              child: Center(
                 child: Icon(
-                  Icons.refresh,
-                  color: _modoAtual == ModoCronometro.livre
-                      ? Colors.transparent
-                      : Colors.white70,
-                  size: 24,
+                  _isPaused ? Icons.play_arrow : Icons.pause,
+                  color: Colors.white,
+                  size: iconePlay,
                 ),
               ),
             ),
           ),
-        ),
-      ],
-    ),
-    const SizedBox(height: 40),
-  ];
+          SizedBox(width: gap),
+          // Botão Restart / Reset
+          Semantics(
+            button: true,
+            enabled: _modoAtual != ModoCronometro.livre,
+            label: 'Reiniciar cronômetro',
+            hint: 'Reinicia o modo Pomodoro atual',
+            child: InkWell(
+              onTap: _modoAtual == ModoCronometro.livre
+                  ? null
+                  : () => _mudarModo(_modoAtual),
+              borderRadius: BorderRadius.circular(40),
+              child: Container(
+                width: lado,
+                height: lado,
+                decoration: BoxDecoration(
+                  color: cardColor,
+                  shape: BoxShape.circle,
+                  border: Border.all(
+                    color: _modoAtual == ModoCronometro.livre
+                        ? Colors.transparent
+                        : const Color(0xFF2A2E3D),
+                  ),
+                ),
+                child: Center(
+                  child: Icon(
+                    Icons.refresh,
+                    color: _modoAtual == ModoCronometro.livre
+                        ? Colors.transparent
+                        : Colors.white70,
+                    size: iconeLado,
+                  ),
+                ),
+              ),
+            ),
+          ),
+        ],
+      ),
+      SizedBox(height: compacto ? 0 : 40),
+    ];
+  }
 
   Widget _buildTab(
     String title,
