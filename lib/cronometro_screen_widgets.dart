@@ -219,8 +219,14 @@ extension _CronometroWidgets on _CronometroScreenState {
     const SizedBox(height: 20),
   ];
 
+  /// Relógio com os cartões do ciclo Pomodoro (usado no computador).
   List<Widget> _painelDoRelogio(bool isLivre) => [
-    // CICLO POMODORO
+    ..._cartoesPomodoro(isLivre),
+    ..._relogioEControles(),
+  ];
+
+  /// Ciclo Pomodoro (só fora do modo Livre).
+  List<Widget> _cartoesPomodoro(bool isLivre) => [
     if (!isLivre) ...[
       Row(
         mainAxisAlignment: MainAxisAlignment.center,
@@ -265,9 +271,14 @@ extension _CronometroWidgets on _CronometroScreenState {
           ),
         ],
       ),
-      const SizedBox(height: 40),
+      const SizedBox(height: 24),
     ],
+  ];
 
+  /// Relógio e botões (parar, iniciar/pausar). No celular ficam fixos embaixo,
+  /// para os controles não sumirem atrás da barra de navegação quando os
+  /// seletores ocupam a tela.
+  List<Widget> _relogioEControles() => [
     // RELÓGIO PRINCIPAL
     Text(
       _formatarTime(_segundosDisplay),

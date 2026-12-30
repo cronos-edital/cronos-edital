@@ -8,6 +8,11 @@ O formato segue [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/) e o 
 
 Alterações ainda não publicadas.
 
+## [1.12.1] - 2026-12-30
+
+### Corrigido
+- **Cronômetro no celular:** com o seletor de subtópico, o botão de iniciar ficava escondido atrás da barra de navegação até você rolar a tela. Agora o relógio e os botões ficam fixos embaixo, e só os seletores rolam.
+
 ## [1.12.0] - 2026-12-30
 
 ### Adicionado
