@@ -495,8 +495,10 @@ class _CronometroScreenState extends State<CronometroScreen> {
                     ),
                     Padding(
                       key: const Key('painel-relogio-fixo'),
-                      padding: const EdgeInsets.fromLTRB(24, 0, 24, 16),
-                      child: Column(children: _relogioEControles()),
+                      padding: const EdgeInsets.fromLTRB(24, 0, 24, 8),
+                      child: Column(
+                        children: _relogioEControles(compacto: true),
+                      ),
                     ),
                   ],
                 ),

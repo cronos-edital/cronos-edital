@@ -2,6 +2,7 @@ import 'dart:convert';
 
 import 'package:cronos_edital/cronometro_screen.dart';
 import 'package:cronos_edital/db/app_storage.dart';
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -122,5 +123,36 @@ void main() {
     await tester.tap(find.byIcon(Icons.play_arrow).first);
     await tester.pump();
     expect(find.byIcon(Icons.pause), findsWidgets);
+  });
+
+  testWidgets('celular: painel do relógio compacto e botões com toque >= 48', (
+    tester,
+  ) async {
+    await _abrir(tester, topico: 't1', tela: const Size(400, 760));
+    final painel = tester.getSize(find.byKey(const Key('painel-relogio-fixo')));
+    // Antes: ~270 px (relógio 84 + botões 80 + espaços). Compacto: bem menos.
+    expect(painel.height, lessThan(160));
+    for (final icone in [Icons.play_arrow, Icons.stop]) {
+      final r = tester.getSize(
+        find
+            .ancestor(of: find.byIcon(icone), matching: find.byType(Container))
+            .first,
+      );
+      expect(r.shortestSide, greaterThanOrEqualTo(48));
+    }
+    // O relógio ainda é legível.
+    final relogio = tester.widget<Text>(find.text('00:00'));
+    expect(relogio.style!.fontSize, greaterThanOrEqualTo(44));
+  });
+
+  testWidgets('computador mantém o relógio grande', (tester) async {
+    debugDefaultTargetPlatformOverride = TargetPlatform.linux;
+    try {
+      await _abrir(tester, topico: 't1', tela: const Size(1400, 900));
+      final relogio = tester.widget<Text>(find.text('00:00'));
+      expect(relogio.style!.fontSize, 84);
+    } finally {
+      debugDefaultTargetPlatformOverride = null;
+    }
   });
 }
