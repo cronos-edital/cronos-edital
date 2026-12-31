@@ -96,7 +96,7 @@ class ConcursoCard extends StatelessWidget {
             child: Row(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                _LogoConcurso(base64Str: logoBase64),
+                LogoConcurso(base64Str: logoBase64),
                 const SizedBox(width: 12),
                 Expanded(
                   child: Column(
@@ -315,10 +315,13 @@ class _StatusChip extends StatelessWidget {
   }
 }
 
-class _LogoConcurso extends StatelessWidget {
+/// Logo do órgão do concurso (base64 salvo no cadastro), ou um ícone padrão
+/// quando não há imagem. Usado no cartão do celular e na tabela do computador.
+class LogoConcurso extends StatelessWidget {
   final String? base64Str;
+  final double tamanho;
 
-  const _LogoConcurso({this.base64Str});
+  const LogoConcurso({super.key, this.base64Str, this.tamanho = 60});
 
   @override
   Widget build(BuildContext context) {
@@ -326,22 +329,29 @@ class _LogoConcurso extends StatelessWidget {
       try {
         final pureBase64 = base64Str!.split('base64,')[1];
         final Uint8List bytes = base64Decode(pureBase64);
-        return Image.memory(bytes, width: 60, height: 60, fit: BoxFit.contain);
+        return Image.memory(
+          bytes,
+          width: tamanho,
+          height: tamanho,
+          fit: BoxFit.contain,
+          errorBuilder: (_, _, _) => _padrao(),
+        );
       } catch (e) {
-        logErroTratado('ConcursoCard._LogoConcurso', e);
+        logErroTratado('ConcursoCard.LogoConcurso', e);
       }
     }
-
-    return Container(
-      width: 60,
-      height: 60,
-      decoration: BoxDecoration(
-        color: Colors.grey.shade100,
-        borderRadius: BorderRadius.circular(14),
-      ),
-      child: const Icon(Icons.account_balance, color: Colors.grey, size: 30),
-    );
+    return _padrao();
   }
+
+  Widget _padrao() => Container(
+    width: tamanho,
+    height: tamanho,
+    decoration: BoxDecoration(
+      color: Colors.grey.shade100,
+      borderRadius: BorderRadius.circular(tamanho * 0.23),
+    ),
+    child: Icon(Icons.account_balance, color: Colors.grey, size: tamanho * 0.5),
+  );
 }
 
 class _MiniEstatistica extends StatelessWidget {
