@@ -10,8 +10,12 @@ Alterações ainda não publicadas.
 
 ## [1.12.4] - 2026-12-30
 
-### Corrigido
-- **App web (PWA) sem texto:** no navegador, os ícones apareciam mas todo o texto ficava invisível, porque a fonte era baixada de um endereço que a política de segurança da página bloqueava. Agora a fonte Roboto vem embutida no app web e a política permite buscar fontes de reserva para símbolos e emoji (como "→" e "✓"). Android, Linux e Windows continuam com a fonte do sistema.
+### Corrigido (app web / PWA)
+- **Texto invisível:** no navegador, os ícones apareciam mas todo o texto ficava invisível, porque a fonte era baixada de um endereço que a política de segurança da página bloqueava. Agora a fonte Roboto vem embutida no app web e a política permite buscar fontes de reserva para símbolos e emoji (como "→" e "✓").
+- **Importar arquivo no navegador:** escolher um arquivo (JSON de edital, PDF, questões) falhava com "Could not load Blob from its URL", porque a política de segurança não permitia ler o arquivo escolhido (`blob:`). Agora funciona.
+- **Backup do Banco de Questões no navegador:** "Criar backup" falhava sem mostrar nada (tentava gravar numa pasta que não existe no navegador). Agora baixa o arquivo; "Restaurar backup" lê o arquivo escolhido direto.
+- **Botão "Instalar app" cobria a aba "Mais"** no celular. Agora fica no canto inferior esquerdo, acima da barra, e some depois que você lê as instruções no iPhone.
+- Android, Linux e Windows continuam com a fonte do sistema e sem mudança de comportamento.
 
 ## [1.12.3] - 2026-12-30
 

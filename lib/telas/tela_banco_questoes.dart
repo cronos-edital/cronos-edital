@@ -1,13 +1,14 @@
 import '../app_theme.dart';
-import 'dart:io';
 
 import 'package:file_selector/file_selector.dart';
+import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/material.dart';
 import 'package:share_plus/share_plus.dart';
 
 import '../modelos/questao.dart';
 import '../servicos/backup_licenca_service.dart';
 import '../servicos/banco_questoes_service.dart';
+import '../servicos/compartilhar_arquivo.dart';
 import '../servicos/importacao_questoes_service.dart';
 import '../desktop/componentes_desktop.dart';
 import '../desktop/layout_desktop.dart';
@@ -122,6 +123,25 @@ class _TelaBancoQuestoesState extends State<TelaBancoQuestoes> {
   /// através do share nativo do Android -- sem integração direta com a
   /// API do Drive (bloqueio de credenciais OAuth, ver issue #34/#16).
   Future<void> _criarEOferecerBackup() async {
+    if (kIsWeb) {
+      // No navegador não há arquivo local: gera em memória e entrega por
+      // download/compartilhamento.
+      try {
+        final gerado = await _backup.gerarBackup();
+        await entregarArquivoGerado(
+          nome: gerado.nome,
+          conteudo: gerado.conteudo,
+          mimeType: 'application/json',
+          assunto: 'Backup do Banco de Questões',
+        );
+      } catch (e) {
+        if (!mounted) return;
+        ScaffoldMessenger.of(
+          context,
+        ).showSnackBar(SnackBar(content: Text('Falha ao criar o backup: $e')));
+      }
+      return;
+    }
     final arquivo = await _backup.criarBackup();
     if (!mounted) return;
     final enviar = await showDialog<bool>(
@@ -162,7 +182,9 @@ class _TelaBancoQuestoesState extends State<TelaBancoQuestoes> {
     );
     if (arquivo == null) return;
     try {
-      final resultado = await _backup.restaurarBackup(File(arquivo.path));
+      final resultado = await _backup.restaurarDeTexto(
+        await arquivo.readAsString(),
+      );
       if (!mounted) return;
       await _carregar();
       if (!mounted) return;
