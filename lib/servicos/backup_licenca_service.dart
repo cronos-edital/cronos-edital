@@ -34,10 +34,9 @@ class BackupLicencaService {
 
   static const int versaoFormato = 1;
 
-  /// Gera o backup e grava num arquivo local. Retorna o caminho do
-  /// arquivo criado, pronto para ser compartilhado (ex.: pro Google
-  /// Drive) pela tela que chamou este serviço.
-  Future<File> criarBackup() async {
+  /// Gera o backup só em memória (nome sugerido + JSON). Não toca o disco,
+  /// então funciona também no navegador, onde não há pasta de documentos.
+  Future<({String nome, String conteudo})> gerarBackup() async {
     final db = await _db.database;
     final questoes = await db.query('questoes');
     final cadernos = await db.query('cadernos');
@@ -51,15 +50,24 @@ class BackupLicencaService {
       'cadernos': cadernos,
     };
 
-    final diretorio = await _resolverDiretorio();
     final carimbo = DateTime.now().toUtc().toIso8601String().replaceAll(
       RegExp(r'[:.]'),
       '-',
     );
-    final nomeArquivo =
-        'backup-banco-questoes-${deviceCode.substring(0, 8)}-$carimbo.json';
-    final arquivo = File(p.join(diretorio.path, nomeArquivo));
-    await arquivo.writeAsString(jsonEncode(conteudo));
+    return (
+      nome: 'backup-banco-questoes-${deviceCode.substring(0, 8)}-$carimbo.json',
+      conteudo: jsonEncode(conteudo),
+    );
+  }
+
+  /// Gera o backup e grava num arquivo local. Retorna o caminho do
+  /// arquivo criado, pronto para ser compartilhado (ex.: pro Google
+  /// Drive) pela tela que chamou este serviço.
+  Future<File> criarBackup() async {
+    final gerado = await gerarBackup();
+    final diretorio = await _resolverDiretorio();
+    final arquivo = File(p.join(diretorio.path, gerado.nome));
+    await arquivo.writeAsString(gerado.conteudo);
     return arquivo;
   }
 
@@ -70,8 +78,12 @@ class BackupLicencaService {
   ///
   /// Lança [FormatException] se o arquivo não for um backup reconhecido
   /// (versão de formato ausente ou incompatível).
-  Future<ResultadoRestauracao> restaurarBackup(File arquivo) async {
-    final texto = await arquivo.readAsString();
+  Future<ResultadoRestauracao> restaurarBackup(File arquivo) async =>
+      restaurarDeTexto(await arquivo.readAsString());
+
+  /// Igual a [restaurarBackup], a partir do texto já lido (necessário no
+  /// navegador, onde o arquivo escolhido não é um `File`).
+  Future<ResultadoRestauracao> restaurarDeTexto(String texto) async {
     final dados = jsonDecode(texto);
     if (dados is! Map || dados['versaoFormato'] != versaoFormato) {
       throw const FormatException(

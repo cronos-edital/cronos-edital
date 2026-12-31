@@ -19,7 +19,7 @@
   <meta charset="UTF-8">
   <meta content="IE=Edge" http-equiv="X-UA-Compatible">
   <meta name="description" content="Cronos Edital - organização de editais, estudos e desempenho para concursos públicos.">
-  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; base-uri 'self'; object-src 'none'; frame-ancestors 'none'; script-src 'self' 'wasm-unsafe-eval' https://www.gstatic.com; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https://raw.githubusercontent.com; font-src 'self' data:; connect-src 'self' https://raw.githubusercontent.com https://www.gstatic.com; worker-src 'self' blob:; manifest-src 'self'">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; base-uri 'self'; object-src 'none'; frame-ancestors 'none'; script-src 'self' 'wasm-unsafe-eval' https://www.gstatic.com; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https://raw.githubusercontent.com; font-src 'self' data: https://fonts.gstatic.com; connect-src 'self' https://raw.githubusercontent.com https://www.gstatic.com https://fonts.gstatic.com blob:; worker-src 'self' blob:; manifest-src 'self'">
 
   <!-- iOS meta tags & icons -->
   <meta name="mobile-web-app-capable" content="yes">
@@ -41,15 +41,17 @@
     #pwa-install-btn {
       display: none;
       position: fixed;
-      right: 16px;
-      bottom: 16px;
+      /* Canto inferior ESQUERDO, acima da barra de navegação do app: no
+         canto direito ele cobria a aba "Mais" (e os botões flutuantes). */
+      left: 16px;
+      bottom: calc(92px + env(safe-area-inset-bottom, 0px));
       z-index: 999999;
       background: #0175C2;
       color: #fff;
       border: none;
       border-radius: 999px;
-      padding: 12px 20px;
-      font: 600 14px/1.2 system-ui, -apple-system, sans-serif;
+      padding: 8px 14px;
+      font: 600 13px/1.2 system-ui, -apple-system, sans-serif;
       box-shadow: 0 4px 16px rgba(0,0,0,0.25);
       cursor: pointer;
     }

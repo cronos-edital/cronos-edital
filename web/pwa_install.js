@@ -15,7 +15,13 @@
   const jaInstalado = window.matchMedia('(display-mode: standalone)').matches ||
     window.navigator.standalone === true;
 
+  // Quem já leu as instruções não precisa do botão de novo (fica escondido).
+  const CHAVE_DISPENSADO = 'cronos_pwa_instrucoes_ios_vistas';
+  let dispensado = false;
+  try { dispensado = localStorage.getItem(CHAVE_DISPENSADO) === '1'; } catch (_) {}
+
   if (ehIOS && !jaInstalado) {
+    if (dispensado) return;
     btn.textContent = '📥 Instalar app';
     btn.style.display = 'block';
     btn.addEventListener('click', () => {
@@ -50,7 +56,8 @@
     const tip = document.createElement('div');
     tip.id = 'ios-install-tip';
     tip.style.cssText =
-      'position:fixed;left:16px;right:16px;bottom:88px;z-index:10000;' +
+      'position:fixed;left:16px;right:16px;' +
+      'bottom:calc(136px + env(safe-area-inset-bottom, 0px));z-index:10000;' +
       'background:#1b1b1b;color:#fff;padding:14px 16px;border-radius:10px;' +
       'font:14px/1.4 system-ui,-apple-system,sans-serif;' +
       'box-shadow:0 4px 16px rgba(0,0,0,.3);';
@@ -64,7 +71,11 @@
     document.body.appendChild(tip);
     document.getElementById('ios-install-tip-ok').addEventListener(
       'click',
-      () => tip.remove(),
+      () => {
+        tip.remove();
+        btn.style.display = 'none';
+        try { localStorage.setItem(CHAVE_DISPENSADO, '1'); } catch (_) {}
+      },
     );
   }
 })();
