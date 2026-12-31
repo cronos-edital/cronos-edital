@@ -8,6 +8,11 @@ O formato segue [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/) e o 
 
 Alterações ainda não publicadas.
 
+## [1.12.3] - 2026-12-30
+
+### Corrigido
+- **Computador (Linux, Windows e macOS):** a tabela "Meus concursos" não mostrava o logo do órgão, só o nome. Agora cada linha mostra o logo, ou o ícone padrão quando o concurso não tem imagem. No celular nada mudou.
+
 ## [1.12.2] - 2026-12-30
 
 ### Melhorado

@@ -154,11 +154,19 @@ extension _InicioDesktop on _TelaInicialMobileState {
       cells: [
         DataCell(
           ConstrainedBox(
-            constraints: const BoxConstraints(maxWidth: 260),
-            child: Text(
-              concurso.nome,
-              overflow: TextOverflow.ellipsis,
-              style: const TextStyle(fontWeight: FontWeight.bold),
+            constraints: const BoxConstraints(maxWidth: 300),
+            child: Row(
+              children: [
+                LogoConcurso(base64Str: dados.logoBase64, tamanho: 36),
+                const SizedBox(width: 12),
+                Expanded(
+                  child: Text(
+                    concurso.nome,
+                    overflow: TextOverflow.ellipsis,
+                    style: const TextStyle(fontWeight: FontWeight.bold),
+                  ),
+                ),
+              ],
             ),
           ),
         ),
