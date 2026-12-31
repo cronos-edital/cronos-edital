@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/material.dart';
 
 import 'ui/transicao_profundidade.dart';
@@ -217,6 +218,9 @@ class AppTheme {
 
     return ThemeData(
       useMaterial3: true,
+      // Na web a fonte vem embutida (ver pubspec.yaml); nas demais plataformas
+      // o app segue com a fonte padrão do sistema.
+      fontFamily: kIsWeb ? 'Roboto' : null,
       brightness: brilho,
       colorScheme: colorScheme,
       extensions: [claro ? CronosCores.claro : CronosCores.escuro],

@@ -25,6 +25,26 @@ void main() {
     expect(index, contains("frame-ancestors 'none'"));
   });
 
+  test('CSP deixa o CanvasKit buscar fontes de reserva (símbolos e emoji)', () {
+    // Sem isso, "→", "✓" e emoji viram quadradinhos no app web.
+    for (final arquivo in ['$root/web/index.html', '$root/web/_headers']) {
+      final texto = File(arquivo).readAsStringSync();
+      final fonte = RegExp(r'font-src[^;"]*').firstMatch(texto)!.group(0)!;
+      final conexao = RegExp(r'connect-src[^;"]*').firstMatch(texto)!.group(0)!;
+      expect(fonte, contains('https://fonts.gstatic.com'), reason: arquivo);
+      expect(conexao, contains('https://fonts.gstatic.com'), reason: arquivo);
+    }
+  });
+
+  test('Roboto vem embutida para o texto aparecer no app web', () {
+    final pubspec = File('pubspec.yaml').readAsStringSync();
+    expect(pubspec, contains('family: Roboto'));
+    for (final f in ['Regular', 'Medium', 'Bold', 'Italic']) {
+      expect(File('assets/fonts/Roboto-$f.ttf').existsSync(), isTrue);
+    }
+    expect(File('assets/fonts/ROBOTO-LICENSE.txt').existsSync(), isTrue);
+  });
+
   test('os binários SQLite Web versionados estão presentes', () {
     expect(File('$root/web/sqlite3.wasm').existsSync(), isTrue);
     expect(File('$root/web/sqflite_sw.js').existsSync(), isTrue);

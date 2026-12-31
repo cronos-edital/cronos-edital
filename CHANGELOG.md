@@ -8,6 +8,11 @@ O formato segue [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/) e o 
 
 Alterações ainda não publicadas.
 
+## [1.12.4] - 2026-12-30
+
+### Corrigido
+- **App web (PWA) sem texto:** no navegador, os ícones apareciam mas todo o texto ficava invisível, porque a fonte era baixada de um endereço que a política de segurança da página bloqueava. Agora a fonte Roboto vem embutida no app web e a política permite buscar fontes de reserva para símbolos e emoji (como "→" e "✓"). Android, Linux e Windows continuam com a fonte do sistema.
+
 ## [1.12.3] - 2026-12-30
 
 ### Corrigido
